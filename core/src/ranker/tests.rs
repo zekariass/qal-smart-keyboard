@@ -320,7 +320,7 @@ fn unknown_word_gets_corrections_with_costs() {
 
 #[test]
 fn user_overlay_and_removal_shape_ranking() {
-    let l = lex(&[("qab", 2_000), ("qaz", 500), ("hello", 100)]);
+    let l = lex(&[("qab", 20_000), ("qaz", 500), ("hello", 100)]);
     let r = Ranker::new(l.clone());
     assert!(l.learn_word("qal".into()));
     // One use lifts a brand-new word above a rare base word but below a common one

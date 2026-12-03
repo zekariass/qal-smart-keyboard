@@ -21,6 +21,7 @@ import com.qalsmartkeyboard.billing.BillingDtos.MoneyDto;
 import com.qalsmartkeyboard.billing.BillingDtos.PaymentMethodOptionDto;
 import com.qalsmartkeyboard.billing.BillingDtos.PriceDto;
 import com.qalsmartkeyboard.billing.BillingDtos.ProductDto;
+import com.qalsmartkeyboard.billing.BillingDtos.SubscriptionBenefitsDto;
 import com.qalsmartkeyboard.billing.ProviderRouting.Decision;
 import com.qalsmartkeyboard.billing.ProviderRouting.MethodOption;
 import com.qalsmartkeyboard.billing.spi.PaymentEnvironment;
@@ -184,7 +185,57 @@ final class BillingCatalog {
 				: null;
 		return new BillingOptionsDto(d.marketCountry(), market, channel.platform(), channel.distribution(),
 				allowed ? d.purchaseFlow() : "NONE", allowed, allowed ? products : List.of(),
-				allowed ? methods : List.of(), notice, now);
+				allowed ? methods : List.of(), subscriptionBenefits(), notice, now);
+	}
+
+	/**
+	 * Benefit codes derived from the live plan-entitlement matrix. The codes are stable machine values only; the
+	 * application owns their localised wording and never infers a benefit the plan does not actually carry.
+	 */
+	List<SubscriptionBenefitsDto> subscriptionBenefits() {
+		Integer gatedTotal = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM feature_catalog WHERE is_entitlement_gated = TRUE", Integer.class);
+		Map<String, List<Map<String, Object>>> byPlan = new LinkedHashMap<>();
+		jdbc.query("""
+				SELECT sp.plan_code, pe.feature_code, f.metering_unit, pe.included_units, pe.reset_period
+				FROM subscription_plans sp
+				JOIN plan_entitlements pe ON pe.plan_id = sp.id
+				JOIN feature_catalog f ON f.feature_code = pe.feature_code AND f.is_entitlement_gated = TRUE
+				WHERE sp.plan_status = 'ACTIVE' AND sp.is_sellable = TRUE AND pe.access_enabled = TRUE
+				ORDER BY sp.display_order, sp.plan_code, pe.feature_code""",
+				(rs, i) -> {
+					Map<String, Object> row = new LinkedHashMap<>();
+					row.put("featureCode", rs.getString(2));
+					row.put("meteringUnit", rs.getString(3));
+					row.put("includedUnits", rs.getObject(4) == null ? null : rs.getLong(4));
+					row.put("resetPeriod", rs.getString(5));
+					byPlan.computeIfAbsent(rs.getString(1), key -> new ArrayList<>()).add(row);
+					return row;
+				});
+		List<SubscriptionBenefitsDto> out = new ArrayList<>();
+		byPlan.forEach((plan, rows) -> {
+			boolean monthlyAllowances = rows.stream().anyMatch(row -> !"NONE".equals(row.get("meteringUnit"))
+					&& "MONTHLY".equals(row.get("resetPeriod"))
+					&& (row.get("includedUnits") == null || ((Number) row.get("includedUnits")).longValue() > 0));
+			boolean allFeatures = gatedTotal != null && rows.size() >= gatedTotal;
+			boolean premiumThemes = has(rows, "PREMIUM_THEMES");
+			boolean voice = rows.stream().anyMatch(row -> !"NONE".equals(row.get("meteringUnit"))
+					&& ("SPEECH_TO_TEXT".equals(row.get("featureCode")) || "SPEECH_TRANSLATE".equals(row.get("featureCode"))
+							|| "VOICE_TO_VOICE".equals(row.get("featureCode")) || "LIVE_CONVERSATION".equals(row.get("featureCode"))));
+			List<String> benefits = new ArrayList<>();
+			if (monthlyAllowances) benefits.add("MONTHLY_AI_ALLOWANCES");
+			if (allFeatures) benefits.add("ALL_AI_FEATURES");
+			if (premiumThemes) benefits.add("PREMIUM_THEMES");
+			if (voice) benefits.add("VOICE_AND_REALTIME_ALLOWANCES");
+			if (has(rows, "AD_FREE")) benefits.add("AD_FREE");
+			if (has(rows, "EARLY_ACCESS")) benefits.add("EARLY_ACCESS");
+			out.add(new SubscriptionBenefitsDto(plan, benefits));
+		});
+		return out;
+	}
+
+	private static boolean has(List<Map<String, Object>> rows, String feature) {
+		return rows.stream().anyMatch(row -> feature.equals(row.get("featureCode")));
 	}
 
 	/** Public method options in priority order; the first is the default. Exponent from the method's currency. */

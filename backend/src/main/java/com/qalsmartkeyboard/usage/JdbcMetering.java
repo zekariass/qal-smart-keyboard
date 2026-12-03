@@ -134,10 +134,12 @@ final class JdbcMetering implements Metering {
 		if (!feature.gated() || feature.unit() == MeteringUnit.NONE) {
 			throw new IllegalArgumentException("Feature " + featureCode + " is not metered");
 		}
-		if (!feature.accessEnabled()) {
+		if (!feature.accessEnabled() && !feature.creditsUsable()) {
 			throw new ApiException(ApiErrorCode.FEATURE_NOT_ENTITLED, HttpStatus.FORBIDDEN,
 					"The current plan does not include " + featureCode + ".");
 		}
+		// TIME_BASED_V3: a feature the plan does not include but credits can pay falls through with the zero allowance
+		// the resolver reports for it, so every unit is charged to credits (pay-per-use without a subscription).
 		UsageWindow window = windows.current(userId, feature, resolved.plan(), now);
 		Counter counter = counters.lock(userId, featureCode, window, now);
 

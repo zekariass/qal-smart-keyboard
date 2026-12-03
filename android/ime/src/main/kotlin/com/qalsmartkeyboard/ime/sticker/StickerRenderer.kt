@@ -77,6 +77,35 @@ class StickerRenderer(
                 path.close()
                 canvas.drawPath(path, fill)
             }
+            StickerShape.STAR -> {
+                // A five-point star, one point up: outer and inner vertices alternate.
+                val outer = size / 2f - inset
+                val inner = outer * 0.42f
+                path.rewind()
+                for (i in 0 until 10) {
+                    val r = if (i % 2 == 0) outer else inner
+                    val a = PI * i / 5 - PI / 2
+                    val x = size / 2f + (r * cos(a)).toFloat()
+                    val y = size / 2f + (r * sin(a)).toFloat()
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                canvas.drawPath(path, fill)
+            }
+            StickerShape.HEART -> {
+                // Two top lobes sweeping down to the bottom point; the notch sits a third of the way down.
+                val l = inset
+                val t = inset
+                val w = size - 2f * inset
+                val h = size - 2f * inset
+                val cx = size / 2f
+                path.rewind()
+                path.moveTo(cx, t + h * 0.32f)
+                path.cubicTo(cx - w * 0.5f, t - h * 0.10f, l, t + h * 0.42f, cx, t + h)
+                path.cubicTo(l + w, t + h * 0.42f, cx + w * 0.5f, t - h * 0.10f, cx, t + h * 0.32f)
+                path.close()
+                canvas.drawPath(path, fill)
+            }
             StickerShape.NONE -> Unit
         }
     }

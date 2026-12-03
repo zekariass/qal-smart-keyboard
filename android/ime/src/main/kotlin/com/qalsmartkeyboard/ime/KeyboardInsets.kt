@@ -139,4 +139,36 @@ object KeyboardMetrics {
             keyAreaPx, density, windowHeightPx, landscape = windowWidthPx > windowHeightPx,
             chromePx = Math.round(CandidateStripView.HEIGHT_DP * density) + insetPaddingPx.coerceAtLeast(0),
         )
+
+    /** The draw canvas grows by this share of what the AI-panel height would hold (1.875 = half again plus a quarter more). */
+    const val DRAW_CANVAS_BOOST = 0.875f
+
+    /** The Draw window may stretch a little further than the AI panels': drawing needs the room. */
+    const val DRAW_PORTRAIT_WINDOW_SHARE = 0.82f
+    const val DRAW_LANDSCAPE_WINDOW_SHARE = 0.72f
+
+    /**
+     * The Draw panel's height: the AI panels' [aiPanelPx] plus [DRAW_CANVAS_BOOST] of the canvas that height would hold
+     * ([aiPanelPx] minus the panel's three control rows, [canvasChromePx]), so the drawing surface is nearly twice what it
+     * was while the controls keep their size. The window may stretch further than the AI panels'
+     * ([DRAW_PORTRAIT_WINDOW_SHARE] / [DRAW_LANDSCAPE_WINDOW_SHARE] of [windowHeightPx], minus [chromePx]); on a window too
+     * short for it the panel keeps [aiPanelPx], never less. Pure like [aiPanelHeightPx]: one height change per switch.
+     */
+    fun drawPanelHeightPx(aiPanelPx: Int, canvasChromePx: Int, windowHeightPx: Int, landscape: Boolean, chromePx: Int = 0): Int {
+        if (aiPanelPx <= 0) return aiPanelPx
+        val wanted = aiPanelPx + Math.round((aiPanelPx - canvasChromePx).coerceAtLeast(0) * DRAW_CANVAS_BOOST)
+        if (windowHeightPx <= 0) return wanted
+        val cap = (windowHeightPx * (if (landscape) DRAW_LANDSCAPE_WINDOW_SHARE else DRAW_PORTRAIT_WINDOW_SHARE)).toInt() - chromePx.coerceAtLeast(0)
+        return max(aiPanelPx, min(wanted, cap))
+    }
+
+    /**
+     * [drawPanelHeightPx] for the input view in a [windowWidthPx] x [windowHeightPx] window; the chrome is the same bar and
+     * inset padding the AI panels account for ([aiPanelHeightInWindowPx]).
+     */
+    fun drawPanelHeightInWindowPx(aiPanelPx: Int, canvasChromeDp: Float, density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int): Int =
+        drawPanelHeightPx(
+            aiPanelPx, Math.round(canvasChromeDp * density), windowHeightPx, landscape = windowWidthPx > windowHeightPx,
+            chromePx = Math.round(CandidateStripView.HEIGHT_DP * density) + insetPaddingPx.coerceAtLeast(0),
+        )
 }

@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.ime.draw
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.text.Layout
@@ -13,7 +14,8 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * Paints the objects of a drawing (T8.15: text, lines, arrows, rectangles, ellipses) with reused paints, and lays text out
+ * Paints the objects of a drawing (T8.15: text, lines, arrows, rectangles, ellipses; T8.16: polygons) with reused paints,
+ * and lays text out
  * for the canvas, the thumbnails and the export alike. Units are drawing units: the caller scales the canvas.
  *
  * Text is wrapped to its box and shrunk until the widest word fits the box, so a word is never split across two lines (the
@@ -33,10 +35,11 @@ class ObjectRenderer : TextMeasure {
         typeface = Typeface.DEFAULT
     }
     private val rect = RectF()
+    private val poly = Path()
 
-    private class Key(val text: String, val size: TextSize, val bold: Boolean, val box: Float) {
-        override fun equals(other: Any?) = other is Key && other.text == text && other.size == size && other.bold == bold && other.box == box
-        override fun hashCode() = ((text.hashCode() * 31 + size.hashCode()) * 31 + bold.hashCode()) * 31 + box.hashCode()
+    private class Key(val text: String, val size: TextSize, val bold: Boolean, val box: Float, val scale: Float) {
+        override fun equals(other: Any?) = other is Key && other.text == text && other.size == size && other.bold == bold && other.box == box && other.scale == scale
+        override fun hashCode() = (((text.hashCode() * 31 + size.hashCode()) * 31 + bold.hashCode()) * 31 + box.hashCode()) * 31 + scale.hashCode()
     }
 
     private class Fitted(val layout: StaticLayout, val widest: Float, val paint: TextPaint)
@@ -59,11 +62,11 @@ class ObjectRenderer : TextMeasure {
     // ---- text ----------------------------------------------------------------------------------------------------
 
     private fun fit(t: TextObject): Fitted {
-        val key = Key(t.text, t.size, t.bold, t.boxWidth)
+        val key = Key(t.text, t.size, t.bold, t.boxWidth, t.scale)
         cache[key]?.let { return it }
         val width = t.boxWidth.toInt().coerceAtLeast(1)
-        val minPx = max(6f, t.size.units * 0.3f)
-        var px = t.size.units
+        val minPx = max(6f, t.em * 0.3f)
+        var px = t.em
         prepare(px, t.bold)
         // Shrink until no word is cut across two lines; a word breaks only when even the smallest size cannot hold it.
         while (px > minPx && widestWord(t.text) > width) {
@@ -103,7 +106,7 @@ class ObjectRenderer : TextMeasure {
     }
 
     override fun bounds(t: TextObject): Bounds {
-        if (t.text.isEmpty()) return Bounds(t.x, t.y, t.x + t.size.units, t.y + t.size.units * 1.25f)
+        if (t.text.isEmpty()) return Bounds(t.x, t.y, t.x + t.em, t.y + t.em * 1.25f)
         val f = fit(t)
         return Bounds(t.x, t.y, t.x + max(f.widest, 1f), t.y + f.layout.height)
     }
@@ -113,7 +116,7 @@ class ObjectRenderer : TextMeasure {
     private fun drawShape(canvas: Canvas, s: ShapeObject) {
         stroke.color = s.colour
         stroke.strokeWidth = s.widthDp
-        stroke.style = if (s.filled && (s.kind == ShapeKind.RECTANGLE || s.kind == ShapeKind.ELLIPSE)) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+        stroke.style = if (s.filled && s.kind.boxed) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
         when (s.kind) {
             ShapeKind.LINE -> canvas.drawLine(s.x1, s.y1, s.x2, s.y2, stroke)
             ShapeKind.ARROW -> {
@@ -132,6 +135,14 @@ class ObjectRenderer : TextMeasure {
             ShapeKind.ELLIPSE -> {
                 rect.set(minOf(s.x1, s.x2), minOf(s.y1, s.y2), maxOf(s.x1, s.x2), maxOf(s.y1, s.y2))
                 canvas.drawOval(rect, stroke)
+            }
+            else -> { // the polygon kinds (triangle, star, pentagon, hexagon): one closed outline
+                val v = s.kind.polygon(s.x1, s.y1, s.x2, s.y2)
+                poly.rewind()
+                poly.moveTo(v[0], v[1])
+                for (i in 1 until v.size / 2) poly.lineTo(v[2 * i], v[2 * i + 1])
+                poly.close()
+                canvas.drawPath(poly, stroke)
             }
         }
     }

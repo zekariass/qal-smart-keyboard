@@ -6,8 +6,12 @@ import com.qalsmartkeyboard.app.ai.BaseUrlGuard
 import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.crash.CrashReporting
 import com.qalsmartkeyboard.ime.AppLanguage
+import com.qalsmartkeyboard.app.auth.AuthGraph
+import com.qalsmartkeyboard.app.auth.AutoGuestProviderImpl
 import com.qalsmartkeyboard.ime.ai.AiActionsHolder
+import com.qalsmartkeyboard.ime.ai.AutoGuestHolder
 import com.qalsmartkeyboard.ime.theme.ThemeAccessHolder
+import com.qalsmartkeyboard.app.monetization.ThemeCatalogSync
 import com.qalsmartkeyboard.ime.utilities.FxRateSourceHolder
 
 /**
@@ -29,5 +33,7 @@ class QalApplication : Application() {
         AiActionsHolder.factory = { AiGraph.get(context).actions }
         ThemeAccessHolder.factory = { AiGraph.get(context).themeAccess }
         FxRateSourceHolder.factory = { AiGraph.get(context).fxRates }
+        AutoGuestHolder.factory = { AutoGuestProviderImpl(AuthGraph.get(context).repository) }
+        Thread({ ThemeCatalogSync.preload(context) }, "qal-remote-themes").start()
     }
 }

@@ -1,0 +1,511 @@
+package com.qalsmartkeyboard.app.passwordmanager
+
+import android.content.Context
+import android.os.PersistableBundle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qalsmartkeyboard.app.R
+
+/**
+ * Dark, branded design system for the password vault. The vault is a fixed dark surface on every keyboard theme, the
+ * same approach as the sign-in screen and the paywall: near-black backdrop, dark cards and fields,
+ * violet accents, light text. Palette values mirror `SignInDesign.kt` so the vault reads as the same product.
+ */
+object VaultColors {
+    val Primary = Color(0xFF8B5CF6)
+    val PrimaryDark = Color(0xFF7C3AED)
+    val PrimarySoft = Color(0xFF2E2254)
+    val PrimaryBorder = Color(0xFF5C4791)
+    val Background = Color(0xFF09080F)
+    val BackgroundTop = Color(0xFF09080F)
+    val Surface = Color(0xFF1E1538)
+    val SurfaceMuted = Color(0xFF251C42)
+    val Border = Color(0xFF3B2C63)
+    val TextPrimary = Color(0xFFF4F1FF)
+    val TextSecondary = Color(0xFFB4A4DD)
+    val Error = Color(0xFFFFB4AB)
+    val ErrorSoft = Color(0xFF3A1B28)
+    val ErrorBorder = Color(0xFF6B2E3E)
+    val Success = Color(0xFF4ADE80)
+    val Amber = Color(0xFFFBBF24)
+    val DisabledFill = Color(0xFF2C2350)
+    val GradientStart = Color(0xFF9D4EDD)
+    val GradientEnd = Color(0xFF5A5AF0)
+}
+
+/** The brand gradient of the sign-in screen and paywall: primary buttons and selected segments. */
+fun vaultGradientBrush(): Brush = Brush.linearGradient(listOf(VaultColors.GradientStart, VaultColors.GradientEnd))
+
+/** The vault backdrop: the same near-black surface as the rest of the application screens. */
+@Composable
+fun VaultBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    Box(modifier.fillMaxSize().background(VaultColors.Background)) {
+        content()
+    }
+}
+
+/** Copies text through the platform clipboard; sensitive values are flagged so the system hides the preview. */
+fun copyToClipboard(context: Context, label: String, value: String, sensitive: Boolean = false) {
+    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    val clip = android.content.ClipData.newPlainText(label, value)
+    if (sensitive) {
+        val extras = PersistableBundle()
+        extras.putBoolean("android.content.extra.IS_SENSITIVE", true)
+        clip.description.extras = extras
+    }
+    manager.setPrimaryClip(clip)
+}
+
+@Composable
+fun VaultPrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Button(
+        onClick = onClick, enabled = enabled, shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            contentColor = Color.White,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = VaultColors.TextSecondary,
+        ),
+        modifier = modifier.fillMaxWidth().height(52.dp).clip(shape)
+            .then(if (enabled) Modifier.background(vaultGradientBrush()) else Modifier.background(VaultColors.DisabledFill)),
+    ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+}
+
+@Composable
+fun VaultSecondaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = VaultColors.Surface.copy(alpha = 0.45f),
+            contentColor = VaultColors.TextPrimary,
+            disabledContentColor = VaultColors.TextSecondary.copy(alpha = 0.6f),
+        ),
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (enabled) VaultColors.PrimaryBorder else VaultColors.Border),
+        modifier = modifier.fillMaxWidth().height(52.dp),
+    ) { Text(text, fontWeight = FontWeight.Medium, fontSize = 16.sp) }
+}
+
+@Composable
+private fun vaultFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = VaultColors.Primary,
+    unfocusedBorderColor = VaultColors.Border,
+    focusedContainerColor = VaultColors.SurfaceMuted,
+    unfocusedContainerColor = VaultColors.SurfaceMuted,
+    focusedTextColor = VaultColors.TextPrimary,
+    unfocusedTextColor = VaultColors.TextPrimary,
+    focusedLabelColor = VaultColors.Primary,
+    unfocusedLabelColor = VaultColors.TextSecondary,
+    focusedPlaceholderColor = VaultColors.TextSecondary.copy(alpha = 0.65f),
+    unfocusedPlaceholderColor = VaultColors.TextSecondary.copy(alpha = 0.65f),
+    focusedLeadingIconColor = VaultColors.TextSecondary,
+    unfocusedLeadingIconColor = VaultColors.TextSecondary,
+    focusedTrailingIconColor = VaultColors.TextSecondary,
+    unfocusedTrailingIconColor = VaultColors.TextSecondary,
+    cursorColor = VaultColors.Primary,
+)
+
+@Composable
+fun VaultInput(
+    value: String,
+    onValue: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    trailingIcon: @Composable (() -> Unit)? = null,
+) {
+    Column(modifier) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        OutlinedTextField(
+            value, onValue,
+            placeholder = { if (placeholder != null) Text(placeholder, color = VaultColors.TextSecondary.copy(alpha = 0.7f)) },
+            singleLine = singleLine, minLines = minLines, isError = isError,
+            shape = RoundedCornerShape(12.dp),
+            colors = vaultFieldColors(),
+            keyboardOptions = keyboardOptions,
+            visualTransformation = visualTransformation,
+            trailingIcon = trailingIcon,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+fun VaultPasswordInput(
+    label: String,
+    value: String,
+    onValue: (String) -> Unit,
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    onToggleVisible: () -> Unit,
+) {
+    VaultInput(
+        value, onValue, label, modifier,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        trailingIcon = {
+            IconButton(onClick = onToggleVisible) {
+                Icon(
+                    painterResource(if (visible) R.drawable.ic_vault_eye_off else R.drawable.ic_vault_eye),
+                    contentDescription = stringResource(if (visible) R.string.pm_hide_password else R.string.pm_show_password),
+                    tint = VaultColors.TextSecondary,
+                )
+            }
+        },
+    )
+}
+
+@Composable
+fun VaultSearchInput(value: String, onValue: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        value, onValue, singleLine = true,
+        placeholder = { Text(placeholder, color = VaultColors.TextSecondary.copy(alpha = 0.7f)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_settings_search), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(20.dp)) },
+        trailingIcon = {
+            if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) {
+                Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_cancel), tint = VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
+            }
+        },
+        shape = RoundedCornerShape(12.dp),
+        colors = vaultFieldColors(),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** Segmented pill control used for unlock-method tabs and the login/secure-note switch; the selected option takes the brand gradient. */
+@Composable
+fun VaultSegmentedControl(options: List<String>, selectedIndex: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(VaultColors.Surface)
+            .border(1.dp, VaultColors.Border, RoundedCornerShape(12.dp)).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                    .then(if (selected) Modifier.background(vaultGradientBrush()) else Modifier)
+                    .selectable(selected = selected, role = Role.Tab) { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (selected) Color.White else VaultColors.TextSecondary,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.padding(vertical = 9.dp, horizontal = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun VaultSectionCard(modifier: Modifier = Modifier, containerColor: Color = VaultColors.Surface, content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        border = androidx.compose.foundation.BorderStroke(1.dp, VaultColors.Border),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+/** Simple screen header: back arrow, centred-weight title, optional trailing actions. */
+@Composable
+fun VaultHeader(title: String, onBack: (() -> Unit)?, actions: (@Composable RowScope.() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(painterResource(R.drawable.ic_settings_arrow_back), stringResource(R.string.pm_back), tint = VaultColors.TextPrimary)
+            }
+        } else Spacer(Modifier.width(48.dp))
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = VaultColors.TextPrimary,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        if (actions != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+        } else Spacer(Modifier.width(48.dp))
+    }
+}
+
+@Composable
+fun VaultBrandMark(modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.size(30.dp).clip(RoundedCornerShape(10.dp)).background(vaultGradientBrush())
+                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(R.drawable.ic_vault_lock), null, tint = Color.White, modifier = Modifier.size(17.dp))
+        }
+        Text("Zekey", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = VaultColors.TextPrimary)
+    }
+}
+
+/** Large shield badge used on welcome/sign-in/empty-state screens: the brand-gradient tile of the sign-in screen. */
+@Composable
+fun VaultShieldBadge(size: Int = 96) {
+    Box(
+        Modifier.size(size.dp).clip(RoundedCornerShape(28.dp)).background(vaultGradientBrush())
+            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(28.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_settings_shield), null,
+            tint = Color.White,
+            modifier = Modifier.size((size / 2).dp),
+        )
+    }
+}
+
+@Composable
+fun VaultLetterIcon(text: String) {
+    Surface(shape = RoundedCornerShape(12.dp), color = VaultColors.PrimarySoft, modifier = Modifier.size(44.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text.firstOrNull()?.uppercase() ?: "?",
+                fontWeight = FontWeight.Bold,
+                color = VaultColors.Primary,
+                fontSize = 17.sp,
+            )
+        }
+    }
+}
+
+@Composable
+fun VaultStrengthMeter(password: String) {
+    val s = vaultStrengthOf(password)
+    val weak = password.length < 4 || s < 0.4f
+    val label = when {
+        weak -> stringResource(R.string.pm_strength_weak)
+        s < 0.65f -> stringResource(R.string.pm_strength_fair)
+        s < 0.85f -> stringResource(R.string.pm_strength_good)
+        else -> stringResource(R.string.pm_strength_strong)
+    }
+    val color = when {
+        weak -> VaultColors.Error
+        s < 0.65f -> VaultColors.Amber
+        else -> VaultColors.Success
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.pm_password_strength), style = MaterialTheme.typography.labelLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (password.isNotEmpty()) {
+                Text("$label (${(s * 100).toInt()}%)", style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        LinearProgressIndicator(
+            progress = { s },
+            color = color,
+            trackColor = VaultColors.SurfaceMuted,
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+        )
+    }
+}
+
+fun vaultStrengthOf(p: String): Float {
+    if (p.isEmpty()) return 0f
+    var variety = 0
+    if (p.any { it.isLowerCase() }) variety++
+    if (p.any { it.isUpperCase() }) variety++
+    if (p.any { it.isDigit() }) variety++
+    if (p.any { !it.isLetterOrDigit() }) variety++
+    return ((p.length / 16f).coerceAtMost(1f) * 0.65f + variety / 4f * 0.35f).coerceIn(0f, 1f)
+}
+
+/** Reference-style checklist row: green check when satisfied, neutral dot otherwise. */
+@Composable
+fun VaultChecklistItem(label: String, satisfied: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (satisfied) {
+            Surface(shape = CircleShape, color = VaultColors.Success, modifier = Modifier.size(18.dp)) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_settings_check), null, tint = Color.White, modifier = Modifier.size(12.dp))
+                }
+            }
+        } else {
+            Box(Modifier.size(18.dp).border(1.5.dp, VaultColors.Border, CircleShape))
+        }
+        Text(label, style = MaterialTheme.typography.bodySmall, color = if (satisfied) VaultColors.Success else VaultColors.TextSecondary)
+    }
+}
+
+@Composable
+fun VaultSwitchRow(title: String, checked: Boolean, onChecked: (Boolean) -> Unit, subtitle: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium)
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary) }
+        }
+        Switch(
+            checked, onChecked,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = VaultColors.Primary,
+                checkedThumbColor = Color.White,
+                uncheckedTrackColor = VaultColors.SurfaceMuted,
+                uncheckedBorderColor = VaultColors.Border,
+            ),
+        )
+    }
+}
+
+@Composable
+fun VaultConfirmDialog(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    destructive: Boolean = false,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = VaultColors.Surface,
+        title = { Text(title, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary) },
+        text = { Text(body, color = VaultColors.TextSecondary) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(confirmLabel, color = if (destructive) VaultColors.Error else VaultColors.Primary, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pm_cancel), color = VaultColors.TextSecondary) } },
+    )
+}
+
+@Composable
+fun VaultErrorBanner(message: String) {
+    Surface(color = VaultColors.ErrorSoft, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            message,
+            color = VaultColors.Error,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        )
+    }
+}
+
+/** Centred empty-state block: icon, title, body, optional action. */
+@Composable
+fun VaultEmptyState(title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        VaultShieldBadge(88)
+        Spacer(Modifier.height(16.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary)
+        Spacer(Modifier.height(6.dp))
+        Text(body, textAlign = TextAlign.Center, color = VaultColors.TextSecondary)
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(20.dp))
+            VaultPrimaryButton(actionLabel, onClick = onAction, modifier = Modifier.fillMaxWidth(0.7f))
+        }
+    }
+}
+
+/** Small chip-like badge used for category/favourite markers on the detail screen. */
+@Composable
+fun VaultBadge(text: String, icon: Painter? = null, tint: Color = VaultColors.TextSecondary) {
+    Surface(shape = RoundedCornerShape(8.dp), color = VaultColors.SurfaceMuted, border = androidx.compose.foundation.BorderStroke(1.dp, VaultColors.Border)) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            icon?.let { Icon(it, null, tint = tint, modifier = Modifier.size(13.dp)) }
+            Text(text, fontSize = 12.sp, color = tint, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** Chevron navigation row used in security settings. */
+@Composable
+fun VaultNavRow(title: String, subtitle: String? = null, icon: Painter? = null, iconTint: Color = VaultColors.Primary, danger: Boolean = false, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            icon?.let {
+                Surface(shape = RoundedCornerShape(10.dp), color = if (danger) VaultColors.ErrorSoft else VaultColors.PrimarySoft, modifier = Modifier.size(38.dp)) {
+                    Box(contentAlignment = Alignment.Center) { Icon(it, null, tint = iconTint, modifier = Modifier.size(19.dp)) }
+                }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (danger) VaultColors.Error else VaultColors.TextPrimary)
+                subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (danger) VaultColors.Error.copy(alpha = 0.75f) else VaultColors.TextSecondary) }
+            }
+            Icon(painterResource(R.drawable.ic_settings_arrow_forward), null, tint = if (danger) VaultColors.Error.copy(alpha = 0.6f) else VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+fun VaultBusyOverlay() {
+    Box(Modifier.fillMaxSize().background(VaultColors.Background.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = VaultColors.Primary)
+    }
+}

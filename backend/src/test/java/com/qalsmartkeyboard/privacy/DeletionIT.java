@@ -331,7 +331,7 @@ class DeletionIT {
 			"user_dictionary_sync_state", "user_dictionary_applied_changes", "user_history_items", "data_export_requests",
 			"glossaries", "usage_counters", "usage_reservations",
 			"user_feature_overrides", "ai_feedback", "organization_members", "user_admin_roles", "voice_jobs",
-			"ai_request_fingerprints", "ai_replay_cache", "creative_backup_items");
+			"ai_request_fingerprints", "ai_replay_cache", "creative_backup_items", "user_theme_entitlements");
 
 	/**
 	 * Data in every per-user table and every encrypted column: through the API where a writer exists (consents, the
@@ -472,6 +472,25 @@ class DeletionIT {
 		jdbc.update("INSERT INTO user_password_credentials (user_id, password_hash) VALUES (?, '$argon2id$x')", u);
 		jdbc.update("INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) "
 				+ "VALUES (?, ?, now() + interval '1 hour')", u, hex('7'));
+		// monetisation: entitlement rows are access state and are purged; reward evidence remains pseudonymous
+		UUID theme = jdbc.queryForObject("SELECT id FROM themes WHERE theme_key = 'classic_light'", UUID.class);
+		UUID adProfile = jdbc.queryForObject("SELECT id FROM admob_ad_unit_profiles WHERE profile_code = 'GOOGLE_TEST_REWARDED'",
+				UUID.class);
+		UUID rewardSession = UUID.randomUUID();
+		String rewardHash = (u.toString() + u).replace("-", "");
+		jdbc.update("""
+				INSERT INTO reward_sessions (id, verification_token_hash, user_id, placement_code, reward_type, theme_id, theme_key,
+				    reward_permanent, ad_unit_profile_id, ad_unit_id, expected_reward_item, expected_reward_amount, policy_snapshot,
+				    session_status, expires_at, verified_at, rewarded_at)
+				VALUES (?, ?, ?, 'REWARDED_THEME', 'THEME', ?, 'classic_light', TRUE, ?, 'ca-app-pub-test/one', 'credits', 1,
+				    '{}'::jsonb, 'REWARDED', now() + interval '10 minutes', now(), now())""", rewardSession, rewardHash,
+				u, theme, adProfile);
+		jdbc.update("INSERT INTO user_theme_entitlements (user_id, theme_id, unlock_source, reward_session_id) "
+				+ "VALUES (?, ?, 'REWARDED_AD', ?)", u, theme, rewardSession);
+		jdbc.update("""
+				INSERT INTO admob_ssv_transactions (transaction_id, reward_session_id, ad_unit_id, reward_item, reward_amount,
+				    verification_status) VALUES (?, ?, 'ca-app-pub-test/one', 'credits', 1, 'VERIFIED')""",
+				"tx-" + u, rewardSession);
 
 		for (Sealed v : sealed) {
 			assertThat(open(u, v)).as(v.table() + "." + v.column()).isNotEmpty();
@@ -504,6 +523,7 @@ class DeletionIT {
 		int usageEvents = count("SELECT count(*) FROM usage_events WHERE subject_id = ?", u);
 		int creditLedger = count("SELECT count(*) FROM ai_credit_transactions t JOIN ai_credit_accounts c "
 				+ "ON c.id = t.credit_account_id WHERE c.user_id = ?", u);
+		int rewardSessions = count("SELECT count(*) FROM reward_sessions WHERE user_id = ?", u);
 		assertThat(consents).isEqualTo(4);
 		assertThat(usageEvents).isOne();
 		assertThat(creditLedger).isOne();
@@ -579,6 +599,9 @@ class DeletionIT {
 		assertThat(count("SELECT count(*) FROM usage_events WHERE subject_id = ?", u)).isEqualTo(usageEvents);
 		assertThat(count("SELECT count(*) FROM ai_credit_transactions t JOIN ai_credit_accounts c "
 				+ "ON c.id = t.credit_account_id WHERE c.user_id = ?", u)).isEqualTo(creditLedger);
+		assertThat(count("SELECT count(*) FROM reward_sessions WHERE user_id = ?", u)).isEqualTo(rewardSessions);
+		assertThat(count("SELECT count(*) FROM admob_ssv_transactions t JOIN reward_sessions s ON s.id=t.reward_session_id "
+				+ "WHERE s.user_id = ?", u)).isOne();
 		Map<String, Object> tombstone = user(u);
 		assertThat(tombstone).containsEntry("account_status", "DELETED").containsEntry("phone_e164", null)
 				.containsEntry("phone_verified_at", null).containsEntry("email", null)

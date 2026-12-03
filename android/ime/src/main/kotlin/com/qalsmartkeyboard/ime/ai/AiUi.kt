@@ -155,12 +155,18 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         selected: Boolean = false,
         enabled: Boolean = true,
         locked: Boolean = false,
+        accented: Boolean = false,
         description: CharSequence? = null,
         click: () -> Unit,
     ): TextView = TextView(context).apply {
         this.text = text
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-        val fg = if (enabled) theme.keyText else theme.hintText
+        // [accented] marks a suggested action (not a toggle state): the accent colour on the text and the ring.
+        val fg = when {
+            !enabled -> theme.hintText
+            accented -> theme.accentText
+            else -> theme.keyText
+        }
         setTextColor(fg)
         gravity = Gravity.CENTER
         isSingleLine = true
@@ -174,7 +180,10 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         background = GradientDrawable().apply {
             cornerRadius = 20f * d
             setColor(if (selected) theme.pressed else theme.key)
-            setStroke(dp(if (selected) 2f else 1f), if (selected) theme.accentText else chipStroke)
+            setStroke(
+                dp(if (selected || accented) 2f else 1f),
+                if (selected || (accented && enabled)) theme.accentText else chipStroke,
+            )
         }
         isEnabled = enabled
         isClickable = enabled
@@ -227,18 +236,19 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         }
     }
 
-    /** A 48 dp round icon button on the panel background. */
-    fun iconButton(pathData: String, description: CharSequence, click: () -> Unit): View = TextView(context).apply {
+    /** A 48 dp round icon button on the panel background. [enabled] dims the icon and disables tapping. */
+    fun iconButton(pathData: String, description: CharSequence, enabled: Boolean = true, click: () -> Unit): View = TextView(context).apply {
         val size = dp(48f)
         minWidth = size
         minHeight = size
         gravity = Gravity.CENTER
-        setCompoundDrawables(icon(pathData, theme.stripText, 22f), null, null, null)
+        setCompoundDrawables(icon(pathData, if (enabled) theme.stripText else theme.hintText, 22f), null, null, null)
         setPadding(dp(13f), 0, dp(13f), 0)
         contentDescription = description
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { click() }
+        isEnabled = enabled
+        isClickable = enabled
+        isFocusable = enabled
+        if (enabled) setOnClickListener { click() }
         asButton(this, null)
         layoutParams = LinearLayout.LayoutParams(size, size)
     }

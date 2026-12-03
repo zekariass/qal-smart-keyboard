@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
@@ -79,6 +80,15 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
     /** The image was committed into the field: the service closes the panel. */
     var onInserted: () -> Unit = {}
 
+    /**
+     * True while the panel was opened from the sticker maker's Drawing source: a "Use in sticker" action is offered and
+     * Back returns to the maker (the drawing stays in the session, so the maker picks it up).
+     */
+    var forSticker: () -> Boolean = { false }
+
+    /** "Use in sticker": the drawing goes back to the sticker maker. */
+    var onUseInSticker: () -> Unit = {}
+
     /** Gallery thumbnails alive (tests read how many were shown). */
     val thumbnailCount: Int get() = thumbs.size
 
@@ -96,6 +106,10 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
         canvasView.onTextEdit = { id -> controller?.editText(id) }
         canvasView.onObjectTapped = { id -> controller?.selectAt(id) }
         canvasView.onObjectMoved = { dx, dy -> controller?.moveSelected(dx, dy) }
+        canvasView.onObjectScaled = { id, f, cx, cy -> controller?.scaleObject(id, f, cx, cy) }
+        canvasView.onRegionDrawn = { x1, y1, x2, y2 -> controller?.selectRegion(x1, y1, x2, y2) }
+        canvasView.onRegionMoved = { dx, dy -> controller?.moveRegion(dx, dy) }
+        canvasView.onRegionScaled = { f, cx, cy -> controller?.scaleRegion(f, cx, cy) }
     }
 
     /** The status line (tests). */
@@ -134,6 +148,7 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
         canvasView.input = c.input
         canvasView.shapeKind = c.shapeKind
         canvasView.shapeFilled = c.shapeFilled
+        canvasView.region = c.region
         canvasView.checkerLight = theme.key
         canvasView.checkerDark = theme.special
         canvasView.selectionColour = theme.accent
@@ -184,14 +199,19 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
         val widths = InkDefaults.WIDTHS.indices.map { i ->
             widthButton(i, selected = c.widthIndex == i) { c.selectWidth(i) }
         }
-        val actions = listOf(
-            glyphButton(ToolIcon.SAVE, str(R.string.draw_save)) { c.save() },
-            glyphButton(ToolIcon.IMAGE_INSERT, str(R.string.draw_insert)) {
-                if (c.insert(str(R.string.draw_insert_description), str(R.string.draw_share_title)) == ShareOutcome.INSERTED) onInserted()
-            },
-            glyphButton(ToolIcon.SHARE, str(R.string.draw_share)) { c.share(str(R.string.draw_share_title)) },
-            glyphButton(ToolIcon.GALLERY, str(R.string.draw_gallery)) { c.openGallery() },
-        )
+        val actions = ArrayList<View>()
+        // Opened from the sticker maker: the way back with the drawing comes first so it is never scrolled out of sight.
+        if (forSticker()) {
+            actions += button(str(R.string.draw_use_in_sticker), str(R.string.draw_use_in_sticker), PadStyle.ACCENT, sp = 13f) {
+                onUseInSticker()
+            }
+        }
+        actions += glyphButton(ToolIcon.SAVE, str(R.string.draw_save)) { c.save() }
+        actions += glyphButton(ToolIcon.IMAGE_INSERT, str(R.string.draw_insert)) {
+            if (c.insert(str(R.string.draw_insert_description), str(R.string.draw_share_title)) == ShareOutcome.INSERTED) onInserted()
+        }
+        actions += glyphButton(ToolIcon.SHARE, str(R.string.draw_share)) { c.share(str(R.string.draw_share_title)) }
+        actions += glyphButton(ToolIcon.GALLERY, str(R.string.draw_gallery)) { c.openGallery() }
         strip(widths + actions)
     }
 
@@ -223,6 +243,8 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
                 for ((kind, name) in listOf(
                     ShapeKind.LINE to R.string.draw_shape_line, ShapeKind.ARROW to R.string.draw_shape_arrow,
                     ShapeKind.RECTANGLE to R.string.draw_shape_rect, ShapeKind.ELLIPSE to R.string.draw_shape_ellipse,
+                    ShapeKind.TRIANGLE to R.string.draw_shape_triangle, ShapeKind.STAR to R.string.draw_shape_star,
+                    ShapeKind.PENTAGON to R.string.draw_shape_pentagon, ShapeKind.HEXAGON to R.string.draw_shape_hexagon,
                 )) {
                     lead += shapeButton(kind, str(name), selected = c.shapeKind == kind && shapeNow == kind) { c.selectShape(kind) }
                 }
@@ -230,12 +252,17 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
             }
             DrawInput.TEXT -> lead += textStyleButtons(c, picked)
             DrawInput.SELECT -> {
-                lead += glyphButton(ToolIcon.TRASH, str(R.string.draw_object_delete), enabled = picked != null) { c.deleteSelected() }
-                if (picked is TextObject) {
-                    lead += glyphButton(ToolIcon.PEN, str(R.string.draw_text_edit)) { c.editSelectedText() }
-                    lead += textStyleButtons(c, picked)
+                if (c.hasRegion) { // the marquee box: fill it (shapes filled, else a colour block) or delete its contents
+                    lead += glyphButton(ToolIcon.FILL, str(R.string.draw_region_fill)) { c.fillRegion() }
+                    lead += glyphButton(ToolIcon.TRASH, str(R.string.draw_region_delete)) { c.deleteRegion() }
+                } else {
+                    lead += glyphButton(ToolIcon.TRASH, str(R.string.draw_object_delete), enabled = picked != null) { c.deleteSelected() }
+                    if (picked is TextObject) {
+                        lead += glyphButton(ToolIcon.PEN, str(R.string.draw_text_edit)) { c.editSelectedText() }
+                        lead += textStyleButtons(c, picked)
+                    }
+                    if (picked is ShapeObject) lead += fillButton(c, picked)
                 }
-                if (picked is ShapeObject) lead += fillButton(c, picked)
             }
             DrawInput.INK -> Unit
         }
@@ -409,6 +436,8 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
             c.mode == DrawMode.GALLERY -> ""
             c.input == DrawInput.SHAPE && !c.hasSelection -> str(R.string.draw_hint_shape)
             c.input == DrawInput.TEXT && !c.hasSelection -> str(R.string.draw_hint_text)
+            c.input == DrawInput.SELECT && c.hasRegion -> str(R.string.draw_hint_region)
+            (c.input == DrawInput.SELECT || c.input == DrawInput.SHAPE) && c.hasSelection -> str(R.string.draw_hint_picked)
             c.input == DrawInput.SELECT && !c.hasSelection -> str(R.string.draw_hint_select)
             else -> ""
         }
@@ -526,6 +555,7 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
     }
 
     private val shapeBox = RectF()
+    private val shapePoly = Path()
 
     /** A shape choice: the outline of the shape. */
     private fun shapeButton(kind: ShapeKind, description: String, selected: Boolean, onClick: () -> Unit): View {
@@ -536,24 +566,33 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 2f * d
                 paint.strokeCap = Paint.Cap.ROUND
+                paint.strokeJoin = Paint.Join.ROUND
                 paint.color = tint
                 val cx = v.width / 2f
                 val cy = v.height / 2f
                 val r = 10f * d
-                when (kind) {
-                    ShapeKind.LINE -> canvas.drawLine(cx - r, cy + r * 0.7f, cx + r, cy - r * 0.7f, paint)
-                    ShapeKind.ARROW -> {
+                when {
+                    kind == ShapeKind.LINE -> canvas.drawLine(cx - r, cy + r * 0.7f, cx + r, cy - r * 0.7f, paint)
+                    kind == ShapeKind.ARROW -> {
                         canvas.drawLine(cx - r, cy + r * 0.7f, cx + r, cy - r * 0.7f, paint)
                         canvas.drawLine(cx + r, cy - r * 0.7f, cx + r - 6f * d, cy - r * 0.7f + 1f * d, paint)
                         canvas.drawLine(cx + r, cy - r * 0.7f, cx + r - 1f * d, cy - r * 0.7f + 6f * d, paint)
                     }
-                    ShapeKind.RECTANGLE -> {
+                    kind == ShapeKind.RECTANGLE -> {
                         shapeBox.set(cx - r, cy - r * 0.7f, cx + r, cy + r * 0.7f)
                         canvas.drawRect(shapeBox, paint)
                     }
-                    ShapeKind.ELLIPSE -> {
+                    kind == ShapeKind.ELLIPSE -> {
                         shapeBox.set(cx - r, cy - r * 0.7f, cx + r, cy + r * 0.7f)
                         canvas.drawOval(shapeBox, paint)
+                    }
+                    else -> { // the polygon kinds stay regular: their own outline in a square box
+                        val v = kind.polygon(cx - r * 0.85f, cy - r * 0.85f, cx + r * 0.85f, cy + r * 0.85f)
+                        shapePoly.rewind()
+                        shapePoly.moveTo(v[0], v[1])
+                        for (i in 1 until v.size / 2) shapePoly.lineTo(v[2 * i], v[2 * i + 1])
+                        shapePoly.close()
+                        canvas.drawPath(shapePoly, paint)
                     }
                 }
             },
@@ -643,8 +682,12 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
         /** The canvas keeps at least this height; a shorter keyboard scrolls the panel instead. */
         const val MIN_CANVAS_DP = 112f
 
-        /** The three control rows (48dp and a gap each), the canvas's padding and the gap under it. */
-        private const val CHROME_DP = 3 * (48f + UtilityPanelView.GAP_DP) + 4f + UtilityPanelView.GAP_DP
+        /**
+         * The three control rows (48dp and a gap each), the canvas's padding and the gap under it. The service reads it
+         * to size the panel ([com.qalsmartkeyboard.ime.KeyboardMetrics.drawPanelHeightInWindowPx] needs what the canvas
+         * would keep after chrome).
+         */
+        const val CHROME_DP = 3 * (48f + UtilityPanelView.GAP_DP) + 4f + UtilityPanelView.GAP_DP
         private const val COLUMNS = 3
         private const val THUMB_DP = 120f
     }

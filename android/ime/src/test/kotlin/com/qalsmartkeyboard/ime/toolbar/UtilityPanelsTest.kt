@@ -22,6 +22,7 @@ import com.qalsmartkeyboard.ime.utilities.YMD
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -257,6 +258,51 @@ class UtilityPanelsTest {
         assertEquals(ctx.getString(R.string.conv_rates_stale, "2023-11-14"), p.noteText.toString())
     }
 
+    @Test fun converterUnitListPicksDirectlyAndCloses() {
+        val c = ConverterController()
+        val p = ConverterPanelView(ctx).apply { controller = c }.opened()
+        fun listOpen() = p.controls.any { it.contentDescription == "mi" } && p.controls.none { it.contentDescription == "5" }
+        fun padShown() = p.controls.any { it.contentDescription == "5" }
+        assertTrue(padShown())
+
+        // The from button opens the length list (the pad hides); the rows are full-width touch targets with names.
+        p.tap(ctx.getString(R.string.conv_from, "km"))
+        assertTrue(listOpen())
+        p.layoutAt(widthPx, (PANEL_DP * d).toInt())
+        assertControlsAreAccessible(p, "converter length list")
+        assertNotNull(p.controls.firstOrNull { (it as? TextView)?.text == "✓ km" })
+
+        // Picking miles selects it at once and closes the list.
+        p.tap("mi")
+        assertEquals("mi", c.fromId)
+        assertTrue(padShown())
+        assertTrue(c.fromId != c.toId)
+
+        // Tapping the button with the list open closes it without a change.
+        p.tap(ctx.getString(R.string.conv_from, "mi"))
+        assertTrue(listOpen())
+        p.tap(ctx.getString(R.string.conv_from, "mi"))
+        assertTrue(padShown())
+        assertEquals("mi", c.fromId)
+    }
+
+    @Test fun converterCurrencyListNamesTheCurrencies() {
+        val cache = FxSnapshotCache().apply { put(FxSnapshot("USD", System.currentTimeMillis(), mapOf("ETB" to 130.0, "EUR" to 0.92))) }
+        val c = ConverterController(fx = { cache.current() }).also { it.selectMode(ConverterMode.CURRENCY) }
+        val p = ConverterPanelView(ctx).apply { controller = c; this.cache = cache }.opened()
+        p.tap(ctx.getString(R.string.conv_to, "ETB"))
+        p.layoutAt(widthPx, (PANEL_DP * d).toInt())
+        assertControlsAreAccessible(p, "converter currency list")
+        val eur = p.controls.firstOrNull { it.contentDescription?.toString()?.startsWith("EUR") == true }
+        assertNotNull(eur)
+        // Picking the from side's currency swaps the direction.
+        val usd = p.controls.firstOrNull { it.contentDescription?.toString()?.startsWith("USD") == true }
+        assertNotNull(usd)
+        usd!!.performClick()
+        assertEquals("ETB", c.fromId)
+        assertEquals("USD", c.toId)
+    }
+
     @Test fun calendarPanelShowsTheConvertedDateWithMonthNames() {
         var inserted: String? = null
         val cal = CalendarController(today = { YMD(2024, 9, 11) })
@@ -300,6 +346,36 @@ class UtilityPanelsTest {
         assertFalse(p.sourceText.toString().contains("secret"))
         assertEquals("WIFI:T:WPA;S:Home;P:secret;;", (qrC.state() as QrState.Ready).payload)
         qrC.clear()
+        assertEquals(QrState.Empty, p.shownState)
+    }
+
+    @Test fun qrWriteTextTypesIntoTheSource() {
+        lateinit var p: QrPanelView
+        val qrC = QrController(onChanged = { p.refresh() })
+        p = QrPanelView(ctx).apply { controller = qrC }.opened()
+        // The content field starts with the write-text hint; tapping it starts typing with the keys.
+        assertEquals(ctx.getString(R.string.qr_write_hint), p.sourceText.toString())
+        assertFalse(qrC.typing)
+        assertNull(qrC.fieldTyping())
+        p.tap(ctx.getString(R.string.qr_write_desc))
+        assertTrue(qrC.typing)
+        val ft = qrC.fieldTyping()
+        assertNotNull(ft)
+        // Enter submits (ends typing) for a plain text code, but adds a line for Wi-Fi (name, then password).
+        assertFalse(ft!!.newlineOnEnter)
+        qrC.selectKind(QrKind.WIFI)
+        assertTrue(qrC.fieldTyping()!!.newlineOnEnter)
+        // Keys type into the source field at its cursor; the panel shows it and encodes it.
+        qrC.setSource("") // reset; typing writes through the sink in production
+        qrC.setSource("Home\nsecret")
+        assertEquals("Home\nsecret", qrC.source)
+        qrC.endTyping()
+        assertFalse(qrC.typing)
+        assertNull(qrC.fieldTyping())
+        // Closing the panel clears the text and any open typing.
+        qrC.beginTyping()
+        qrC.clear()
+        assertFalse(qrC.typing)
         assertEquals(QrState.Empty, p.shownState)
     }
 

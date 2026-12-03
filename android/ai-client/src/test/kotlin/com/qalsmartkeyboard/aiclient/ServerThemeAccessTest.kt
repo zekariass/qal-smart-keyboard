@@ -31,7 +31,7 @@ class ServerThemeAccessTest {
         rig = Rig(server)
         store = EntitlementTokenStore(rig.files)
         manager = EntitlementManager(rig.clients.okHttpClient, rig.baseUrl, session, EntitlementTokenVerifier(key.pinned()), store) { now }
-        access = ServerThemeAccess(manager, session, connectivity) { listener -> connectivity.addListener(listener) }
+        access = ServerThemeAccess(manager, session, connectivity, { listener -> connectivity.addListener(listener) })
     }
 
     @After fun tearDown() = server.shutdown()

@@ -216,7 +216,10 @@ public class EntitlementResolver {
 		if (!access && metered) {
 			included = 0L;
 		}
-		boolean credits = access && metered && c.creditCostPerUnit().signum() > 0;
+		// TIME_BASED_V3 (V35): pay-per-use does not depend on the plan — any metered, priced feature can be paid with
+		// credits even when the plan includes nothing (or denies access). Only an explicit disabling override blocks
+		// credits: it is a deliberate per-user act (abuse control), not a plan shape.
+		boolean credits = metered && c.creditCostPerUnit().signum() > 0 && override != Boolean.FALSE;
 		return new FeatureEntitlement(c.code(), true, access, c.unit(), included, period, c.creditCostPerUnit(),
 				credits, origin);
 	}

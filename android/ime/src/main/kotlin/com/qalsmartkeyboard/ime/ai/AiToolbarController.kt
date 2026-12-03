@@ -174,6 +174,11 @@ class AiToolbarController(
     private fun capture(): AiSource? {
         val selected = editor.selectedText()
         if (!selected.isNullOrEmpty()) return AiSource.Selection(selected)
+        // The field's text is the input, read automatically at tap time: the draft in the box is what the action
+        // works on. One character more than the limit is asked for so an overflowing field is refused, not cut.
+        val all = editor.allText(AiTextTarget.MAX_CHARS + 1)
+        if (!all.isNullOrBlank()) return AiSource.Field(all)
+        // An editor that reports nothing (or an empty one where the composition just committed): the sentence falls back.
         val before = editor.textBeforeCursor(AiTextTarget.LOOKBACK) ?: return null
         return AiTextTarget.sentenceBeforeCursor(before)
     }
@@ -258,6 +263,7 @@ class AiToolbarController(
         val text = p.shownText
         val replaced = when (src) {
             is AiSource.Selection -> editor.replaceSelection(src.text, text)
+            is AiSource.Field -> editor.replaceAll(src.text, text)
             is AiSource.Sentence -> editor.replaceBeforeCursor(src.text + src.trailing, text + src.trailing)
         }
         val applied = if (replaced) AiApplied.REPLACED else if (editor.insertAtCursor(text)) AiApplied.INSERTED_ORIGINAL_CHANGED else AiApplied.FAILED

@@ -42,6 +42,7 @@ class PlansViewModel(val model: PlansModel, session: SessionManager?) : ViewMode
 
     fun buy() = run { model.buy() }
     fun buyPack(productCode: String) = run { model.buyPack(productCode) }
+    fun restorePurchases() { viewModelScope.launch { model.restorePurchases() } }
     fun openHistory() { viewModelScope.launch { model.openHistory() } }
     fun loadMoreHistory() { viewModelScope.launch { model.loadMoreHistory() } }
     fun closeHistory() = model.closeHistory()

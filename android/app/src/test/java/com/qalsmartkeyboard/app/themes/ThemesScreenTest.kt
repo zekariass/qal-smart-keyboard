@@ -10,7 +10,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
+import com.qalsmartkeyboard.ime.theme.RemoteThemeCatalog
+import com.qalsmartkeyboard.ime.theme.RemoteThemeParser
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -29,17 +32,21 @@ class ThemesScreenTest {
     private val applied = ArrayList<String>()
     private var unlocks = 0
     private var closed = 0
+    private val adWatches = ArrayList<String>()
+
+    @After fun clearRemoteThemes() = RemoteThemeCatalog.clear()
 
     private fun show(
         appliedId: String = "system",
         previewId: String? = null,
         access: PremiumThemeAccess = PremiumThemeAccess.NOT_ON_PLAN,
         systemDark: Boolean = false,
+        rewardedAccess: (String) -> Boolean = { false },
     ) = compose.setContent {
         ThemesScreen(
             appliedId = appliedId, previewId = previewId, access = access, systemDark = systemDark,
             onPreview = { previewed += it }, onClosePreview = { closed++ }, onApply = { applied += it },
-            onUnlock = { unlocks++ }, onBack = {},
+            onUnlock = { unlocks++ }, onBack = {}, onWatchAd = { adWatches += it }, rewardedAccess = rewardedAccess,
         )
     }
 
@@ -145,4 +152,47 @@ class ThemesScreenTest {
         compose.onNodeWithText("Classic Light or Classic Dark, following your phone.").assertExists()
         compose.onNodeWithContentDescription("Preview of the System keyboard theme").assertExists()
     }
+    @Test fun aRewardedThemeShowsOnlyTheBackendConfiguredUnlockChoices() {
+        installRewardedTestTheme(rewardEnabled = true, premiumAccessEnabled = true)
+        show(previewId = "rewarded_test", access = PremiumThemeAccess.NOT_ON_PLAN)
+        compose.onNodeWithText("Watch ad to unlock").assertExists().performClick()
+        assertEquals(listOf("rewarded_test"), adWatches)
+        compose.onNodeWithText("Unlock with Premium").assertExists().performClick()
+        assertEquals(1, unlocks)
+        assertTrue(applied.isEmpty())
+    }
+
+    @Test fun premiumDoesNotAppearForARewardedThemeWhenTheBackendDisallowsIt() {
+        installRewardedTestTheme(rewardEnabled = true, premiumAccessEnabled = false)
+        show(previewId = "rewarded_test", access = PremiumThemeAccess.NOT_ON_PLAN)
+        compose.onNodeWithText("Watch ad to unlock").assertExists()
+        compose.onAllNodesWithText("Unlock with Premium").assertCountEquals(0)
+    }
+
+    @Test fun premiumCanApplyARewardedThemeWhenTheBackendAllowsPremiumAccess() {
+        installRewardedTestTheme(rewardEnabled = false, premiumAccessEnabled = true)
+        show(previewId = "rewarded_test", access = PremiumThemeAccess.ALLOWED)
+        compose.onAllNodesWithText("Watch ad to unlock").assertCountEquals(0)
+        compose.onNodeWithText("Apply theme").performClick()
+        assertEquals(listOf("rewarded_test"), applied)
+    }
+
+    private fun installRewardedTestTheme(rewardEnabled: Boolean, premiumAccessEnabled: Boolean) {
+        val theme = RemoteThemeParser.parse(
+            "rewarded_test", "Rewarded Test", "REWARDED_AD", rewardedManifest(),
+            rewardPermanent = true, rewardEnabled = rewardEnabled, premiumAccessEnabled = premiumAccessEnabled,
+        ) ?: error("test theme manifest rejected")
+        RemoteThemeCatalog.replace(listOf(theme))
+    }
+
+    private fun rewardedManifest(): String = """
+        {"schemaVersion":1,"tokens":{
+          "isLight":false,"bgTop":"FF112233","bgBottom":"FF102030","key":"FF334455","special":"FF223344","pressed":"FF556677",
+          "accent":"FF778899","onAccent":"FFFFFFFF","accentText":"FF778899","keyText":"FFE0E0E0","specialText":"FFE0E0E0",
+          "hintText":"FFAAAAAA","border":"00000000","borderWidthDp":0,"shadow":"00000000","shadowDyDp":0,"cornerRadiusDp":7,
+          "stripBg":"FF112233","stripText":"FFE0E0E0","stripDivider":"FF223344","warn":"FFFFAA00","popupBg":"FF334455",
+          "popupText":"FFFFFFFF","popupBorder":"FF556677"
+        }}
+    """.trimIndent()
+
 }

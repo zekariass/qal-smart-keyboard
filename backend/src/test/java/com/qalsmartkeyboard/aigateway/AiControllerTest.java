@@ -534,7 +534,7 @@ class AiControllerTest {
 	void aQuotaProblemOnADraftCarriesItsExtensionMembers() throws Exception {
 		when(pipeline.execute(any())).thenThrow(new QuotaExceededException("DRAFT_DOCUMENT",
 				Instant.parse("2026-12-01T00:00:00Z"), BigDecimal.ONE,
-				List.of(new QuotaExceededException.UpgradeOption("PLAN", "PREMIUM_PLUS"))));
+				List.of(new QuotaExceededException.UpgradeOption("PLAN", "PLAN_PREMIUM"))));
 		String body = mvc.perform(post("/api/v1/ai/drafts").header("Authorization", bearer())
 				.header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON)
 				.content("{\"language\":\"en\",\"instructions\":\"" + SECRET + "\"}"))
@@ -668,7 +668,7 @@ class AiControllerTest {
 	void aQuotaProblemOnAChatCarriesTheUpgradeOptionsAndNoText() throws Exception {
 		when(pipeline.execute(any())).thenThrow(new QuotaExceededException("AI_CHAT",
 				Instant.parse("2026-12-01T00:00:00Z"), new BigDecimal("1"),
-				List.of(new QuotaExceededException.UpgradeOption("PLAN", "PREMIUM_PLUS"),
+				List.of(new QuotaExceededException.UpgradeOption("PLAN", "PLAN_PREMIUM"),
 						new QuotaExceededException.UpgradeOption("CREDIT_PACK", "CREDITS_100"))));
 		String body = mvc.perform(post("/api/v1/ai/chat").header("Authorization", bearer())
 				.header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON)

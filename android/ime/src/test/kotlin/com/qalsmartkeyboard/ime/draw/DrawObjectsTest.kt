@@ -153,6 +153,102 @@ class DrawObjectsTest {
         assertTrue(line.hit(-3f, 0f, 3f))
     }
 
+    @Test fun aPolygonIsPickedOnItsEdgesAndAFilledOneInsideItButNeverItsBoxCorners() {
+        val tri = ShapeObject(0, ShapeKind.TRIANGLE, 0f, 0f, 100f, 60f, widthDp = 4f)
+        assertTrue(tri.hit(50f, 1f, 3f)) // the apex
+        assertTrue(tri.hit(50f, 45f, 3f)) // the base
+        assertFalse(tri.hit(1f, 1f, 3f)) // a box corner is outside the triangle
+        assertFalse(tri.hit(50f, 30f, 3f)) // the middle is not an edge
+        assertTrue(tri.copy(filled = true).hit(50f, 30f, 3f))
+        assertFalse(tri.copy(filled = true).hit(1f, 1f, 3f))
+        val star = ShapeObject(0, ShapeKind.STAR, 0f, 0f, 100f, 100f, widthDp = 4f, filled = true)
+        assertTrue(star.hit(50f, 50f, 3f))
+        assertTrue(star.hit(52f, 12f, 3f)) // inside the top spike
+        assertFalse(star.hit(68f, 27f, 3f)) // the notch beside the spike is outside and off every edge
+        assertFalse(star.hit(2f, 2f, 3f))
+        val hex = ShapeObject(0, ShapeKind.HEXAGON, 0f, 0f, 100f, 60f, widthDp = 4f)
+        assertTrue(hex.hit(50f, 0f, 3f)) // the top vertex
+        assertFalse(hex.hit(50f, 30f, 3f))
+        assertTrue(hex.copy(filled = true).hit(50f, 30f, 3f))
+        val pent = ShapeObject(0, ShapeKind.PENTAGON, 0f, 0f, 100f, 100f, widthDp = 4f, filled = true)
+        assertTrue(pent.hit(50f, 50f, 3f))
+        assertFalse(pent.hit(99f, 99f, 3f))
+    }
+
+    @Test fun pinchScalingGrowsAStrokeAShapeAndATextAboutAPointWithClamps() {
+        val s = Stroke(listOf(Pt(10f, 10f), Pt(30f, 30f)), 0, 4f)
+        val bigger = s.scaled(2f, 10f, 10f)
+        assertEquals(10f, bigger.points[0].x, 0.01f)
+        assertEquals(50f, bigger.points[1].x, 0.01f)
+        assertEquals(8f, bigger.widthDp, 0.01f)
+        assertEquals("the width never shrinks to nothing", 0.4f, s.scaled(0.0001f, 0f, 0f).widthDp, 0.001f)
+        val box = ShapeObject(0, ShapeKind.RECTANGLE, 10f, 10f, 50f, 30f, widthDp = 4f)
+        val grown = box.scaled(2f, 10f, 10f)
+        assertEquals(10f, grown.x1, 0.01f)
+        assertEquals(90f, grown.x2, 0.01f)
+        assertEquals(50f, grown.y2, 0.01f)
+        assertEquals(8f, grown.widthDp, 0.01f)
+        assertEquals(30f, box.scaled(0.5f, 10f, 10f).x2, 0.01f)
+        val t = TextObject(0, "Hello", 20f, 20f, TextSize.MEDIUM, boxWidth = 100f)
+        val big = t.scaled(2f, 0f, 0f) as TextObject
+        assertEquals(40f, big.x, 0.01f)
+        assertEquals(2f, big.scale, 0.01f)
+        assertEquals(200f, big.boxWidth, 0.01f)
+        assertEquals(t.em * 2f, big.em, 0.01f)
+        assertTrue("its box is wider", RoughText.bounds(big).width > RoughText.bounds(t).width)
+        assertEquals(TextObject.MAX_SCALE, (t.scaled(1000f, 0f, 0f) as TextObject).scale, 0.001f)
+        assertEquals("only the geometry and size change", t, big.copy(x = t.x, y = t.y, scale = t.scale, boxWidth = t.boxWidth))
+    }
+
+    @Test fun aMarqueeSelectsWholeStrokesAndTouchingObjectsAndMovingIsOneUndoableStep() {
+        val s = DrawSession(360f, 240f)
+        s.addStroke(Stroke(listOf(Pt(20f, 20f), Pt(30f, 30f)), 0, 4f)) // inside
+        s.addStroke(Stroke(listOf(Pt(300f, 200f), Pt(310f, 210f)), 0, 4f)) // outside
+        s.addStroke(Stroke(listOf(Pt(190f, 100f), Pt(400f, 100f)), 0, 4f)) // half inside: the whole stroke is the region's
+        val box = s.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 50f, 50f, 90f, 90f))!!
+        s.addObject(ShapeObject(0, ShapeKind.LINE, 300f, 200f, 340f, 230f))!!
+        val region = Bounds(0f, 0f, 200f, 150f)
+        val inStrokes = s.strokesIn(region)
+        val inObjects = s.objectsIn(region)
+        assertEquals(2, inStrokes.size)
+        assertEquals(listOf(box), inObjects)
+        val outS = inStrokes.map { IndexedValue(s.strokes.indexOf(it), it) }
+        val inS = outS.map { IndexedValue(it.index, it.value.moved(100f, 50f)) }
+        val outO = inObjects.map { IndexedValue<DrawObject>(s.objects.indexOfFirst { o -> o.id == it.id }, it) }
+        val inO = outO.map { IndexedValue<DrawObject>(it.index, it.value.moved(100f, 50f)) }
+        val ink = s.inkRevision
+        s.applyRegion(outS, inS, outO, inO)
+        assertTrue(s.inkRevision > ink)
+        assertEquals(120f, s.strokes[0].points[0].x, 0.01f)
+        assertEquals(300f, s.strokes[1].points[0].x, 0.01f) // the outside one stays
+        assertEquals(290f, s.strokes[2].points[0].x, 0.01f)
+        assertEquals(150f, (s.objects.first() as ShapeObject).x1, 0.01f)
+        assertTrue(s.undo())
+        assertEquals(20f, s.strokes[0].points[0].x, 0.01f)
+        assertEquals(50f, (s.objects.first() as ShapeObject).x1, 0.01f)
+        assertTrue(s.redo())
+        assertEquals(120f, s.strokes[0].points[0].x, 0.01f)
+    }
+
+    @Test fun deletingARegionAddsNothingBackAndUndoRestoresIt() {
+        val s = DrawSession(360f, 240f)
+        s.addStroke(Stroke(listOf(Pt(20f, 20f), Pt(30f, 30f)), 0, 4f))
+        s.addStroke(Stroke(listOf(Pt(300f, 200f), Pt(310f, 210f)), 0, 4f))
+        s.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 50f, 50f, 90f, 90f))!!
+        val region = Bounds(0f, 0f, 200f, 150f)
+        val outS = s.strokesIn(region).map { IndexedValue(s.strokes.indexOf(it), it) }
+        val outO = s.objectsIn(region).map { IndexedValue<DrawObject>(s.objects.indexOfFirst { o -> o.id == it.id }, it) }
+        s.applyRegion(outS, emptyList(), outO, emptyList())
+        assertEquals(1, s.strokes.size)
+        assertTrue(s.objects.isEmpty())
+        assertNull(s.selected())
+        assertTrue(s.undo())
+        assertEquals(2, s.strokes.size)
+        assertEquals(1, s.objects.size)
+        assertTrue(s.redo())
+        assertEquals(1, s.strokes.size)
+    }
+
     @Test fun textHitsInsideItsBoxAndBoundsGrowWithTheText() {
         val t = text("Hello world, a longer line that wraps")
         val b = t.bounds()

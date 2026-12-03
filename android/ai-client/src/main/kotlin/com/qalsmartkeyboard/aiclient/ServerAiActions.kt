@@ -173,6 +173,7 @@ class ServerAiActions(
                 accountGeneration,
                 creditBalance = entitlements.creditBalance,
                 platformFeatures = entitlements.platformFeatures(online),
+                planRank = entitlements.planRank,
             )
         }
 
@@ -273,9 +274,13 @@ class ServerAiActions(
 
     private fun read(request: AiRequest, r: Response): AiOutcome {
         val body = r.body?.string()
-        if (!r.isSuccessful) return AiOutcome.Failure(AiWire.failure(ApiErrors.fromHttp(r.code, body, r.headers.toMultimap())))
+        if (!r.isSuccessful) {
+            val failure = AiWire.failure(ApiErrors.fromHttp(r.code, body, r.headers.toMultimap()))
+            if (failure is AiFailure.QuotaExceeded) entitlements.recordCreditBalance(failure.creditBalance)
+            return AiOutcome.Failure(failure)
+        }
         val result = body?.let { AiWire.result(request.task, it) } ?: return AiOutcome.Failure(AiFailure.Other)
-        entitlements.recordUsage(request.task.kind, result.remaining, result.resetsAtMs)
+        entitlements.recordUsage(request.task.kind, result.remaining, result.resetsAtMs, result.creditBalance)
         return AiOutcome.Success(result)
     }
 

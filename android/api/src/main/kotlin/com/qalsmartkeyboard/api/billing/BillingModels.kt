@@ -62,6 +62,9 @@ data class PaymentMethod(
     val isDefault: Boolean,
 )
 
+/** Stable backend-derived benefit codes of one sellable subscription plan. */
+data class SubscriptionBenefits(val planCode: String, val benefits: List<String>)
+
 /** `BillingOptions`: what this market and build may buy, and how (ADR 0045). */
 data class BillingOptions(
     val marketCountry: String,
@@ -72,6 +75,7 @@ data class BillingOptions(
     val purchaseUiAllowed: Boolean,
     val products: List<Product>,
     val paymentMethods: List<PaymentMethod>,
+    val subscriptionBenefits: List<SubscriptionBenefits> = emptyList(),
     val notice: String?,
 ) {
     val gatewayFlow: Boolean get() = purchaseFlow == FLOW_LOCAL_GATEWAY || purchaseFlow == FLOW_EXTERNAL_WEB
@@ -239,6 +243,11 @@ internal object BillingJson {
         )
     }
 
+    fun subscriptionBenefits(o: JsonObject): SubscriptionBenefits? {
+        val benefits = (o["benefits"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
+        return SubscriptionBenefits(str(o, "planCode") ?: return null, benefits)
+    }
+
     fun options(e: JsonElement?): BillingOptions? {
         val o = e as? JsonObject ?: return null
         return BillingOptions(
@@ -248,6 +257,7 @@ internal object BillingJson {
             purchaseUiAllowed = bool(o, "purchaseUiAllowed") ?: false,
             products = arr(o, "products").mapNotNull { product(it) },
             paymentMethods = arr(o, "paymentMethods").mapNotNull { method(it) },
+            subscriptionBenefits = arr(o, "subscriptionBenefits").mapNotNull { subscriptionBenefits(it) },
             notice = str(o, "notice"),
         )
     }

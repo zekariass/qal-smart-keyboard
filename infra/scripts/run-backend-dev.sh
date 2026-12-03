@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Starts the backend for LOCAL DEVELOPMENT ONLY (plan step A2.1; profile "dev", backend/src/main/resources/application-dev.yaml).
 #
-#   infra/scripts/run-backend-dev.sh            # starts compose Postgres if needed, then runs the backend on :8080
-#   SERVER_PORT=8081 infra/scripts/run-backend-dev.sh
+#   infra/scripts/run-backend-dev.sh            # starts compose Postgres if needed, then runs the backend on :8081
+#   SERVER_PORT=8082 infra/scripts/run-backend-dev.sh   # override the default dev port (8081)
 #
 # Dev-only switches in effect (all refused by the backend under prod/production/staging):
 #   local KMS with a KEK kept in infra/scripts/.dev-state/kek (or QAL_LOCAL_KMS_KEK from the environment),
@@ -96,5 +96,5 @@ if [[ -n "$java_major" && "$java_major" -lt 25 ]]; then
   extra+=("-Djava.version=$java_major")   # the project targets Java 25; compile for the local JDK
 fi
 cd "$root/backend"
-echo "Backend (profile dev) on http://localhost:${SERVER_PORT:-8080} ; DEV ONLY, never deploy this configuration."
+echo "Backend (profile dev) on http://localhost:${SERVER_PORT:-8081} ; DEV ONLY, never deploy this configuration."
 exec ./mvnw -B -ntp ${extra[@]+"${extra[@]}"} spring-boot:run

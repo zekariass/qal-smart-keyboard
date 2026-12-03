@@ -30,9 +30,9 @@ class AiPanelViewTest {
     private val ctx: Context = RuntimeEnvironment.getApplication()
     private val d = ctx.resources.displayMetrics.density
 
-    private inner class H(selection: String? = null, clip: ClipAvailability = ClipAvailability.NONE, clipText: String? = null) {
+    private inner class H(selection: String? = null, clip: ClipAvailability = ClipAvailability.NONE, clipText: String? = null, field: String = "") {
         val actions = FakeAiActions()
-        val editor = FakeAiEditor(selection, "field text")
+        val editor = FakeAiEditor(selection, field)
         val clipboard = FakeClipboard(clip, clipText)
         val view = AiPanelView(ctx)
         val links = ArrayList<AiLink>()
@@ -77,15 +77,56 @@ class AiPanelViewTest {
         assertEquals(listOf("Translate to English"), h.footer())
     }
 
-    @Test fun replyShowsTheIntentChipsAndFormatTheShapeChips() {
+    @Test fun aPinnedActionHidesTheActionListAndNamesThePanelAfterIt() {
+        val h = H(field = "A long message that needs a summary.")
+        h.ws.openAssist(AiAssistAction.SUMMARIZE)
+        // The field text was captured and the action is already working: one tap from grid to result.
+        assertTrue(h.ws.assist.step is AiAssistStep.Working)
+        assertTrue(h.texts().contains("Summarise"))
+        h.actions.answer(0, FakeAiActions.ok("the summary"))
+        val t = h.texts()
+        assertTrue(t.contains("the summary"))
+        assertFalse("no action list when the tile already chose", t.contains("Fix grammar"))
+        assertFalse(t.contains("Translate"))
+        // Back to the inputs (Edit): the action list is still not offered — the grid is that choice.
+        h.clickFooter("Edit")
+        val c = h.texts()
+        assertFalse("compose without the action list", c.contains("Fix grammar"))
+        assertFalse(c.contains("Explain"))
+        assertTrue("the text is kept for adjustments", c.contains("A long message that needs a summary."))
+    }
+
+    @Test fun aPinnedActionOnAnEmptyFieldOffersPasteAndTypeButNoActionList() {
+        val h = H()
+        h.ws.openAssist(AiAssistAction.EXPLAIN)
+        val t = h.texts()
+        assertTrue(t.contains("Type it"))
+        assertFalse(t.contains("Fix grammar"))
+        assertTrue("nothing auto-sent on an empty field", h.actions.submitted.isEmpty())
+    }
+
+    @Test fun replyShowsTheStanceAsADropdownRowAndFormatTheShapeChips() {
         val h = H(selection = "Can you come?")
         h.ws.openAssist()
         h.click("Reply")
         var t = h.texts()
-        assertTrue(t.contains("Reply stance (optional)"))
-        for (i in listOf("Agree", "Disagree politely", "Ask to clarify", "Accept invitation", "Decline politely", "Thank them")) {
-            assertTrue("intent $i", t.contains(i))
+        assertTrue(t.contains("Reply stance"))
+        assertTrue("the active stance shows as one dropdown chip", t.contains("Agree  ▾"))
+        for (i in listOf("Disagree politely", "Ask to clarify", "Accept invitation", "Decline politely", "Thank them", "Varied")) {
+            assertFalse("the other stances stay out of the way until asked: $i", t.contains(i))
         }
+        // Opening the dropdown lists every stance plus Varied, the active one checked.
+        h.click("Agree  ▾")
+        t = h.texts()
+        for (i in listOf("Disagree politely", "Ask to clarify", "Accept invitation", "Decline politely", "Thank them", "Varied")) {
+            assertTrue("the open picker offers $i", t.contains(i))
+        }
+        // Picking one collapses the list back into the dropdown chip.
+        h.click("Decline politely")
+        t = h.texts()
+        assertTrue(t.contains("Decline politely  ▾"))
+        assertFalse(t.contains("Agree  ▾"))
+        assertFalse("the picker closed on the choice", t.contains("Ask to clarify"))
         h.click("Format")
         t = h.texts()
         assertTrue(t.contains("Shape into"))
@@ -164,11 +205,30 @@ class AiPanelViewTest {
         assertTrue(chip.createAccessibilityNodeInfo().isCheckable)
     }
 
+    @Test fun theActionChipsWrapInsideThePanelWidthAt360Dp() {
+        val h = H(selection = "x")
+        h.ws.openAssist()
+        h.layout()
+        // The nine action chips sit in one WrapRow: at 360 dp they take more than one line and none is
+        // cut off or hidden behind horizontal scrolling.
+        val row = all(h.view).filterIsInstance<WrapRow>().first { row ->
+            (0 until row.childCount).any { (row.getChildAt(it) as? TextView)?.text?.toString() == "Format" }
+        }
+        val tops = (0 until row.childCount).map { row.getChildAt(it).top }.toSet()
+        assertTrue("the chips wrap onto further lines: $tops", tops.size > 1)
+        assertEquals("every chip fully visible", row.childCount, row.fullyVisible().size)
+        assertEquals("all nine actions in the row", 9, row.childCount)
+    }
+
     @Test fun emailComposeThenPreviewWithSubjectPlaceholdersAndInsert() {
         val h = H()
         h.ws.openEmail()
         val t = h.texts()
-        for (s in listOf("E-mail", "Job application", "CV", "Cover letter", "Business message", "New", "Reply", "Improve", "What do you want to say?", "Professional", "Persuasive", "Short", "English")) assertTrue(s, t.contains(s))
+        // The collapsed compose: the modes and lengths inline, the document kind, tone and language one chip each.
+        for (s in listOf("New", "Reply", "Improve", "What do you want to say?", "Short", "E-mail  ▾", "Professional  ▾", "English  ▾")) assertTrue(s, t.contains(s))
+        assertFalse("the document kinds stay collapsed", t.contains("Cover letter"))
+        assertFalse("the tones stay collapsed", t.contains("Persuasive"))
+        assertFalse("the languages stay collapsed", t.contains("Amharic"))
         assertEquals(listOf("Generate email"), h.footer())
         h.clickFooter("Generate email")
         assertTrue(h.texts().contains("Say what the e-mail should say."))
@@ -188,6 +248,37 @@ class AiPanelViewTest {
         h.clickFooter("Insert")
         assertEquals(listOf("Dear [name],\nI would like Friday off."), h.editor.inserted)
         assertEquals(listOf(AiApplied.INSERTED), h.applied)
+    }
+
+    @Test fun emailOptionPickersOpenTheirChoicesAndCloseOnAChoice() {
+        val h = H()
+        h.ws.openEmail()
+        h.layout()
+        // The three length chips are the one inline row; everything else is collapsed behind its picker chip.
+        val rows = all(h.view).filterIsInstance<WrapRow>()
+        val lengthRow = rows.first { row -> (0 until row.childCount).any { (row.getChildAt(it) as? TextView)?.text?.toString() == "Medium" } }
+        assertEquals(3, lengthRow.childCount)
+        assertEquals(lengthRow.childCount, lengthRow.fullyVisible().size)
+        // Opening the language picker shows the five languages in one wrap row, every one fully visible.
+        h.click("English  ▾")
+        h.layout()
+        val languageRow = all(h.view).filterIsInstance<WrapRow>().first { row ->
+            (0 until row.childCount).count { (row.getChildAt(it) as? TextView)?.text?.toString()?.isNotEmpty() == true } == 5
+        }
+        assertEquals(languageRow.childCount, languageRow.fullyVisible().size)
+        // Picking one chooses it, closes the picker and the picker chip names it.
+        val amharic = (0 until languageRow.childCount).map { languageRow.getChildAt(it) as TextView }.first { it.text.toString() != "English" }
+        val picked = amharic.text.toString()
+        amharic.performClick()
+        assertEquals(null, h.ws.email.picker)
+        assertTrue(h.texts().contains("$picked  ▾"))
+        // The tone picker lists every tone with the chosen one's explanation.
+        h.click("Professional  ▾")
+        val t = h.texts()
+        assertTrue(t.contains("Persuasive"))
+        assertTrue(t.contains("Clear and businesslike: work, clients, applications."))
+        h.click("Persuasive")
+        assertTrue(h.texts().contains("Persuasive  ▾"))
     }
 
     @Test fun openFullEditorHandsTheInputsOverInMemory() {
@@ -239,6 +330,16 @@ class AiPanelViewTest {
         assertEquals("Translate: 12 of 20 left today", AiMessages.gridNotice(ctx, AiAvailability(quota = quota, creditBalance = 0)))
         assertEquals("AI credits: 5", AiMessages.gridNotice(ctx, AiAvailability(creditBalance = 5)))
         assertNull(AiMessages.gridNotice(ctx, AiAvailability()))
+    }
+
+    @Test fun theToolsGridHidesAZeroLimitAllowanceSinceCreditsAreTheQuota() {
+        // credit-only guests: the plan grants nothing (limit 0), so "0 of 0 left" is noise — credits carry the notice
+        val quota = mapOf(AiTaskKind.TRANSLATE to AiQuotaHint(0, 0, AiPeriod.DAILY, null))
+        assertEquals("AI credits: 5", AiMessages.gridNotice(ctx, AiAvailability(quota = quota, creditBalance = 5)))
+        assertNull(AiMessages.gridNotice(ctx, AiAvailability(quota = quota, creditBalance = 0)))
+        // an exhausted real allowance (limit above 0) still says so: "0 of 10 left" is meaningful
+        val spent = mapOf(AiTaskKind.TRANSLATE to AiQuotaHint(0, 10, AiPeriod.DAILY, null))
+        assertEquals("Translate: 0 of 10 left today", AiMessages.gridNotice(ctx, AiAvailability(quota = spent)))
     }
 
     @Test fun theSystemClipboardHonoursTheSensitiveFlagAndReadsOnlyOnRequest() {

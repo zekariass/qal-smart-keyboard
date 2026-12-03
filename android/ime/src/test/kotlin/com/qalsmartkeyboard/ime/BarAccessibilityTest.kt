@@ -82,7 +82,7 @@ class BarAccessibilityTest {
         val h = H()
         val n = h.node(Target.Pill)
         assertEquals(button, n.className)
-        assertEquals("Writing mode: Phonetic", n.contentDescription.toString())
+        assertEquals("Writing mode: phonetic Latin keys", n.contentDescription.toString())
         assertTrue(n.isClickable)
         assertEquals("Change writing mode", n.actionLabel(AccessibilityNodeInfo.ACTION_CLICK))
         assertTrue(h.click(Target.Pill))

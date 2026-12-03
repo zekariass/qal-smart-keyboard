@@ -79,6 +79,10 @@ tags:
     description: User and organisation terminology enforced in translation and rewriting.
   - name: Partner
     description: Partner/enterprise language API authenticated with API keys.
+  - name: PasswordVault
+    description: Zero-knowledge password-vault sync.
+  - name: PasswordWebsiteCatalog
+    description: Backend-managed global website catalogue.
   - name: Admin
     description: |
       Admin console operations under /admin/v1 (`x-internal`: not for apps or partners). Interim authentication
@@ -856,6 +860,59 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ---------------------------------------------------------------- Monetisation
+  /api/v1/app-config/advertising:
+    get:
+      tags: [Monetization]
+      operationId: getAdvertisingConfig
+      parameters: [{ $ref: '#/components/parameters/ClientPlatform' },{ $ref: '#/components/parameters/AppVersion' }]
+      responses:
+        '200': { description: Advertising configuration., content: { application/json: { schema: { $ref: '#/components/schemas/AdvertisingConfig' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/rewarded-ads/sessions:
+    post:
+      tags: [Monetization]
+      operationId: createRewardedAdSession
+      parameters: [{ $ref: '#/components/parameters/ClientPlatform' },{ $ref: '#/components/parameters/AppVersion' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRewardedAdSessionRequest' } } } }
+      responses:
+        '201': { description: Created., content: { application/json: { schema: { $ref: '#/components/schemas/RewardedAdSession' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/rewarded-ads/sessions/{sessionId}:
+    get:
+      tags: [Monetization]
+      operationId: getRewardedAdSession
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Session., content: { application/json: { schema: { $ref: '#/components/schemas/RewardedAdSession' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/themes:
+    get:
+      tags: [Monetization]
+      operationId: listThemes
+      responses:
+        '200': { description: Theme catalogue., content: { application/json: { schema: { $ref: '#/components/schemas/ThemeCatalog' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/me/themes:
+    get:
+      tags: [Monetization]
+      operationId: listMyThemes
+      responses:
+        '200': { description: Activateable themes., content: { application/json: { schema: { $ref: '#/components/schemas/UserThemes' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/integrations/admob/ssv:
+    get:
+      tags: [Monetization]
+      operationId: admobServerSideVerification
+      security: []
+      responses:
+        '200': { description: Acknowledged., content: { application/json: { schema: { $ref: '#/components/schemas/SsvAcknowledgement' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ---------------------------------------------------------------- Config
   /api/v1/config:
@@ -4253,6 +4310,1047 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  # ---------------------------------------------------------------- Password manager
+  /api/v1/me/password-vault:
+    post:
+      tags:
+        - "PasswordVault"
+      operationId: "createPasswordVault"
+      summary: "Create the account password vault"
+      responses:
+        '201':
+          description: "Create the account password vault"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultMetadata"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordVaultCreate"
+    get:
+      tags:
+        - "PasswordVault"
+      operationId: "getPasswordVault"
+      summary: "Read password-vault metadata"
+      responses:
+        '200':
+          description: "Read password-vault metadata"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultMetadata"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      tags:
+        - "PasswordVault"
+      operationId: "deletePasswordVault"
+      summary: "Delete the password vault and all encrypted entries"
+      responses:
+        '204':
+          description: "Delete the password vault and all encrypted entries"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/me/password-vault/crypto:
+    put:
+      tags:
+        - "PasswordVault"
+      operationId: "updatePasswordVaultCrypto"
+      summary: "Replace KDF and wrapped-DEK metadata"
+      responses:
+        '200':
+          description: "Replace KDF and wrapped-DEK metadata"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultMetadata"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordVaultCryptoUpdate"
+  /api/v1/me/password-vault/export:
+    get:
+      tags:
+        - "PasswordVault"
+      operationId: "exportPasswordVault"
+      summary: "Export vault metadata and encrypted entries"
+      responses:
+        '200':
+          description: "Export vault metadata and encrypted entries"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultExport"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/me/password-vault/devices:
+    post:
+      tags:
+        - "PasswordVault"
+      operationId: "registerPasswordVaultDevice"
+      summary: "Register or reactivate a vault-sync device"
+      responses:
+        '201':
+          description: "Register or reactivate a vault-sync device"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultDevice"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordVaultDeviceRegister"
+    get:
+      tags:
+        - "PasswordVault"
+      operationId: "listPasswordVaultDevices"
+      summary: "List authorised vault devices"
+      responses:
+        '200':
+          description: "List authorised vault devices"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultDevicePage"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/me/password-vault/devices/{deviceId}/revoke:
+    parameters:
+      - name: deviceId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags:
+        - "PasswordVault"
+      operationId: "revokePasswordVaultDevice"
+      summary: "Revoke a vault-sync device"
+      responses:
+        '200':
+          description: "Revoke a vault-sync device"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultDevice"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/me/password-vault/entries/{entryId}:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags:
+        - "PasswordVault"
+      operationId: "getPasswordVaultEntry"
+      summary: "Read one encrypted vault entry"
+      responses:
+        '200':
+          description: "Read one encrypted vault entry"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultEntry"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "deviceId"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+    put:
+      tags:
+        - "PasswordVault"
+      operationId: "putPasswordVaultEntry"
+      summary: "Create or update one encrypted vault entry"
+      responses:
+        '200':
+          description: "Create or update one encrypted vault entry"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultEntry"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "deviceId"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordVaultEntryPut"
+    delete:
+      tags:
+        - "PasswordVault"
+      operationId: "deletePasswordVaultEntry"
+      summary: "Tombstone one encrypted vault entry"
+      responses:
+        '204':
+          description: "Tombstone one encrypted vault entry"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "deviceId"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        -
+          name: "baseRevision"
+          in: "query"
+          required: true
+          schema:
+            type: "integer"
+            format: "int64"
+  /api/v1/me/password-vault/entries/batch:
+    post:
+      tags:
+        - "PasswordVault"
+      operationId: "mutatePasswordVaultEntries"
+      summary: "Atomically upsert/tombstone encrypted entries"
+      responses:
+        '200':
+          description: "Atomically upsert/tombstone encrypted entries"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultEntryBatchResult"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordVaultEntryBatch"
+  /api/v1/me/password-vault/changes:
+    get:
+      tags:
+        - "PasswordVault"
+      operationId: "getPasswordVaultChanges"
+      summary: "Read incremental encrypted-entry changes and tombstones"
+      responses:
+        '200':
+          description: "Read incremental encrypted-entry changes and tombstones"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordVaultEntryChangePage"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "deviceId"
+          in: "query"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        -
+          name: "sinceRevision"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            format: "int64"
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+  /api/v1/password-manager/websites:
+    get:
+      tags:
+        - "PasswordWebsiteCatalog"
+      operationId: "listPasswordManagerWebsites"
+      summary: "List/search the active global website catalogue"
+      responses:
+        '200':
+          description: "List/search the active global website catalogue"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsitePage"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "query"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+  /api/v1/password-manager/websites/categories:
+    get:
+      tags:
+        - "PasswordWebsiteCatalog"
+      operationId: "listPasswordManagerWebsiteCategories"
+      summary: "List active website categories"
+      responses:
+        '200':
+          description: "List active website categories"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsiteCategories"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/password-manager/websites/version:
+    get:
+      tags:
+        - "PasswordWebsiteCatalog"
+      operationId: "getPasswordManagerWebsiteCatalogVersion"
+      summary: "Read the global catalogue version"
+      responses:
+        '200':
+          description: "Read the global catalogue version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsiteCatalogVersion"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/password-manager/websites/changes:
+    get:
+      tags:
+        - "PasswordWebsiteCatalog"
+      operationId: "getPasswordManagerWebsiteChanges"
+      summary: "Read incremental catalogue changes"
+      responses:
+        '200':
+          description: "Read incremental catalogue changes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsiteChangePage"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "sinceVersion"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+  /api/v1/password-manager/websites/recently-updated:
+    get:
+      tags:
+        - "PasswordWebsiteCatalog"
+      operationId: "getRecentlyUpdatedPasswordManagerWebsites"
+      summary: "List recently updated active catalogue websites"
+      responses:
+        '200':
+          description: "List recently updated active catalogue websites"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsitePage"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+  /api/v1/password-manager/websites/{websiteId}:
+    parameters:
+      - name: websiteId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags:
+        - "PasswordWebsiteCatalog"
+      operationId: "getPasswordManagerWebsite"
+      summary: "Read one active catalogue website"
+      responses:
+        '200':
+          description: "Read one active catalogue website"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsite"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /admin/v1/advertising/settings:
+    get:
+      tags: [Admin]
+      operationId: getAdminAdvertisingSettings
+      responses:
+        '200': { description: Advertising settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Admin]
+      operationId: updateAdminAdvertisingSettings
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Settings updated., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/placements:
+    get:
+      tags: [Admin]
+      operationId: listAdminAdvertisingPlacements
+      responses:
+        '200': { description: Placements., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/placements/{code}:
+    put:
+      tags: [Admin]
+      operationId: upsertAdminAdvertisingPlacement
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Placement saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/ad-unit-profiles:
+    get:
+      tags: [Admin]
+      operationId: listAdminAdUnitProfiles
+      responses:
+        '200': { description: Ad-unit profiles., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      operationId: createAdminAdUnitProfile
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '201': { description: Profile created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/v1/advertising/ad-unit-profiles/{code}:
+    patch:
+      tags: [Admin]
+      operationId: updateAdminAdUnitProfile
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Profile updated., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/v1/advertising/reward-rules:
+    get:
+      tags: [Admin]
+      operationId: listAdminRewardRules
+      responses:
+        '200': { description: Reward rules., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/reward-rules/default:
+    put:
+      tags: [Admin]
+      operationId: upsertAdminDefaultRewardRule
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Default rule saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/reward-rules/countries/{country}:
+    put:
+      tags: [Admin]
+      operationId: upsertAdminCountryRewardRule
+      parameters: [{ name: country, in: path, required: true, schema: { type: string, minLength: 2, maxLength: 2 } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Country rule saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/reward-rules/regions/{region}:
+    put:
+      tags: [Admin]
+      operationId: upsertAdminRegionRewardRule
+      parameters: [{ name: region, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Region rule saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/reward-regions:
+    get:
+      tags: [Admin]
+      operationId: listAdminRewardRegions
+      responses:
+        '200': { description: Reward regions., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      operationId: createAdminRewardRegion
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '201': { description: Region created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/v1/advertising/reward-regions/{code}:
+    put:
+      tags: [Admin]
+      operationId: updateAdminRewardRegion
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Region updated., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Admin]
+      operationId: deleteAdminRewardRegion
+      parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/v1/advertising/overview:
+    get:
+      tags: [Admin]
+      operationId: getAdminAdvertisingOverview
+      responses:
+        '200': { description: Advertising overview., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/advertising/reward-transactions:
+    get:
+      tags: [Admin]
+      operationId: listAdminRewardTransactions
+      responses:
+        '200': { description: Reward transactions., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/themes:
+    get:
+      tags: [Admin]
+      operationId: listAdminThemes
+      responses:
+        '200': { description: Themes., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Admin]
+      operationId: createAdminTheme
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '201': { description: Theme created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/v1/themes/{themeId}:
+    patch:
+      tags: [Admin]
+      operationId: updateAdminTheme
+      parameters: [{ name: themeId, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Theme updated., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/v1/themes/{themeId}/reward-config:
+    get:
+      tags: [Admin]
+      operationId: getAdminThemeRewardConfig
+      parameters: [{ name: themeId, in: path, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Theme reward config., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Admin]
+      operationId: upsertAdminThemeRewardConfig
+      parameters: [{ name: themeId, in: path, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Theme reward config saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/monetization/audit-events:
+    get:
+      tags: [Admin]
+      operationId: listAdminMonetizationAuditEvents
+      responses:
+        '200': { description: Audit events., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/v1/password-manager/websites:
+    get:
+      tags:
+        - "Admin"
+      operationId: "listAdminPasswordManagerWebsites"
+      summary: "List/search catalogue websites for administration"
+      responses:
+        '200':
+          description: "List/search catalogue websites for administration"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsitePage"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      parameters:
+        -
+          name: "query"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "active"
+          in: "query"
+          required: false
+          schema:
+            type: "boolean"
+        -
+          name: "cursor"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "limit"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+    post:
+      tags:
+        - "Admin"
+      operationId: "createAdminPasswordManagerWebsite"
+      summary: "Create a catalogue website"
+      responses:
+        '201':
+          description: "Create a catalogue website"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsite"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordWebsiteUpsert"
+  /admin/v1/password-manager/websites/{websiteId}:
+    parameters:
+      - name: websiteId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags:
+        - "Admin"
+      operationId: "getAdminPasswordManagerWebsite"
+      summary: "Read one catalogue website for administration"
+      responses:
+        '200':
+          description: "Read one catalogue website for administration"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsite"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags:
+        - "Admin"
+      operationId: "updateAdminPasswordManagerWebsite"
+      summary: "Replace a catalogue website"
+      responses:
+        '200':
+          description: "Replace a catalogue website"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsite"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordWebsiteUpsert"
+    delete:
+      tags:
+        - "Admin"
+      operationId: "deleteAdminPasswordManagerWebsite"
+      summary: "Delete a catalogue website from active use"
+      responses:
+        '204':
+          description: "Delete a catalogue website from active use"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+  /admin/v1/password-manager/websites/{websiteId}/status:
+    parameters:
+      - name: websiteId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags:
+        - "Admin"
+      operationId: "updateAdminPasswordManagerWebsiteStatus"
+      summary: "Activate or deactivate a catalogue website"
+      responses:
+        '200':
+          description: "Activate or deactivate a catalogue website"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordWebsite"
+        '400':
+          $ref: "#/components/responses/BadRequest"
+        '401':
+          $ref: "#/components/responses/Unauthorized"
+        '403':
+          $ref: "#/components/responses/Forbidden"
+        '404':
+          $ref: "#/components/responses/NotFound"
+        '409':
+          $ref: "#/components/responses/Conflict"
+        '429':
+          $ref: "#/components/responses/TooManyRequests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordWebsiteStatusUpdate"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -4657,6 +5755,607 @@ components:
             minSupportedAppVersion: 1.4.0
 
   schemas:
+    Base64Bytes:
+      type: "string"
+      description: "Canonical standard base64"
+    PasswordKdfParameters:
+      type: "object"
+      required:
+        - "memoryKiB"
+        - "iterations"
+        - "parallelism"
+      properties:
+        memoryKiB:
+          type: "integer"
+          minimum: 8192
+          maximum: 1048576
+        iterations:
+          type: "integer"
+          minimum: 1
+          maximum: 20
+        parallelism:
+          type: "integer"
+          minimum: 1
+          maximum: 8
+    PasswordVaultCreate:
+      type: "object"
+      required:
+        - "vaultId"
+        - "kdfAlgorithm"
+        - "kdfVersion"
+        - "kdfSalt"
+        - "kdfParameters"
+        - "wrappedDekNonce"
+        - "wrappedDekCiphertext"
+        - "recoveryWrappedDekNonce"
+        - "recoveryWrappedDekCiphertext"
+        - "cryptoVersion"
+      properties:
+        vaultId:
+          type: "string"
+          format: "uuid"
+        kdfAlgorithm:
+          type: "string"
+          enum:
+            - "ARGON2ID"
+        kdfVersion:
+          type: "integer"
+          enum:
+            - 1
+        kdfSalt:
+          type: "string"
+          description: "Canonical standard base64"
+        kdfParameters:
+          $ref: "#/components/schemas/PasswordKdfParameters"
+        wrappedDekNonce:
+          type: "string"
+          description: "Canonical standard base64"
+        wrappedDekCiphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        recoveryWrappedDekNonce:
+          type: "string"
+          description: "Canonical standard base64"
+        recoveryWrappedDekCiphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        cryptoVersion:
+          type: "integer"
+          enum:
+            - 1
+    PasswordVaultCryptoUpdate:
+      type: "object"
+      required:
+        - "kdfAlgorithm"
+        - "kdfVersion"
+        - "kdfSalt"
+        - "kdfParameters"
+        - "wrappedDekNonce"
+        - "wrappedDekCiphertext"
+        - "recoveryWrappedDekNonce"
+        - "recoveryWrappedDekCiphertext"
+        - "cryptoVersion"
+      properties:
+        kdfAlgorithm:
+          type: "string"
+          enum:
+            - "ARGON2ID"
+        kdfVersion:
+          type: "integer"
+          enum:
+            - 1
+        kdfSalt:
+          type: "string"
+          description: "Canonical standard base64"
+        kdfParameters:
+          $ref: "#/components/schemas/PasswordKdfParameters"
+        wrappedDekNonce:
+          type: "string"
+          description: "Canonical standard base64"
+        wrappedDekCiphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        recoveryWrappedDekNonce:
+          type: "string"
+          description: "Canonical standard base64"
+        recoveryWrappedDekCiphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        cryptoVersion:
+          type: "integer"
+          enum:
+            - 1
+        expectedRevision:
+          type: "integer"
+          format: "int64"
+          minimum: 0
+    PasswordVaultMetadata:
+      type: "object"
+      required:
+        - "vaultId"
+        - "status"
+        - "revision"
+        - "createdAt"
+        - "updatedAt"
+        - "kdfAlgorithm"
+        - "kdfVersion"
+        - "kdfSalt"
+        - "kdfParameters"
+        - "wrappedDekNonce"
+        - "wrappedDekCiphertext"
+        - "recoveryWrappedDekNonce"
+        - "recoveryWrappedDekCiphertext"
+        - "cryptoVersion"
+      properties:
+        vaultId:
+          type: "string"
+          format: "uuid"
+        status:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "DELETED"
+        revision:
+          type: "integer"
+          format: "int64"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+        kdfAlgorithm:
+          type: "string"
+          enum:
+            - "ARGON2ID"
+        kdfVersion:
+          type: "integer"
+          enum:
+            - 1
+        kdfSalt:
+          type: "string"
+          description: "Canonical standard base64"
+        kdfParameters:
+          $ref: "#/components/schemas/PasswordKdfParameters"
+        wrappedDekNonce:
+          type: "string"
+          description: "Canonical standard base64"
+        wrappedDekCiphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        recoveryWrappedDekNonce:
+          type: "string"
+          description: "Canonical standard base64"
+        recoveryWrappedDekCiphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        cryptoVersion:
+          type: "integer"
+          enum:
+            - 1
+    PasswordVaultEntry:
+      type: "object"
+      required:
+        - "entryId"
+        - "revision"
+        - "cryptoVersion"
+        - "deleted"
+        - "createdAt"
+        - "updatedAt"
+      properties:
+        entryId:
+          type: "string"
+          format: "uuid"
+        revision:
+          type: "integer"
+          format: "int64"
+        nonce:
+          type: "string"
+          description: "Canonical standard base64"
+        ciphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        cryptoVersion:
+          type: "integer"
+        deleted:
+          type: "boolean"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+        deletedAt:
+          type: "string"
+          format: "date-time"
+    PasswordVaultEntryPut:
+      type: "object"
+      required:
+        - "deviceId"
+        - "baseRevision"
+        - "nonce"
+        - "ciphertext"
+        - "cryptoVersion"
+      properties:
+        deviceId:
+          type: "string"
+          format: "uuid"
+        baseRevision:
+          type: "integer"
+          format: "int64"
+        nonce:
+          type: "string"
+          description: "Canonical standard base64"
+        ciphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        cryptoVersion:
+          type: "integer"
+          enum:
+            - 1
+    PasswordVaultEntryMutation:
+      type: "object"
+      required:
+        - "entryId"
+        - "baseRevision"
+      properties:
+        entryId:
+          type: "string"
+          format: "uuid"
+        baseRevision:
+          type: "integer"
+          format: "int64"
+        nonce:
+          type: "string"
+          description: "Canonical standard base64"
+        ciphertext:
+          type: "string"
+          description: "Canonical standard base64"
+        cryptoVersion:
+          type: "integer"
+        deleted:
+          type: "boolean"
+    PasswordVaultEntryBatch:
+      type: "object"
+      required:
+        - "deviceId"
+        - "mutations"
+      properties:
+        deviceId:
+          type: "string"
+          format: "uuid"
+        mutations:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordVaultEntryMutation"
+    PasswordVaultEntryResult:
+      type: "object"
+      required:
+        - "entryId"
+        - "revision"
+        - "status"
+      properties:
+        entryId:
+          type: "string"
+          format: "uuid"
+        revision:
+          type: "integer"
+          format: "int64"
+        status:
+          type: "string"
+          enum:
+            - "APPLIED"
+            - "UNCHANGED"
+    PasswordVaultEntryBatchResult:
+      type: "object"
+      required:
+        - "vaultRevision"
+        - "results"
+      properties:
+        vaultRevision:
+          type: "integer"
+          format: "int64"
+        results:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordVaultEntryResult"
+    PasswordVaultEntryChangePage:
+      type: "object"
+      required:
+        - "entries"
+        - "vaultRevision"
+        - "hasMore"
+      properties:
+        entries:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordVaultEntry"
+        vaultRevision:
+          type: "integer"
+          format: "int64"
+        hasMore:
+          type: "boolean"
+    PasswordVaultDeviceRegister:
+      type: "object"
+      required:
+        - "deviceId"
+        - "deviceName"
+        - "platform"
+      properties:
+        deviceId:
+          type: "string"
+          format: "uuid"
+        deviceName:
+          type: "string"
+          minLength: 1
+          maxLength: 120
+        platform:
+          type: "string"
+          enum:
+            - "ANDROID"
+    PasswordVaultDevice:
+      type: "object"
+      required:
+        - "id"
+        - "deviceId"
+        - "deviceName"
+        - "platform"
+        - "status"
+        - "lastSyncRevision"
+        - "registeredAt"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        deviceId:
+          type: "string"
+          format: "uuid"
+        deviceName:
+          type: "string"
+        platform:
+          type: "string"
+        status:
+          type: "string"
+          enum:
+            - "ACTIVE"
+            - "REVOKED"
+        lastSyncRevision:
+          type: "integer"
+          format: "int64"
+        lastSyncAt:
+          type: "string"
+          format: "date-time"
+        registeredAt:
+          type: "string"
+          format: "date-time"
+        revokedAt:
+          type: "string"
+          format: "date-time"
+    PasswordVaultDevicePage:
+      type: "object"
+      required:
+        - "devices"
+      properties:
+        devices:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordVaultDevice"
+    PasswordVaultExport:
+      type: "object"
+      required:
+        - "vault"
+        - "entries"
+        - "exportedAt"
+      properties:
+        vault:
+          $ref: "#/components/schemas/PasswordVaultMetadata"
+        entries:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordVaultEntry"
+        exportedAt:
+          type: "string"
+          format: "date-time"
+    PasswordWebsite:
+      type: "object"
+      required:
+        - "id"
+        - "slug"
+        - "name"
+        - "canonicalUrl"
+        - "domains"
+        - "category"
+        - "androidPackageNames"
+        - "signingCertificates"
+        - "isVerified"
+        - "isActive"
+        - "sortOrder"
+        - "catalogVersion"
+        - "createdAt"
+        - "updatedAt"
+      properties:
+        id:
+          type: "string"
+          format: "uuid"
+        slug:
+          type: "string"
+        name:
+          type: "string"
+        canonicalUrl:
+          type: "string"
+          format: "uri"
+        domains:
+          type: "array"
+          items:
+            type: "string"
+        category:
+          type: "string"
+          enum:
+            - "SOCIAL_MEDIA"
+            - "EMAIL_AND_ACCOUNTS"
+            - "SHOPPING"
+            - "ENTERTAINMENT"
+            - "WORK_AND_DEVELOPMENT"
+            - "OTHER"
+        iconUrl:
+          type: "string"
+          format: "uri"
+        androidPackageNames:
+          type: "array"
+          items:
+            type: "string"
+        signingCertificates:
+          type: "array"
+          items:
+            type: "string"
+        description:
+          type: "string"
+        isVerified:
+          type: "boolean"
+        isActive:
+          type: "boolean"
+        sortOrder:
+          type: "integer"
+        catalogVersion:
+          type: "integer"
+          format: "int64"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+    PasswordWebsiteUpsert:
+      type: "object"
+      required:
+        - "slug"
+        - "name"
+        - "canonicalUrl"
+        - "domains"
+        - "category"
+      properties:
+        slug:
+          type: "string"
+        name:
+          type: "string"
+        canonicalUrl:
+          type: "string"
+          format: "uri"
+        domains:
+          type: "array"
+          items:
+            type: "string"
+        category:
+          type: "string"
+          enum:
+            - "SOCIAL_MEDIA"
+            - "EMAIL_AND_ACCOUNTS"
+            - "SHOPPING"
+            - "ENTERTAINMENT"
+            - "WORK_AND_DEVELOPMENT"
+            - "OTHER"
+        iconUrl:
+          type: "string"
+          format: "uri"
+        androidPackageNames:
+          type: "array"
+          items:
+            type: "string"
+        signingCertificates:
+          type: "array"
+          items:
+            type: "string"
+        description:
+          type: "string"
+        isVerified:
+          type: "boolean"
+        isActive:
+          type: "boolean"
+        sortOrder:
+          type: "integer"
+    PasswordWebsiteStatusUpdate:
+      type: "object"
+      required:
+        - "active"
+      properties:
+        active:
+          type: "boolean"
+    PasswordWebsitePage:
+      type: "object"
+      required:
+        - "websites"
+        - "catalogVersion"
+      properties:
+        websites:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordWebsite"
+        nextCursor:
+          type: "string"
+        catalogVersion:
+          type: "integer"
+          format: "int64"
+    PasswordWebsiteCategoryCount:
+      type: "object"
+      required:
+        - "category"
+        - "websiteCount"
+      properties:
+        category:
+          type: "string"
+        websiteCount:
+          type: "integer"
+    PasswordWebsiteCategories:
+      type: "object"
+      required:
+        - "categories"
+        - "catalogVersion"
+      properties:
+        categories:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordWebsiteCategoryCount"
+        catalogVersion:
+          type: "integer"
+          format: "int64"
+    PasswordWebsiteCatalogVersion:
+      type: "object"
+      required:
+        - "catalogVersion"
+        - "updatedAt"
+      properties:
+        catalogVersion:
+          type: "integer"
+          format: "int64"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+    PasswordWebsiteChange:
+      type: "object"
+      required:
+        - "website"
+        - "deleted"
+      properties:
+        website:
+          $ref: "#/components/schemas/PasswordWebsite"
+        deleted:
+          type: "boolean"
+    PasswordWebsiteChangePage:
+      type: "object"
+      required:
+        - "changes"
+        - "catalogVersion"
+        - "hasMore"
+      properties:
+        changes:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/PasswordWebsiteChange"
+        catalogVersion:
+          type: "integer"
+          format: "int64"
+        hasMore:
+          type: "boolean"
     # ------------------------------------------------------------ primitives
     LanguageCode:
       type: string
@@ -4865,8 +6564,8 @@ components:
             ORDER_EXPIRED, PAYMENT_VERIFICATION_FAILED, MANDATE_NOT_SUPPORTED,
             STORE_PURCHASE_INVALID, STORE_PURCHASE_ALREADY_LINKED, SUBSCRIPTION_NOT_RENEWABLE,
             SEAT_UNAVAILABLE, API_KEY_INVALID, API_SCOPE_MISSING, WEBHOOK_SIGNATURE_INVALID,
-            APP_VERSION_UNSUPPORTED, PACK_REJECTED, PUBLICATION_CONFLICT, SYNC_CURSOR_EXPIRED, APPROVAL_REQUIRED,
-            BACKUP_ITEM_TOO_LARGE, BACKUP_QUOTA_EXCEEDED, INTERNAL_ERROR.
+            APP_VERSION_UNSUPPORTED, PACK_REJECTED, PUBLICATION_CONFLICT, SYNC_CURSOR_EXPIRED, APPROVAL_REQUIRED, ADVERTISING_DISABLED, REWARD_LIMIT_REACHED, REWARD_SESSION_INVALID,
+            THEME_UNAVAILABLE, BACKUP_ITEM_TOO_LARGE, BACKUP_QUOTA_EXCEEDED, INTERNAL_ERROR.
           pattern: '^[A-Z][A-Z0-9_]*$'
         correlationId: { type: string, maxLength: 100 }
         errors:
@@ -6795,8 +8494,22 @@ components:
         paymentMethods:
           type: array
           items: { $ref: '#/components/schemas/PaymentMethodOption' }
+        subscriptionBenefits:
+          type: array
+          items: { $ref: '#/components/schemas/SubscriptionBenefits' }
+          description: Backend-derived machine benefit codes of sellable subscription plans; clients localise presentation.
         notice: { type: string, description: 'Optional notice without a purchase call-to-action (e.g. consumption only, or a build without store billing in a store-billing market: no purchase in this build).' }
         policyEvaluatedAt: { type: string, format: date-time }
+    SubscriptionBenefits:
+      type: object
+      required: [planCode, benefits]
+      properties:
+        planCode: { type: string }
+        benefits:
+          type: array
+          items:
+            type: string
+            enum: [MONTHLY_AI_ALLOWANCES, ALL_AI_FEATURES, PREMIUM_THEMES, VOICE_AND_REALTIME_ALLOWANCES, AD_FREE, EARLY_ACCESS]
     PromotionValidateRequest:
       type: object
       required: [code, productCode, billingPeriod, marketCountry, salesChannel]
@@ -7509,6 +9222,89 @@ components:
               index: { type: integer, minimum: 0 }
               code: { type: string }
               message: { type: string }
+
+    AdvertisingConfig:
+      type: object
+      required: [enabled,rewardedAdsEnabled,creditRewardsEnabled,themeRewardsEnabled,platformEnabled,placements]
+      properties:
+        enabled: { type: boolean }
+        rewardedAdsEnabled: { type: boolean }
+        creditRewardsEnabled: { type: boolean }
+        themeRewardsEnabled: { type: boolean }
+        platformEnabled: { type: boolean }
+        countryCode: { type: string }
+        regionCode: { type: string }
+        placements: { type: array, items: { $ref: '#/components/schemas/AdPlacement' } }
+    AdPlacement:
+      type: object
+      required: [placement,rewardType,enabled]
+      properties:
+        placement: { type: string, enum: [REWARDED_CREDITS,REWARDED_THEME] }
+        rewardType: { type: string, enum: [CREDITS,THEME] }
+        enabled: { type: boolean }
+        credits: { type: integer }
+        dailyLimit: { type: integer }
+        remainingToday: { type: integer }
+        cooldownSeconds: { type: integer }
+        cooldownUntil: { type: string, format: date-time }
+        adUnitId: { type: string }
+        minAppVersion: { type: string }
+        unavailableReason: { type: string }
+    CreateRewardedAdSessionRequest:
+      type: object
+      required: [placement]
+      properties:
+        placement: { type: string, enum: [REWARDED_CREDITS,REWARDED_THEME] }
+        themeId: { type: string }
+    RewardedAdSession:
+      type: object
+      required: [sessionId,status,placement,rewardType]
+      properties:
+        sessionId: { type: string, format: uuid }
+        verificationToken: { type: string }
+        status: { type: string, enum: [PENDING,VERIFIED,REWARDED,EXPIRED,FAILED] }
+        placement: { type: string, enum: [REWARDED_CREDITS,REWARDED_THEME] }
+        rewardType: { type: string, enum: [CREDITS,THEME] }
+        themeId: { type: string }
+        credits: { type: integer }
+        permanent: { type: boolean }
+        rewardDurationSeconds: { type: integer }
+        adUnitId: { type: string }
+        expectedRewardItem: { type: string }
+        expectedRewardAmount: { type: integer }
+        countryCode: { type: string }
+        regionCode: { type: string }
+        expiresAt: { type: string, format: date-time }
+        rewardedAt: { type: string, format: date-time }
+        failureReason: { type: string }
+    ThemeCatalog:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/BackendTheme' } } }
+    BackendTheme:
+      type: object
+      required: [themeId,name,accessType,publicationStatus,manifest,access]
+      properties:
+        themeId: { type: string }
+        name: { type: string }
+        description: { type: string }
+        previewImageUrl: { type: string }
+        manifestVersion: { type: integer }
+        displayOrder: { type: integer }
+        accessType: { type: string, enum: [FREE,PREMIUM,REWARDED_AD] }
+        publicationStatus: { type: string, enum: [DRAFT,PUBLISHED,UNPUBLISHED,ARCHIVED] }
+        manifest: { type: object, additionalProperties: true }
+        access: { type: object, additionalProperties: true }
+        premiumAccessEnabled: { type: boolean, description: True when a Premium subscription may activate this rewarded-ad theme without watching an ad. }
+        reward: { type: object, additionalProperties: true }
+    UserThemes:
+      type: object
+      required: [items]
+      properties: { items: { type: array, items: { type: object, additionalProperties: true } } }
+    SsvAcknowledgement:
+      type: object
+      required: [received,status]
+      properties: { received: { type: boolean }, status: { type: string } }
 
     # ------------------------------------------------------------ partner
     TransliterateRequest:

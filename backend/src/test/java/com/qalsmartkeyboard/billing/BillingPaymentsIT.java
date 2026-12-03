@@ -138,7 +138,7 @@ class BillingPaymentsIT {
 		jdbc.update("""
 				UPDATE payment_provider_account_methods SET availability_status = 'AVAILABLE', is_enabled = TRUE
 				WHERE provider_account_id = (SELECT id FROM payment_provider_accounts WHERE account_code = ?)""", ACCOUNT);
-		jdbc.update("UPDATE billing_products SET product_status = 'ACTIVE' WHERE product_code IN ('PLAN_PREMIUM', 'PLAN_PREMIUM_PLUS')");
+		jdbc.update("UPDATE billing_products SET product_status = 'ACTIVE' WHERE product_code = 'PLAN_PREMIUM'");
 		jdbc.update("""
 				UPDATE billing_market_channel_policies
 				   SET approval_status = 'APPROVED', reviewed_at = NOW(), reviewed_by_user_id = COALESCE(reviewed_by_user_id, ?),

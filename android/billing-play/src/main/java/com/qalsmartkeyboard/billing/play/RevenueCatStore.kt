@@ -13,12 +13,19 @@ import com.revenuecat.purchases.PurchasesTransactionException
 import com.revenuecat.purchases.awaitLogIn
 import com.revenuecat.purchases.awaitOfferings
 import com.revenuecat.purchases.awaitPurchase
+import com.revenuecat.purchases.awaitRestore
 import com.revenuecat.purchases.models.PurchaseState
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** One package of the current RevenueCat offering. [price] is Google Play's formatted price. */
-data class RcOffer(val id: String, val productId: String, val period: String, val title: String, val price: String)
+data class RcOffer(val id: String, val productId: String, val period: String, val title: String, val price: String, val priceAmountMicros: Long = 0, val currencyCode: String = "")
+
+/** The result of a store restore: the product ids of the customer's active subscriptions (empty: none active). */
+sealed interface RcRestore {
+    data class Restored(val subscriptionProductIds: List<String>) : RcRestore
+    data object Failed : RcRestore
+}
 
 sealed interface RcOutcome {
     /** [transactionId] is the store's order id of the purchase (Play GPA.…), when the store gave one. */
@@ -80,11 +87,14 @@ class RevenueCatStore(private val context: Context, private val apiKey: String) 
                 productId = pkg.product.id,
                 period = when (pkg.packageType) {
                     PackageType.MONTHLY -> "MONTHLY"
+                    PackageType.SIX_MONTH -> "SEMIANNUAL"
                     PackageType.ANNUAL -> "ANNUAL"
                     else -> "OTHER"
                 },
                 title = pkg.product.title,
                 price = pkg.product.price.formatted,
+                priceAmountMicros = pkg.product.price.amountMicros,
+                currencyCode = pkg.product.price.currencyCode,
             )
         }
 
@@ -115,6 +125,17 @@ class RevenueCatStore(private val context: Context, private val apiKey: String) 
             "ProductAlreadyPurchasedError" -> RcOutcome.AlreadyOwned
             else -> RcOutcome.Failed(e.code.name)
         }
+
+    /**
+     * Restores the customer's purchases store-side (a new phone, a reinstall), then answers the active subscription
+     * product ids. Nothing is granted here: the app re-reports them to the backend, which verifies with RevenueCat.
+     */
+    suspend fun restore(appUserId: String): RcRestore = try {
+        val info = instance(appUserId).awaitRestore()
+        RcRestore.Restored(info.activeSubscriptions.toList())
+    } catch (e: PurchasesException) {
+        RcRestore.Failed
+    }
 
     /** The user signed out: RevenueCat forgets the identity (it would otherwise keep it until the next log-in). */
     fun logOut() {

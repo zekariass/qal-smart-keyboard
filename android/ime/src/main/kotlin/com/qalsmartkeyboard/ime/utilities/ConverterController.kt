@@ -98,14 +98,18 @@ class ConverterController(
         onChanged()
     }
 
-    /** Moves the from unit by [delta] places through the mode's units (wrapping); skips the to unit. */
-    fun cycleFrom(delta: Int) {
-        fromId = step(fromId, delta, avoid = toId)
-        onChanged()
-    }
+    /** The from unit picked in the list: picking the to unit's id swaps the direction. Unknown ids are ignored. */
+    fun selectFrom(id: String) = select(true, id)
 
-    fun cycleTo(delta: Int) {
-        toId = step(toId, delta, avoid = fromId)
+    fun selectTo(id: String) = select(false, id)
+
+    private fun select(fromSide: Boolean, id: String) {
+        if (id !in unitIds()) return
+        if (id == (if (fromSide) toId else fromId)) {
+            swap()
+            return
+        }
+        if (fromSide) fromId = id else toId = id
         onChanged()
     }
 
@@ -114,17 +118,6 @@ class ConverterController(
         fromId = toId
         toId = t
         onChanged()
-    }
-
-    private fun step(id: String, delta: Int, avoid: String): String {
-        val ids = unitIds()
-        if (ids.size < 2) return id
-        var i = ids.indexOf(id).takeIf { it >= 0 } ?: 0
-        repeat(ids.size) {
-            i = Math.floorMod(i + delta, ids.size)
-            if (ids[i] != avoid) return ids[i]
-        }
-        return id
     }
 
     /** The typed number, or null when empty or just "-" . */

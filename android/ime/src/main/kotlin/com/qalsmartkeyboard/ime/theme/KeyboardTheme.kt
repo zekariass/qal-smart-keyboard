@@ -1,7 +1,7 @@
 package com.qalsmartkeyboard.ime.theme
 
 /** Who may use a theme: everyone, or accounts with the `PREMIUM_THEMES` entitlement. */
-enum class ThemeTier { FREE, PREMIUM }
+enum class ThemeTier { FREE, PREMIUM, REWARDED_AD }
 
 /**
  * One keyboard theme: every colour and shape the views draw with, as plain values. The views read these
@@ -63,11 +63,21 @@ class KeyboardTheme(
     val popupBg: Int,
     val popupText: Int,
     val popupBorder: Int,
+    /** Backend disclosure for REWARDED_AD themes: permanent when true, otherwise temporary. */
+    val rewardPermanent: Boolean = false,
+    /** Backend-configured temporary access seconds; null for permanent or non-rewarded themes. */
+    val rewardDurationSeconds: Int? = null,
+    /** Backend configuration currently allows rewarded-ad activation. */
+    val rewardEnabled: Boolean = false,
+    /** Backend configuration allows Premium subscribers to use this rewarded theme without watching an ad. */
+    val premiumAccessEnabled: Boolean = false,
 ) {
     /** True when the background is a vertical gradient from [bgTop] to [bgBottom]. */
     val isGradient: Boolean get() = bgTop != bgBottom
 
     val isPremium: Boolean get() = tier == ThemeTier.PREMIUM
+
+    val isRewardedAd: Boolean get() = tier == ThemeTier.REWARDED_AD
 
     val hasBorder: Boolean get() = borderWidthDp > 0f && (border ushr 24) != 0
     val hasShadow: Boolean get() = shadowDyDp > 0f && (shadow ushr 24) != 0

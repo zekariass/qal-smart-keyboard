@@ -27,6 +27,12 @@ interface StoreBilling {
      */
     suspend fun purchase(host: PurchaseHost, appUserId: String, offerId: String, offeringId: String? = null): StorePurchaseOutcome
 
+    /**
+     * Restores purchases store-side and answers the customer's active subscription product ids, or [StoreRestore.Failed].
+     * Nothing is granted by the store answer itself: the model re-reports what it finds to the backend.
+     */
+    suspend fun restore(appUserId: String): StoreRestore = StoreRestore.Failed
+
     /** The user signed out: forget the store identity. */
     fun signedOut() {}
 
@@ -49,11 +55,22 @@ data class StoreOffer(
     /** The package identifier inside the offering. */
     val id: String,
     val productId: String,
-    /** `MONTHLY`, `ANNUAL` or `OTHER`. */
+    /** `MONTHLY`, `SEMIANNUAL`, `ANNUAL` or `OTHER`. */
     val period: String,
     val title: String,
     val price: String,
+    /** The store price in micros (for savings maths the formatted string cannot do); 0 when unknown. */
+    val priceAmountMicros: Long = 0,
+    /** The store price's ISO currency (`USD`), for the per-month equivalent; empty when unknown. */
+    val currencyCode: String = "",
 )
+
+/** The answer of a store restore. */
+sealed interface StoreRestore {
+    /** Active subscription product ids after the restore (empty: the customer owns none). */
+    data class Restored(val subscriptionProductIds: List<String>) : StoreRestore
+    data object Failed : StoreRestore
+}
 
 sealed interface StorePurchaseOutcome {
     /**

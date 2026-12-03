@@ -55,7 +55,7 @@ object AiMessages {
     fun link(c: Context, l: AiLink): String = c.getString(
         when (l) {
             AiLink.SIGN_IN -> R.string.ai_link_sign_in
-            AiLink.AI_SETTINGS, AiLink.SETTINGS, AiLink.LANGUAGES, AiLink.THEMES, AiLink.TRANSLATION -> R.string.ai_link_settings
+            AiLink.AI_SETTINGS, AiLink.SETTINGS, AiLink.LANGUAGES, AiLink.THEMES, AiLink.TRANSLATION, AiLink.PASSWORD_MANAGER -> R.string.ai_link_settings
             AiLink.UPGRADE -> R.string.ai_link_upgrade
             AiLink.BUY_CREDITS -> R.string.ai_link_buy_credits
             AiLink.UPDATE_APP -> R.string.ai_link_update
@@ -229,15 +229,13 @@ object AiMessages {
         AiTool.EXPAND -> c.getString(R.string.ai_tool_expand)
         AiTool.CLARIFY -> c.getString(R.string.ai_tool_clarify)
         AiTool.EMAIL -> c.getString(R.string.tool_email)
-        AiTool.ASSIST -> c.getString(R.string.tool_ai_assist)
         AiTool.CHAT -> c.getString(R.string.tool_ask_ai)
         else -> tone(c, t.tone!!)
     }
 
-    /** A tile's TalkBack name: the label; a tone says it rewrites ("Rewrite, tone: Friendly"); Assist says what it does. */
+    /** A tile's TalkBack name: the label; a tone says it rewrites ("Rewrite, tone: Friendly"). */
     fun toolDescription(c: Context, t: AiTool): String = when {
         t.tone != null -> c.getString(R.string.ai_tile_tone_description, tool(c, t))
-        t == AiTool.ASSIST -> c.getString(R.string.ai_assist_chip_description)
         else -> tool(c, t)
     }
 
@@ -299,6 +297,9 @@ object AiMessages {
     fun quota(c: Context, q: AiQuotaHint?): String {
         val left = q?.remaining ?: return ""
         val limit = q.limit
+        // a zero limit is a plan that grants nothing (credit-only guests, pay-per-use features): "0 of 0 left"
+        // reads as unusable when the credits beside it are the real quota — say nothing, the credits line carries it
+        if (limit == 0) return ""
         val period = when (q.period) {
             AiPeriod.DAILY -> R.string.ai_period_daily
             AiPeriod.WEEKLY -> R.string.ai_period_weekly

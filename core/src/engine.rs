@@ -384,8 +384,10 @@ enum RequestKind {
         autocorrect: bool,
         sentence_start: bool,
     },
-    /// Direct Fidel: completions of the word typed so far.
-    Fidel { key: String },
+    /// Direct Fidel: completions of the word typed so far. `pending` is true while the last
+    /// syllable is a consonant whose vowel order is not chosen yet: completions then cover every
+    /// vowel order of its series, not only the default form the composition shows.
+    Fidel { key: String, pending: bool },
     /// Next-word predictions after `previous`.
     Predict,
 }
@@ -936,6 +938,35 @@ impl KeyboardEngine {
     }
 }
 
+
+/// `key` re-spelled with every vowel order of its last Ethiopic letter's series, for pending
+/// Fidel completions. Only the standard 8-per-series range is expanded; nonstandard endings
+/// (labiovelars, numerals, punctuation) yield just the key itself.
+fn vowel_order_keys(key: &str) -> Vec<String> {
+    let chars: Vec<char> = key.chars().collect();
+    let Some(&last) = chars.last() else {
+        return vec![key.to_string()];
+    };
+    let cp = last as u32;
+    if !(0x1200..=0x135A).contains(&cp) {
+        return vec![key.to_string()];
+    }
+    let base = cp & !7;
+    let stem: String = chars[..chars.len() - 1].iter().collect();
+    let mut out: Vec<String> = Vec::new();
+    for off in 0..8u32 {
+        if let Some(c) = char::from_u32(base + off) {
+            if is_ethiopic(c) {
+                out.push(format!("{stem}{c}"));
+            }
+        }
+    }
+    if out.is_empty() {
+        out.push(key.to_string());
+    }
+    out
+}
+
 /// Which input modes make sense for which language. `Abc` (plain Latin passthrough)
 /// is allowed for every language.
 fn mode_fits_language(mode: InputMode, language_code: &str) -> bool {
@@ -1395,7 +1426,8 @@ impl KeyboardEngine {
                 }
                 let key = format!("{}{}", s.context.current, update.composing);
                 if !key.is_empty() && key.chars().all(is_ethiopic) {
-                    request(s, RequestKind::Fidel { key })
+                    let pending = s.direct.as_ref().is_some_and(|d| !d.is_idle());
+                    request(s, RequestKind::Fidel { key, pending })
                 } else if composing_empty {
                     predict(s)
                 } else {
@@ -1430,8 +1462,8 @@ impl KeyboardEngine {
                 (*script, *autocorrect, *sentence_start),
                 max,
             ),
-            RequestKind::Fidel { key } => {
-                self.with_fidel_candidates(update, &req, &model, key, max)
+            RequestKind::Fidel { key, pending } => {
+                self.with_fidel_candidates(update, &req, &model, key, *pending, max)
             }
             RequestKind::Predict => self.with_predictions(update, &req, &model, max),
         }
@@ -1612,14 +1644,28 @@ impl KeyboardEngine {
         req: &CompletionRequest,
         model: &LangModel,
         key: &str,
+        pending: bool,
         max: usize,
     ) -> EditorUpdate {
         let want = self.config.max_candidates.saturating_add(1);
+        // While the vowel of the last consonant is not chosen, the syllable may become any order
+        // of its series: complete every form, merged by score (e.g. ሰ + pending ል offers ሰላም).
+        let keys = if pending {
+            vowel_order_keys(key)
+        } else {
+            vec![key.to_string()]
+        };
+        let mut ranked: Vec<crate::ranker::RankedCandidate> = Vec::new();
+        for k in &keys {
+            ranked.extend(model.ranker.rank(k.clone(), req.previous.clone(), want));
+        }
+        ranked.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then_with(|| a.text.cmp(&b.text))
+        });
         let mut list: Vec<Candidate> = Vec::new();
-        for c in model
-            .ranker
-            .rank(key.to_string(), req.previous.clone(), want)
-        {
+        for c in ranked {
             let kind = match c.kind {
                 RankKind::Variant | RankKind::Completion => CandidateKind::Completion,
                 RankKind::Correction => CandidateKind::Correction,

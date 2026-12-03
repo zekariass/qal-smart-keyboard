@@ -30,7 +30,7 @@ sealed interface DecodeResult {
  * int   strokeCount, then per stroke: byte tool, [version 2: byte brush,] int ARGB, float width, int pointCount, then per point: float x, float y, byte pressure
  * short blockCount, then per block: short id, int length, bytes     (unknown blocks are skipped)
  *   block 1 = objects (version 2): short count, then per object: byte type, int length, bytes (unknown types are skipped)
- *     type 0 text:  float x, y, boxWidth; byte size; byte flags (bit 0 bold); int ARGB; UTF text
+ *     type 0 text:  float x, y, boxWidth; byte size; byte flags (bit 0 bold); int ARGB; UTF text; [appended: float scale]
  *     type 1 shape: byte kind; byte flags (bit 0 filled); int ARGB; float width; float x1, y1, x2, y2
  * ```
  *
@@ -118,6 +118,8 @@ object DrawingCodec {
                 o.writeByte(if (obj.bold) 1 else 0)
                 o.writeInt(obj.colour)
                 o.writeUTF(obj.text.take(TextObject.MAX_CHARS))
+                // Appended last: a reader of an older build leaves it unread inside the length-checked payload.
+                o.writeFloat(obj.scale)
                 return OBJ_TEXT
             }
             is ShapeObject -> {
@@ -216,8 +218,10 @@ object DrawingCodec {
                     val bold = (p.readUnsignedByte() and 1) != 0
                     val colour = p.readInt()
                     val text = p.readUTF().take(TextObject.MAX_CHARS)
+                    val extra = if (p.available() >= 4) p.readFloat() else 1f // a payload without the appended scale is scale 1
+                    val scale = if (extra.isFinite() && extra > 0f) extra.coerceIn(TextObject.MIN_SCALE, TextObject.MAX_SCALE) else 1f
                     if (!okCoord(x) || !okCoord(y) || !box.isFinite() || box < 1f || box > MAX_SIDE) return null
-                    out += TextObject(0, text, x, y, size, colour, bold, box)
+                    out += TextObject(0, text, x, y, size, colour, bold, box, scale)
                 }
                 OBJ_SHAPE -> {
                     val kind = ShapeKind.fromCode(p.readUnsignedByte()) ?: return null

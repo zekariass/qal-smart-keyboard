@@ -166,10 +166,11 @@ fun EmailWriterScreen(
             }
         }
         Text(AiMessagesCompat.toneHint(model.tone), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(ImeR.string.ai_email_length_language), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(ImeR.string.ai_email_length), style = MaterialTheme.typography.titleSmall)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AiLength.entries.forEach { l -> FilterChip(selected = model.length == l, onClick = { model.length = l }, label = { Text(AiMessagesCompat.length(l)) }) }
         }
+        Text(stringResource(ImeR.string.ai_email_language), style = MaterialTheme.typography.titleSmall)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AiLanguages.ALL.forEach { code ->
                 FilterChip(selected = model.language == code, onClick = { model.language = code }, label = { Text(AiLanguages.name(code)) })

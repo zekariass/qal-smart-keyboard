@@ -609,10 +609,17 @@ object ToolIcons {
         ToolIcon.SELECT -> Glyph(
             Path().apply { poly(6f, 3.5f, 6f, 18f, 9.8f, 14.2f, 12.8f, 20.5f, 15.2f, 19.4f, 12.3f, 13.3f, 17.5f, 13.3f, close = true) },
         )
-        // A square with hatching: a filled shape.
+        // A paint bucket tipped at 45 degrees: the diamond is the can, the paint sits in its lower half, a drop under the lip.
         ToolIcon.FILL -> Glyph(
-            Path().apply { rect(4.5f, 4.5f, 19.5f, 19.5f, 2f) },
-            Path().apply { poly(8f, 16f, 16f, 8f); poly(8f, 11.5f, 11.5f, 8f); poly(12.5f, 16f, 16f, 12.5f) },
+            Path().apply {
+                poly(10f, 3f, 17.5f, 10.3f, 10f, 17.6f, 2.5f, 10.3f, close = true)
+                poly(2.5f, 10.3f, 17.5f, 10.3f)
+            },
+            Path().apply {
+                poly(4f, 11.8f, 16f, 11.8f, 10f, 17.1f, close = true)
+                circle(19.4f, 18.4f, 1.5f)
+                poly(19.4f, 14f, 18.1f, 17.9f, 20.7f, 17.9f, close = true)
+            },
         )
         ToolIcon.LOCK -> Glyph(
             Path().apply {

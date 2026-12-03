@@ -66,7 +66,7 @@ class SharedSessionTest {
             rig.clients.okHttpClient, rig.baseUrl, session, EntitlementTokenVerifier(PinnedKeys.NONE), EntitlementTokenStore(rig.files),
         )
         val actions = ServerAiActions(rig.clients.okHttpClient, rig.baseUrl, session, conn, { emptyList<com.qalsmartkeyboard.sync.DestinationProfile>() to emptyList() }, entitlements, { false }, direct)
-        return Built(actions, ServerThemeAccess(entitlements, session, conn) { l -> actions.addAvailabilityListener(l) })
+        return Built(actions, ServerThemeAccess(entitlements, session, conn, { l -> actions.addAvailabilityListener(l) }))
     }
 
     @Test fun startingTheKeyboardFetchesNothing() {

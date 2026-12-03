@@ -25,10 +25,17 @@ import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
 /**
- * One tile of a [TileGridView]: [key] identifies it (a [Tool], an AI tool), [label] is the short name under the icon,
- * [description] its TalkBack name; [locked] adds a small lock (and ", locked" for TalkBack).
+ * The colour scheme of one tile: [background] the icon square's fill ([pressed] when down), [icon] the glyph's colour.
+ * Null on a tile means the theme's key fill and key-text glyph, as every tile was before.
  */
-data class GridTile<K : Any>(val key: K, val icon: ToolIcon, val label: String, val locked: Boolean = false, val description: String = label)
+data class TileColors(val background: Int, val pressed: Int, val icon: Int)
+
+/**
+ * One tile of a [TileGridView]: [key] identifies it (a [Tool], an AI tool), [label] is the short name under the icon,
+ * [description] its TalkBack name; [locked] adds a small lock (and ", locked" for TalkBack); [colors] overrides the
+ * theme's tile colours (the AI grid's section colour schemes).
+ */
+data class GridTile<K : Any>(val key: K, val icon: ToolIcon, val label: String, val locked: Boolean = false, val description: String = label, val colors: TileColors? = null)
 
 /**
  * A grid panel in place of the key area (ADR 0035, ADR 0041): the tools panel and the AI tools grid. It takes the
@@ -94,18 +101,39 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
     /** A compact line above the tiles (a status and its action), or null. Rebuilt on every [render]. */
     protected open fun notice(): View? = null
 
+    /**
+     * An optional section header inserted above row [rowIndex] in the grid. [tiles] are the row's tiles.
+     * Return null (the default) to insert nothing. Called on every [render].
+     */
+    protected open fun sectionBefore(rowIndex: Int, tiles: List<GridTile<K>>): View? = null
+
+    /**
+     * How the tiles pack into rows of at most [COLUMNS]. The default fills greedily; the AI grid overrides it to break
+     * a row at every section boundary, so a section never shares another section's row.
+     */
+    protected open fun rowsOf(tiles: List<GridTile<K>>): List<List<GridTile<K>>> = tiles.chunked(COLUMNS)
+
     /** Rebuilds the grid from [gridTiles] and the theme. Called when the panel opens, the theme or the plan state changes. */
     open fun render() {
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (theme.isGradient) theme.backgroundStops else intArrayOf(theme.bgTop, theme.bgTop))
+        // The scroll position survives a re-render (a late notice line, a plan-state refresh): tiles must never
+        // move under the user's finger. Only the first render of a fresh panel starts at the top (see [resetScroll]).
+        val keepY = scroll.scrollY
         content.removeAllViews()
         notice()?.let { content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
         shownTiles = gridTiles()
-        shownTiles.chunked(COLUMNS).forEach { rowTiles ->
+        rowsOf(shownTiles).forEachIndexed { i, rowTiles ->
+            sectionBefore(i, rowTiles)?.let { content.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             rowTiles.forEach { row.addView(tile(it), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
             repeat(COLUMNS - rowTiles.size) { row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
             content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        scroll.post { scroll.scrollTo(0, keepY) }
+    }
+
+    /** Back to the top: called when the panel opens, so a new visit never inherits the last one. */
+    fun resetScroll() {
         scroll.scrollTo(0, 0)
     }
 
@@ -127,7 +155,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 onGridTile(e.key)
             }
         }
-        t.addView(IconTile(context, e.icon, e.locked, theme), LinearLayout.LayoutParams(dp(TILE_DP), dp(TILE_DP)))
+        t.addView(IconTile(context, e.icon, e.locked, theme, e.colors), LinearLayout.LayoutParams(dp(TILE_DP), dp(TILE_DP)))
         t.addView(
             TextView(context).apply {
                 text = e.label
@@ -159,9 +187,9 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
 
     /**
      * The tile's icon square: [icon] on the key fill (outlined in bordered themes), pressed = the pressed fill, a small
-     * lock at the corner when [locked].
+     * lock at the corner when [locked]. [colors] overrides the fill and glyph colours (the AI grid's sections).
      */
-    internal class IconTile(context: Context, private val icon: ToolIcon, private val locked: Boolean, private val theme: KeyboardTheme) : View(context) {
+    internal class IconTile(context: Context, private val icon: ToolIcon, private val locked: Boolean, private val theme: KeyboardTheme, private val colors: TileColors? = null) : View(context) {
         private val d = resources.displayMetrics.density
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -188,7 +216,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
         override fun onDraw(canvas: Canvas) {
             r.set(0f, 0f, width.toFloat(), height.toFloat())
             val radius = width * 0.3f
-            fill.color = if (down) theme.pressed else theme.key
+            fill.color = if (down) colors?.pressed ?: theme.pressed else colors?.background ?: theme.key
             canvas.drawRoundRect(r, radius, radius, fill)
             if (theme.hasBorder) {
                 stroke.color = theme.border
@@ -196,7 +224,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 val hw = stroke.strokeWidth / 2
                 canvas.drawRoundRect(hw, hw, width - hw, height - hw, radius, radius, stroke)
             }
-            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, ICON_DP * d, theme.keyText, iconPaint)
+            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, ICON_DP * d, colors?.icon ?: theme.keyText, iconPaint)
             if (locked) {
                 val b = 12f * d
                 val bx = width - b * 0.9f

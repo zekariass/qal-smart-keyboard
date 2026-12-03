@@ -258,6 +258,8 @@ class AiResult(
     val placeholders: List<String> = emptyList(),
     /** Chat: the reply was cut off at the provider's output limit (`finishReason: LENGTH`); offer "Continue". */
     val truncated: Boolean = false,
+    /** The server's exact prepaid credit balance after this request (`usage.creditBalance`), when it reported one. */
+    val creditBalance: Double? = null,
 ) {
     override fun toString() = "AiResult"
 }
@@ -288,6 +290,9 @@ enum class AiLink {
 
     /** The settings' "Translate into" page (ADR 0036), opened by the translate panel's settings button (ADR 0037). */
     TRANSLATION,
+
+    /** The Zekey password manager, opened by the tools panel's Passwords tile. */
+    PASSWORD_MANAGER,
 }
 
 /**
@@ -322,7 +327,13 @@ sealed interface AiFailure {
      * [canBuyCredits] when it offered a prepaid credit pack (T8.10; the market sells credits). Credits only: the one link
      * is "Buy credits"; both: "See plans" and "Buy credits".
      */
-    data class QuotaExceeded(val resetAtMs: Long?, val canUpgrade: Boolean, val canBuyCredits: Boolean = false) : AiFailure {
+    data class QuotaExceeded(
+        val resetAtMs: Long?,
+        val canUpgrade: Boolean,
+        val canBuyCredits: Boolean = false,
+        /** The exact prepaid balance the server reported with the refusal, when present. */
+        val creditBalance: Double? = null,
+    ) : AiFailure {
         override val link get() = when {
             canUpgrade -> AiLink.UPGRADE
             canBuyCredits -> AiLink.BUY_CREDITS
@@ -416,6 +427,12 @@ data class AiAvailability(
      * grant it ([grants]).
      */
     val platformFeatures: Set<String>? = null,
+    /**
+     * The backend plan's ordering rank (`planRank` of `/me/entitlements`), or null while unknown. The free and guest
+     * defaults are 0 or negative; every paid premium tier ranks above them. This is the banner's entitlement signal:
+     * unlike [planLabel], it is not localised display text.
+     */
+    val planRank: Int? = null,
 ) {
     /** True when the cached plan state says [kind] is not part of the plan. Unknown state never locks. */
     fun locks(kind: AiTaskKind): Boolean = entitled?.let { kind !in it } == true
@@ -426,7 +443,7 @@ data class AiAvailability(
 
 /** Contract `FeatureCode`s of platform features the keyboard gates on-device (not AI tasks). */
 object PlatformFeature {
-    /** T8.7: the premium sticker packs (backend V27, PREMIUM, PREMIUM_PLUS and BUSINESS). */
+    /** T8.7: the premium sticker packs (backend V27; V36: the single paid plan is PREMIUM). */
     const val STICKER_MAKER = "STICKER_MAKER"
 }
 

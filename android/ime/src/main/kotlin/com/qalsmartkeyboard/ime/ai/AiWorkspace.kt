@@ -50,8 +50,9 @@ class AiWorkspace(
     val isOpen: Boolean get() = screen != AiScreen.CLOSED
 
     /**
-     * Opens AI Assist; with [action] (an AI tools tile: Reply, Explain, Summarise, ADR 0041) on that action. Already open
-     * without an action: nothing changes.
+     * Opens AI Assist; with [action] (an AI tools tile: Reply, Explain, Summarise, ADR 0041) pinned to it — the action
+     * list is not offered again and captured text runs at once. Already open without an action: nothing changes;
+     * already open with one: the action is just selected (no auto-run — the user is in the middle of something).
      */
     fun openAssist(action: AiAssistAction? = null) {
         if (screen == AiScreen.ASSIST && action == null) return
@@ -59,9 +60,10 @@ class AiWorkspace(
             closeOther()
             screen = AiScreen.ASSIST
             assistUsed = true
-            assist.open()
+            if (action != null) assist.openPinned(action) else assist.open()
+        } else if (action != null) {
+            assist.selectAction(action)
         }
-        if (action != null) assist.selectAction(action)
         onChanged()
     }
 

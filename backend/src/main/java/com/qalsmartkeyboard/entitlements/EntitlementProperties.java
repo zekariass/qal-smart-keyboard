@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param cacheMaxUsers      upper bound of cached users
  */
 @ConfigurationProperties("qal.entitlements")
-record EntitlementProperties(@DefaultValue("PROVISIONAL_V2") String quotaPolicyVersion,
+record EntitlementProperties(@DefaultValue("TIME_BASED_V3") String quotaPolicyVersion,
 		@DefaultValue("GUEST") String guestPlanCode, @DefaultValue("3d") Duration defaultGracePeriod,
 		@DefaultValue("30s") Duration cacheTtl, @DefaultValue("10000") int cacheMaxUsers,
 		@DefaultValue("24h") Duration renewalLag) {

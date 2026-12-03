@@ -188,41 +188,73 @@ class PlansScreenCreditsTest {
         selectedOffer = plans.firstOrNull()?.id, credits = CreditsInfo(120, nov2027, 100), checkout = checkout, message = message,
     )
 
-    @Test fun storeMarketShowsPlansAndPacksWithTheStorePricesAndTheTerms() {
+    @Test fun storeMarketShowsThePaywallWithStorePricesAndSellsAPack() {
         show(storeState())
-        compose.onNodeWithText("Choose a plan").assertExists()
-        compose.onNodeWithTag("pay_button").assertExists()
-        compose.onNodeWithTag("credits_header").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("\$0.99").performScrollTo().assertExists()
-        compose.onNodeWithText("Buy for \$3.99").performScrollTo().assertExists()
-        compose.onAllNodesWithText("One-time purchase · no subscription · valid 365 days", substring = true).assertCountEquals(2)
-        compose.onNodeWithText("Google Play charges the price shown, once.", substring = true).performScrollTo().assertExists()
-        compose.onNodeWithText("500 credits").assertExists()
-        compose.onNodeWithTag("pack_buy_CREDITS_500").performScrollTo().assertIsEnabled().performClick()
-        assertEquals(listOf("CREDITS_500"), packsBought)
+        // the premium tab is the default: header, all three segments, the subscription row and the top actions
+        compose.onNodeWithText("Zekey Premium").assertExists()
+        compose.onNodeWithTag("paywall_tab_pro").assertExists()
+        compose.onNodeWithTag("sub_card_monthly").assertExists()
+        compose.onNodeWithText("\$4.99").assertExists()
+        compose.onNodeWithTag("paywall_restore").assertExists()
+        compose.onNodeWithTag("paywall_manage").assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertExists()
+        // the credits tab sells the packs at the store's own price, never the server's placeholder
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithText("\$0.99").assertExists()
+        compose.onAllNodesWithText("1 USD", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("One-time purchase. Nothing renews", substring = true).assertExists()
+        // the middle pack is preselected and picking another one updates the call to action
+        compose.onNodeWithText("Buy 500 credits – \$3.99").assertExists()
+        compose.onNodeWithTag("pack_card_CREDITS_100").performClick()
+        compose.onNodeWithText("Buy 100 credits – \$0.99").assertExists()
+        compose.onNodeWithTag("paywall_buy").performClick()
+        assertEquals(listOf("CREDITS_100"), packsBought)
     }
 
-    @Test fun storeCreditsOnlyHasNoPlanChooserAndTheCreditsTitle() {
+    @Test fun storeCreditsOnlyShowsAnEmptyProTabAndSellsCredits() {
         show(storeState(plans = emptyList()))
-        compose.onAllNodesWithText("AI credits").assertCountEquals(2)
-        compose.onAllNodesWithText("Choose a plan").assertCountEquals(0)
-        compose.onNodeWithTag("pay_button").assertDoesNotExist()
-        compose.onNodeWithTag("pack_buy_CREDITS_100").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Nothing here yet").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithTag("pack_card_CREDITS_100").assertExists()
+        compose.onNodeWithText("Buy 500 credits – \$3.99").assertExists() // the middle pack is the default selection
     }
 
-    @Test fun storePremiumOnlyHasNoCreditsSection() {
+    @Test fun storePremiumOnlyShowsAnEmptyCreditsTab() {
         show(storeState(packs = emptyList()))
-        compose.onNodeWithText("Choose a plan").assertExists()
-        compose.onNodeWithTag("credits_header").assertDoesNotExist()
+        compose.onNodeWithTag("sub_card_monthly").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithText("Nothing here yet").assertExists()
     }
 
-    @Test fun aStoreGuestSeesPacksWithoutAPriceAndSignsInToBuy() {
-        show(storeState(plans = emptyList(), buyer = BuyerKind.GUEST, packs = storePacks.map { it.copy(displayPrice = null) }))
-        compose.onNodeWithTag("pack_buy_CREDITS_100").performScrollTo().performClick()
+    @Test fun aStoreGuestSeesPricesAndSignsInToBuy() {
+        show(storeState(buyer = BuyerKind.GUEST))
+        // a guest browses the same paywall with the store's real prices; only the purchase tap asks to sign in
+        compose.onNodeWithText("\$4.99").assertExists()
+        compose.onNodeWithText("Start Premium").assertExists()
+        compose.onNodeWithTag("paywall_buy").performClick()
         assertEquals(1, signIns)
         assertTrue(packsBought.isEmpty())
-        compose.onAllNodesWithText("Buy for", substring = true).assertCountEquals(0)
-        compose.onAllNodesWithText("1 USD", substring = true).assertCountEquals(0) // the server's placeholder never shows
+    }
+
+    @Test fun theRestoreActionInvokesTheStoreRestoreFlow() {
+        var restores = 0
+        Locale.setDefault(Locale.US)
+        compose.setContent {
+            PlansScreen(storeState(), PlansActions(restore = { restores++ }))
+        }
+        compose.onNodeWithTag("paywall_restore").performClick()
+        assertEquals(1, restores)
+    }
+
+    @Test fun aProSubscriberSeesTheActiveStatusInsteadOfTheUpgradeCta() {
+        val pro = CurrentPlanInfo("PREMIUM", "Premium", "STORE", nov2027, false)
+        show(storeState().copy(current = pro))
+        compose.onNodeWithText("Premium is active").assertExists()
+        compose.onNodeWithTag("paywall_buy").assertDoesNotExist() // no upgrade button for a member
+        compose.onNodeWithTag("paywall_manage").assertExists() // but management stays one tap away
+        // credits are still for sale: the credits tab keeps its buy button
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithTag("paywall_buy").assertExists()
     }
 
     @Test fun theDirectBuildExplainsThatItCannotBuyAndOffersNothing() {
@@ -235,7 +267,7 @@ class PlansScreenCreditsTest {
             )
         }
         compose.onNodeWithText("Buying isn't available in this version").assertExists()
-        compose.onNodeWithText("Install Qal Smart Keyboard from Google Play to buy.", substring = true).assertExists()
+        compose.onNodeWithText("Install Zekey Smart Keyboard from Google Play to buy.", substring = true).assertExists()
         compose.onAllNodesWithText(notice).assertCountEquals(0) // said once, in the app's own words
         compose.onNodeWithTag("credits_header").assertDoesNotExist()
         compose.onNodeWithTag("pay_button").assertDoesNotExist()

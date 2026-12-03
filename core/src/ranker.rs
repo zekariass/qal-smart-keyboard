@@ -69,6 +69,10 @@ pub const AUTOCORRECT_MIN_CONFIDENCE: f64 = 0.85;
 pub const MAX_AUTOCORRECT_EDIT_COST: f64 = 1.0;
 /// Shortest typed word (in characters) that may be auto-corrected.
 pub const MIN_AUTOCORRECT_CHARS: usize = 3;
+/// Shortest typed word (in characters) one-edit corrections are offered for. Below it the
+/// edit neighbourhood is mostly noise (every vowel is one substitution from every other),
+/// which would crowd completions and the typed word off the strip.
+pub const MIN_CORRECTION_CHARS: usize = 3;
 /// Longest typed word the ranker processes (bounds work; longer input yields nothing).
 pub const MAX_TYPED_CHARS: usize = 48;
 /// Most candidates returned by one call.
@@ -362,7 +366,7 @@ impl Ranker {
                 });
             }
         }
-        if !have_known {
+        if !have_known && typed.chars().count() >= MIN_CORRECTION_CHARS as usize {
             for (w, score, cost) in self.corrections(typed) {
                 cands.push(Cand {
                     text: adapt_case(typed, &w),

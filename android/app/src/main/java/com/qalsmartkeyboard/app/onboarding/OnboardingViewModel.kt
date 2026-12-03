@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.onboarding
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import androidx.lifecycle.SavedStateHandle
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 class OnboardingViewModel(
     private val repository: SettingsRepository,
     saved: SavedStateHandle = SavedStateHandle(),
+    private val restoreInterruptedProgress: Boolean = true,
 ) : ViewModel() {
     private val restored = OnboardingSaver.restore(saved)
     private val model = OnboardingModel(repository, restored)
@@ -29,25 +31,32 @@ class OnboardingViewModel(
 
     init {
         OnboardingSaver.bind(saved, viewModelScope, model.state)
-        // A restored flow carries on where it was; only a fresh one starts from the stored settings.
-        if (restored == null) restart()
+        // A restored flow carries on where it was. A cold start resumes the interrupted flow stored locally.
+        if (restored == null) viewModelScope.launch { model.start(restoreProgress = restoreInterruptedProgress) }
     }
 
-    fun restart() { viewModelScope.launch { model.start() } }
-    fun onSystemState(ime: ImeStatus) = model.onSystemState(ime)
+    /** Explicit "run setup again": discard an interrupted draft and start from the saved settings. */
+    fun restart() { viewModelScope.launch { model.start(restoreProgress = false) } }
+    fun onSystemState(ime: ImeStatus) { viewModelScope.launch { model.onSystemState(ime) } }
     fun next() { viewModelScope.launch { model.next() } }
-    fun back() = model.back()
+    fun back() { viewModelScope.launch { model.back() } }
     fun skip() { viewModelScope.launch { model.finish() } }
-    fun edit(change: (LanguageDraft) -> LanguageDraft) = model.edit(change)
+    fun edit(change: (LanguageDraft) -> LanguageDraft) { viewModelScope.launch { model.edit(change) } }
+    fun returnToKeyboardSetup() { viewModelScope.launch { model.returnToKeyboardSetup() } }
 }
 
 /** Reads the facts about our IME from the system (no text, no per-app data). */
 object ImeStatusReader {
     fun read(context: Context): ImeStatus {
         val pkg = context.packageName
-        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        val enabled = ImeStatus.isEnabled(imm.enabledInputMethodList.map { it.packageName }, pkg)
-        val default = Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        return ImeStatus(enabled = enabled, selected = ImeStatus.isSelected(default, pkg))
+        val imm = context.getSystemService(InputMethodManager::class.java)
+        val enabled = ImeStatus.isEnabled(imm?.enabledInputMethodList.orEmpty().map { it.packageName }, pkg)
+        val selected = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            imm?.currentInputMethodInfo?.packageName == pkg
+        } else {
+            val default = runCatching { Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) }.getOrNull()
+            ImeStatus.isSelected(default, pkg)
+        }
+        return ImeStatus(enabled = enabled, selected = selected)
     }
 }

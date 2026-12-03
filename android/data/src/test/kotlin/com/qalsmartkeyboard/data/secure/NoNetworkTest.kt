@@ -33,7 +33,9 @@ class NoNetworkTest {
         val hits = files.flatMap { f ->
             // android.net.Uri is a content address (T8.4 hands exported PNGs to the host app by content:// URI), not a
             // network API; everything else under android.net stays forbidden.
-            val text = f.readText().replace("android.net.Uri", "")
+            // java.net.URI and java.net.IDN are pure parsers/normalisers (the vault's credential matcher canonicalises
+            // hostnames with them): they open no socket and perform no I/O; everything else under java.net stays forbidden.
+            val text = f.readText().replace("android.net.Uri", "").replace("java.net.URI", "").replace("java.net.IDN", "")
             forbidden.filter { text.contains(it, ignoreCase = true) }.map { "${f.name}: $it" }
         }
         assertTrue("network references: $hits", hits.isEmpty())

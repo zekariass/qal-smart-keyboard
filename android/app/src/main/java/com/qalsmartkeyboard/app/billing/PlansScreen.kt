@@ -81,6 +81,8 @@ data class PlansActions(
     /** Leave after a purchase: back to where the user came from. */
     val done: () -> Unit = {},
     val dismissMessage: () -> Unit = {},
+    /** Store flow: restore purchases (the paywall footer). */
+    val restore: () -> Unit = {},
 )
 
 /**
@@ -138,6 +140,7 @@ fun PlansRoute(
                 onDone()
             },
             dismissMessage = vm::dismissMessage,
+            restore = vm::restorePurchases,
         ),
         modifier,
         focusCredits = focusCredits,
@@ -154,6 +157,12 @@ fun PlansRoute(
 fun PlansScreen(state: PlansState, actions: PlansActions, modifier: Modifier = Modifier, focusCredits: Boolean = false) {
     if (state.history.open && state.checkout.step == CheckoutStep.IDLE) {
         CreditHistoryScreen(state.history, actions, modifier)
+        return
+    }
+    if (state.storeFlow && state.phase == PlansPhase.READY && !state.history.open
+        && (state.checkout.step == CheckoutStep.IDLE || state.checkout.step == CheckoutStep.STARTING)
+    ) {
+        PaywallScreen(state, actions, onClose = actions.back, focusCredits = focusCredits, modifier = modifier)
         return
     }
     SettingsScaffold(title = stringResource(if (state.creditsOnly) R.string.pay_credits_title else R.string.plans_title), onBack = actions.back, modifier = modifier) {
@@ -245,21 +254,7 @@ private fun ColumnScope.Ready(state: PlansState, actions: PlansActions, focusCre
     if (!creditsOnly || state.current?.isFree == false) CurrentPlan(state)
     state.notice?.let { SettingsNote(it) }
     if (state.storeFlow) {
-        if (state.storeOffers.isNotEmpty()) {
-            SettingsHeader(stringResource(R.string.pay_choose_header))
-            Column(Modifier.selectableGroup()) {
-                state.storeOffers.forEach { o ->
-                    ChoiceRow(
-                        title = periodName(o.period) ?: o.title,
-                        summary = if (periodName(o.period) != null) o.title else null,
-                        trailing = o.price,
-                        selected = o.id == state.selectedOffer,
-                        onSelect = { actions.selectOffer(o.id) },
-                    )
-                }
-            }
-            SettingsNote(stringResource(R.string.pay_terms_store))
-        }
+        // unreachable: the store flow's ready state is the paywall (PaywallScreen), routed before the scaffold
     } else {
         if (state.offers.isNotEmpty()) SettingsHeader(stringResource(R.string.pay_choose_header))
         state.offers.groupBy { it.productCode }.values.forEach { group ->
@@ -481,6 +476,7 @@ private fun ChoiceRow(title: String, summary: String?, trailing: String?, select
 @Composable
 private fun periodName(period: String): String? = when (period) {
     "MONTHLY" -> stringResource(R.string.pay_period_monthly)
+    "SEMIANNUAL" -> stringResource(R.string.pay_period_semiannual)
     "ANNUAL" -> stringResource(R.string.pay_period_annual)
     else -> null
 }
@@ -488,6 +484,7 @@ private fun periodName(period: String): String? = when (period) {
 @Composable
 private fun periodTerm(period: String): String? = when (period) {
     "MONTHLY" -> stringResource(R.string.pay_term_monthly)
+    "SEMIANNUAL" -> stringResource(R.string.pay_term_semiannual)
     "ANNUAL" -> stringResource(R.string.pay_term_annual)
     else -> null
 }
@@ -502,7 +499,7 @@ private fun methodSummary(m: PaymentMethod): String? {
 }
 
 @Composable
-private fun Message(m: PlansMessage, actions: PlansActions) {
+internal fun Message(m: PlansMessage, actions: PlansActions) {
     val text = stringResource(
         when (m) {
             PlansMessage.OFFLINE -> R.string.pay_msg_offline
@@ -514,11 +511,14 @@ private fun Message(m: PlansMessage, actions: PlansActions) {
             PlansMessage.PRODUCT_UNAVAILABLE -> R.string.pay_msg_product_unavailable
             PlansMessage.CHECKOUT_UNAVAILABLE -> R.string.pay_msg_checkout_unavailable
             PlansMessage.STORE_FAILED -> R.string.pay_msg_store_failed
+            PlansMessage.NOTHING_TO_RESTORE -> R.string.pay_msg_nothing_to_restore
+            PlansMessage.RESTORE_SUCCESS -> R.string.pay_msg_restore_success
         },
     )
+    val success = m == PlansMessage.RESTORE_SUCCESS
     Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        color = if (success) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer,
+        contentColor = if (success) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Assertive },
     ) {

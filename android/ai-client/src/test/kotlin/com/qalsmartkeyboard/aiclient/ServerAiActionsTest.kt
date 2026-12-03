@@ -79,17 +79,20 @@ class ServerAiActionsTest {
                 200,
                 """{"requestId":"0193a5c2-6f1e-7c3a-9b2d-4e5f6a7b8c9d","destinationLanguage":"am","translatedText":"እንዴት ነህ?",
                    "alternatives":[{"label":"Addressing a woman","text":"እንዴት ነሽ?"}],"notes":[{"type":"AMBIGUITY","message":"Gender unknown"}],
-                   "qualityTier":"BETA","replayed":false,"usage":{"featureCode":"TRANSLATE","unitsCharged":1,"unit":"REQUEST","usageSource":"PLAN_ALLOWANCE","remaining":9,"resetsAt":"2026-11-17T21:00:00Z"}}""",
+                   "qualityTier":"BETA","replayed":false,"usage":{"featureCode":"TRANSLATE","unitsCharged":1,"unit":"REQUEST","usageSource":"PLAN_ALLOWANCE","remaining":9,"creditBalance":4.75,"resetsAt":"2026-11-17T21:00:00Z"}}""",
             ),
         )
-        val out = run(actions(), tr)
+        val a = actions()
+        val out = run(a, tr)
         val r = (out as AiOutcome.Success).result
         assertEquals("እንዴት ነህ?", r.text)
         assertEquals("እንዴት ነሽ?", r.alternatives.single().text)
         assertEquals("Addressing a woman", r.alternatives.single().label)
         assertEquals(listOf("Gender unknown"), r.notes)
         assertEquals(9, r.remaining)
+        assertEquals(4.75, r.creditBalance!!, 0.0001)
         assertEquals(1_794_949_200_000L, r.resetsAtMs)
+        assertEquals(4L, a.availability.creditBalance) // the strip sees the spent balance immediately, before the next poll
         assertFalse(r.replayed)
 
         val req = server.takeRequest()
@@ -266,14 +269,17 @@ class ServerAiActionsTest {
     }
 
     @Test fun quotaExceededSeparatesPlanOptionsFromCreditPackOptions() {
+        val a = actions()
         fun quota(options: String): AiFailure.QuotaExceeded {
             server.enqueue(problem(429, "QUOTA_EXCEEDED", ""","featureCode":"TRANSLATE","creditBalance":0,"upgradeOptions":$options"""))
-            return failure(run(actions(), tr)) as AiFailure.QuotaExceeded
+            return failure(run(a, tr)) as AiFailure.QuotaExceeded
         }
         val both = quota("""[{"type":"PLAN","productCode":"PLAN_PREMIUM"},{"type":"CREDIT_PACK","productCode":"CREDITS_500"}]""")
+        assertEquals(0L, a.availability.creditBalance) // an insufficient-credit refusal updates the strip at once
         assertTrue(both.canUpgrade)
         assertTrue(both.canBuyCredits)
         val creditsOnly = quota("""[{"type":"CREDIT_PACK","productCode":"CREDITS_100"},{"type":"CREDIT_PACK","productCode":"CREDITS_500"}]""")
+        assertEquals(0.0, creditsOnly.creditBalance!!, 0.0001)
         assertFalse(creditsOnly.canUpgrade)
         assertTrue(creditsOnly.canBuyCredits)
         assertEquals(AiLink.BUY_CREDITS, creditsOnly.link)

@@ -35,6 +35,13 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
     /** Open the companion app (sign in, update). */
     var onLink: (AiLink) -> Unit = {}
 
+    /**
+     * True while an automatic guest session is being created in the background. When true the
+     * signed-out notice shows "Starting free AI session…" instead of the "Try now" action chip, so
+     * the user does not tap an already-in-flight action. Set by [KeyboardImeService].
+     */
+    var autoGuestPending: () -> Boolean = { false }
+
     /** The tools shown by the last [render], in order (tests). */
     var shown: List<AiToolEntry> = emptyList()
         private set
@@ -46,7 +53,7 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
     init {
         gridTiles = {
             tiles().also { shown = it }.map {
-                GridTile(it.tool, it.tool.icon, AiMessages.tool(context, it.tool), it.locked, AiMessages.toolDescription(context, it.tool))
+                GridTile(it.tool, it.tool.icon, AiMessages.tool(context, it.tool), it.locked, AiMessages.toolDescription(context, it.tool), AiSectionColors.tile(it.tool.section, theme))
             }
         }
         onGridTile = { onTool(it) }
@@ -59,12 +66,16 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
         val a = availability()
         val (text, link) = when (a?.block) {
             null -> null to null
-            AiBlock.SIGNED_OUT -> context.getString(R.string.ai_status_signed_out) to AiLink.SIGN_IN
+            AiBlock.SIGNED_OUT -> if (autoGuestPending()) {
+                context.getString(R.string.ai_status_guest_pending) to null
+            } else {
+                context.getString(R.string.ai_status_signed_out) to AiLink.SIGN_IN
+            }
             AiBlock.UPDATE_REQUIRED -> context.getString(R.string.ai_status_update) to AiLink.UPDATE_APP
             AiBlock.OFFLINE -> context.getString(R.string.ai_grid_offline) to null
-            AiBlock.NONE -> AiMessages.gridNotice(context, a) to null
+            AiBlock.NONE -> AiMessages.gridNotice(context, a) to upgradeLink(a)
         }
-        if (text == null) return null.also { noticeView = null }
+        if (text == null && link == null) return null.also { noticeView = null }
         val blocked = a?.block != AiBlock.NONE
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -72,7 +83,7 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
             minimumHeight = dp(40f)
             setPadding(dp(8f), 0, dp(4f), dp(2f))
         }
-        row.addView(
+        if (text != null) row.addView(
             TextView(context).apply {
                 this.text = text
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -86,6 +97,58 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
         if (link != null) row.addView(linkChip(link), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36f)).apply { marginStart = dp(8f) })
         noticeView = row
         return row
+    }
+
+    /**
+     * Sections never share a row: a new row starts at every section boundary, so a coloured tile never sits under
+     * another section's header (a partial row keeps its remaining slots empty — CHAT, the fifth understand tile,
+     * gets a row of its own). A Write Email promoted to the front leads the fix block it precedes: it is packed
+     * with it (in its own section's colour) rather than alone in the first row.
+     */
+    override fun rowsOf(tiles: List<GridTile<AiTool>>): List<List<GridTile<AiTool>>> {
+        val firstFix = tiles.indexOfFirst { it.key.section == AiSection.FIX_TEXT }.coerceAtLeast(0)
+        fun layoutSection(index: Int, tile: GridTile<AiTool>) = if (index < firstFix) AiSection.FIX_TEXT else tile.key.section
+        val rows = mutableListOf<MutableList<GridTile<AiTool>>>()
+        var row = mutableListOf<GridTile<AiTool>>()
+        var rowSection: AiSection? = null
+        tiles.forEachIndexed { index, tile ->
+            val section = layoutSection(index, tile)
+            if (row.isNotEmpty() && (row.size == COLUMNS || section != rowSection)) {
+                rows += row
+                row = mutableListOf()
+                rowSection = null
+            }
+            if (rowSection == null) rowSection = section
+            row += tile
+        }
+        if (row.isNotEmpty()) rows += row
+        return rows
+    }
+
+    /**
+     * Section headers above the first row of each conceptual group, in the section's colour.
+     * - "Fix text" before the first tile (TRANSLATE, or EMAIL when email fields put it first — it leads the row
+     *   either way, the group behind it is the fixes)
+     * - "Understand & reply" before REPLY's row (the reply/email/explain/chat cluster)
+     * - "Change tone" before PROFESSIONAL's row (the tone cluster)
+     */
+    override fun sectionBefore(rowIndex: Int, tiles: List<GridTile<AiTool>>): View? {
+        val (labelRes, section) = when (tiles.firstOrNull()?.key) {
+            AiTool.TRANSLATE, AiTool.EMAIL -> R.string.ai_grid_section_fix_text to AiSection.FIX_TEXT
+            AiTool.REPLY -> R.string.ai_grid_section_understand to AiSection.UNDERSTAND_REPLY
+            AiTool.PROFESSIONAL -> R.string.ai_grid_section_change_tone to AiSection.CHANGE_TONE
+            else -> return null
+        }
+        return TextView(context).apply {
+            text = context.getString(labelRes)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f)
+            setTextColor(AiSectionColors.header(section, theme))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            isAllCaps = true
+            letterSpacing = 0.08f
+            setPadding(dp(8f), if (rowIndex == 0) dp(4f) else dp(10f), dp(8f), dp(2f))
+            ViewCompat.setAccessibilityHeading(this, true)
+        }
     }
 
     /** The notice's action ("Sign in", "Update"): the accent fill, one line, never shortened. */
@@ -108,4 +171,11 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
         setOnClickListener { onLink(link) }
         asButton(this)
     }
+
+    /**
+     * The plans chip on the allowance line: only when the plan state is known to be below premium (free/guest
+     * `planRank` ≤ 0 — premium ranks above 0). Unknown never upsells, matching the monetisation banner.
+     */
+    private fun upgradeLink(a: AiAvailability): AiLink? =
+        a.planRank?.let { if (it <= 0) AiLink.UPGRADE else null }
 }

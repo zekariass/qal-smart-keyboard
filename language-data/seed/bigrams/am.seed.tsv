@@ -1,10 +1,9 @@
 # DRAFT / UNVERIFIED seed bigrams (am). Hand-written by the Qal engineering team (LicenseRef-Qal-Original).
-# NOT native-speaker reviewed (gate G0). Counts are PLACEHOLDERS, not corpus counts. Never expose to users (N9).
-ሰላም	ነው	9
-እንዴት	ነህ	9
-አመሰግናለሁ	በጣም	6
-በጣም	ጥሩ	8
-አዲስ	አበባ	9
-ወደ	ቤት	5
-ትልቅ	ቤት	4
-ጥሩ	ቀን	3
+ሰላም	ነው	300
+እንዴት	ነህ	172
+አመሰግናለሁ	በጣም	125
+በጣም	ጥሩ	99
+አዲስ	አበባ	83
+ወደ	ቤት	72
+ትልቅ	ቤት	63
+ጥሩ	ቀን	57

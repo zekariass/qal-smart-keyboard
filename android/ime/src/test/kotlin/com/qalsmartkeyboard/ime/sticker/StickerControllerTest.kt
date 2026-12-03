@@ -360,9 +360,9 @@ class StickerControllerTest {
         assertTrue("a locked sticker is never rendered", exporter.specs.isEmpty())
         assertTrue(share.log.isEmpty())
         assertEquals(0, inserted)
-        // The packs are listed: three of them, eight stickers each, whatever the plan says.
-        assertEquals(3, StickerPacks.ALL.size)
-        assertTrue(StickerPacks.ALL.all { it.stickers.size == 8 })
+        // The packs are listed: five of them, twelve stickers each, whatever the plan says.
+        assertEquals(5, StickerPacks.ALL.size)
+        assertTrue(StickerPacks.ALL.all { it.stickers.size == 12 })
     }
 
     @Test fun anOpenPackIsRenderedOnFirstUseKeptAndInserted() {

@@ -160,19 +160,33 @@ class AiEmailControllerTest {
         assertEquals(1, h.clipboard.contentReads)
     }
 
-    @Test fun theFieldTextIsReadOnlyOnTheExplicitTapAndReplacedOnInsert() {
+    @Test fun theFieldTextBecomesTheImproveDraftOnOpenAndIsReplacedOnInsert() {
         val h = H(field = "hi i want leave friday")
         h.c.open()
-        h.c.setMode(AiEmailMode.IMPROVE)
-        assertEquals(0, h.editor.allTextReads)
-        h.c.useFieldTextAsDraft()
+        // The open tap is the explicit act: the field's text is the Improve draft without another tap.
         assertEquals(1, h.editor.allTextReads)
+        assertEquals(AiEmailMode.IMPROVE, h.c.mode)
+        assertEquals("hi i want leave friday", h.c.draft.text)
         assertTrue(h.c.draftFromField)
+        h.c.instructions.set("make it formal")
         h.c.generate()
         h.actions.answer(0, draftAnswer(null, "Dear manager, I would like to take Friday off."))
         assertEquals(AiApplied.REPLACED, h.c.insert())
         assertEquals("Dear manager, I would like to take Friday off.", h.editor.fieldText)
         assertTrue(h.editor.inserted.isEmpty())
+    }
+
+    @Test fun anEmptyFieldOpensInNewAndTheFieldTextCanStillBeReadOnTheTap() {
+        val h = H()
+        h.c.open()
+        assertEquals(AiEmailMode.NEW, h.c.mode)
+        assertTrue(h.c.draft.isBlank)
+        // Switching to Improve by hand: the text the user writes into the field meanwhile still arrives on the tap.
+        h.editor.fieldText = "draft written after the panel opened"
+        h.c.setMode(AiEmailMode.IMPROVE)
+        h.c.useFieldTextAsDraft()
+        assertEquals("draft written after the panel opened", h.c.draft.text)
+        assertTrue(h.c.draftFromField)
     }
 
     // ------------------------------------------------------------ preview, placeholders, subject, insert, copy

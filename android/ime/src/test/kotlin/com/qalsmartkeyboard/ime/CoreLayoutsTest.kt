@@ -51,11 +51,11 @@ class CoreLayoutsTest {
 
     @Test fun indicatorAndKeysFollowSd7() {
         val s = session()
-        assertEquals("አማ · ፊደል", s.c.indicator)
+        assertEquals("አማ · ሀለመ", s.c.indicator)
         s.mode(amPhonetic)
-        assertEquals("አማ · Phonetic", s.c.indicator)
+        assertEquals("አማ · abc→ሀ", s.c.indicator)
         s.tap(abcToggle)
-        assertEquals("አማ · English", s.c.indicator) // am/ti: ABC is the English writing mode
+        assertEquals("አማ · abc", s.c.indicator) // am/ti: ABC is the English writing mode
         // ADR 0035: no ABC key in the bottom row (the bar's pill switches writing modes).
         assertFalse(s.c.layout.rows.flatten().any { it.kind == KeyKind.ABC_TOGGLE })
         s.mode(om)

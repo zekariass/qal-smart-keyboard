@@ -262,8 +262,8 @@ class TranslatePanelViewTest {
     @Test fun signedOutIsOneLineWithItsLinkBeforeAnythingIsSent() {
         val a = FakeAiActions().apply { availability = AiAvailability(block = AiBlock.SIGNED_OUT) }
         val h = H(actions = a).open()
-        assertEquals(listOf("Sign in to use AI", "Sign in"), h.outputTexts())
-        h.button("Sign in").performClick()
+        assertEquals(listOf("Try AI free — no account needed", "Try now"), h.outputTexts())
+        h.button("Try now").performClick()
         assertEquals(listOf(AiLink.SIGN_IN), h.links)
         h.type("Hello")
         assertFalse(h.view.translateButtonView.isEnabled)

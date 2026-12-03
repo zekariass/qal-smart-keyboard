@@ -13,14 +13,19 @@ sealed interface AiEmailStep {
     class Failed(val failure: AiFailure) : AiEmailStep
 }
 
+/** The compose step's collapsed option pickers: the choice shows in one chip and opens only on its tap. */
+enum class AiEmailPicker { DOCUMENT_TYPE, TONE, LANGUAGE }
+
 /**
  * The keyboard's "Write Email with AI" panel (ADR 0031), free of Views. A step flow inside the panel: **Compose** (mode
  * New / Reply / Improve, what to say, the e-mail received or the draft, tone, length, language, names) then **Preview**
  * (subject and body with the `[placeholders]` to fill in, Regenerate, Edit, Insert, Copy).
  *
- * - The e-mail received (Reply) comes from the host's selection or the clipboard (same rules as Assist: description
- *   only until the user taps Paste; a sensitive clip is never offered). The draft (Improve) is read from the host field
- *   only on the tap "Use text from this field".
+ * - Opening the panel reads the host field once, on that tap: a selection, else the whole field text when there is
+ *   one, becomes the draft of the **Improve** mode (text in the field is the user's own writing — a received e-mail is
+ *   never in an editable field). Insert then replaces it there. An empty field opens in **New**; the clipboard stays
+ *   untouched until the user taps Paste (same rules as Assist: description only until then; a sensitive clip is never
+ *   offered). "Use text from this field" re-reads on its tap for the modes the prefill did not guess.
  * - Only [generate], [regenerate] and [retry] send, each on a tap; [cancel] aborts the call.
  * - Insert puts the body in the host field (and the subject as a "Subject:" line only when the user turned that on: the
  *   keyboard cannot reach a separate subject field); Copy subject / Copy body / Copy all are separate.
@@ -78,6 +83,9 @@ class AiEmailController(
         private set
     var showDetails: Boolean = false
         private set
+    /** The option picker open in the compose step, or null — the rest stay as one chip each. */
+    var picker: AiEmailPicker? = null
+        private set
 
     private var selection: String? = null
     private var fieldDraft: String? = null
@@ -95,14 +103,27 @@ class AiEmailController(
         return now.locks(AiTaskKind.EMAIL) || (sessionLocked && lockGeneration == now.accountGeneration)
     }
 
-    /** Opens the panel (from the AI row); [prefill] is a spec to start from (e.g. coming back from the full editor). */
+    /**
+     * Opens the panel (from the AI row); [prefill] is a spec to start from (e.g. coming back from the full editor).
+     * Without one, the field's text (the selection, else the whole field) becomes the Improve draft automatically —
+     * the user never copies their own writing into the panel by hand.
+     */
     fun open(prefill: AiEmailSpec? = null) {
         reset()
         editor.commitComposition()
         selection = editor.selectedText()?.takeIf { it.isNotBlank() }
         clip = clipboard.availability()
         sender.set(prefs.senderName)
-        if (prefill != null) apply(prefill)
+        if (prefill != null) {
+            apply(prefill)
+        } else {
+            val fieldText = selection ?: editor.allText(AiEmailRules.MAX_EMAIL * 2)?.takeIf { it.isNotBlank() }
+            if (fieldText != null) {
+                mode = AiEmailMode.IMPROVE
+                draft.set(fieldText)
+                fieldDraft = fieldText
+            }
+        }
         onChanged()
     }
 
@@ -126,6 +147,7 @@ class AiEmailController(
         lastRequest = null
         result = null
         showDetails = false
+        picker = null
     }
 
     private fun apply(spec: AiEmailSpec) {
@@ -152,19 +174,28 @@ class AiEmailController(
     }
 
     fun chooseDocumentType(t: AiDocumentType) {
-        if (busy || t == documentType) return
+        if (busy) return
+        picker = null
+        if (t == documentType) { onChanged(); return }
         documentType = t
         problem = null
         onChanged()
     }
 
-    fun chooseTone(t: AiEmailTone) { tone = t; onChanged() }
+    fun chooseTone(t: AiEmailTone) { tone = t; picker = null; onChanged() }
 
     fun chooseLength(l: AiLength) { length = l; onChanged() }
 
     fun chooseLanguage(code: String) {
         if (code !in AiLanguages.ALL) return
         language = code
+        picker = null
+        onChanged()
+    }
+
+    /** Opens the picker of a collapsed option (a second tap, or a choice in it, closes it). */
+    fun togglePicker(p: AiEmailPicker) {
+        picker = if (picker == p) null else p
         onChanged()
     }
 

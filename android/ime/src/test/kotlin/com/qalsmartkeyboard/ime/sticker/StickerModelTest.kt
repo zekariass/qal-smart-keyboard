@@ -72,11 +72,14 @@ class StickerModelTest {
 
     // ---- the bundled packs ---------------------------------------------------------------------------------------
 
-    @Test fun threeSmallPacksOfEightDesignedStickersEach() {
-        assertEquals(listOf(StickerPackId.GREETINGS, StickerPackId.CELEBRATIONS, StickerPackId.REACTIONS), StickerPacks.ALL.map { it.id })
+    @Test fun fivePacksOfTwelveDesignedStickersEach() {
+        assertEquals(
+            listOf(StickerPackId.GREETINGS, StickerPackId.CELEBRATIONS, StickerPackId.LOVE, StickerPackId.BIRTHDAY, StickerPackId.REACTIONS),
+            StickerPacks.ALL.map { it.id },
+        )
         for (p in StickerPacks.ALL) {
-            assertEquals("${p.id}", 8, p.stickers.size)
-            assertEquals("${p.id}", 8, p.stickers.map { it.id }.toSet().size)
+            assertEquals("${p.id}", 12, p.stickers.size)
+            assertEquals("${p.id}", 12, p.stickers.map { it.id }.toSet().size)
             for (s in p.stickers) {
                 val spec = s.spec as EmojiStickerSpec // emoji + caption compositions: no third-party art is bundled (N10)
                 assertTrue(s.label, spec.emoji.isNotBlank() && spec.caption.isNotBlank())
@@ -87,7 +90,7 @@ class StickerModelTest {
             }
         }
         val files = StickerPacks.ALL.flatMap { p -> p.stickers.map { StickerPacks.fileName(p.id, it.id) } }
-        assertEquals("every sticker has its own file name", 24, files.toSet().size)
+        assertEquals("every sticker has its own file name", 60, files.toSet().size)
         assertTrue(files.all { it.endsWith("_v${StickerPacks.VERSION}.webp") && StickerStore.validId(it.removeSuffix(".webp").lowercase().replace("_", "")) })
     }
 

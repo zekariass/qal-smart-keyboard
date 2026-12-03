@@ -71,6 +71,19 @@ class DrawPhase2UiTest {
     private var t0 = SystemClock.uptimeMillis()
     private fun ev(action: Int, x: Float, y: Float) = MotionEvent.obtain(t0, t0 + 10, action, x, y, 0.7f, 1f, 0, 1f, 1f, 0, 0)
 
+    /** A multi-pointer event: two fingers at ([x1], [y1]) and ([x2], [y2]) px; [actionIndex] the pointer the action is about. */
+    private fun ev2(action: Int, x1: Float, y1: Float, x2: Float, y2: Float, actionIndex: Int = 0): MotionEvent {
+        val pp = arrayOf(
+            MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER },
+            MotionEvent.PointerProperties().apply { id = 1; toolType = MotionEvent.TOOL_TYPE_FINGER },
+        )
+        val pc = arrayOf(
+            MotionEvent.PointerCoords().apply { x = x1; y = y1; pressure = 1f; size = 1f },
+            MotionEvent.PointerCoords().apply { x = x2; y = y2; pressure = 1f; size = 1f },
+        )
+        return MotionEvent.obtain(t0, t0 + 10, action or (actionIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 2, pp, pc, 0, 0, 1f, 1f, 0, 0, 0, 0)
+    }
+
     /** A finger down at the unit point, moving to the second, and up there. */
     private fun DrawCanvasView.drag(x1: Float, y1: Float, x2: Float, y2: Float) {
         val s = d // the 411 x 300 unit session fills the 411 x 300 dp view: one unit is one dp
@@ -163,6 +176,109 @@ class DrawPhase2UiTest {
         moves.clear()
         v.drag(300f, 250f, 350f, 280f)
         assertTrue(moves.isEmpty())
+    }
+
+    @Test fun aMarqueeOnEmptyCanvasCommitsTheRegionAndADragInsideMovesItEvenOverAnObject() {
+        val v = canvas()
+        v.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 80f, 80f, 150f, 150f))!!
+        v.session.select(null)
+        v.input = DrawInput.SELECT
+        val regions = ArrayList<List<Float>>()
+        val regionMoves = ArrayList<Pair<Float, Float>>()
+        val taps = ArrayList<Int?>()
+        val moves = ArrayList<Pair<Float, Float>>()
+        v.onRegionDrawn = { a, b, x, y -> regions += listOf(a, b, x, y) }
+        v.onRegionMoved = { dx, dy -> regionMoves += dx to dy }
+        v.onObjectTapped = { taps += it }
+        v.onObjectMoved = { dx, dy -> moves += dx to dy }
+        v.drag(20f, 20f, 220f, 200f)
+        assertEquals(1, regions.size)
+        assertEquals(listOf(20, 20, 220, 200), regions.single().map { Math.round(it).toInt() })
+        // The committed box (the controller sets it from the callback): a drag inside moves the region even over an object.
+        v.region = Bounds(20f, 20f, 220f, 200f)
+        v.drag(100f, 100f, 140f, 130f)
+        assertEquals(1, regionMoves.size)
+        assertEquals(40f, regionMoves.single().first, 0.5f)
+        assertEquals(30f, regionMoves.single().second, 0.5f)
+        assertTrue("the object inside the box is not picked instead", taps.isEmpty() && moves.isEmpty())
+        // A tap outside it is the usual empty tap.
+        v.region = null
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 380f * d, 280f * d))
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, 380f * d, 280f * d))
+        assertEquals(listOf<Int?>(null), taps)
+    }
+
+    @Test fun aSelectedShapeIsCarriedByADragOnItWhileADragOffItStillDraws() {
+        val v = canvas()
+        v.input = DrawInput.SHAPE
+        val drawn = ArrayList<List<Float>>()
+        val moves = ArrayList<Pair<Float, Float>>()
+        v.onShapeDrawn = { a, b, x, y -> drawn += listOf(a, b, x, y) }
+        v.onObjectMoved = { dx, dy -> moves += dx to dy }
+        v.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 50f, 50f, 150f, 120f))!!
+        // The still-selected shape (its dashed box): a drag on it carries it, no new shape is drawn.
+        v.drag(80f, 80f, 110f, 100f)
+        assertEquals(1, moves.size)
+        assertEquals(30f, moves.single().first, 0.5f)
+        assertEquals(20f, moves.single().second, 0.5f)
+        assertTrue(drawn.isEmpty())
+        // A drag starting off the box draws the next shape as before.
+        v.drag(200f, 180f, 300f, 260f)
+        assertEquals(1, drawn.size)
+        assertEquals(1, moves.size)
+    }
+
+    @Test fun aPinchScalesThePickedShapeOnceAboutItsBoxCentre() {
+        val v = canvas()
+        val placed = v.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 100f, 100f, 160f, 160f))!!
+        v.input = DrawInput.SHAPE
+        val scales = ArrayList<List<Float>>()
+        v.onObjectScaled = { id, f, cx, cy -> scales += listOf(id.toFloat(), f, cx, cy) }
+        // Finger one on the shape, finger two lands 20dp away, the span grows to 60dp: the factor is 3.
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 130f * d, 130f * d))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_POINTER_DOWN, 130f * d, 130f * d, 150f * d, 130f * d, 1))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_MOVE, 130f * d, 130f * d, 190f * d, 130f * d))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_POINTER_UP, 130f * d, 130f * d, 190f * d, 130f * d, 1))
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, 130f * d, 130f * d))
+        assertEquals(1, scales.size)
+        assertEquals(placed.id, scales.single()[0].toInt())
+        assertEquals(3f, scales.single()[1], 0.01f)
+        assertEquals("the pivot is the box's own centre", 130f, scales.single()[2], 1f)
+        assertEquals(130f, scales.single()[3], 1f)
+        // The pinch committed the drag's target: no shape was drawn and nothing moved by one finger.
+    }
+
+    @Test fun aPinchOnTheRegionReportsOneScaleAboutTheBoxCentre() {
+        val v = canvas()
+        v.session.addStroke(Stroke(listOf(Pt(20f, 20f), Pt(40f, 40f)), 0, 4f))
+        v.input = DrawInput.SELECT
+        v.region = Bounds(0f, 0f, 100f, 100f)
+        val scales = ArrayList<Triple<Float, Float, Float>>()
+        v.onRegionScaled = { f, cx, cy -> scales += Triple(f, cx, cy) }
+        // The first finger can be anywhere (it started a marquee on empty canvas); the pinch is the region's.
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 300f * d, 250f * d))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_POINTER_DOWN, 300f * d, 250f * d, 320f * d, 250f * d, 1))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_MOVE, 300f * d, 250f * d, 340f * d, 250f * d))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_POINTER_UP, 300f * d, 250f * d, 340f * d, 250f * d, 1))
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, 300f * d, 250f * d))
+        assertEquals(listOf(Triple(2f, 50f, 50f)), scales)
+    }
+
+    @Test fun aPinchWithNothingToScaleIsIgnoredAndTheGestureStillCommits() {
+        val v = canvas()
+        v.input = DrawInput.SHAPE // nothing is selected
+        val drawn = ArrayList<List<Float>>()
+        var scaled = false
+        v.onShapeDrawn = { a, b, x, y -> drawn += listOf(a, b, x, y) }
+        v.onObjectScaled = { _, _, _, _ -> scaled = true }
+        v.onRegionScaled = { _, _, _ -> scaled = true }
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_DOWN, 100f * d, 100f * d))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_POINTER_DOWN, 100f * d, 100f * d, 140f * d, 100f * d, 1))
+        v.dispatchTouchEvent(ev2(MotionEvent.ACTION_POINTER_UP, 100f * d, 100f * d, 140f * d, 100f * d, 1))
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_MOVE, 180f * d, 150f * d))
+        v.dispatchTouchEvent(ev(MotionEvent.ACTION_UP, 180f * d, 150f * d))
+        assertFalse(scaled)
+        assertEquals("the second finger did not break the draw", 1, drawn.size)
     }
 
     @Test fun inkIsUnchangedByTheNewInputsAndSwitchingInputCancelsATouch() {
@@ -267,7 +383,7 @@ class DrawPhase2UiTest {
         r.panel.tap(str(R.string.draw_colours))
         r.panel.tap(str(R.string.draw_shapes))
         assertAccessible(r.panel, "shapes")
-        assertEquals("tools + 4 shapes + fill + 10 colours + 8", 9 + 5 + 10 + 8, r.panel.controls.size)
+        assertEquals("tools + 8 shapes + fill + 10 colours + 8", 9 + 9 + 10 + 8, r.panel.controls.size)
         r.panel.tap(str(R.string.draw_text))
         assertAccessible(r.panel, "text")
         assertEquals("tools + 4 sizes + bold + 10 colours + 8", 9 + 5 + 10 + 8, r.panel.controls.size)
@@ -313,6 +429,41 @@ class DrawPhase2UiTest {
         r.panel.tap(str(R.string.draw_tool_eraser))
         assertEquals(DrawInput.INK, c.input)
         assertEquals(DrawTool.ERASER, c.tool)
+    }
+
+    @Test fun openedFromTheStickerMakerTheUseInStickerActionLeadsTheActionsRow() {
+        val r = rig()
+        var used = 0
+        r.panel.forSticker = { true }
+        r.panel.onUseInSticker = { used++ }
+        r.panel.render()
+        r.panel.relayout()
+        val label = str(R.string.draw_use_in_sticker)
+        assertTrue(r.panel.has(label))
+        r.panel.tap(label)
+        assertEquals(1, used)
+        // Opened straight from the Tools grid the action is not offered.
+        r.panel.forSticker = { false }
+        r.panel.render()
+        r.panel.relayout()
+        assertFalse(r.panel.has(label))
+    }
+
+    @Test fun aRegionOffersFillAndDeleteWithItsOwnHintAndDeletesItsContents() {
+        val r = rig()
+        val c = r.controller
+        c.session.addStroke(Stroke(listOf(Pt(20f, 20f), Pt(30f, 30f)), InkDefaults.BLACK, 4f))
+        r.panel.tap(str(R.string.draw_select))
+        c.selectRegion(0f, 0f, 200f, 150f)
+        r.panel.relayout()
+        assertEquals(str(R.string.draw_hint_region), r.panel.statusText.toString())
+        assertTrue(r.panel.has(str(R.string.draw_region_fill)))
+        assertTrue(r.panel.has(str(R.string.draw_region_delete)))
+        assertFalse(r.panel.has(str(R.string.draw_object_delete)))
+        assertAccessible(r.panel, "select, a region")
+        r.panel.tap(str(R.string.draw_region_delete))
+        assertTrue(c.session.isEmpty)
+        assertFalse(c.hasRegion)
     }
 
     @Test fun theBrushListPicksEveryBrushAndTheHighlighter() {
@@ -371,7 +522,7 @@ class DrawPhase2UiTest {
         r.controller.selectShape(ShapeKind.LINE)
         r.controller.placeShape(0f, 0f, 50f, 50f)
         r.panel.relayout()
-        assertEquals("", r.panel.statusText.toString())
+        assertEquals("a picked object hints at move and pinch", str(R.string.draw_hint_picked), r.panel.statusText.toString())
     }
 
     @Test fun clearIsEnabledByAnObjectAndItsConfirmClearsObjectsToo() {

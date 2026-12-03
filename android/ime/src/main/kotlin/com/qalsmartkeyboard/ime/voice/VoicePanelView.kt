@@ -31,7 +31,7 @@ import com.qalsmartkeyboard.ime.theme.ThemeCatalog
  * voice; a microphone to start or retry) and Try again after an error. Next to the language chip, "Insert in: <language |
  * As spoken>" (T8.12, ADR 0049 D4) appears only while the controller offers insert languages; it opens a picker of the
  * same kind, and the status line says "Translating…" while the final result is being translated. The picker replaces the middle: am, ti, om, en
- * with whether each works here, then "More languages" when the speech service lists its languages.
+ * by name only (a language the speech service cannot take is dimmed, not annotated), then "More languages" when the service lists its languages.
  *
  * Standard views, so TalkBack reads every control with its role; the status line is a polite live region, so state
  * changes (listening, processing, errors) are announced. Colours: theme tokens only, in pairs the contrast test
@@ -146,7 +146,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             val p = (8 * d).toInt()
             setPadding(p, p, p, p)
             addView(chip, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (8 * d).toInt() })
-            addView(insertChip, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (8 * d).toInt() })
+            addView(insertChip, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.5f).apply { marginEnd = (8 * d).toInt() })
             addView(back, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         }
         addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -203,9 +203,8 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
     fun render() {
         val c = controller ?: return
         val tag = c.currentTag
-        val name = VoiceLanguages.displayName(tag)
-        chip.text = "$name  ▾"
-        chip.contentDescription = context.getString(R.string.voice_language_chip, name)
+        chip.text = "${VoiceLanguages.languageName(tag)}  ▾"
+        chip.contentDescription = context.getString(R.string.voice_language_chip, VoiceLanguages.displayName(tag))
         val ins = insertSource ?: ControllerInsert(c)
         val choices = ins.choices
         if (choices.isEmpty() || c.pickerOpen) insertPickerOpen = false
@@ -273,18 +272,15 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         pickerList.removeAllViews()
         pickerList.addView(rowLabel(context.getString(R.string.voice_picker_title), bold = true))
         if (c.pickerLoading) pickerList.addView(rowLabel(context.getString(R.string.voice_picker_checking), bold = false))
-        if (more) pickerList.addView(row(context.getString(R.string.voice_more_back), null) { c.showMore(false) })
+        if (more) pickerList.addView(row(context.getString(R.string.voice_more_back)) { c.showMore(false) })
         for (o in options) {
-            val state = when (o.support) {
-                SupportLevel.ON_DEVICE -> R.string.voice_support_offline
-                SupportLevel.ONLINE -> R.string.voice_support_online
-                SupportLevel.UNKNOWN -> R.string.voice_support_unknown
-                SupportLevel.UNSUPPORTED -> R.string.voice_support_none
-            }.let { if (c.pickerLoading && o.support == SupportLevel.UNKNOWN) null else context.getString(it) }
             val title = if (o.selected) "✓ ${o.label}" else o.label
-            pickerList.addView(row(title, state, selected = o.selected) { c.selectLanguage(o.tag) })
+            pickerList.addView(
+                row(title, selected = o.selected) { c.selectLanguage(o.tag) }
+                    .apply { if (o.support == SupportLevel.UNSUPPORTED) alpha = UNSUPPORTED_ALPHA },
+            )
         }
-        if (hasMore) pickerList.addView(row(context.getString(R.string.voice_more_languages) + "  ›", null) { c.showMore(true) })
+        if (hasMore) pickerList.addView(row(context.getString(R.string.voice_more_languages) + "  ›") { c.showMore(true) })
     }
 
     /** The "Insert in" picker: As spoken, then the translation languages; the current one is marked and selected = done. */
@@ -302,10 +298,10 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             render()
         }
         val spoken = context.getString(R.string.voice_insert_as_spoken)
-        pickerList.addView(row(if (current == null) "✓ $spoken" else spoken, null, selected = current == null) { choose(null) })
+        pickerList.addView(row(if (current == null) "✓ $spoken" else spoken, selected = current == null) { choose(null) })
         for (o in choices) {
             val on = o.language == current
-            pickerList.addView(row(if (on) "✓ ${o.label}" else o.label, null, selected = on) { choose(o.language) })
+            pickerList.addView(row(if (on) "✓ ${o.label}" else o.label, selected = on) { choose(o.language) })
         }
     }
 
@@ -318,9 +314,9 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         setPadding(p, (6 * d).toInt(), p, (6 * d).toInt())
     }
 
-    private fun row(title: String, detail: String?, selected: Boolean = false, onClick: () -> Unit) =
+    private fun row(title: String, selected: Boolean = false, onClick: () -> Unit) =
         TextView(context).apply {
-            text = if (detail == null) title else "$title\n$detail"
+            text = title
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(theme.stripText)
             if (selected) typeface = Typeface.DEFAULT_BOLD
@@ -445,6 +441,9 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
 
     companion object {
         private const val BUTTON_DP = 96f
+
+        /** A language the speech service cannot take is listed dimmed rather than removed or explained. */
+        private const val UNSUPPORTED_ALPHA = 0.45f
 
         /** The plain message for a failure ([tag]'s language is named where it matters). */
         fun errorText(context: Context, kind: VoiceErrorKind, tag: String): String {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- DRAFT (rule N9): Amharic UI strings, not yet reviewed by the native-speaker panel. See docs/l10n/ui-glossary-am-ti-om.md. -->
 <resources>
-    <string name="ime_name">Qal Smart Keyboard</string>
+    <string name="ime_name">Zekey Smart Keyboard</string>
     <string name="subtype_english_qwerty">እንግሊዝኛ (QWERTY)</string>
     <!-- Top bar -->
     <string name="top_bar_settings">የቁልፍ ሰሌዳ ቅንብሮች</string>
@@ -11,6 +11,9 @@
     <string name="top_bar_candidate_add">ወደ መዝገበ ቃላትዎ ያክሉ</string>
     <string name="top_bar_candidate_autocorrect">%1$s፣ ራስ-ሰር እርማት</string>
     <string name="top_bar_back_to_tools">ወደ መሣሪያዎች ተመለስ</string>
+    <string name="monetisation_credits_message">%1$d የAI ክሬዲቶች ቀርተዋል · ፕሪሚየም ተጨማሪ ይሰጣል</string>
+    <string name="monetisation_no_credits_message">የAI ክሬዲት የለም · ፕሪሚየም ይግዙ ወይም ክሬዲቶችን ይጨምሩ</string>
+    <string name="monetisation_banner_description">%1$s። %2$s</string>
     <!-- Accessibility: keys -->
     <string name="key_globe_long_action">ሰሌዳውን ይቀይሩ</string>
     <string name="key_emoji_description">ኢሞጂ</string>
@@ -57,7 +60,8 @@
     <string name="ai_tool_shorten">ማጠር</string>
     <string name="ai_tool_expand">ማራዝም</string>
     <string name="ai_tool_clarify">ግልጽ ማድረግ</string>
-    <string name="ai_reply_intent_label">የመልስ አቋም (አማራጭ)</string>
+    <string name="ai_reply_intent_label">የመልስ አቋም</string>
+    <string name="ai_intent_varied">የተለያዩ</string>
     <string name="ai_intent_agree">ስማም</string>
     <string name="ai_intent_disagree">በትሁትነት አትስማም</string>
     <string name="ai_intent_clarify">ማብራሪያ ጠይቅ</string>
@@ -77,10 +81,14 @@
     <string name="ai_doctype_business">የንግድ መልዕክት</string>
     <string name="ai_tile_tone_description">እንደገና መጻፍ፣ ቃና፦ %1$s</string>
     <string name="ai_grid_offline">ከመስመር ውጭ፦ AI ግንኙነት ያስፈልገዋል</string>
+    <string name="ai_grid_section_fix_text">ጽሑፍ አስተካክል</string>
+    <string name="ai_grid_section_understand">መረዳትና መልስ</string>
+    <string name="ai_grid_section_change_tone">ቃና ቀይር</string>
     <string name="ai_grid_quota">%1$s፦ %2$s</string>
     <string name="ai_grid_credits">የAI ክሬዲት፦ %1$d</string>
     <string name="ai_status_offline">ከመስመር ውጭ</string>
-    <string name="ai_status_signed_out">AI ለመጠቀም ይግቡ</string>
+    <string name="ai_status_signed_out">AIን በነጻ ይሞክሩ፦ መለያ አያስፈልግም</string>
+    <string name="ai_status_guest_pending">ነጻ AI ክፍለ ጊዜ እየተጀመረ ነው…</string>
     <string name="ai_status_update">ማዘመን ያስፈልጋል</string>
     <string name="ai_quota_of">ከ%2$d %1$d ቀርቷል</string>
     <string name="ai_quota_left">%1$d ቀርቷል</string>
@@ -88,7 +96,7 @@
     <string name="ai_period_weekly">በዚህ ሳምንት</string>
     <string name="ai_period_monthly">በዚህ ወር</string>
     <string name="ai_period_yearly">በዚህ ዓመት</string>
-    <string name="ai_working">በሂደት ላይ ነው። መተየብ መቀጠል ይችላሉ።</string>
+    <string name="ai_working">በሂደት ላይ ነው…</string>
     <string name="ai_original">የመጀመሪያው</string>
     <string name="ai_result">ውጤት</string>
     <string name="ai_main_result">ምርጥ</string>
@@ -117,14 +125,14 @@
     <string name="ai_err_guardrail">ለዚህ ጽሑፍ ደኅንነቱ የተጠበቀ ውጤት ማዘጋጀት አልተቻለም።</string>
     <string name="ai_err_content_rejected">ይህ ጽሑፍ ሊሠራበት አይችልም።</string>
     <string name="ai_err_language">ይህ ቋንቋ ለዚህ ተግባር ገና አይደገፍም።</string>
-    <string name="ai_err_sign_in">የAI ባህሪያትን ለመጠቀም ይግቡ።</string>
+    <string name="ai_err_sign_in">የAI ባሕሪያትን በነጻ ይሞክሩ፦ መለያ አያስፈልግም።</string>
     <string name="ai_err_account">AI ለዚህ መለያ አይገኝም። ለዝርዝሩ መተግበሪያውን ይመልከቱ።</string>
     <string name="ai_err_update">የAI ባህሪያትን መጠቀም ለመቀጠል መተግበሪያውን ያዘምኑ።</string>
     <string name="ai_err_unavailable">የAI አገልግሎቱ አሁን አይገኝም። ቆየት ብለው እንደገና ይሞክሩ።</string>
     <string name="ai_err_other">የሆነ ችግር ተፈጥሯል። እንደገና ይሞክሩ።</string>
     <string name="ai_err_nothing">ጽሑፍ ይምረጡ፣ ወይም ጠቋሚውን ከአንድ ዓረፍተ ነገር በኋላ ያድርጉ።</string>
     <string name="ai_err_too_long">የመረጡት ጽሑፍ በጣም ረጅም ነው። ከ5000 ያነሱ ቁምፊዎችን ይምረጡ።</string>
-    <string name="ai_link_sign_in">ይግቡ</string>
+    <string name="ai_link_sign_in">ይሞክሩ</string>
     <string name="ai_link_settings">ቅንብሮችን ይክፈቱ</string>
     <string name="ai_link_upgrade">ጥቅሎችን ይመልከቱ</string>
     <string name="ai_link_buy_credits">ክሬዲት ይግዙ</string>
@@ -146,7 +154,6 @@
     <string name="translate_into_title">መድረሻ ቋንቋ</string>
     <string name="translate_input_spoken">የሚተረጎም ጽሑፍ፦ %1$s</string>
     <string name="translate_direction_spoken">ከ%1$s ወደ %2$s</string>
-    <string name="ai_assist_chip_description">የAI እገዛ፦ በተመረጠ ወይም በተቀዳ ጽሑፍ ላይ ማብራራት፣ ማጠቃለል፣ መልስ መስጠት እና ሌሎችም</string>
     <string name="ai_assist_title">የAI እገዛ</string>
     <string name="ai_panel_back">ይመለሱ</string>
     <string name="ai_panel_close">ወደ ቁልፍ ሰሌዳው ይመለሱ</string>
@@ -158,7 +165,7 @@
     <string name="ai_source_hint">ለመተየብ ይንኩ</string>
     <string name="ai_source_edit">%1$s፣ %2$d ቁምፊዎች። ለማርትዕ ሁለቴ ይንኩ</string>
     <string name="ai_source_clear">አጽዳ</string>
-    <string name="ai_source_empty">በመተግበሪያው ውስጥ ጽሑፍ ይምረጡ፣ የቀዱትን ይለጥፉ፣ ወይም እዚህ ይተይቡ።</string>
+    <string name="ai_source_empty">የቀዱትን ጽሑፍ ይለጥፉ፣ ወይም እዚህ ይተይቡ።</string>
     <string name="ai_source_too_long">በጣም ረጅም ነው፦ %1$s ቁምፊዎች። ለመላክ ያሳጥሩት።</string>
     <string name="ai_show_more">ተጨማሪ አሳይ</string>
     <string name="ai_show_less">ያነሰ አሳይ</string>
@@ -245,7 +252,8 @@
     <string name="ai_email_draft_label">ረቂቅዎ</string>
     <string name="ai_email_draft_empty">በዚህ መስክ የጻፉትን ይጠቀሙ፣ ይለጥፉት ወይም ይተይቡት።</string>
     <string name="ai_email_tone">ቃና</string>
-    <string name="ai_email_length_language">ርዝመትና ቋንቋ</string>
+    <string name="ai_email_length">ርዝመት</string>
+    <string name="ai_email_language">ቋንቋ</string>
     <string name="ai_email_write_in">በ%1$s ይጻፉ</string>
     <string name="ai_email_names_show">ስሞችን ያክሉ (አማራጭ)</string>
     <string name="ai_email_names_hide">ስሞችን ይደብቁ</string>
@@ -348,7 +356,7 @@
     <string name="voice_listening_short">በማዳመጥ ላይ</string>
     <string name="voice_processing">በማስኬድ ላይ…</string>
     <string name="voice_ready">ለመናገር ማይክሮፎኑን ይንኩ።</string>
-    <string name="voice_notice">የስልክዎ የንግግር አገልግሎት (ለምሳሌ Google) ድምፅዎን ወደ ጽሑፍ ይቀይራል፤ ለዚህም ኢንተርኔት ሊጠቀም ይችላል። Qal ድምፅዎን አይቀዳም አያስቀምጥምም።</string>
+    <string name="voice_notice">የስልክዎ የንግግር አገልግሎት (ለምሳሌ Google) ድምፅዎን ወደ ጽሑፍ ይቀይራል፤ ለዚህም ኢንተርኔት ሊጠቀም ይችላል። Zekey ድምፅዎን አይቀዳም አያስቀምጥምም።</string>
     <string name="voice_picker_title">የድምፅ መተየቢያ ቋንቋ</string>
     <string name="voice_picker_checking">የዚህ ስልክ የንግግር አገልግሎት የሚደግፋቸውን ቋንቋዎች በማረጋገጥ ላይ…</string>
     <string name="voice_more_languages">ተጨማሪ ቋንቋዎች</string>
@@ -369,7 +377,7 @@
     <string name="voice_err_busy">የንግግር አገልግሎቱ ተይዟል። ትንሽ ቆይተው እንደገና ይሞክሩ።</string>
     <string name="voice_err_server">የንግግር አገልግሎቱ ችግር አጋጥሞታል። እንደገና ይሞክሩ።</string>
     <string name="voice_err_client">በድምፅ መተየብ ባልተጠበቀ ሁኔታ ቆሟል። እንደገና ይሞክሩ።</string>
-    <string name="voice_err_permission">Qal ለድምፅ መተየብ ማይክሮፎኑን ለመጠቀም ፈቃድ ያስፈልገዋል።</string>
+    <string name="voice_err_permission">Zekey ለድምፅ መተየብ ማይክሮፎኑን ለመጠቀም ፈቃድ ያስፈልገዋል።</string>
     <string name="voice_err_unavailable">በዚህ ስልክ ላይ ምንም የንግግር አገልግሎት የለም።</string>
 
     <!-- UI language: language names, keys (ADR 0032) -->
@@ -378,8 +386,8 @@
     <string name="language_name_om">አፋን ኦሮሞ</string>
     <string name="language_name_en">እንግሊዝኛ</string>
     <string name="language_name_ar">ዓረብኛ</string>
-    <string name="kb_mode_phonetic">ፎነቲክ</string>
-    <string name="kb_mode_english">እንግሊዝኛ</string>
+    <string name="kb_mode_phonetic">abc→ሀ</string>
+    <string name="kb_mode_english">abc</string>
     <string name="kb_spoken_fidel">ፊደል</string>
     <string name="kb_spoken_fidel_grid">የፊደል ሰሌዳ</string>
     <string name="kb_spoken_phonetic_keys">የፎነቲክ የላቲን ቁልፎች</string>
@@ -589,12 +597,12 @@
     <string name="wordart_style_soc_hashtag">ሃሽታግ</string>
     <!-- Keyboard toolbar, tools panel and clipboard panel (ADR 0035). DRAFT (N9). -->
     <string name="tools_title">መሣሪያዎች</string>
-    <string name="tool_ai_assist">የAI እገዛ</string>
     <string name="tool_email">ኢሜይል ይጻፉ</string>
     <string name="tool_clipboard">ቅንጥብ ሰሌዳ</string>
     <string name="tool_writing_mode">የአጻጻፍ ዘዴ</string>
     <string name="tool_languages">ቋንቋዎች</string>
     <string name="tool_theme">ገጽታ</string>
+    <string name="tool_password_manager">የይለፍ ቃላት</string>
     <string name="tool_settings">ቅንብሮች</string>
     <string name="tool_locked">%1$s፣ ተቆልፏል</string>
     <string name="clip_clear_all">ሁሉንም ያጽዱ</string>
@@ -611,7 +619,7 @@
     <string name="wordart_open_preview">ትልቅ ቅድመ እይታ ይክፈቱ</string>
     <string name="wordart_typing_label">የቃል ጥበብ ጽሑፍ</string>
     <!-- Translation languages and AI reliability (ADR 0040). DRAFT (N9). -->
-    <string name="ai_err_unreachable">ከQal አገልጋይ ጋር መገናኘት አልተቻለም። የኢንተርኔት ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="ai_err_unreachable">ከZekey አገልጋይ ጋር መገናኘት አልተቻለም። የኢንተርኔት ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
     <string name="translate_search_languages">ቋንቋዎችን ይፈልጉ</string>
     <string name="translate_search_clear">ፍለጋውን ያጽዱ</string>
     <string name="translate_no_languages">ምንም ቋንቋ አልተገኘም</string>
@@ -666,8 +674,8 @@
     <string name="conv_mode_area">ስፋት</string>
     <string name="conv_mode_speed">ፍጥነት</string>
     <string name="conv_mode_data">ዳታ</string>
-    <string name="conv_from">ከ%1$s፣ ቀጣዩን ክፍል ለመምረጥ ይንኩ</string>
-    <string name="conv_to">ወደ %1$s፣ ቀጣዩን ክፍል ለመምረጥ ይንኩ</string>
+    <string name="conv_from">ከ%1$s፣ ክፍሉን ለመምረጥ ይንኩ</string>
+    <string name="conv_to">ወደ %1$s፣ ክፍሉን ለመምረጥ ይንኩ</string>
     <string name="conv_swap">ክፍሎቹን ይቀያይሩ</string>
     <string name="conv_key_negate">አዎንታዊ ወይም አሉታዊ</string>
     <string name="conv_type_number">ቁጥር ይጻፉ</string>
@@ -702,6 +710,10 @@
     <string name="qr_too_long">ለQR ኮድ በጣም ረጅም ነው</string>
     <string name="qr_copy_text">ጽሑፉን ይቅዱ</string>
     <string name="qr_image_description">QR ኮድ</string>
+    <string name="qr_write_hint">ጽሐፍት ለመጻፍ ንክተት አድርግ…</string>
+    <string name="qr_write_hint_wifi">ለመጻፍ ንክተት አድርግ፡ የኔትወርኩ ስም በመጀመሪያው መስመር፣ የይለፍ ቃል በሁለተኛው</string>
+    <string name="qr_write_desc">የQR ኮዱን ጽሐፍት በቁልፍ ሰሌዳው ጻፍ</string>
+    <string name="qr_field_name">የQR ጽሐፍት</string>
     <!-- Draw & Sketch and the QR image buttons (T8.4). DRAFT (N9). -->
     <string name="tool_draw">ሥዕል</string>
     <string name="draw_tool_pen">እስክሪብቶ</string>
@@ -741,6 +753,7 @@
     <string name="draw_insert">ያስገቡ</string>
     <string name="draw_share">ያጋሩ</string>
     <string name="draw_gallery">ማዕከለ ስዕል</string>
+    <string name="draw_use_in_sticker">ስቲከር አድርግ</string>
     <string name="draw_canvas_description">የስዕል ሸራ</string>
     <string name="draw_insert_description">ስዕል</string>
     <string name="draw_share_title">ስዕል ያጋሩ</string>
@@ -848,6 +861,8 @@
     <string name="sticker_tab_mine">የእኔ ተለጣፊዎች</string>
     <string name="sticker_pack_greetings">ሰላምታ</string>
     <string name="sticker_pack_celebrations">በዓላት</string>
+    <string name="sticker_pack_love">ፍቅር</string>
+    <string name="sticker_pack_birthday">ልደት</string>
     <string name="sticker_pack_reactions">ምላሾች</string>
     <string name="sticker_pack_locked_desc">%1$s ጥቅል፣ ተቆልፏል</string>
     <string name="sticker_pack_item_locked_desc">%1$s፣ ተቆልፏል</string>
@@ -898,6 +913,8 @@
     <string name="sticker_shape_circle">ክብ</string>
     <string name="sticker_shape_rounded">የተጠጋጋ</string>
     <string name="sticker_shape_badge">ባጅ</string>
+    <string name="sticker_shape_star">ኮከብ</string>
+    <string name="sticker_shape_heart">ልብ</string>
     <string name="sticker_shape_desc">ዳራ፦ %1$s</string>
     <string name="sticker_fill_desc">የዳራ ቀለም %1$d</string>
     <string name="sticker_status_saved">በተለጣፊዎቼ ውስጥ ተቀምጧል</string>
@@ -925,6 +942,10 @@
     <string name="draw_shape_arrow">ቀስት</string>
     <string name="draw_shape_rect">አራት ማዕዘን</string>
     <string name="draw_shape_ellipse">ክብ</string>
+    <string name="draw_shape_triangle">ሶስት ማዕዘን</string>
+    <string name="draw_shape_star">ኮከብ</string>
+    <string name="draw_shape_pentagon">አምስት ማዕዘን</string>
+    <string name="draw_shape_hexagon">ስድስት ማዕዘን</string>
     <string name="draw_shape_fill">ቅርጽ ሙላ</string>
     <string name="draw_text">ጽሑፍ</string>
     <string name="draw_text_size_small">የጽሑፍ መጠን፦ ትንሽ</string>
@@ -947,6 +968,14 @@
     <string name="draw_gallery_full">ማዕከለ ሥዕል ሞልቷል። አዲስ ለማስቀመጥ አንዱን ይሰርዙ።</string>
     <string name="draw_hint_shape">ቅርጹን ለመሳል ሸራው ላይ ይጎትቱ</string>
     <string name="draw_hint_text">ጽሑፍ ለማስቀመጥ ሸራውን ይንኩ</string>
-    <string name="draw_hint_select">ለመምረጥ ዕቃ ይንኩ፣ ለማንቀሳቀስ ይጎትቱ</string>
+    <string name="draw_hint_select">ለመምረጥ ዕቃ ይንኩ፣ ወይም በስዕሉ ክፍል ዙሪያ ሳጥን ይጎትቱ</string>
+    <string name="draw_hint_region">ለማንቀሳቀስ ሳጥኑን ውስጥ ይጎትቱ፣ ለመጨመር ወይም ለመቀነስ በሁለት ጣቶች</string>
+    <string name="draw_hint_picked">ዕቃው ለማንቀሳቀስ ይጎትቱት፣ ለመጨመር ወይም ለመቀነስ በሁለት ጣቶች</string>
+    <string name="draw_region_fill">ክልሉ ሙላ</string>
+    <string name="draw_region_delete">ምርጫውን ሰርዝ</string>
     <string name="draw_typing_text">የሥዕሉ ጽሑፍ</string>
+    <string name="ai_source_field">ከመተግበሪያው ጽሑፍ</string>
+    <string name="ai_email_options">አማራጮች</string>
+    <string name="ai_email_pick_document_type">ምን እንደሚጽፉ ይምረጡ</string>
+    <string name="ai_email_pick_tone">ቃና ይምረጡ</string>
 </resources>

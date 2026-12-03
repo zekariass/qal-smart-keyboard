@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.app.auth
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,9 +28,9 @@ class SignInPaneTest {
 
     private val challenge = OtpChallengeInfo(UUID.randomUUID(), 6, 0, 0)
 
-    private fun show(state: SignInState, actions: SignInActions = SignInActions(), google: Boolean = true, guest: Boolean = true, hasGuest: Boolean = false) =
+    private fun show(state: SignInState, actions: SignInActions = SignInActions(), google: Boolean = true, guest: Boolean = true, hasGuest: Boolean = false, guestFirst: Boolean = false) =
         compose.setContent {
-            Column(Modifier.verticalScroll(rememberScrollState())) { SignInPane(state, actions, google, guest, hasGuest) }
+            Column(Modifier.verticalScroll(rememberScrollState())) { SignInPane(state, actions, google, guest, hasGuest, guestFirst = guestFirst) }
         }
 
     @Test fun optionsShowPhoneGoogleAndGuest() {
@@ -64,6 +66,33 @@ class SignInPaneTest {
         show(SignInState(), hasGuest = true)
         compose.onNodeWithText("Continue as guest").assertDoesNotExist()
         compose.onNodeWithText("You are using a guest session. If you sign in, your guest data is kept.").assertExists()
+    }
+
+    @Test fun guestFirstPutsTheGuestButtonAboveTheAccountForms() {
+        var guestTaps = 0
+        show(SignInState(), SignInActions(onGuest = { guestTaps++ }), guestFirst = true)
+        // The keyboard's no-account promise: the guest action leads, the phone form follows below it.
+        val guestTop = compose.onNodeWithText("Continue as guest").getUnclippedBoundsInRoot().top
+        val formTop = compose.onNodeWithText("Send code").getUnclippedBoundsInRoot().top
+        assertTrue("guest above the form: $guestTop < $formTop", guestTop < formTop)
+        compose.onNodeWithText("Continue as guest").performScrollTo().performClick()
+        assertEquals(1, guestTaps)
+        // The account paths stay reachable below.
+        compose.onNodeWithText("Phone").assertExists()
+        compose.onNodeWithText("Continue with Google").assertExists()
+    }
+
+    @Test fun theDefaultOrderKeepsTheAccountFormsFirst() {
+        show(SignInState())
+        val guestTop = compose.onNodeWithText("Continue as guest").getUnclippedBoundsInRoot().top
+        val formTop = compose.onNodeWithText("Send code").getUnclippedBoundsInRoot().top
+        assertTrue("the form above the guest button: $formTop < $guestTop", formTop < guestTop)
+    }
+
+    @Test fun guestFirstWithoutGuestSupportFallsBackToTheForms() {
+        show(SignInState(), guest = false, guestFirst = true)
+        compose.onNodeWithText("Continue as guest").assertDoesNotExist()
+        compose.onNodeWithText("Send code").assertExists()
     }
 
     @Test fun busyDisablesTheActionsAndShowsProgress() {

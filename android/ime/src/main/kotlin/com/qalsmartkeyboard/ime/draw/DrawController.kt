@@ -32,7 +32,7 @@ enum class DrawInput {
     /** A tap places a text and starts typing it. */
     TEXT,
 
-    /** A tap selects an object, a drag moves the selected one. */
+    /** A tap selects an object, a drag moves the selected one; a drag on empty canvas draws a marquee box (the region). */
     SELECT,
 }
 
@@ -186,6 +186,7 @@ class DrawController(
     private fun toInk() {
         input = DrawInput.INK
         session.select(null)
+        clearRegion()
         endTypingSilently()
     }
 
@@ -194,6 +195,7 @@ class DrawController(
         input = DrawInput.SHAPE
         options = DrawOptions.COLOURS
         session.select(null)
+        clearRegion()
         touched()
     }
 
@@ -208,6 +210,7 @@ class DrawController(
         input = DrawInput.TEXT
         options = DrawOptions.COLOURS
         session.select(null)
+        clearRegion()
         touched()
     }
 
@@ -252,14 +255,18 @@ class DrawController(
         }
         val placed = session.addObject(ShapeObject(0, shapeKind, box[0], box[1], box[2], box[3], colour, widthUnits, shapeFilled))
         status = if (placed == null) DrawStatus.OBJECT_LIMIT else null
-        if (placed != null) disarm()
+        if (placed != null) {
+            disarm()
+            clearRegion()
+        }
         onChanged()
         return placed != null
     }
 
-    /** A tap with the select tool: the object [id] is selected (null: none). */
+    /** A tap with the select tool: the object [id] is selected (null: none); either way the region is dropped. */
     fun selectAt(id: Int?) {
         session.select(id)
+        clearRegion()
         touched()
     }
 
@@ -268,6 +275,19 @@ class DrawController(
         val s = session.selected() ?: return
         val moved = s.moved(dx, dy)
         session.replaceObject(clampInside(moved))
+        touched()
+    }
+
+    /**
+     * The object [id] was pinch-scaled by [f] about ([cx], [cy]) units (its box's centre on the canvas): one undoable step,
+     * and the object becomes the selection like a pick does.
+     */
+    fun scaleObject(id: Int, f: Float, cx: Float, cy: Float) {
+        val o = session.find(id) ?: return
+        val cf = f.coerceIn(MIN_SCALE, MAX_SCALE)
+        if (cf == 1f) return
+        session.replaceObject(clampInside(o.scaled(cf, cx, cy)))
+        session.select(id)
         touched()
     }
 
@@ -292,6 +312,117 @@ class DrawController(
     }
 
     val hasSelection: Boolean get() = session.selected() != null
+
+    // ---- the region (a marquee box over the drawing) -------------------------------------------------------------
+
+    /** The committed marquee box (drawing units): strokes with a point inside it and objects touching it are its contents. */
+    var region: Bounds? = null
+        private set
+
+    /** Whole strokes with at least one point inside [region] (a half-inside stroke moves whole, like Paint selects whole areas). */
+    var regionStrokes: List<Stroke> = emptyList()
+        private set
+
+    /** Objects whose bounds touch [region]. */
+    var regionObjects: List<DrawObject> = emptyList()
+        private set
+
+    val hasRegion: Boolean get() = region != null
+
+    /**
+     * A marquee was dragged from ([x1], [y1]) to ([x2], [y2]): the box (clamped to the canvas) becomes the region; with
+     * nothing inside there is none. Any single-object selection is dropped: the region and it never coexist.
+     */
+    fun selectRegion(x1: Float, y1: Float, x2: Float, y2: Float) {
+        val s = session
+        val b = Bounds(
+            minOf(x1, x2).coerceIn(0f, s.width), minOf(y1, y2).coerceIn(0f, s.height),
+            maxOf(x1, x2).coerceIn(0f, s.width), maxOf(y1, y2).coerceIn(0f, s.height),
+        )
+        regionStrokes = s.strokesIn(b)
+        regionObjects = s.objectsIn(b)
+        region = if (regionStrokes.isEmpty() && regionObjects.isEmpty()) null else b
+        s.select(null)
+        touched()
+    }
+
+    /** The region was dragged by ([dx], [dy]) units: its whole contents move, one undoable step; the box follows. */
+    fun moveRegion(dx: Float, dy: Float) {
+        val r = region ?: return
+        val s = session
+        val keep = 12f // keep a corner of the box on the canvas so the region stays reachable
+        var mx = dx
+        var my = dy
+        if (r.left + mx < keep - r.width) mx = keep - r.width - r.left
+        if (r.right + mx > s.width - keep + r.width) mx = s.width - keep + r.width - r.right
+        if (r.top + my < keep - r.height) my = keep - r.height - r.top
+        if (r.bottom + my > s.height - keep + r.height) my = s.height - keep + r.height - r.bottom
+        val outS = regionStrokes.map { IndexedValue(s.strokes.indexOf(it), it) }
+        val inS = outS.map { IndexedValue(it.index, it.value.moved(mx, my)) }
+        val outO = regionObjects.map { IndexedValue(s.objects.indexOfFirst { o -> o.id == it.id }, it) }
+        val inO = outO.map { IndexedValue(it.index, it.value.moved(mx, my)) }
+        s.applyRegion(outS, inS, outO, inO)
+        region = Bounds(r.left + mx, r.top + my, r.right + mx, r.bottom + my)
+        regionStrokes = inS.map { it.value }
+        regionObjects = inO.map { it.value }
+        touched()
+    }
+
+    /** The region was pinch-scaled by [f] about ([cx], [cy]) (the box's centre): its whole contents scale, one undoable step; the box scales too. */
+    fun scaleRegion(f: Float, cx: Float, cy: Float) {
+        val r = region ?: return
+        val s = session
+        val cf = f.coerceIn(MIN_SCALE, MAX_SCALE)
+        if (cf == 1f) return
+        val outS = regionStrokes.map { IndexedValue(s.strokes.indexOf(it), it) }
+        val inS = outS.map { IndexedValue(it.index, it.value.scaled(cf, cx, cy)) }
+        val outO = regionObjects.map { IndexedValue(s.objects.indexOfFirst { o -> o.id == it.id }, it) }
+        val inO = outO.map { IndexedValue(it.index, it.value.scaled(cf, cx, cy)) }
+        s.applyRegion(outS, inS, outO, inO)
+        region = Bounds(cx + (r.left - cx) * cf, cy + (r.top - cy) * cf, cx + (r.right - cx) * cf, cy + (r.bottom - cy) * cf)
+        regionStrokes = inS.map { it.value }
+        regionObjects = inO.map { it.value }
+        touched()
+    }
+
+    /** Deletes the region's contents (one undo brings it back); the box goes too. */
+    fun deleteRegion() {
+        val s = session
+        if (region == null) return
+        s.applyRegion(
+            regionStrokes.map { IndexedValue(s.strokes.indexOf(it), it) }, emptyList(),
+            regionObjects.map { IndexedValue(s.objects.indexOfFirst { o -> o.id == it.id }, it) }, emptyList(),
+        )
+        clearRegion()
+        touched()
+    }
+
+    /**
+     * Fills the region in the current colour: its outline shapes are filled (one step); a region of only ink gets a filled
+     * rectangle covering the box, like a bucket over the selection. The box stays.
+     */
+    fun fillRegion() {
+        val r = region ?: return
+        val s = session
+        val shapes = regionObjects.filterIsInstance<ShapeObject>().filter { it.kind.boxed }
+        if (shapes.isNotEmpty()) {
+            val outO = shapes.map { IndexedValue<DrawObject>(s.objects.indexOfFirst { o -> o.id == it.id }, it) }
+            val inO = outO.map { IndexedValue<DrawObject>(it.index, (it.value as ShapeObject).copy(filled = true)) }
+            s.applyRegion(emptyList(), emptyList(), outO, inO)
+            regionObjects = s.objectsIn(r)
+        } else {
+            val placed = s.addObject(ShapeObject(0, ShapeKind.RECTANGLE, r.left, r.top, r.right, r.bottom, colour, widthUnits, true))
+            status = if (placed == null) DrawStatus.OBJECT_LIMIT else null
+        }
+        touched()
+    }
+
+    fun clearRegion() {
+        if (region == null) return
+        region = null
+        regionStrokes = emptyList()
+        regionObjects = emptyList()
+    }
 
     // ---- typing a text -------------------------------------------------------------------------------------------
 
@@ -408,17 +539,20 @@ class DrawController(
         endTypingSilently()
         clearArmed = false
         deleteArmedId = null
+        clearRegion()
     }
 
     // ---- editing -------------------------------------------------------------------------------------------------
 
     fun undo() {
         session.undo()
+        clearRegion() // the box could point at content an undo moved or removed
         touched()
     }
 
     fun redo() {
         session.redo()
+        clearRegion()
         touched()
     }
 
@@ -432,6 +566,7 @@ class DrawController(
         }
         clearArmed = false
         session.clear()
+        clearRegion()
         onChanged()
         return true
     }
@@ -557,6 +692,7 @@ class DrawController(
         endTypingSilently()
         current = DrawSession(d.width, d.height, d.background, d.strokes, d.meta, objects = d.objects)
         currentId = id
+        clearRegion()
         inkIsAutomatic = true
         colour = InkDefaults.inkFor(d.background)
         input = DrawInput.INK
@@ -613,6 +749,7 @@ class DrawController(
         endTypingSilently()
         current = null
         currentId = null
+        clearRegion()
         inkIsAutomatic = true
         colour = InkDefaults.BLACK
         input = DrawInput.INK
@@ -627,6 +764,7 @@ class DrawController(
         endTypingSilently()
         current = null
         currentId = null
+        clearRegion()
         mode = DrawMode.CANVAS
         selectedId = null
         gallery = emptyList()
@@ -667,6 +805,10 @@ class DrawController(
 
         /** The size of a shape placed by a tap. */
         const val DEFAULT_SHAPE = 80f
+
+        /** The factor one pinch may scale a selection or a region by. */
+        private const val MIN_SCALE = 0.1f
+        private const val MAX_SCALE = 10f
 
         /** Drawings per gallery page (3 x 3 thumbnails; only one page of bitmaps is alive at a time). */
         const val GALLERY_PAGE = 9

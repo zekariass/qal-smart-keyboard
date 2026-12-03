@@ -32,7 +32,7 @@ pub const MAX_USER_WORDS: usize = 50_000;
 /// How much each use of a user word adds to its score. The ranker scores on a log scale, so one
 /// use lifts a word to roughly "moderately common" and about a thousand uses to "top of the
 /// list"; tuned with C1.7 (pinned by `ranker` tests; revisit when real pack frequencies exist).
-pub const USER_WORD_WEIGHT: u32 = 1_000;
+pub const USER_WORD_WEIGHT: u32 = 5_000;
 
 /// Errors from lexicon payload handling. Messages are fixed strings, never word content.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]

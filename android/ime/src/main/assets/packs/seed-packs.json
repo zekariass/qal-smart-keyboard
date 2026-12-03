@@ -15,7 +15,7 @@
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
    "sizeBytes": 687,
-   "sha256": "31516a1021017dac23a037981476d323b99d246cd68b22e7355031288dfd7be4",
+   "sha256": "114ee66fde1a345ecd303955952a0862f222d008ba4a18be10e56c2c942aeba8",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "am-seed-bigrams"
@@ -28,8 +28,8 @@
    "resourceType": "DICTIONARY",
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 1741,
-   "sha256": "d6d0f26b1ff302757a6fac983637733520baa5017dd4f28c33876e911712c6de",
+   "sizeBytes": 4746,
+   "sha256": "60d4748783ed661fb11437dcf8596500073d86fc18f63f5078a4c409fa93e24e",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "am-seed-wordlist"
@@ -70,8 +70,8 @@
    "resourceType": "FREQUENCY_LIST",
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 634,
-   "sha256": "a031752eae57cc27dc979529596df75b8f94d7ec459cf7050e6d07b6e6ed9c2d",
+   "sizeBytes": 1781,
+   "sha256": "05f3addcbb4a71054e6f4e87e8d577e9a08ba6967e5ca4a6e860bba6583d8eab",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "en-seed-bigrams"
@@ -84,8 +84,8 @@
    "resourceType": "DICTIONARY",
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 1494,
-   "sha256": "7c61229d6e07a26457e7a1c158b419eae1e363eaff28810ccd50a344c7d80586",
+   "sizeBytes": 12622,
+   "sha256": "95f0002153fa1e4e61827d43d6ca0a9b92174ed7f7da550bd8c03967682c005d",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "en-seed-wordlist"
@@ -118,7 +118,7 @@
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
    "sizeBytes": 597,
-   "sha256": "13734a21a64a3268449ae013e6a3841ca5119876002dc71760bb0efd85bc6da9",
+   "sha256": "b09e7835a58ed9b35a34b7070ca773214f076dc074f617ac5d6326ffabcd06e8",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "om-seed-bigrams"
@@ -131,8 +131,8 @@
    "resourceType": "DICTIONARY",
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 1479,
-   "sha256": "6445889960ba1dc80425f24394ad7c09c3fa81f7fe7222d0787520328fb116b4",
+   "sizeBytes": 4195,
+   "sha256": "e9d7c66dfba7d50c5685046b1c73af3741ff788ad0a3eb9039e67744d49a2c98",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "om-seed-wordlist"
@@ -146,7 +146,7 @@
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
    "sizeBytes": 637,
-   "sha256": "57c07b2eee29c5939ace431b941599cfde6bf8789c8cef0d0ff29df6a739de78",
+   "sha256": "826ad9e8f0f02470e9dc204fa7f6142bed336f5ab8e3ee4f4b454c204ab5f133",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "ti-seed-bigrams"
@@ -159,8 +159,8 @@
    "resourceType": "DICTIONARY",
    "version": "0.1.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 1722,
-   "sha256": "cf8a8b6ea29ccfbf1dc3ffb006596019445988648fb45034eab48504f389decd",
+   "sizeBytes": 3726,
+   "sha256": "1d077c1424954f74de79c2776bdeb90ce53580fd5757173d2f9fd7e56b8c8f3a",
    "licenseCode": "LicenseRef-Qal-Original",
    "datasets": [
     "ti-seed-wordlist"

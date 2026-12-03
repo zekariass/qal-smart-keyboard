@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** T8.3: the converter input handling, unit cycling and the currency modes. */
+/** T8.3: the converter input handling, unit picking and the currency modes. */
 class ConverterControllerTest {
     private val snap = FxSnapshot("USD", 1_700_000_000_000L, mapOf("ETB" to 130.0, "EUR" to 0.92))
 
@@ -54,16 +54,28 @@ class ConverterControllerTest {
         assertEquals(15, c.input.length)
     }
 
-    @Test fun cyclingWrapsAndSkipsTheOtherUnit() {
+    @Test fun pickingSelectsDirectlyAndSkipsUnknownIds() {
         val c = ConverterController()
-        val ids = c.unitIds()
-        c.cycleFrom(1)
-        assertEquals(ids[ids.indexOf("km") + 1], c.fromId)
-        repeat(ids.size) { c.cycleTo(1) }
+        assertEquals("km", c.fromId)
+        c.selectFrom("mi")
+        assertEquals("mi", c.fromId)
         assertTrue(c.fromId != c.toId)
-        c.cycleFrom(-1)
-        c.swap()
-        assertTrue(c.fromId != c.toId)
+        c.selectFrom("not-a-unit")
+        assertEquals("mi", c.fromId)
+        c.selectTo("ft")
+        assertEquals("ft", c.toId)
+    }
+
+    @Test fun pickingTheOtherSidesUnitSwapsTheDirection() {
+        val c = ConverterController()
+        val wasFrom = c.fromId
+        val wasTo = c.toId
+        c.selectFrom(wasTo)
+        assertEquals(wasTo, c.fromId)
+        assertEquals(wasFrom, c.toId)
+        c.selectTo(wasTo)
+        assertEquals(wasFrom, c.fromId)
+        assertEquals(wasTo, c.toId)
     }
 
     @Test fun temperatureModeUsesTheAffineFormulas() {
@@ -83,7 +95,7 @@ class ConverterControllerTest {
         c.type("100")
         assertEquals(ConverterResult.RatesUnavailable, c.result())
         assertEquals(emptyList<String>(), c.unitIds())
-        c.cycleFrom(1)
+        c.selectFrom("USD")
         c.swap()
         assertEquals(ConverterResult.RatesUnavailable, c.result())
     }

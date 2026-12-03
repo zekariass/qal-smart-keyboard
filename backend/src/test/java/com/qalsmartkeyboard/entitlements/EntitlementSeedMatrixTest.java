@@ -74,7 +74,10 @@ class EntitlementSeedMatrixTest {
 			assertThat(actual.accessEnabled()).as("seed lists no enabled row: disabled").isFalse();
 			assertThat(actual.includedUnits()).isEqualTo(catalog.unit() == MeteringUnit.NONE ? null : 0L);
 			assertThat(actual.resetPeriod()).isEqualTo(ResetPeriod.NONE);
-			assertThat(actual.creditsUsable()).isFalse();
+			// TIME_BASED_V3: pay-per-use does not depend on the plan — a metered, priced feature is creditable even
+			// without a plan row (only an explicit disabling override blocks credits, not a plan shape).
+			assertThat(actual.creditsUsable())
+					.isEqualTo(catalog.unit() != MeteringUnit.NONE && catalog.creditCost().signum() > 0);
 		} else {
 			assertThat(actual.accessEnabled()).isTrue();
 			assertThat(actual.includedUnits()).isEqualTo(row.includedUnits());

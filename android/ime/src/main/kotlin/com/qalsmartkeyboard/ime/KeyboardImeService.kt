@@ -34,12 +34,16 @@ import com.qalsmartkeyboard.ime.wordart.WordArtBar
 import com.qalsmartkeyboard.ime.wordart.WordArtPanelView
 import com.qalsmartkeyboard.ime.ai.AiActions
 import com.qalsmartkeyboard.ime.ai.AiActionsHolder
+import com.qalsmartkeyboard.ime.ai.AiBlock
+import com.qalsmartkeyboard.ime.ai.AutoGuestHolder
+import com.qalsmartkeyboard.ime.ai.AutoGuestProvider
 import com.qalsmartkeyboard.ime.ai.AiApplied
 import com.qalsmartkeyboard.ime.ai.AiEmailHints
 import com.qalsmartkeyboard.ime.ai.AiFieldBar
 import com.qalsmartkeyboard.ime.ai.AiLanguagePrefs
 import com.qalsmartkeyboard.ime.ai.AiLanguages
 import com.qalsmartkeyboard.ime.ai.AiLink
+import com.qalsmartkeyboard.ime.ai.AiPanel
 import com.qalsmartkeyboard.ime.ai.AiPanelView
 import com.qalsmartkeyboard.ime.ai.AiScreen
 import com.qalsmartkeyboard.ime.ai.ChatPanelView
@@ -56,6 +60,7 @@ import com.qalsmartkeyboard.ime.ai.TranslatePicker
 import com.qalsmartkeyboard.ime.ai.forEditor
 import com.qalsmartkeyboard.ime.editor.EditorBuffer
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
+import com.qalsmartkeyboard.ime.theme.RemoteThemeCatalog
 import com.qalsmartkeyboard.ime.theme.ResolvedTheme
 import com.qalsmartkeyboard.ime.theme.ThemeAccess
 import com.qalsmartkeyboard.ime.theme.ThemeAccessHolder
@@ -86,6 +91,7 @@ import com.qalsmartkeyboard.ime.toolbar.CalculatorPanelView
 import com.qalsmartkeyboard.ime.toolbar.CalendarPanelView
 import com.qalsmartkeyboard.ime.toolbar.ConverterPanelView
 import com.qalsmartkeyboard.ime.toolbar.LayoutPanelView
+import com.qalsmartkeyboard.ime.toolbar.QrFieldBar
 import com.qalsmartkeyboard.ime.toolbar.QrPanelView
 import com.qalsmartkeyboard.ime.toolbar.DrawPanelView
 import com.qalsmartkeyboard.ime.toolbar.DrawFieldBar
@@ -93,6 +99,7 @@ import com.qalsmartkeyboard.ime.toolbar.StickerFieldBar
 import com.qalsmartkeyboard.ime.toolbar.StickerPanelView
 import com.qalsmartkeyboard.ime.sticker.PackAccess
 import com.qalsmartkeyboard.ime.sticker.StickerController
+import com.qalsmartkeyboard.ime.sticker.StickerSource
 import com.qalsmartkeyboard.ime.sticker.StickerStore
 import com.qalsmartkeyboard.ime.sticker.WebpStickerExporter
 import com.qalsmartkeyboard.ime.draw.DrawController
@@ -135,6 +142,7 @@ class KeyboardImeService : InputMethodService() {
     private var surface: KeyboardSurface? = null
     private var strip: CandidateStripView? = null
     private var bar: KeyboardBar? = null
+    private var monetisationBanner: MonetisationBannerView? = null
     private var emojiPanel: EmojiPanelView? = null
     private var emojiSearch: EmojiSearchBar? = null
     private var wordArtPanel: WordArtPanelView? = null
@@ -149,6 +157,7 @@ class KeyboardImeService : InputMethodService() {
     private var drawPanel: DrawPanelView? = null
     private var stickerPanel: StickerPanelView? = null
     private var stickerFieldBar: StickerFieldBar? = null
+    private var qrFieldBar: QrFieldBar? = null
     private var drawFieldBar: DrawFieldBar? = null
     private var aiToolsPanel: AiToolsPanelView? = null
     private var clipPanel: ClipboardPanelView? = null
@@ -191,6 +200,7 @@ class KeyboardImeService : InputMethodService() {
     // Themes: the stored choice (settings snapshot) resolved against the premium entitlement (a port the app injects).
     @Volatile private var themeAccess: ThemeAccess? = null
     private var themeAccessHandle: AutoCloseable? = null
+    private var remoteThemeHandle: AutoCloseable? = null
     private var overlayView: PopupOverlay? = null
 
     /** The theme being drawn right now (premium choices fall back to a free theme without the entitlement). */
@@ -208,11 +218,12 @@ class KeyboardImeService : InputMethodService() {
         val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val access = themeAccess?.premium ?: PremiumThemeAccess.NEEDS_CHECK
-        val resolved = ThemeResolver.resolve(snapshot.current.theme, dark, access)
+        val resolved = ThemeResolver.resolve(snapshot.current.theme, dark, access, themeAccess)
         resolvedTheme = resolved
         val t = resolved.theme
         surface?.theme = t
         strip?.theme = t
+        monetisationBanner?.theme = t
         overlayView?.theme = t
         emojiPanel?.theme = t
         emojiSearch?.theme = t
@@ -462,6 +473,7 @@ class KeyboardImeService : InputMethodService() {
         if (tr != null && tr.isOpen && tr.picker == TranslatePicker.NONE && tr.input.buffer === b) return true
         if (aiWorkspace?.typingField?.buffer === b) return true
         if (stickersOrNull?.typingField?.buffer === b) return true
+        if (tools.panel == ToolPanel.QR && qrCode.typing && qrCode.sourceField.buffer === b) return true
         if (drawCreated && tools.panel == ToolPanel.DRAW && draw.typing && draw.textField.buffer === b) return true
         return controller.emoji.typingWordArt && controller.emoji.wordArt.buffer === b
     }
@@ -479,7 +491,7 @@ class KeyboardImeService : InputMethodService() {
     private val calculator = CalculatorController(onChanged = { calcPanel?.refresh() })
     private val unitConverter = ConverterController(fx = { fxCache.current() }, onChanged = { })
     private val dateConverter = CalendarController(onChanged = { })
-    private val qrCode = QrController(onChanged = { qrPanel?.refresh() })
+    private val qrCode = QrController(onChanged = { qrPanel?.refresh(); refreshViews() })
 
     // T8.4 Draw & Sketch (ADR 0048): free and on-device. The drawing lives in memory until the user saves it; saved
     // drawings and exported PNGs stay in the app-private files directory. The image goes to the host app through
@@ -494,6 +506,13 @@ class KeyboardImeService : InputMethodService() {
     private val drawingStore by lazy { DrawingStore(java.io.File(filesDir, "drawings")) }
     private val drawThread by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "draw-thumbs").apply { isDaemon = true } } }
     private var drawCreated = false
+
+    /**
+     * The Draw panel was opened from the sticker maker's Drawing source ("Open Draw" / "New drawing"): Back and the bar's
+     * back arrow return to the maker with the drawing, and the panel offers a "Use in sticker" action. Cleared when the
+     * Draw panel is left anywhere else (the drawing itself stays in the session until [DrawController.discard]).
+     */
+    private var drawForSticker = false
     private val draw by lazy {
         // A text for the drawing is typed through the typing strip (like the sticker maker's), so a change also refreshes the
         // views (the strip, the keys). Closing the controller is silent, see DrawController.
@@ -603,6 +622,7 @@ class KeyboardImeService : InputMethodService() {
         override fun openLanguages() = openCompanion(AiLink.LANGUAGES)
         override fun openTheme() = openCompanion(AiLink.THEMES)
         override fun openSettings() = openCompanion(AiLink.SETTINGS)
+        override fun openPasswordManager() = openCompanion(AiLink.PASSWORD_MANAGER)
         override fun applyLayout(choice: KeyLayoutChoice) {
             controller.selectLayout(choice)
             refreshViews()
@@ -687,6 +707,12 @@ class KeyboardImeService : InputMethodService() {
     /** Re-renders an open AI panel when the account or the plan state changes (ADR 0035: sign-in in the app). */
     private var aiPanelsHandle: AutoCloseable? = null
 
+    // Auto-guest (ADR 0041): when a signed-out user opens the AI grid, a guest session is created
+    // automatically in the background so they can start immediately without opening the companion app.
+    private var autoGuestProvider: AutoGuestProvider? = null
+    private var autoGuestAttempted = false // reset only on service restart; one shot per service lifetime
+    private var autoGuestPending = false   // true while the background creation is in flight
+
     // AI panels (ADR 0031): AI Assist and Write Email take the key area. The state and the views are created on the first
     // open, never on the keyboard's start-up path.
     private var aiWorkspace: AiWorkspace? = null
@@ -722,17 +748,56 @@ class KeyboardImeService : InputMethodService() {
         }
     }
 
-    /** The Currency tab is showing: read the stored snapshot and, when one is due (hourly), fetch a newer one; never on the main thread. */
+    /**
+     * The Currency tab is showing: read the stored snapshot and, when one is due (hourly), fetch a newer one; never on the
+     * main thread. The stored rates render the moment they are read in — the fetch can take seconds (a dead network the
+     * whole call timeout), and the panel must not say "unavailable" while good rates sit on disk.
+     */
     private fun refreshRatesInBackground() {
         fxThread.execute {
             try {
                 fxStore.warm()
+            } catch (e: Exception) {
+                Log.w(TAG, "rates warm failed: ${e.javaClass.simpleName}")
+            }
+            main.post { converterPanel?.refresh() }
+            try {
                 fxCache.refreshIfDue()
             } catch (e: Exception) {
                 Log.w(TAG, "rates refresh failed: ${e.javaClass.simpleName}")
             }
             main.post { converterPanel?.refresh() }
         }
+    }
+
+    /**
+     * Auto-guest (ADR 0041): a signed-out user opening the AI tools gets a guest session silently, so the
+     * free AI allowance starts without a trip to the companion app. One attempt per service lifetime; a
+     * failure falls back to the "Try now" link. Returns true when an attempt started (the caller skips its
+     * own render: the pending render happens here). Called when the grid opens and when the AI client
+     * finishes attaching with the grid already open (the attach can lose the race on a cold start).
+     */
+    private fun maybeStartAutoGuest(): Boolean {
+        if (autoGuestAttempted) return false
+        val provider = autoGuestProvider ?: return false
+        if (!provider.isAvailable) return false
+        if (aiToolbar?.availability?.block != AiBlock.SIGNED_OUT) return false
+        autoGuestAttempted = true
+        autoGuestPending = true
+        aiToolsPanel?.render() // "Starting free AI session…" while the attempt is in flight
+        Thread({
+            val ok = runBlocking { provider.tryStart() }
+            main.post {
+                autoGuestPending = false
+                // Success: the session listener fires through aiPanelsHandle and re-renders by itself.
+                // Failure: re-render now so the "Try now" fallback appears.
+                if (!ok) {
+                    Log.w(TAG, "auto-guest failed")
+                    aiToolsPanel?.render()
+                }
+            }
+        }, "qal-auto-guest").start()
+        return true
     }
 
     private fun attachAiInBackground() {
@@ -743,6 +808,13 @@ class KeyboardImeService : InputMethodService() {
                 Log.w(TAG, "ai unavailable: ${e.javaClass.simpleName}")
                 null
             }
+            val guest = try {
+                AutoGuestHolder.create()
+            } catch (e: Exception) {
+                Log.w(TAG, "auto-guest unavailable: ${e.javaClass.simpleName}")
+                null
+            }
+            main.post { autoGuestProvider = guest }
             if (actions != null) {
                 main.post {
                     if (aiToolbar != null) return@post
@@ -755,6 +827,7 @@ class KeyboardImeService : InputMethodService() {
                         copyToClipboard = ::copyResult,
                         onChanged = {
                             aiView?.render()
+                            refreshViews() // the working/review panel replaces the keys in place
                             syncActiveTools() // the AI entry is active while the result panel is shown
                         },
                     )
@@ -790,6 +863,8 @@ class KeyboardImeService : InputMethodService() {
                             if (translate?.isOpen == true) translateDirty = true
                             if (tools.panel == ToolPanel.AI) aiToolsPanel?.render() // the notice line and the locks
                             if (tools.panel == ToolPanel.STICKERS && stickersOrNull?.typing == null) stickerPanel?.render() // the packs' locks
+                            // A verified purchase (or a spent credit) reaches the strip at once; premium hides it immediately.
+                            if (bar?.visibility == View.VISIBLE) monetisationBanner?.bind(actions.availability)
                             if (aiPanelDirty || translateDirty) refreshViews()
                         }
                     }
@@ -797,6 +872,9 @@ class KeyboardImeService : InputMethodService() {
                     toolbar.onFieldStarted(controller.profile, currentInputEditorInfo?.packageName)
                     tr.onFieldStarted(controller.profile, currentInputEditorInfo?.packageName)
                     aiView?.render() // the bar shows the AI entry now (its height does not change)
+                    // The grid may already be open (the user got there before the attach finished): the
+                    // transition-time auto-guest trigger never ran, so try it now.
+                    if (tools.panel == ToolPanel.AI) maybeStartAutoGuest()
                 }
             }
         }, "qal-ai-attach").start()
@@ -833,6 +911,7 @@ class KeyboardImeService : InputMethodService() {
         translate?.fieldTyping() ?: aiWorkspace?.fieldTyping() ?: when (tools.panel) {
             ToolPanel.STICKERS -> stickersOrNull?.fieldTyping()
             ToolPanel.DRAW -> if (drawCreated) draw.fieldTyping() else null
+            ToolPanel.QR -> qrCode.fieldTyping()
             else -> null
         }
 
@@ -939,6 +1018,28 @@ class KeyboardImeService : InputMethodService() {
         stickerFieldBar = strip
     }
 
+    /** Creates the QR panel's typing strip above the keys on first use (like the sticker maker's). */
+    private fun ensureQrFieldBar() {
+        if (qrFieldBar != null) return
+        val col = column ?: return
+        val keys = surface ?: return
+        val strip = QrFieldBar(ui).also {
+            it.controller = qrCode
+            it.visibility = View.GONE
+            it.onDone = {
+                controller.commitComposition() // still routed to the field: the open composition goes in at its cursor
+                qrCode.endTyping()
+            }
+            it.onMic = { startFieldVoice(qrCode.sourceField.buffer) }
+            it.field.editor.beforeEdit = { controller.commitComposition() }
+            it.field.editor.haptics = { controller.prefs.hapticsEnabled }
+            it.field.clipboard = SystemAiClipboard(ui).forEditor()
+            it.theme = resolvedTheme.theme
+        }
+        col.addView(strip, col.indexOfChild(keys), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        qrFieldBar = strip
+    }
+
     /** Creates the Draw panel's typing strip above the keys on first use (like the sticker maker's). */
     private fun ensureDrawFieldBar() {
         if (drawFieldBar != null) return
@@ -1018,6 +1119,7 @@ class KeyboardImeService : InputMethodService() {
         super.onCreate()
         attachAiInBackground()
         attachThemeAccessInBackground()
+        remoteThemeHandle = RemoteThemeCatalog.addListener { main.post { applyTheme() } }
         refreshVoiceInBackground()
         adapter.onCompositionAbandoned = { controller.onCompositionAbandoned() }
         snapshot.onChange = {
@@ -1131,6 +1233,8 @@ class KeyboardImeService : InputMethodService() {
         clipHistory.clear()
         themeAccessHandle?.close()
         themeAccessHandle = null
+        remoteThemeHandle?.close()
+        remoteThemeHandle = null
         snapshot.stop()
         aiToolbar?.release()
         aiPanelsHandle?.close()
@@ -1175,10 +1279,13 @@ class KeyboardImeService : InputMethodService() {
                 Toast.makeText(ui, if (added) R.string.user_dictionary_added else R.string.user_dictionary_not_added, Toast.LENGTH_SHORT).show()
             }
             it.onModeSelected = { kind -> controller.selectWritingMode(kind) }
-            // The bar's left button: back from a translate language list, else the tools panel.
+            // The bar's left button: back from a translate language list, back from Draw to the sticker maker that opened
+            // it, else the tools panel.
             it.onTools = {
                 val tr = translate
-                if (tr != null && tr.isOpen && tr.picker != TranslatePicker.NONE) tr.closePicker() else tools.toggleTools()
+                if (tr != null && tr.isOpen && tr.picker != TranslatePicker.NONE) tr.closePicker()
+                else if (tools.panel == ToolPanel.DRAW && drawForSticker) returnToStickerMaker()
+                else tools.toggleTools()
             }
             it.haptics = { controller.prefs.hapticsEnabled }
             strip = it
@@ -1186,6 +1293,7 @@ class KeyboardImeService : InputMethodService() {
         val ai = AiToolbarView(ui).also {
             it.controller = aiToolbar
             it.onLink = ::openCompanion
+            it.heightProvider = { surface?.let { sv -> aiPanelHeightPx(sv) } ?: 0 }
             aiView = it
         }
         val translateView = TranslatePanelView(ui).also {
@@ -1198,6 +1306,12 @@ class KeyboardImeService : InputMethodService() {
             it.beforeEdit = { controller.commitComposition() }
             it.clipboard = SystemAiClipboard(ui).forEditor()
             translatePanel = it
+        }
+        // The monetisation strip is a separate slim row directly above the tools bar; it is bound in refreshViews()
+        // from the cached backend entitlement snapshot and never changes the tools bar's own fixed height.
+        val monetisation = MonetisationBannerView(ui).also {
+            it.onOpenPlans = { openCompanion(AiLink.UPGRADE) }
+            monetisationBanner = it
         }
         // One bar above the keys: tools, pill, shortcuts (the "AI" entry opens the AI tools grid), candidates, mic.
         val b = KeyboardBar(ui, s, ai).also {
@@ -1301,7 +1415,9 @@ class KeyboardImeService : InputMethodService() {
         }
         val qrView = QrPanelView(ui).also {
             it.visibility = View.GONE
-            it.heightProvider = { k.preferredHeightPx() }
+            // Taller than the key area (the AI panels' height policy, ADR 0044): the content field, the quick fills,
+            // the code and the three actions all fit without scrolling.
+            it.heightProvider = { aiPanelHeightPx(k) }
             it.controller = qrCode
             it.fieldText = ::fieldTextForQr
             it.clipboardText = { SystemAiClipboard(ui).readText().orEmpty() }
@@ -1314,13 +1430,15 @@ class KeyboardImeService : InputMethodService() {
         }
         val drawView = DrawPanelView(ui).also {
             it.visibility = View.GONE
-            // The AI panels' taller height: three control rows plus a canvas worth drawing on do not fit the key area
-            // (device test 2026-11-24: ~251dp left a clipped bottom row and a ~90dp canvas).
-            it.heightProvider = { aiPanelHeightPx(k) }
+            // Taller than the AI panels: the canvas takes half again what that height would hold (device test
+            // 2026-11-24: ~251dp left a clipped bottom row and a ~90dp canvas; 2026-11-27: the window stretches a bit).
+            it.heightProvider = { drawPanelHeightPx(k) }
             it.controller = draw
             it.executor = drawThread
             it.mainPost = { r -> main.post(r) }
             it.onInserted = { tools.close() }
+            it.forSticker = { drawForSticker }
+            it.onUseInSticker = { returnToStickerMaker() }
             it.haptics = { controller.prefs.hapticsEnabled }
             drawPanel = it
         }
@@ -1330,9 +1448,11 @@ class KeyboardImeService : InputMethodService() {
             it.controller = stickers
             it.executor = stickerThread
             it.mainPost = { r -> main.post(r) }
-            // The Drawing source: "Open Draw" keeps the canvas as it is, "New drawing" starts a blank one; the Draw panel opens.
+            // The Drawing source: "Open Draw" keeps the canvas as it is, "New drawing" starts a blank one; the Draw panel
+            // opens and its Back and "Use in sticker" return to the maker with the drawing.
             it.onOpenDraw = { fresh ->
                 if (fresh) draw.newDrawing()
+                drawForSticker = true
                 tools.activate(Tool.DRAW)
             }
             it.haptics = { controller.prefs.hapticsEnabled }
@@ -1346,6 +1466,7 @@ class KeyboardImeService : InputMethodService() {
             it.onTool = { t -> tools.activateAi(t) }
             it.onLink = ::openCompanion
             it.haptics = { controller.prefs.hapticsEnabled }
+            it.autoGuestPending = { autoGuestPending }
             aiToolsPanel = it
         }
         val languagesView = TranslateLanguagesView(ui).also {
@@ -1383,8 +1504,8 @@ class KeyboardImeService : InputMethodService() {
         aiWorkspace?.discard()
         val column = KeyboardColumn(ui, space, (POPUP_HEADROOM_DP * d).toInt()) { k.backgroundFill }.also { this.column = it }.apply {
             addView(space, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (POPUP_HEADROOM_DP * d).toInt()))
-            addView(ai, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(translateView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(monetisation, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(search, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(wordArtStrip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -1393,6 +1514,7 @@ class KeyboardImeService : InputMethodService() {
             // T8.12 (the strip's place, directly above the keys; GONE unless there is a follow-up; see the merge point above):
             followUpStrip?.let { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
             addView(k, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(ai, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(wordArt, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(voiceView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -1442,6 +1564,27 @@ class KeyboardImeService : InputMethodService() {
         val dm = ui.resources.displayMetrics
         val padding = column?.let { it.paddingTop + it.paddingBottom } ?: 0
         return KeyboardMetrics.aiPanelHeightInWindowPx(keys.preferredHeightPx(), dm.density, dm.widthPixels, dm.heightPixels, padding)
+    }
+
+    /** The Draw panel's height: the AI height plus half again the canvas it would hold, capped by the draw window share. */
+    /**
+     * Back from Draw to the sticker maker that opened it ("Use in sticker", the bar's back arrow or system Back while
+     * [drawForSticker]): the Sticker panel reopens straight into the maker's Drawing source, where the session's drawing is
+     * the sticker's preview. [stickers.open] runs when the panel opens, then [StickerController.startMake] restores the maker.
+     */
+    private fun returnToStickerMaker() {
+        if (!drawForSticker) return
+        drawForSticker = false
+        tools.activate(Tool.STICKERS)
+        stickersOrNull?.startMake(StickerSource.DRAWING)
+    }
+
+    private fun drawPanelHeightPx(keys: KeyboardSurface): Int {
+        val dm = ui.resources.displayMetrics
+        val padding = column?.let { it.paddingTop + it.paddingBottom } ?: 0
+        return KeyboardMetrics.drawPanelHeightInWindowPx(
+            aiPanelHeightPx(keys), DrawPanelView.CHROME_DP, dm.density, dm.widthPixels, dm.heightPixels, padding,
+        )
     }
 
     private fun applyInsetPadding(root: View, column: View, insets: WindowInsetsCompat) {
@@ -1587,8 +1730,26 @@ class KeyboardImeService : InputMethodService() {
             controller.commitComposition()
             if (draw.back()) return true
         }
+        // QR: Back ends the typing of the code's text, then the panel closes.
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tools.panel == ToolPanel.QR && qrCode.typing) {
+            controller.commitComposition()
+            qrCode.endTyping()
+            refreshViews()
+            return true
+        }
+        // Draw opened from the sticker maker: Back returns to the maker with the drawing (not to the keys).
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tools.panel == ToolPanel.DRAW && drawForSticker) {
+            returnToStickerMaker()
+            return true
+        }
         // The tools, clipboard and AI tools panels: Back returns to the keys.
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tools.back()) return true
+        // A quick action's working/review/failed panel in the key area: Back discards it.
+        val tb = aiToolbar
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tb != null && tb.visible && tb.panel !is AiPanel.Closed) {
+            tb.close()
+            return true
+        }
         // Translate mode: Back closes a language list, then the panel.
         val tr = translate
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tr != null && tr.isOpen) {
@@ -1621,6 +1782,7 @@ class KeyboardImeService : InputMethodService() {
         controller.emoji.close()
         controller.onCompositionAbandoned()
         tools.close()
+        drawForSticker = false
         draw.discard() // an unsaved drawing is not kept once the keyboard is hidden
         drawPanel?.let { it.canvasView.session = draw.session; it.release() }
         stickersOrNull?.discard() // what was typed or chosen for a sticker is not kept
@@ -1653,6 +1815,8 @@ class KeyboardImeService : InputMethodService() {
         // AI panels (ADR 0031): a panel takes the key area at the same height; while one of its fields is typed into, the
         // keys are back and the field strip takes the bar's place (like Word Art).
         val ws = aiWorkspace
+        // Quick actions: the working/review/failed panels take the key area in the keyboard's place.
+        val aiQuickOpen = aiToolbar?.visible == true && aiToolbar?.panel !is AiPanel.Closed
         val aiPanelShown = ws?.showsPanel == true && aiPanelView != null
         val chatShown = aiPanelShown && ws?.screen == AiScreen.CHAT
         val aiTyping = ws?.typing == true && aiFieldBar != null
@@ -1660,10 +1824,12 @@ class KeyboardImeService : InputMethodService() {
         val stickerTyping = tools.panel == ToolPanel.STICKERS && stickersOrNull?.typing != null
         // T8.15: so is the text of a drawing.
         val drawTyping = tools.panel == ToolPanel.DRAW && drawCreated && draw.typing
+        // And so is the QR code's text.
+        val qrTyping = tools.panel == ToolPanel.QR && qrCode.typing
         strip?.let {
             it.visibility = View.VISIBLE
             // While an AI field is typed into the bar is hidden; its candidates would also close the AI row.
-            val candidates = controller.showCandidateStrip && !aiTyping && !stickerTyping && !drawTyping
+            val candidates = controller.showCandidateStrip && !aiTyping && !stickerTyping && !drawTyping && !qrTyping
             it.show(
                 if (candidates) controller.candidates else emptyList(),
                 autocorrect = if (candidates) controller.autocorrectIndex else -1,
@@ -1693,7 +1859,7 @@ class KeyboardImeService : InputMethodService() {
         calcPanel?.visibility = if (toolPanel == ToolPanel.CALCULATOR) View.VISIBLE else View.GONE
         converterPanel?.visibility = if (toolPanel == ToolPanel.CONVERTER) View.VISIBLE else View.GONE
         calendarPanel?.visibility = if (toolPanel == ToolPanel.CALENDAR) View.VISIBLE else View.GONE
-        qrPanel?.visibility = if (toolPanel == ToolPanel.QR) View.VISIBLE else View.GONE
+        qrPanel?.visibility = if (toolPanel == ToolPanel.QR && !qrTyping) View.VISIBLE else View.GONE
         drawPanel?.let {
             val was = it.visibility == View.VISIBLE
             val show = toolPanel == ToolPanel.DRAW && !drawTyping
@@ -1707,21 +1873,26 @@ class KeyboardImeService : InputMethodService() {
             if (show && !was && seenToolPanel == ToolPanel.STICKERS) it.render() // back from typing: the text typed shows in the preview
         }
         if (toolPanel != seenToolPanel) {
-            if (seenToolPanel == ToolPanel.QR) qrCode.clear() // the text a code was made from is not kept
-            if (seenToolPanel == ToolPanel.DRAW) {
+            val leavingPanel = seenToolPanel
+            // Before anything clear() or close() triggers: those fire the controllers' onChanged, which re-enters
+            // this method — it must not see the old panel as still shown, or the closing would recurse without end.
+            seenToolPanel = toolPanel
+            if (leavingPanel == ToolPanel.QR) {
+                if (qrCode.typing) controller.onCompositionAbandoned()
+                qrCode.clear() // the text a code was made from is not kept
+            }
+            if (leavingPanel == ToolPanel.DRAW) {
                 drawPanel?.release() // bitmaps and thumbnails are freed with the panel
                 if (drawCreated && draw.typing) controller.onCompositionAbandoned()
-                seenToolPanel = toolPanel // before closing: anything close() triggers must not see this panel as still shown
                 if (drawCreated) draw.close() // a text being typed is dropped; the drawing stays
+                if (toolPanel != ToolPanel.STICKERS) drawForSticker = false
             }
-            if (seenToolPanel == ToolPanel.STICKERS) {
+            if (leavingPanel == ToolPanel.STICKERS) {
                 // Thumbnails are freed with the panel; the texts typed are dropped (the choices stay on a trip to Draw).
                 stickerPanel?.release()
                 if (stickersOrNull?.typing != null) controller.onCompositionAbandoned()
-                seenToolPanel = toolPanel // before closing: anything close() triggers must not see this panel as still shown
                 stickersOrNull?.close(keepMaker = toolPanel == ToolPanel.DRAW)
             }
-            seenToolPanel = toolPanel
             val rise = 8f * resources.displayMetrics.density
             when (toolPanel) {
                 ToolPanel.TOOLS -> toolsPanel?.let { it.render(); Motion.reveal(it, fromYPx = rise) }
@@ -1746,7 +1917,8 @@ class KeyboardImeService : InputMethodService() {
                     // The user opened the AI tools: the cached plan state is rendered at once; a throttled background
                     // refresh may update it (ADR 0007 D40, as the AI row did). No text is read or sent.
                     aiToolbar?.onToolbarOpened()
-                    it.render()
+                    it.resetScroll() // a fresh open starts at the top; re-renders keep the position
+                    if (!maybeStartAutoGuest()) it.render()
                     Motion.reveal(it, fromYPx = rise)
                 }
                 ToolPanel.CLIPBOARD -> clipPanel?.let {
@@ -1802,7 +1974,7 @@ class KeyboardImeService : InputMethodService() {
         val translateHidesKeys = translateOpen && !picking && tr?.keysHidden == true
         translatePanel?.compactOutput = translateOpen && tr?.boxEditing == true &&
             resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping) || (picking && !searchingLanguages) || translateHidesKeys) View.GONE else View.VISIBLE
+        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping) || (picking && !searchingLanguages) || translateHidesKeys) View.GONE else View.VISIBLE
         // T8.12: the follow-up strip sits above the keys and gives way to whatever panel hides them.
         syncFollowUpTimer()
         followUpStrip?.let {
@@ -1811,7 +1983,11 @@ class KeyboardImeService : InputMethodService() {
             if (show) followUpRender?.invoke()
         }
         emojiPanel?.visibility = if (inPanel) View.VISIBLE else View.GONE
-        bar?.visibility = if (inSearch || inWordArtTyping || aiTyping || stickerTyping || drawTyping) View.GONE else View.VISIBLE
+        val barShown = !(inSearch || inWordArtTyping || aiTyping || stickerTyping || drawTyping || qrTyping)
+        bar?.visibility = if (barShown) View.VISIBLE else View.GONE
+        // Directly above the tools bar, and only while that bar itself is present. No network is started here:
+        // this renders the latest backend snapshot (kept fresh by sync, toolbar actions and purchase completion).
+        monetisationBanner?.bind(if (barShown) aiToolbar?.availability else null)
         if (drawTyping) ensureDrawFieldBar()
         drawFieldBar?.let {
             it.visibility = if (drawTyping) View.VISIBLE else View.GONE
@@ -1828,6 +2004,15 @@ class KeyboardImeService : InputMethodService() {
                 it.render()
                 it.micShown = voice.micVisible
                 it.micActive = dictatingInto(stickersOrNull?.typingField?.buffer)
+            }
+        }
+        if (qrTyping) ensureQrFieldBar()
+        qrFieldBar?.let {
+            it.visibility = if (qrTyping) View.VISIBLE else View.GONE
+            if (qrTyping) {
+                it.render()
+                it.micShown = voice.micVisible
+                it.micActive = dictatingInto(qrCode.sourceField.buffer)
             }
         }
         aiFieldBar?.let {

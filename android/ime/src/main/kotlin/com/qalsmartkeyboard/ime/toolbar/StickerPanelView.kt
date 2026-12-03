@@ -460,6 +460,8 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
         when (id) {
             StickerPackId.GREETINGS -> R.string.sticker_pack_greetings
             StickerPackId.CELEBRATIONS -> R.string.sticker_pack_celebrations
+            StickerPackId.LOVE -> R.string.sticker_pack_love
+            StickerPackId.BIRTHDAY -> R.string.sticker_pack_birthday
             StickerPackId.REACTIONS -> R.string.sticker_pack_reactions
         },
     )
@@ -470,6 +472,8 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
             StickerShape.CIRCLE -> R.string.sticker_shape_circle
             StickerShape.ROUNDED -> R.string.sticker_shape_rounded
             StickerShape.BURST -> R.string.sticker_shape_badge
+            StickerShape.STAR -> R.string.sticker_shape_star
+            StickerShape.HEART -> R.string.sticker_shape_heart
         },
     )
 

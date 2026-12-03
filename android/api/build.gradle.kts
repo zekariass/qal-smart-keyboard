@@ -82,6 +82,8 @@ val generateApiClient = tasks.register<GenerateTask>("generateApiClient") {
     library.set("jvm-okhttp4")
     // A file URI: a plain Windows path is rejected by the generator's spec parser.
     dependsOn(normalizeContract)
+    inputs.file(normalizedContract).withPropertyName("normalizedContract")
+    outputs.dir(generatedDir).withPropertyName("generatedClient")
     inputSpec.set(normalizedContract.get().asFile.toURI().toString())
     outputDir.set(generatedDir.map { it.asFile.absolutePath })
     packageName.set("com.qalsmartkeyboard.api.generated")

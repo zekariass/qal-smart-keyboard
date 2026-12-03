@@ -19,6 +19,9 @@ sealed interface AiSource {
     /** The user's selection. */
     class Selection(override val text: String) : AiSource
 
+    /** The whole field, read automatically when there is no selection: the draft is the input. */
+    class Field(override val text: String) : AiSource
+
     /** The sentence before the cursor and the whitespace between it and the cursor ([trailing]). */
     class Sentence(override val text: String, val trailing: String) : AiSource
 }

@@ -58,7 +58,7 @@ enum class AiAssistAction(val kind: AiTaskKind, val output: AiOutputRule, val re
 }
 
 /** Where the Assist panel's text came from. */
-enum class AiSourceKind { NONE, SELECTION, CLIPBOARD, TYPED }
+enum class AiSourceKind { NONE, SELECTION, FIELD, CLIPBOARD, TYPED }
 
 /** The Assist panel's text fields that the keys can type into. */
 enum class AiAssistField { SOURCE, NOTE }
@@ -86,10 +86,16 @@ sealed interface AiAssistStep {
 /**
  * The AI Assist panel's state machine (ADR 0031), free of Views. Rules:
  *
- * - **Source priority:** the host's selection when the panel opens (read on the user's tap that opened it); else the
- *   user pastes the clipboard ([pasteFromClipboard], offered only when the clip's description says it holds text and it
- *   is not marked sensitive, read only on that tap) or types into the panel's text box. Nothing reads the clipboard
- *   content before the tap.
+ * - **Source priority:** the host's selection when the panel opens, else the whole field text (both read on the user's
+ *   tap that opened the panel — the tap is the explicit act); else the user pastes the clipboard ([pasteFromClipboard],
+ *   offered only when the clip's description says it holds text and it is not marked sensitive, read only on that tap)
+ *   or types into the panel's text box. Nothing reads the clipboard content before the tap. Reply is the exception:
+ *   the field holds the user's own draft, not the message being answered, so Reply never captures it — the received
+ *   message comes from the selection, a paste or typing.
+ * - **Pinned actions** ([openPinned], the AI tools grid's Reply / Explain / Summarise / Format tiles): the action is
+ *   chosen already, so the panel does not offer the action list again — the grid was that choice. When text was
+ *   captured on open, the action runs at once: one tap from grid to result. A paste or typed text still sends only
+ *   through [run] (the user may want to adjust it first — a send costs credits).
  * - **Explicit send only:** [run], [regenerate] and [retry] are the only calls that send, each on a tap. One request at
  *   a time; [cancel] aborts it (the HTTP call is cancelled) and returns to editing with everything kept.
  * - **Output language** per action ([AiOutputRule]); a choice the user makes is kept for that action while the panel
@@ -126,6 +132,10 @@ class AiAssistController(
 
     /** The user picked an action in this panel session (a paste then keeps it instead of preselecting Reply). */
     private var actionChosen = false
+
+    /** The action was chosen by the grid tile that opened the panel: the compose step does not list actions again. */
+    var actionPinned = false
+        private set
     var step: AiAssistStep = AiAssistStep.Compose
         private set
     var typing: AiAssistField? = null
@@ -136,9 +146,14 @@ class AiAssistController(
         private set
     var notice: AiNotice = AiNotice.NONE
         private set
-    /** The reply stance chips (REPLY): null = the replies vary. */
+    /** The reply stance (REPLY): null = the replies vary. Defaults to AGREE — see [selectAction]. */
     var replyIntent: AiReplyIntent? = null
         private set
+    var intentPickerOpen: Boolean = false
+        private set
+
+    /** The user picked a stance (or Varied) in this panel session; the default then stops applying. */
+    private var intentChosen = false
     /** The shape FORMAT produces. */
     var format: AiFormat = AiFormat.BULLETS
         private set
@@ -156,8 +171,13 @@ class AiAssistController(
     val availability: AiAvailability get() = actions.availability
     val busy: Boolean get() = runner.busy
 
-    /** Opens the panel: the host's selection (if any) becomes the text; the clipboard's description is checked. */
-    fun open() {
+    /**
+     * Opens the panel: the host's selection (if any) becomes the text, else — unless [captureField] is false — the
+     * field's whole text when it has one; the clipboard's description is checked. Field text longer than the send
+     * limit is still captured — the compose step's over-limit warning says why Run will not send, and the text can
+     * be cut down in place.
+     */
+    fun open(captureField: Boolean = true) {
         reset()
         editor.commitComposition()
         val sel = editor.selectedText()
@@ -165,8 +185,31 @@ class AiAssistController(
             selection = sel
             source.set(sel)
             sourceKind = AiSourceKind.SELECTION
+        } else if (captureField) {
+            val field = editor.allText(MAX_TEXT * 2)?.takeIf { it.isNotBlank() }
+            if (field != null) {
+                source.set(field)
+                sourceKind = AiSourceKind.FIELD
+            }
         }
         clip = clipboard.availability()
+        onChanged()
+    }
+
+    /**
+     * Opens the panel on an action the grid tile already chose (Reply, Explain, Summarise, Format): the action list is
+     * not offered again, and when text was captured on open the action runs at once — the tile tap was the explicit
+     * send. Without text the compose step waits for a paste or typed text; those still send through [run] only.
+     *
+     * Reply is the exception on capture: a reply answers a message someone else sent, while the host field holds the
+     * user's own draft — capturing it would answer the user's own words. So Reply takes the selection only; the
+     * received message arrives through the paste chip (the clipboard is never read before its tap) or typing.
+     */
+    fun openPinned(a: AiAssistAction) {
+        open(captureField = a != AiAssistAction.REPLY)
+        selectAction(a)
+        actionPinned = true
+        if (!source.isBlank) run()
         onChanged()
     }
 
@@ -185,10 +228,13 @@ class AiAssistController(
         typing = null
         previewExpanded = false
         outputPickerOpen = false
+        intentPickerOpen = false
         notice = AiNotice.NONE
         picked.clear()
         replyIntent = null
+        intentChosen = false
         actionChosen = false
+        actionPinned = false
         format = AiFormat.BULLETS
         lastRequest = null
         lastAction = null
@@ -262,7 +308,11 @@ class AiAssistController(
         action = a
         actionChosen = true
         outputPickerOpen = false
+        intentPickerOpen = false
         notice = AiNotice.NONE
+        // Most replies agree with what was said: that is the starting stance until the user picks another one (or
+        // Varied) — a stance the user chose in this panel session is kept across action switches.
+        if (a == AiAssistAction.REPLY && !intentChosen) replyIntent = AiReplyIntent.AGREE
         if (step !is AiAssistStep.Compose) step = AiAssistStep.Compose
         onChanged()
     }
@@ -313,6 +363,7 @@ class AiAssistController(
         if (!canChooseOutput()) return
         outputPickerOpen = !outputPickerOpen
         if (!outputPickerOpen) showAllOutputs = false
+        if (outputPickerOpen) intentPickerOpen = false
         onChanged()
     }
 
@@ -326,10 +377,20 @@ class AiAssistController(
         onChanged()
     }
 
-    /** A reply stance chip (REPLY): tapping the chosen one clears it back to varied replies. */
+    /** The stance dropdown (REPLY): one quiet row in the compose step instead of a chip for every stance. */
+    fun toggleIntentPicker() {
+        if (busy || action != AiAssistAction.REPLY) return
+        intentPickerOpen = !intentPickerOpen
+        if (intentPickerOpen) outputPickerOpen = false
+        onChanged()
+    }
+
+    /** A reply stance from the dropdown (REPLY); null is "Varied" — the three replies differ in stance. */
     fun chooseIntent(i: AiReplyIntent?) {
-        if (busy) return
-        replyIntent = if (replyIntent == i) null else i
+        if (busy || action != AiAssistAction.REPLY) return
+        replyIntent = i
+        intentChosen = true
+        intentPickerOpen = false
         onChanged()
     }
 
@@ -385,6 +446,7 @@ class AiAssistController(
         lastOutput = output
         notice = AiNotice.NONE
         outputPickerOpen = false
+        intentPickerOpen = false
         step = AiAssistStep.Working(a, output)
         onChanged()
         runner.start(request) { outcome ->

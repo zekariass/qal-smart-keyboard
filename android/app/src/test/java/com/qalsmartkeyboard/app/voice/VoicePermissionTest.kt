@@ -51,7 +51,7 @@ class VoicePermissionTest {
         var asked = 0
         compose.setContent { VoicePermissionScreen(VoicePermissionState.EXPLAIN, { asked++ }, {}, {}) }
         compose.onNodeWithText("Microphone for voice typing").assertExists()
-        compose.onNodeWithText("Qal doesn't record or store your voice.", substring = true).assertExists()
+        compose.onNodeWithText("Zekey doesn't record or store your voice.", substring = true).assertExists()
         compose.onNodeWithText("Allow microphone").performClick()
         assertEquals(1, asked)
     }
@@ -61,7 +61,7 @@ class VoicePermissionTest {
         var closed = 0
         compose.setContent { VoicePermissionScreen(VoicePermissionState.BLOCKED, {}, { settings++ }, { closed++ }) }
         compose.onNodeWithText("Allow microphone").assertDoesNotExist()
-        compose.onNodeWithText("The microphone is turned off for Qal Keyboard.", substring = true).assertExists()
+        compose.onNodeWithText("The microphone is turned off for Zekey Keyboard.", substring = true).assertExists()
         compose.onNodeWithText("Open app settings").performClick()
         compose.onNodeWithText("Not now").performClick()
         assertEquals(1, settings)
@@ -71,6 +71,6 @@ class VoicePermissionTest {
     @Test fun thePrivacyDashboardExplainsVoiceTyping() {
         compose.setContent { PrivacyDashboardScreen(AccountStatus.Registered, ConsentsState(), DeletionState(), false, {}, {}, {}) }
         compose.onNodeWithText("Voice typing").assertExists()
-        compose.onNodeWithText("Qal doesn't record, store or send your voice", substring = true).assertExists()
+        compose.onNodeWithText("Zekey doesn't record, store or send your voice", substring = true).assertExists()
     }
 }

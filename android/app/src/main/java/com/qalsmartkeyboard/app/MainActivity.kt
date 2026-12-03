@@ -2,25 +2,25 @@ package com.qalsmartkeyboard.app
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.graphics.Color
-import androidx.activity.ComponentActivity
+import android.provider.Settings
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.qalsmartkeyboard.app.auth.AccountSection
@@ -41,7 +43,7 @@ import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.auth.AuthGraph
 import com.qalsmartkeyboard.app.auth.CredentialManagerGoogleSource
 import com.qalsmartkeyboard.app.auth.SignInActions
-import com.qalsmartkeyboard.app.auth.SignInPane
+import com.qalsmartkeyboard.app.auth.SignInRoute
 import com.qalsmartkeyboard.app.auth.SignInStep
 import com.qalsmartkeyboard.app.auth.SignInViewModel
 import com.qalsmartkeyboard.app.auth.UpdateRequiredScreen
@@ -50,6 +52,7 @@ import com.qalsmartkeyboard.app.billing.BillingGraph
 import com.qalsmartkeyboard.app.billing.PlansRoute
 import com.qalsmartkeyboard.app.billing.PlansViewModel
 import com.qalsmartkeyboard.app.onboarding.ImeStatusReader
+import com.qalsmartkeyboard.app.onboarding.OnboardingAccountContent
 import com.qalsmartkeyboard.app.link.DeepLinkAction
 import com.qalsmartkeyboard.app.link.DeepLinks
 import com.qalsmartkeyboard.app.packs.PackUpdateScheduler
@@ -65,7 +68,13 @@ import com.qalsmartkeyboard.app.sync.DictionarySyncSection
 import com.qalsmartkeyboard.app.sync.SyncGraph
 import com.qalsmartkeyboard.app.sync.SyncScheduler
 import com.qalsmartkeyboard.api.SessionState
+import com.qalsmartkeyboard.api.generated.apis.PasswordVaultApi
+import com.qalsmartkeyboard.api.generated.apis.PasswordWebsiteCatalogApi
+import com.qalsmartkeyboard.app.passwordmanager.PasswordManagerHost
+import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
+import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.onboarding.OnboardingScreen
+import com.qalsmartkeyboard.app.onboarding.OnboardingStep
 import com.qalsmartkeyboard.app.onboarding.OnboardingViewModel
 import com.qalsmartkeyboard.app.ui.theme.QalSmartKeyboardTheme
 import com.qalsmartkeyboard.core.CoreSmoke
@@ -85,6 +94,7 @@ import com.qalsmartkeyboard.ime.ai.AiLink
 import com.qalsmartkeyboard.ime.AppLanguage
 import com.qalsmartkeyboard.ime.KeyboardLabels
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -94,13 +104,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.qalsmartkeyboard.ime.ai.TranslationCatalog
 import com.qalsmartkeyboard.ime.ai.TranslationLanguages
+import java.io.File
 
 @OptIn(FlowPreview::class)
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val repository by lazy { SettingsRepository.get(applicationContext) }
 
     private val onboarding: OnboardingViewModel by viewModels {
-        viewModelFactory { initializer { OnboardingViewModel(SettingsRepository.get(applicationContext), createSavedStateHandle()) } }
+        viewModelFactory { initializer { OnboardingViewModel(SettingsRepository.get(applicationContext), createSavedStateHandle(), restoreInterruptedProgress = !firstLaunchOfInstall) } }
     }
 
     private val graph by lazy { AuthGraph.get(applicationContext) }
@@ -135,6 +146,70 @@ class MainActivity : ComponentActivity() {
     // The keyboard toolbar's link (ADR 0007 D40), consumed once the screen state is known.
     private var pendingLink by mutableStateOf<AiLink?>(null)
 
+    // Device-local and therefore excluded from Android backup. A restored onboarding-completion flag
+    // must not make a new installation skip setup before the keyboard has ever been configured here.
+    private val firstInstallSetupMarker by lazy { File(noBackupFilesDir, "zekey_setup_presented") }
+    private val installLaunchMarker by lazy { File(noBackupFilesDir, "zekey_install_seen") }
+    private var firstLaunchOfInstall = false
+    private var imeSettingsObserver: ContentObserver? = null
+
+    /** Android notifies these Secure settings while the user is still inside system settings or the picker dialog. */
+    private fun observeImeSettings() {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                onboarding.onSystemState(ImeStatusReader.read(this@MainActivity))
+            }
+        }
+        contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_INPUT_METHODS), false, observer)
+        contentResolver.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.DEFAULT_INPUT_METHOD), false, observer)
+        imeSettingsObserver = observer
+    }
+
+    /**
+     * Some devices neither deliver Secure-setting observer callbacks nor reliable window-focus events for the
+     * system IME picker. While those two setup steps are visible, poll the read-only system state briefly so
+     * Continue activates as soon as Android commits the user's choice. The read is small, starts only while the
+     * activity is started, and stops being meaningful as soon as the user leaves the keyboard setup steps.
+     */
+    private fun observeKeyboardSetupState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    val step = onboarding.state.value.step
+                    if (step == OnboardingStep.ENABLE || step == OnboardingStep.SELECT) {
+                        onboarding.onSystemState(ImeStatusReader.read(this@MainActivity))
+                    }
+                    delay(IME_SETUP_POLL_MS)
+                }
+            }
+        }
+    }
+
+    private fun markFirstLaunchOfInstall(): Boolean {
+        if (installLaunchMarker.exists()) return false
+        runCatching { installLaunchMarker.writeText("seen") }
+        return true
+    }
+
+    private fun needsFirstInstallSetup(): Boolean {
+        if (firstInstallSetupMarker.exists() || isUpgradeInstall()) return false
+        return true
+    }
+
+    private fun markFirstInstallSetupPresented() {
+        runCatching { firstInstallSetupMarker.writeText("presented") }
+    }
+
+    private fun isUpgradeInstall(): Boolean {
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0)
+        }
+        return info.lastUpdateTime > info.firstInstallTime
+    }
+
     /**
      * ADR 0040: the translation catalogue for "Translate into": the device's copy, refreshed when online (throttled, ETag),
      * on a background thread. The keyboard's names of these languages read [TranslationLanguages.current].
@@ -157,6 +232,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         KeyboardLabels.load(this) // language names shared with the keyboard (AI panels, settings) in the UI language
+        firstLaunchOfInstall = markFirstLaunchOfInstall() && !isUpgradeInstall()
+        observeImeSettings()
+        observeKeyboardSetupState()
         enableEdgeToEdge()
         if (savedInstanceState == null) pendingLink = DeepLinks.fromIntent(intent)
         // A2.3: language-pack updates. The first value is the app-start check; a later change of the
@@ -208,6 +286,9 @@ class MainActivity : ComponentActivity() {
             val updateRequired by graph.updateRequired.collectAsState()
             var updateDismissed by rememberSaveable { mutableStateOf(false) }
             var showSignIn by rememberSaveable { mutableStateOf(false) }
+            // The keyboard's "Try AI free — no account needed" opens the sign-in pane guest-first; every other
+            // sign-in opening (settings, plans, the e-mail writer, …) keeps the account forms first.
+            var signInGuestFirst by rememberSaveable { mutableStateOf(false) }
             var showPlans by rememberSaveable { mutableStateOf(false) }
             // Opened from the keyboard (a lock badge or "See plans", AiLink.UPGRADE): leaving returns to the app the user was typing in.
             var plansFromKeyboard by rememberSaveable { mutableStateOf(false) }
@@ -231,9 +312,13 @@ class MainActivity : ComponentActivity() {
             // The Creative studio (T8.7): the hub of the creative tools. Its tool and drafts live in the activity's view models,
             // so a trip to the plans screen (a locked premium template) returns to the card being made.
             var creativeOpen by rememberSaveable { mutableStateOf(false) }
+            // Zekey Password Manager: a full-screen surface like the creative studio; its vault stays separate from keyboard input.
+            var passwordManagerOpen by rememberSaveable { mutableStateOf(false) }
             // Write Email with AI (ADR 0031); opened from the keyboard, Back returns to the app the user was writing in.
             var emailOpen by rememberSaveable { mutableStateOf(false) }
             var emailFromKeyboard by rememberSaveable { mutableStateOf(false) }
+            val passwordVaultRepository = remember { PasswordVaultRepositoryProvider.get(applicationContext) }
+            passwordVaultRepositoryForLifecycle = passwordVaultRepository
             val link = pendingLink
             LaunchedEffect(link, completed) {
                 if (link == null || completed == null) return@LaunchedEffect // wait until the stored flag is read
@@ -245,6 +330,7 @@ class MainActivity : ComponentActivity() {
                     DeepLinkAction.SHOW_SIGN_IN -> {
                         signIn.reset(); showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
                         settingsNav.reset() // after the sign-in: the settings home, account first
+                        signInGuestFirst = true
                         fromKeyboard = true
                         showSignIn = true
                     }
@@ -274,6 +360,10 @@ class MainActivity : ComponentActivity() {
                         themesPreview = null
                         themesOpen = true
                         themesFromKeyboard = true
+                    }
+                    DeepLinkAction.SHOW_PASSWORD_MANAGER -> {
+                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
+                        passwordManagerOpen = true
                     }
                     DeepLinkAction.SHOW_EMAIL_WRITER -> {
                         showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; rerun = false
@@ -312,20 +402,27 @@ class MainActivity : ComponentActivity() {
             val hasGuest = accountStatus == AccountStatus.Guest
             val systemDark = isSystemInDarkTheme()
             val dark = ThemeCatalog.find(settings.theme)?.let { !it.isLight } ?: systemDark
-            // The app follows the keyboard theme's lightness, not the system's: style the system bars to match, or a
-            // dark theme on a light system draws dark status-bar icons on a dark background (and the reverse).
-            LaunchedEffect(dark) {
-                val style = if (dark) {
+            // First install on this device always starts in setup, even when Android backup restored an
+            // onboarding-completion flag from another installation. A re-run from settings also stays until finished.
+            val firstInstallSetup = remember { needsFirstInstallSetup() }
+            val showFlow = (completed == false || rerun || firstInstallSetup) && !flow.finished
+            LaunchedEffect(flow.finished) {
+                if (flow.finished) {
+                    markFirstInstallSetupPresented()
+                    rerun = false
+                }
+            }
+            // The app follows the keyboard theme's lightness, except onboarding: that flow is always the branded
+            // dark charcoal surface, so its system bars must use light icons even when the keyboard theme is light.
+            LaunchedEffect(dark, showFlow) {
+                val style = if (dark || showFlow) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
-            // First run: show the flow. A re-run from settings stays until finished or skipped.
-            val showFlow = completed == false || (rerun && !flow.finished)
-            LaunchedEffect(flow.finished) { if (flow.finished) rerun = false }
-            QalSmartKeyboardTheme(darkTheme = dark) {
+            QalSmartKeyboardTheme(darkTheme = dark, dynamicColor = false) {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     when {
                         completed == null -> Unit
@@ -334,15 +431,16 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { updateDismissed = true },
                             modifier = Modifier.padding(innerPadding),
                         )
-                        showSignIn && !showFlow -> Column(
-                            Modifier.padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
-                        ) {
-                            // Back leaves the pane for the settings (from the keyboard: the ones with "Back to typing").
+                        // The branded sign-in screen (images/auth-screen.png) draws its own backdrop and handles the
+                        // system insets itself (no innerPadding). Back leaves it for the settings (from the keyboard:
+                        // the ones with "Back to typing").
+                        showSignIn && !showFlow -> {
                             BackHandler { signIn.reset(); showSignIn = false }
-                            SignInPane(signInState, actions, googleSource.isConfigured, graph.repository.guestSupported, hasGuest)
-                            if (signInState.step != SignInStep.DONE) {
-                                OutlinedButton(onClick = { signIn.reset(); showSignIn = false }) { Text(stringResource(R.string.onb_back)) }
-                            }
+                            SignInRoute(
+                                signInState, actions, googleSource.isConfigured, graph.repository.guestSupported, hasGuest,
+                                onBack = { signIn.reset(); showSignIn = false },
+                                guestFirst = signInGuestFirst,
+                            )
                         }
                         // ADR 0047: the paywall and checkout draw their own bars. Leaving (Back, or Done after a purchase)
                         // returns to where the user came from: the keyboard's app, the themes, the privacy pages, ...
@@ -358,7 +456,7 @@ class MainActivity : ComponentActivity() {
                             PlansRoute(
                                 vm = plans,
                                 onBack = closePlans,
-                                onSignIn = { signIn.reset(); showSignIn = true },
+                                onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
                                 onDone = closePlans,
                                 focusCredits = plansFocusCredits,
                                 onCreditsFocused = { plansFocusCredits = false },
@@ -370,7 +468,7 @@ class MainActivity : ComponentActivity() {
                             onClose = { privacyRoute = null },
                             account = accountStatus,
                             viewModel = privacy,
-                            onSignIn = { signIn.reset(); showSignIn = true },
+                            onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
                             onPlans = { showPlans = true },
                             modifier = Modifier.padding(innerPadding),
                             syncCard = { DictionarySyncSection(accountStatus) },
@@ -409,8 +507,17 @@ class MainActivity : ComponentActivity() {
                                 AccountStatus.Guest -> BackupAccount.GUEST
                                 is AccountStatus.SignedOut -> BackupAccount.SIGNED_OUT
                             },
-                            onSignIn = { signIn.reset(); showSignIn = true },
+                            onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
                         )
+                        passwordManagerOpen && !showFlow -> {
+                            BackHandler { passwordManagerOpen = false }
+                            PasswordManagerHost(
+                                passwordVaultRepository,
+                                account = accountStatus,
+                                onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
+                                onBack = { passwordManagerOpen = false },
+                            )
+                        }
                         emailOpen && !showFlow -> {
                             val closeEmail = {
                                 if (emailFromKeyboard) finishAndRemoveTask()
@@ -426,7 +533,7 @@ class MainActivity : ComponentActivity() {
                                     when (l) {
                                         AiLink.UPGRADE -> showPlans = true
                                         AiLink.BUY_CREDITS -> { showPlans = true; plansFocusCredits = true }
-                                        AiLink.SIGN_IN -> { signIn.reset(); showSignIn = true }
+                                        AiLink.SIGN_IN -> { signIn.reset(); signInGuestFirst = false; showSignIn = true }
                                         AiLink.UPDATE_APP -> openStorePage(this@MainActivity)
                                         else -> privacyRoute = PrivacyRoute.DASHBOARD.name
                                     }
@@ -442,17 +549,16 @@ class MainActivity : ComponentActivity() {
                             onBack = onboarding::back,
                             onSkip = onboarding::skip,
                             onEdit = onboarding::edit,
-                            modifier = Modifier.padding(innerPadding),
+                            onReturnToKeyboardSetup = onboarding::returnToKeyboardSetup,
                             accountContent = {
-                                if (signInState.step != SignInStep.DONE && accountStatus == AccountStatus.Registered) {
-                                    Text(stringResource(R.string.onb_account_title), style = MaterialTheme.typography.headlineSmall)
-                                    Text(stringResource(R.string.acct_signed_in))
-                                } else {
-                                    Text(stringResource(R.string.onb_account_title), style = MaterialTheme.typography.headlineSmall)
-                                    Text(stringResource(R.string.onb_account_body))
-                                    SignInPane(signInState, actions, googleSource.isConfigured, graph.repository.guestSupported, hasGuest)
-                                    Text(stringResource(R.string.onb_account_skip_hint), style = MaterialTheme.typography.bodySmall)
-                                }
+                                OnboardingAccountContent(
+                                    state = signInState,
+                                    actions = actions,
+                                    googleAvailable = googleSource.isConfigured,
+                                    guestAvailable = graph.repository.guestSupported,
+                                    hasGuestSession = hasGuest,
+                                    accountStatus = accountStatus,
+                                )
                             },
                         )
                         // Settings draw their own top app bar and handle the system-bar insets (no innerPadding).
@@ -464,7 +570,7 @@ class MainActivity : ComponentActivity() {
                             keyboardReady = flow.ime.enabled && flow.ime.selected,
                             account = accountStatus,
                             accountLabel = accountLabel,
-                            onSignIn = { signIn.reset(); showSignIn = true },
+                            onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
                             fromKeyboard = fromKeyboard,
                             onBackToTyping = { finishAndRemoveTask() },
                             onRunSetup = {
@@ -476,12 +582,13 @@ class MainActivity : ComponentActivity() {
                             onOpenCreative = { creativeOpen = true },
                             onOpenEmail = { emailOpen = true },
                             onOpenPrivacy = { privacyRoute = PrivacyRoute.DASHBOARD.name },
+                            onOpenPasswordManager = { passwordManagerOpen = true },
                             syncContent = { DictionarySyncRow(accountStatus) },
                             accountContent = {
                                 AccountSection(
                                     status = accountStatus,
                                     label = accountLabel,
-                                    onSignIn = { signIn.reset(); showSignIn = true },
+                                    onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
                                     onSignOut = { signIn.reset(); signIn.signOut() },
                                 )
                                 SettingsRow(
@@ -499,8 +606,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Volatile
+    private var passwordVaultRepositoryForLifecycle: PasswordVaultRepository? = null
+
     private companion object {
         const val SETTINGS_DEBOUNCE_MS = 2_000L
+        const val IME_SETUP_POLL_MS = 500L
     }
 
     // CLEAR_TOP from the keyboard reaches a running activity here.
@@ -508,6 +619,24 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         DeepLinks.fromIntent(intent)?.let { pendingLink = it }
+    }
+
+    override fun onDestroy() {
+        imeSettingsObserver?.let { contentResolver.unregisterContentObserver(it) }
+        imeSettingsObserver = null
+        super.onDestroy()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Defence in depth: leaving the companion app arms the vault auto-lock (or locks at once in immediate mode).
+        // The repository reference exists only after setContent composes; the nullable holder is set there.
+        passwordVaultRepositoryForLifecycle?.onBackground()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        passwordVaultRepositoryForLifecycle?.onForeground()
     }
 
     override fun onResume() {

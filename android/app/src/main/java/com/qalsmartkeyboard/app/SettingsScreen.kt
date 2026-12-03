@@ -89,6 +89,8 @@ fun SettingsScreen(
     onOpenEmail: () -> Unit = {},
     /** Opens the privacy area (A2.6), owned by the host. */
     onOpenPrivacy: () -> Unit = {},
+    /** Opens Zekey Password Manager, owned by the host. */
+    onOpenPasswordManager: () -> Unit = {},
     /** The account section (A2.2), supplied by the host that owns the sign-in state. */
     accountContent: @Composable () -> Unit = {},
     /** The dictionary-sync switch (A2.4), supplied by the host that owns the account state. */
@@ -146,6 +148,7 @@ fun SettingsScreen(
                 openEmail = onOpenEmail,
                 openWordArt = onOpenWordArt,
                 openCreative = onOpenCreative,
+                openPasswordManager = onOpenPasswordManager,
                 openPrivacy = onOpenPrivacy,
                 backToTyping = onBackToTyping,
                 signIn = onSignIn,

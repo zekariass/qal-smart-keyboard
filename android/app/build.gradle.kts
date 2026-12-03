@@ -27,6 +27,7 @@ val entitlementJwks: String = deployProp("qal.entitlementJwksFile")?.let { rootP
 // A DSN is not a secret (it only allows sending events), but it differs per environment and must stay out of git.
 val sentryDsn: String = (deployProp("qal.sentryDsn") ?: providers.environmentVariable("QAL_SENTRY_DSN_ANDROID").orNull).orEmpty().trim()
 // ADR 0047: only a public SDK key may ship in the app; a secret API key would let anyone act on the RevenueCat project.
+val admobApplicationId: String = deployProp("qal.admobApplicationId") ?: "ca-app-pub-3940256099942544~3347511713"
 val revenuecatKey: String = deployProp("qal.revenuecatAndroidKey").orEmpty().trim().also { key ->
     if (key.startsWith("sk_") || key.startsWith("atk_")) {
         throw GradleException("qal.revenuecatAndroidKey must be the PUBLIC Android SDK key (goog_...), never a secret key")
@@ -55,6 +56,7 @@ android {
         buildConfigField("String", "ENTITLEMENT_JWKS", quoted(entitlementJwks.replace(Regex("\\s+"), " ")))
         buildConfigField("String", "SENTRY_DSN", quoted(sentryDsn))
         buildConfigField("long", "PLAY_INTEGRITY_PROJECT_NUMBER", (deployProp("qal.playIntegrityProjectNumber")?.toLongOrNull() ?: 0L).toString() + "L")
+        manifestPlaceholders["admobApplicationId"] = admobApplicationId
     }
 
     flavorDimensions += "distribution"
@@ -124,10 +126,15 @@ dependencies {
     implementation(libs.sentry.android.core) // ADR 0024; started only with a DSN and the user's consent switch on
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.androidx.credentials)
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.google.id)
+    implementation(libs.play.services.ads)
+    implementation(libs.user.messaging.platform)
     "playImplementation"(libs.play.integrity)
     "playImplementation"(project(":billing-play"))
+    "playImplementation"(libs.revenuecat.purchases.ui)
     "directImplementation"(project(":billing-direct"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.browser)

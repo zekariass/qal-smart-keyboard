@@ -82,19 +82,17 @@ object LanguageCatalog {
     fun writingModes(language: String): List<LayoutKind> =
         if (isEthiopic(language)) listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC) else emptyList()
 
-    /** The selector's name of a writing mode (am/ti). */
+    /** The selector's name of a writing mode (am/ti): the script each mode types — ሀለመ, abc→ሀ, abc. */
     fun writingModeLabel(kind: LayoutKind) = when (kind) {
-        LayoutKind.FIDEL -> "ፊደል"
+        LayoutKind.FIDEL -> "ሀለመ"
         LayoutKind.PHONETIC -> KeyboardLabels.current.modePhonetic
         LayoutKind.ABC -> KeyboardLabels.current.modeEnglish
         else -> kindLabel(kind)
     }
 
-    /** Spoken name of a writing mode (am/ti). */
+    /** Spoken name of a writing mode (am/ti): the layout the script label stands for. */
     fun spokenWritingMode(kind: LayoutKind) = when (kind) {
         LayoutKind.FIDEL -> KeyboardLabels.current.spokenFidel
-        LayoutKind.PHONETIC -> KeyboardLabels.current.modePhonetic
-        LayoutKind.ABC -> KeyboardLabels.current.modeEnglish
         else -> spokenKind(kind)
     }
 
@@ -122,7 +120,7 @@ object LanguageCatalog {
     fun spokenName(language: String) = KeyboardLabels.current.language(language)
 
     fun kindLabel(kind: LayoutKind) = when (kind) {
-        LayoutKind.FIDEL -> "ፊደል"
+        LayoutKind.FIDEL -> "ሀለመ"
         LayoutKind.PHONETIC -> KeyboardLabels.current.modePhonetic
         LayoutKind.QUBEE -> "Qubee"
         LayoutKind.ENGLISH -> "QWERTY"

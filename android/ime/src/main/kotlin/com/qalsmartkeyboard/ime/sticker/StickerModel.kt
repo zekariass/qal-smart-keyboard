@@ -11,6 +11,9 @@ import com.qalsmartkeyboard.ime.draw.Luma
 enum class StickerShape(val code: Int) {
     /** No background: the sticker has a transparent background. */
     NONE(0), CIRCLE(1), ROUNDED(2), BURST(3),
+
+    /** A five-point star; a heart for the Love pack and the maker. */
+    STAR(4), HEART(5),
     ;
 
     companion object {
@@ -84,6 +87,7 @@ object StickerColours {
     val FILLS: List<Int> = listOf(
         0xFFFFFFFF.toInt(), 0xFFFFE082.toInt(), 0xFFFFAB91.toInt(), 0xFFA5D6A7.toInt(),
         0xFF80DEEA.toInt(), 0xFF90CAF9.toInt(), 0xFFCE93D8.toInt(), 0xFF263238.toInt(),
+        0xFFF8BBD0.toInt(), 0xFFDCEDC8.toInt(), 0xFFFFECB3.toInt(), 0xFF7B1FA2.toInt(),
     )
 
     /** Black on light colours, white on dark ones. */
@@ -123,6 +127,8 @@ object StickerFormat {
         StickerShape.ROUNDED -> 0.84f
         StickerShape.CIRCLE -> 0.68f
         StickerShape.BURST -> 0.60f
+        StickerShape.HEART -> 0.58f
+        StickerShape.STAR -> 0.52f
     }
 
     /** True when [bytes] start like a WebP file: `RIFF`, a size, `WEBP`. */

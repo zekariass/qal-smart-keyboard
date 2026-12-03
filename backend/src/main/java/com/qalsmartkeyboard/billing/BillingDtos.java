@@ -65,11 +65,17 @@ final class BillingDtos {
 	record MarketResolutionDto(String source, String confidence, boolean globalDefault) {
 	}
 
+	/** Backend-derived benefit codes of one sellable subscription plan; the client localises the presentation. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record SubscriptionBenefitsDto(String planCode, List<String> benefits) {
+	}
+
 	/** {@code BillingOptions}. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record BillingOptionsDto(String marketCountry, MarketResolutionDto marketResolution, String clientPlatform,
 			String distributionChannel, String purchaseFlow, boolean purchaseUiAllowed, List<ProductDto> products,
-			List<PaymentMethodOptionDto> paymentMethods, String notice, Instant policyEvaluatedAt) {
+			List<PaymentMethodOptionDto> paymentMethods, List<SubscriptionBenefitsDto> subscriptionBenefits,
+			String notice, Instant policyEvaluatedAt) {
 	}
 
 	/** {@code CreateOrderRequest}. */

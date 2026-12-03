@@ -1,33 +1,31 @@
 package com.qalsmartkeyboard.ime.ai
 
 import android.content.Context
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Button
 import android.widget.Toast
-import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
 /**
- * The quick actions' panel above the bar (A2.5, SD 6-7, 11; ADR 0041): shown only while there is something in it: the
- * working indicator, an error with its link, or the review panel (original and result, alternatives, Replace / Insert /
- * Copy / Retry / Cancel). The idle keyboard shows no panel. The actions themselves are tiles of the AI tools grid
- * ([AiToolsPanelView]); the narrow AI row that used to sit in the bar's middle is retired (ADR 0041).
+ * The quick actions' panel in place of the keys (ADR 0041, 0044): shown only while there is something in it. CleverType's
+ * layout language: a fixed header (back, the action's title), then the state — the working line, an error with its
+ * action, or the review (original and result, alternatives) — and the buttons centred at the bottom. The idle keyboard
+ * shows no panel. The actions themselves are tiles of the AI tools grid ([AiToolsPanelView]).
  *
- * Plain Views like the rest of the keyboard (ADR 0003); each chip has the Button role for
- * accessibility. It renders [AiToolbarController] state only when that changes (taps, results),
- * never per key, and holds user text only in its TextViews while the panel is open. Nothing here logs.
+ * The look is the [AiUi] kit's, the same the AI Assist, Write Email and chat panels draw with, so every AI panel of the
+ * keyboard reads as one design. Plain Views like the rest of the keyboard (ADR 0003). It renders [AiToolbarController]
+ * state only when that changes (taps, results), never per key, and holds user text only in its TextViews while the panel
+ * is open. Nothing here logs.
  */
 class AiToolbarView(context: Context) : LinearLayout(context) {
     var controller: AiToolbarController? = null
@@ -36,6 +34,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
     var onLink: (AiLink) -> Unit = {}
 
     private val d = resources.displayMetrics.density
+
     /** The colours to draw with. Set by the service when the chosen theme changes; the panel is rebuilt with them. */
     var theme: KeyboardTheme = ThemeCatalog.classic(
         (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) != android.content.res.Configuration.UI_MODE_NIGHT_YES,
@@ -43,67 +42,202 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
         set(value) {
             if (field === value) return
             field = value
-            setBackgroundColor(bg)
+            setBackgroundColor(theme.stripBg)
             render()
         }
 
-    private val bg get() = theme.stripBg
-    private val chipBg get() = theme.key
-    private val chipOn get() = theme.pressed
-    private val fg get() = theme.keyText
-    private val muted get() = theme.hintText
-    private val chipStroke get() = if (theme.hasBorder) theme.border else theme.special
+    private val header = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private val bodyBox = LinearLayout(context).apply { orientation = VERTICAL }
+    private val footerBox = WrapRow(context).apply {
+        centered = true
+        tag = BUTTONS_TAG
+    }
 
-    private val panelBox = LinearLayout(context).apply { orientation = VERTICAL }
+    /** The height to take while it has content: the AI panels' (the key area's plus a little, ADR 0044). */
+    var heightProvider: () -> Int = { 0 }
 
     /** Called after every [render] (the bar re-reads [AiToolbarController.visible] and the plan state). */
     var onRendered: () -> Unit = {}
 
     init {
         orientation = VERTICAL
-        setBackgroundColor(bg)
-        addView(panelBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        setBackgroundColor(theme.stripBg)
+        footerBox.setPadding((6f * d).toInt(), 0, (6f * d).toInt(), (6f * d).toInt())
+        addView(header, LayoutParams(LayoutParams.MATCH_PARENT, (52f * d).toInt()))
+        addView(bodyBox, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(footerBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         visibility = GONE
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val h = heightProvider()
+        if (h > 0 && visibility != GONE) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        } else {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
     }
 
     /** Re-reads the controller and rebuilds the panel. Call on the main thread when the controller reports a change. */
     fun render() {
         val c = controller
         if (c == null || !c.visible) {
-            panelBox.removeAllViews()
+            header.removeAllViews()
+            bodyBox.removeAllViews()
+            footerBox.removeAllViews()
             visibility = GONE
             onRendered()
             return
         }
         renderPanel(c)
-        visibility = if (panelBox.childCount > 0) VISIBLE else GONE
+        visibility = if (bodyBox.childCount > 0) VISIBLE else GONE
         onRendered()
     }
 
     private fun renderPanel(c: AiToolbarController) {
-        panelBox.removeAllViews()
-        when (val p = c.panel) {
-            AiPanel.Closed -> Unit
-            is AiPanel.Working -> panelBox.addView(workingPanel(c))
-            is AiPanel.Review -> panelBox.addView(reviewPanel(c, p))
-            is AiPanel.Failed -> panelBox.addView(failedPanel(c, p))
+        header.removeAllViews()
+        bodyBox.removeAllViews()
+        footerBox.removeAllViews()
+        val p = c.panel
+        if (p is AiPanel.Closed) return
+        val ui = AiUi(context, theme)
+        header(ui, titleFor(taskOf(p)))
+        when (p) {
+            is AiPanel.Working -> workingPanel(ui, c)
+            is AiPanel.Review -> reviewPanel(ui, c, p)
+            is AiPanel.Failed -> failedPanel(ui, c, p)
+            else -> Unit
         }
     }
 
-    private fun workingPanel(c: AiToolbarController): View = column().apply {
-        addView(label(context.getString(R.string.ai_working), muted).apply { ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE) })
-        addView(buttons(chip(R.string.ai_cancel) { c.cancel() }))
+    private fun taskOf(p: AiPanel): AiTask? = when (p) {
+        is AiPanel.Working -> p.task
+        is AiPanel.Review -> p.task
+        is AiPanel.Failed -> p.task
+        else -> null
     }
 
-    private fun failedPanel(c: AiToolbarController, p: AiPanel.Failed): View = column().apply {
-        addView(label(failureMessage(p.failure), fg))
-        val row = ArrayList<View>()
-        val link = p.failure.link
-        if (link != null) row += chip(linkLabel(link)) { onLink(link) }
-        p.failure.extraLink?.let { l -> row += chip(linkLabel(l)) { onLink(l) } }
-        if (canRetry(p.failure)) row += chip(R.string.ai_retry) { c.retry() }
-        row += chip(R.string.ai_close) { c.close() }
-        addView(buttons(*row.toTypedArray()))
+    // ------------------------------------------------------------------ header
+
+    /** Back, then the action's title — the header of the AI Assist and chat panels, minus their full-editor button. */
+    private fun header(ui: AiUi, title: String) {
+        header.addView(ui.iconButton(AiIcons.BACK, context.getString(R.string.ai_panel_back)) { controller?.close() })
+        header.addView(
+            ui.label(title, 16f, bold = true).apply {
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                ViewCompat.setAccessibilityHeading(this, true)
+            },
+            LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
+        )
+    }
+
+    /** The action's name as the grid's tiles speak it ("Fix grammar", "Friendly", "Shorter"). */
+    private fun titleFor(task: AiTask?): String = when (task) {
+        is AiTask.Grammar -> AiMessages.action(context, AiAssistAction.GRAMMAR)
+        is AiTask.Simplify -> AiMessages.action(context, AiAssistAction.SIMPLIFY)
+        is AiTask.Rewrite -> when {
+            task.tone != null -> AiMessages.tone(context, task.tone)
+            task.mode == AiRewriteMode.SHORTEN -> context.getString(R.string.ai_tool_shorten)
+            task.mode == AiRewriteMode.EXPAND -> context.getString(R.string.ai_tool_expand)
+            task.mode == AiRewriteMode.CLARIFY -> context.getString(R.string.ai_tool_clarify)
+            else -> AiMessages.action(context, AiAssistAction.REWRITE)
+        }
+        else -> ""
+    }
+
+    // ------------------------------------------------------------------ states
+
+    /** The working and failure states' content column, centred in the body both ways. */
+    private fun centered(content: View): View = LinearLayout(context).apply {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER
+        layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        addView(content)
+    }
+
+    private fun workingPanel(ui: AiUi, c: AiToolbarController) {
+        val content = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(
+                ui.label(context.getString(R.string.ai_working), 15f, secondary = true).apply {
+                    ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
+                    gravity = Gravity.CENTER
+                    setPadding(0, 0, 0, (18f * d).toInt())
+                },
+            )
+            addView(ui.button(context.getString(R.string.ai_cancel)) { c.cancel() })
+        }
+        bodyBox.addView(centered(content))
+    }
+
+    private fun failedPanel(ui: AiUi, c: AiToolbarController, p: AiPanel.Failed) {
+        val content = LinearLayout(context).apply {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding((28f * d).toInt(), 0, (28f * d).toInt(), 0)
+            // The red caution disc: the failure is the one thing the panel is about.
+            addView(
+                TextView(context).apply {
+                    text = "!"
+                    textSize = 20f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(0xFFFFFFFF.toInt())
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(0xFFE53935.toInt())
+                    }
+                    layoutParams = LayoutParams((30f * d).toInt(), (30f * d).toInt())
+                },
+            )
+            addView(
+                ui.label(failureMessage(p.failure), 15f).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, (14f * d).toInt(), 0, (20f * d).toInt())
+                },
+            )
+            // The way forward is the one filled button (the failure's link when there is one). Retry and close share
+            // one row side by side; any second link is a quiet pill under them.
+            val link = p.failure.link
+            val retry = canRetry(p.failure)
+            if (link != null) addView(ui.button(linkLabel(link), primary = true) { onLink(link) })
+            val row = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER
+                setPadding(0, (8f * d).toInt(), 0, 0)
+            }
+            if (retry) {
+                row.addView(
+                    ui.button(context.getString(R.string.ai_retry), primary = link == null) { c.retry() }.apply {
+                        layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                            marginEnd = (5f * d).toInt()
+                        }
+                    },
+                )
+            }
+            row.addView(
+                ui.button(context.getString(R.string.ai_close), primary = false) { c.close() }.apply {
+                    layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (retry) marginStart = (5f * d).toInt()
+                    }
+                },
+            )
+            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            val quiet = ArrayList<View>()
+            p.failure.extraLink?.let { l -> quiet += ui.chip(linkLabel(l)) { onLink(l) } }
+            if (quiet.isNotEmpty()) {
+                addView(
+                    WrapRow(context).apply {
+                        centered = true
+                        quiet.forEach { addView(it) }
+                        setPadding(0, (8f * d).toInt(), 0, 0)
+                    },
+                )
+            }
+        }
+        bodyBox.addView(centered(content))
     }
 
     private fun canRetry(f: AiFailure) = when (f) {
@@ -114,36 +248,61 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
         else -> true
     }
 
-    private fun reviewPanel(c: AiToolbarController, p: AiPanel.Review): View = column().apply {
-        addView(label(context.getString(R.string.ai_original), muted))
-        addView(body(p.original, muted, maxLines = 2))
-        addView(label(context.getString(R.string.ai_result), muted))
-        addView(
-            ScrollBox(context, (96f * d).toInt()).apply {
-                addView(body(p.shownText, fg, maxLines = Int.MAX_VALUE))
+    private fun reviewPanel(ui: AiUi, c: AiToolbarController, p: AiPanel.Review) {
+        val reading = LinearLayout(context).apply {
+            orientation = VERTICAL
+            setPadding((14f * d).toInt(), 0, (14f * d).toInt(), 0)
+            addView(ui.label(context.getString(R.string.ai_original), 12f, secondary = true, bold = true))
+            addView(
+                ui.label(p.original, 14f, secondary = true).apply {
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, (2f * d).toInt(), 0, (8f * d).toInt())
+                },
+            )
+            addView(ui.label(context.getString(R.string.ai_result), 12f, secondary = true, bold = true))
+            addView(
+                ui.label(p.shownText, 16f).apply { setPadding(0, (2f * d).toInt(), 0, (4f * d).toInt()) },
+            )
+        }
+        // The text reads in the body's scroll; the alternatives and notes sit under it before the buttons.
+        val scrollContent = LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(reading)
+            if (p.result.alternatives.isNotEmpty()) {
+                val alts = LinearLayout(context).apply { orientation = HORIZONTAL }
+                alts.addView(ui.chip(context.getString(R.string.ai_main_result), selected = p.selected < 0) { c.selectAlternative(-1) })
+                p.result.alternatives.forEachIndexed { i, a ->
+                    alts.addView(ui.chip(a.label ?: context.getString(R.string.ai_alternative, i + 1), selected = p.selected == i) { c.selectAlternative(i) })
+                }
+                addView(
+                    HorizontalScrollView(context).apply {
+                        isHorizontalScrollBarEnabled = false
+                        addView(alts)
+                        setPadding((10f * d).toInt(), 0, (10f * d).toInt(), 0)
+                    },
+                )
+            }
+            p.result.notes.take(2).forEach {
+                addView(ui.label(it, 12f, secondary = true).apply { setPadding((14f * d).toInt(), (2f * d).toInt(), (14f * d).toInt(), 0) })
+            }
+        }
+        bodyBox.addView(
+            ScrollView(context).apply {
+                addView(scrollContent)
+                isFillViewport = false
             },
         )
-        if (p.result.alternatives.isNotEmpty()) {
-            val alts = LinearLayout(context).apply { orientation = HORIZONTAL }
-            alts.addView(chip(R.string.ai_main_result, on = p.selected < 0, small = true) { c.selectAlternative(-1) })
-            p.result.alternatives.forEachIndexed { i, a ->
-                alts.addView(chip(a.label ?: context.getString(R.string.ai_alternative, i + 1), on = p.selected == i, small = true) { c.selectAlternative(i) })
-            }
-            addView(HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false; addView(alts) })
-        }
-        p.result.notes.take(2).forEach { addView(label(it, muted)) }
-        addView(
-            buttons(
-                chip(R.string.ai_replace, on = true) { feedback(c.replace()) },
-                chip(R.string.ai_insert) { feedback(c.insert()) },
-                chip(R.string.ai_copy) {
-                    c.copy()
-                    Toast.makeText(context, R.string.ai_copied, Toast.LENGTH_SHORT).show()
-                },
-                chip(R.string.ai_retry) { c.retry() },
-                chip(R.string.ai_cancel) { c.close() },
-            ),
+        footerBox.addView(ui.button(context.getString(R.string.ai_replace), primary = true) { feedback(c.replace()) })
+        footerBox.addView(ui.chip(context.getString(R.string.ai_insert)) { feedback(c.insert()) })
+        footerBox.addView(
+            ui.chip(context.getString(R.string.ai_copy)) {
+                c.copy()
+                Toast.makeText(context, R.string.ai_copied, Toast.LENGTH_SHORT).show()
+            },
         )
+        footerBox.addView(ui.chip(context.getString(R.string.ai_retry)) { c.retry() })
+        footerBox.addView(ui.chip(context.getString(R.string.ai_cancel)) { c.close() })
     }
 
     private fun feedback(a: AiApplied) {
@@ -161,94 +320,10 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
 
     private fun linkLabel(l: AiLink): String = AiMessages.link(context, l)
 
-    // ---------------------------------------------------------------- view helpers
-
-    private fun column() = LinearLayout(context).apply {
-        orientation = VERTICAL
-        setPadding((10f * d).toInt(), (4f * d).toInt(), (10f * d).toInt(), (6f * d).toInt())
-    }
-
-    private fun label(text: String, color: Int) = TextView(context).apply {
-        this.text = text
-        setTextColor(color)
-        textSize = 12f
-    }
-
-    private fun body(text: String, color: Int, maxLines: Int) = TextView(context).apply {
-        this.text = text
-        setTextColor(color)
-        textSize = 16f
-        this.maxLines = maxLines
-        ellipsize = TextUtils.TruncateAt.END
-    }
-
-    /**
-     * A panel's buttons. They wrap onto a second line instead of scrolling sideways (ADR 0044: at 360 dp the review's last
-     * button, Cancel, was cut off at the right edge with nothing saying the row scrolls).
-     */
-    private fun buttons(vararg views: View): View = WrapRow(context).apply {
-        tag = BUTTONS_TAG
-        views.forEach { addView(it) }
-    }
-
-    private fun chip(res: Int, on: Boolean = false, enabled: Boolean = true, small: Boolean = false, click: () -> Unit) =
-        chip(context.getString(res), on, enabled, small, click)
-
-    /** Tonal chips on the key fill; an outline only in themes that draw key borders (and on the chosen one). */
-    private fun chip(text: String, on: Boolean = false, enabled: Boolean = true, small: Boolean = false, click: () -> Unit): TextView =
-        TextView(context).apply {
-            this.text = text
-            textSize = if (small) 13f else 14f
-            setTextColor(if (enabled) fg else muted)
-            gravity = Gravity.CENTER
-            // One line; button rows wrap (a chip wider than the whole row would ellipsize), the alternatives row scrolls.
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.END
-            minHeight = (CHIP_DP * d).toInt()
-            setPadding((14f * d).toInt(), 0, (14f * d).toInt(), 0)
-            background = GradientDrawable().apply {
-                cornerRadius = CHIP_DP / 2 * d
-                setColor(if (on) chipOn else chipBg)
-                if (theme.hasBorder || on) setStroke((1f * d).toInt(), if (on) theme.accentText else chipStroke)
-            }
-            isEnabled = enabled
-            isClickable = enabled
-            isSelected = on
-            contentDescription = text
-            setOnClickListener { click() }
-            asButton(this)
-            layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                setMargins((4f * d).toInt(), (2f * d).toInt(), (4f * d).toInt(), (2f * d).toInt())
-            }
-        }
-
-    /** Gives a clickable TextView the Button role for accessibility services. */
-    private fun asButton(v: View) {
-        ViewCompat.setAccessibilityDelegate(
-            v,
-            object : AccessibilityDelegateCompat() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = Button::class.java.name
-                }
-            },
-        )
-    }
-
-    /** A ScrollView that never grows past [maxPx]. */
-    private class ScrollBox(context: Context, private val maxPx: Int) : ScrollView(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST))
-        }
-    }
-
     /** The button row of the panel shown now (tests: every button fits), or null. */
-    internal fun buttonRow(): WrapRow? = panelBox.findViewWithTag(BUTTONS_TAG)
+    internal fun buttonRow(): WrapRow? = footerBox.takeIf { it.childCount > 0 }
 
     companion object {
-        /** Chip height (dp). */
-        const val CHIP_DP = 34f
-
         private const val BUTTONS_TAG = "ai-quick-buttons"
     }
 }

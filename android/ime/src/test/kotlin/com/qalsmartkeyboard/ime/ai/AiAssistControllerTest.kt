@@ -11,13 +11,14 @@ import org.junit.Test
 class AiAssistControllerTest {
     private class H(
         selection: String? = null,
+        field: String = "",
         clip: ClipAvailability = ClipAvailability.NONE,
         clipText: String? = null,
         keyboard: String = "am",
         translateTo: String = "en",
     ) {
         val actions = FakeAiActions()
-        val editor = FakeAiEditor(selection)
+        val editor = FakeAiEditor(selection, field)
         val clipboard = FakeClipboard(clip, clipText)
         var changes = 0
         private var n = 0
@@ -38,6 +39,107 @@ class AiAssistControllerTest {
         assertEquals("ሰላም ነው?", h.c.source.text)
         assertEquals("the clipboard content is never read on open", 0, h.clipboard.contentReads)
         assertTrue(h.c.canReplaceSelection)
+    }
+
+    @Test fun withoutASelectionTheWholeFieldTextIsCapturedOnOpen() {
+        val h = H(field = "The whole draft the user wrote in the app")
+        h.c.open()
+        assertEquals(AiSourceKind.FIELD, h.c.sourceKind)
+        assertEquals("The whole draft the user wrote in the app", h.c.source.text)
+        assertEquals("read once, on the open tap", 1, h.editor.allTextReads)
+        assertFalse("a field source is inserted, never swapped in", h.c.canReplaceSelection)
+    }
+
+    @Test fun theSelectionWinsOverTheFieldText() {
+        val h = H(selection = "chosen part", field = "the whole field")
+        h.c.open()
+        assertEquals(AiSourceKind.SELECTION, h.c.sourceKind)
+        assertEquals("chosen part", h.c.source.text)
+    }
+
+    @Test fun anEmptyFieldLeavesTheBoxEmpty() {
+        val h = H()
+        h.c.open()
+        assertEquals(AiSourceKind.NONE, h.c.sourceKind)
+        assertTrue(h.c.source.isBlank)
+    }
+
+    // ------------------------------------------------------------ pinned actions (the grid's tiles)
+
+    @Test fun aPinnedActionRunsAtOnceOnTheCapturedText() {
+        val h = H(field = "A long email thread about the project timeline.")
+        h.c.openPinned(AiAssistAction.SUMMARIZE)
+        assertTrue(h.c.actionPinned)
+        assertEquals(AiAssistAction.SUMMARIZE, h.c.action)
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals("A long email thread about the project timeline.", h.sent().text)
+        assertTrue(h.c.step is AiAssistStep.Working)
+    }
+
+    @Test fun pinnedReplyNeverCapturesTheFieldBecauseThatIsTheUsersOwnDraft() {
+        val h = H(field = "my own half-written reply draft")
+        h.c.openPinned(AiAssistAction.REPLY)
+        assertTrue(h.c.actionPinned)
+        assertEquals(AiSourceKind.NONE, h.c.sourceKind)
+        assertTrue("the field is never the message being answered: nothing captured, nothing sent", h.actions.submitted.isEmpty())
+        assertEquals(AiAssistStep.Compose, h.c.step)
+    }
+
+    @Test fun pinnedReplyStillCapturesASelectionAndRunsAtOnce() {
+        val h = H(selection = "Are you coming to the meeting?", field = "my own draft")
+        h.c.openPinned(AiAssistAction.REPLY)
+        assertEquals(AiSourceKind.SELECTION, h.c.sourceKind)
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals("Are you coming to the meeting?", h.sent().text)
+    }
+
+    @Test fun pinnedReplyTakesTheMessageFromThePasteAndSendsThroughRunOnly() {
+        val h = H(field = "my own draft", clip = ClipAvailability.TEXT, clipText = "Can you review this by Friday?")
+        h.c.openPinned(AiAssistAction.REPLY)
+        assertTrue(h.actions.submitted.isEmpty())
+        h.c.pasteFromClipboard()
+        assertEquals("Can you review this by Friday?", h.c.source.text)
+        assertEquals("the pinned action is never second-guessed by a paste", AiAssistAction.REPLY, h.c.action)
+        assertTrue("a paste is not the send", h.actions.submitted.isEmpty())
+        h.c.run()
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals("Can you review this by Friday?", h.sent().text)
+    }
+
+    @Test fun aPinnedActionWithoutTextWaitsForInputAndNeverAutoRunsPasteOrTyping() {
+        val h = H(clip = ClipAvailability.TEXT, clipText = "pasted words")
+        h.c.openPinned(AiAssistAction.EXPLAIN)
+        assertTrue(h.c.actionPinned)
+        assertTrue("nothing to work on: nothing sent", h.actions.submitted.isEmpty())
+        assertEquals(AiAssistStep.Compose, h.c.step)
+        // A paste is not the send either — the user may want to adjust first; only Run sends.
+        h.c.pasteFromClipboard()
+        assertTrue(h.actions.submitted.isEmpty())
+        h.c.run()
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals("pasted words", h.sent().text)
+    }
+
+    @Test fun aPinnedActionIsKeptWhenThePasteWouldPreselectReply() {
+        val h = H(clip = ClipAvailability.TEXT, clipText = "copied")
+        h.c.openPinned(AiAssistAction.SUMMARIZE)
+        h.c.pasteFromClipboard()
+        assertEquals("the tile's action is never second-guessed", AiAssistAction.SUMMARIZE, h.c.action)
+    }
+
+    @Test fun aPinnedActionOnOverlongTextStaysInComposeWithTheWarning() {
+        val h = H(field = "x".repeat(6000))
+        h.c.openPinned(AiAssistAction.SUMMARIZE)
+        assertTrue("over the send limit: the user shortens first", h.actions.submitted.isEmpty())
+        assertEquals(AiAssistStep.Compose, h.c.step)
+        assertEquals(AiAssistProblem.TEXT_TOO_LONG, h.c.problem)
+    }
+
+    @Test fun closingForgetsThePin() {
+        val h = H(field = "text")
+        h.c.openPinned(AiAssistAction.SUMMARIZE)
+        h.c.close()
+        assertFalse(h.c.actionPinned)
     }
 
     @Test fun withoutASelectionThePasteChipIsOfferedOnlyForTextAndReadOnlyOnTap() {
@@ -101,7 +203,7 @@ class AiAssistControllerTest {
             AiAssistAction.REWRITE to AiTask.Rewrite(null, null),
             AiAssistAction.PROFESSIONAL to AiTask.Rewrite(AiTone.PROFESSIONAL, null),
             AiAssistAction.SIMPLIFY to AiTask.Simplify(null),
-            AiAssistAction.REPLY to AiTask.Reply("am", "", 3, 0),
+            AiAssistAction.REPLY to AiTask.Reply("am", "", 3, 0, AiReplyIntent.AGREE), // agreeing is the default stance
             AiAssistAction.SUMMARIZE to AiTask.Summarize("am", AiLength.MEDIUM),
             AiAssistAction.FORMAT to AiTask.Format(AiFormat.BULLETS, null),
         )
@@ -161,6 +263,7 @@ class AiAssistControllerTest {
         val h = H(selection = "Can we meet on Friday?")
         h.c.open()
         h.c.selectAction(AiAssistAction.REPLY)
+        h.c.chooseIntent(null) // varied, so the note is all the server steers with
         h.c.note.set("ok but at 3pm")
         h.c.chooseOutput("en")
         h.c.run()
@@ -168,22 +271,45 @@ class AiAssistControllerTest {
         assertFalse("the note never appears in toString", h.sent().task.toString().contains("3pm"))
     }
 
-    @Test fun aReplyIntentChipSendsThePresetStanceAndTappingItAgainClearsIt() {
+    @Test fun theReplyStanceDefaultsToAgreeAndThePickerChoiceSticks() {
         val h = H(selection = "Can we meet on Friday?")
         h.c.open()
         h.c.selectAction(AiAssistAction.REPLY)
+        assertEquals("agreeing is the default stance", AiReplyIntent.AGREE, h.c.replyIntent)
+        h.c.run()
+        assertEquals(AiReplyIntent.AGREE, (h.sent().task as AiTask.Reply).intent)
+        h.c.backToEdit()
         h.c.chooseIntent(AiReplyIntent.DECLINE_POLITELY)
+        assertEquals(AiReplyIntent.DECLINE_POLITELY, h.c.replyIntent)
         h.c.run()
         assertEquals(AiReplyIntent.DECLINE_POLITELY, (h.sent().task as AiTask.Reply).intent)
         h.c.backToEdit()
-        h.c.chooseIntent(AiReplyIntent.DECLINE_POLITELY)
+        // Varied is an explicit choice too: it survives leaving and re-entering Reply in this panel session.
+        h.c.chooseIntent(null)
         assertNull(h.c.replyIntent)
-        h.c.run()
-        assertNull((h.sent().task as AiTask.Reply).intent)
-        h.c.chooseIntent(AiReplyIntent.AGREE)
-        h.c.close() // the stance does not survive the panel
+        h.c.selectAction(AiAssistAction.EXPLAIN)
+        h.c.selectAction(AiAssistAction.REPLY)
+        assertNull("a chosen stance survives the action switch", h.c.replyIntent)
+        h.c.close() // but the choice does not survive the panel
         h.c.open()
-        assertNull(h.c.replyIntent)
+        h.c.selectAction(AiAssistAction.REPLY)
+        assertEquals(AiReplyIntent.AGREE, h.c.replyIntent)
+    }
+
+    @Test fun theIntentPickerOpensClosesAndExcludesTheOutputPicker() {
+        val h = H(selection = "Can we meet on Friday?")
+        h.c.open()
+        h.c.selectAction(AiAssistAction.REPLY)
+        assertFalse(h.c.intentPickerOpen)
+        h.c.toggleIntentPicker()
+        assertTrue(h.c.intentPickerOpen)
+        h.c.toggleOutputPicker()
+        assertTrue("only one dropdown is open at a time", h.c.outputPickerOpen)
+        assertFalse(h.c.intentPickerOpen)
+        h.c.toggleIntentPicker()
+        h.c.chooseIntent(AiReplyIntent.THANK_SENDER)
+        assertFalse("choosing closes the picker", h.c.intentPickerOpen)
+        assertEquals(AiReplyIntent.THANK_SENDER, h.c.replyIntent)
     }
 
     @Test fun formatSendsTheChosenShapeAndRegenerates() {

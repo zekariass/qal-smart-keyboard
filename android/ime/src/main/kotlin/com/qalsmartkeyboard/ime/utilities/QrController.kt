@@ -3,6 +3,9 @@ package com.qalsmartkeyboard.ime.utilities
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import com.qalsmartkeyboard.ime.FieldTyping
+import com.qalsmartkeyboard.ime.TextSink
+import com.qalsmartkeyboard.ime.ai.AiTextField
 
 /** What the QR panel encodes the source text as. */
 enum class QrKind { TEXT, URL, WIFI }
@@ -18,9 +21,10 @@ sealed interface QrState {
 }
 
 /**
- * The QR panel's state (no Views, JVM-tested). The source text comes from the user's explicit taps ("use the field's
- * text", "use the clipboard"); nothing is read before that. For [QrKind.WIFI] the source is the network name on its first
- * line and the password on the second.
+ * The QR panel's state (no Views, JVM-tested). The source text comes from the user's explicit taps ("write text", "use
+ * the field's text", "use the clipboard"); nothing is read before that. "Write text" types into [sourceField] with the keys
+ * (the panel gives way to the typing strip above them, like the sticker maker's fields); a Wi-Fi source is multi-line
+ * (the network name on its first line and the password on the second), other kinds end the typing on Enter.
  */
 class QrController(private val onChanged: () -> Unit = {}) {
     var kind: QrKind = QrKind.TEXT
@@ -28,8 +32,14 @@ class QrController(private val onChanged: () -> Unit = {}) {
     var security: WifiSecurity = WifiSecurity.WPA
         private set
 
+    /** The editable backing of the source text; the keys write into it while [typing]. */
+    val sourceField = AiTextField(MAX_SOURCE_CHARS, onChanged = { onChanged() })
+
     /** The text the code is made from. Never logged; cleared when the panel closes. */
-    var source: String = ""
+    val source: String get() = sourceField.text
+
+    /** True while the keys type into [sourceField] (the typing strip shows in the bar's place). */
+    var typing: Boolean = false
         private set
 
     fun selectKind(k: QrKind) {
@@ -43,12 +53,35 @@ class QrController(private val onChanged: () -> Unit = {}) {
     }
 
     fun setSource(text: String) {
-        source = text.take(MAX_SOURCE_CHARS)
+        sourceField.set(text.take(MAX_SOURCE_CHARS))
         onChanged()
     }
 
+    /** The keys type into the source field (the panel hides; the strip above the keys edits it). */
+    fun beginTyping() {
+        typing = true
+        onChanged()
+    }
+
+    /** Typing ended: the panel is back. The caller commits the open composition first (it goes into the field). */
+    fun endTyping() {
+        if (!typing) return
+        typing = false
+        onChanged()
+    }
+
+    private val typingAdapter = object : FieldTyping {
+        override val sink: TextSink get() = sourceField.sink
+        override val newlineOnEnter: Boolean get() = kind == QrKind.WIFI
+        override fun done() = endTyping()
+    }
+
+    /** For `KeyboardController.fieldTyping`: non-null while the keys type into the source field. */
+    fun fieldTyping(): FieldTyping? = if (typing) typingAdapter else null
+
     fun clear() {
-        source = ""
+        typing = false
+        sourceField.clear()
         onChanged()
     }
 

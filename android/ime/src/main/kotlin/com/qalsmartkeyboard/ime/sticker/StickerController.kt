@@ -458,10 +458,25 @@ class StickerController(
     }
 
     companion object {
-        /** The maker's emoji choices (the system's emoji font draws them; no emoji art is bundled). */
+        /**
+         * The maker's emoji choices (the system's emoji font draws them; no emoji art is bundled). Grouped for the scrolling
+         * picker: faces, love and hearts, gestures, celebration, nature and animals, food, then symbols and places.
+         */
         val EMOJIS: List<String> = listOf(
-            "😀", "😂", "😍", "😎", "🥳", "😢", "😡", "🤔", "👍", "🙏", "👏", "🔥",
-            "❤️", "💯", "🎉", "🎂", "🌼", "☕", "🌍", "✨", "💪", "🙌", "😴", "🤗",
+            // Faces
+            "😀", "😂", "😍", "😎", "🥳", "😢", "😡", "🤔", "🥰", "😭", "😅", "🤗", "😴", "🙄", "😇", "🤩",
+            // Love and hearts
+            "❤️", "💕", "💖", "💘", "💝", "💔", "🫶", "😘", "💋", "💍", "🌹", "💐",
+            // Gestures
+            "👍", "👎", "🙏", "👏", "🙌", "💪", "🤝", "👌", "✌️", "🤞", "🫂", "👋",
+            // Celebration
+            "🎉", "🎂", "🎈", "🎁", "🕯️", "🏆", "🎓", "✨", "🔥", "🎊",
+            // Nature and animals
+            "🌼", "🌷", "🌈", "☀️", "🌙", "⭐", "🐱", "🐶", "🦁", "🦋", "🕊️", "🐝",
+            // Food and drink
+            "☕", "🫖", "🍰", "🍯", "🥂", "🍕",
+            // Symbols and places
+            "🌍", "✈️", "⚽", "🎵", "📿", "🕌", "⛪", "🇪🇹", "💯",
         )
     }
 }

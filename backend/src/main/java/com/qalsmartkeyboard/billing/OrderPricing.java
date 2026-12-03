@@ -42,6 +42,7 @@ final class OrderPricing {
 			case "WEEKLY" -> Duration.ofDays(7);
 			case "MONTHLY" -> Duration.ofDays(30);
 			case "QUARTERLY" -> Duration.ofDays(90);
+			case "SEMIANNUAL" -> Duration.ofDays(182);
 			case "ANNUAL" -> Duration.ofDays(365);
 			default -> null;
 		};

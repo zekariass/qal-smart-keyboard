@@ -11,6 +11,9 @@ import android.view.ViewGroup
  * code, no allocation per layout beyond the measure pass.
  */
 class WrapRow(context: Context) : ViewGroup(context) {
+    /** True: every line is centred in the row's width instead of starting at the leading edge. */
+    var centered = false
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val mode = MeasureSpec.getMode(widthMeasureSpec)
         val avail = if (mode == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
@@ -45,7 +48,25 @@ class WrapRow(context: Context) : ViewGroup(context) {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         val avail = r - l - paddingLeft - paddingRight
+        // First pass: where the lines break and how wide each is (centring offsets every line by half the slack).
+        val breaks = ArrayList<Int>()
+        val widths = ArrayList<Int>()
         var x = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            val lp = c.layoutParams as MarginLayoutParams
+            val cw = c.measuredWidth + lp.leftMargin + lp.rightMargin
+            if (x > 0 && x + cw > avail) {
+                breaks += i
+                widths += x
+                x = 0
+            }
+            x += cw
+        }
+        widths += x
+        var line = 0
+        x = if (centered) ((avail - widths[0]) / 2).coerceAtLeast(0) else 0
         var y = paddingTop
         var lineHeight = 0
         for (i in 0 until childCount) {
@@ -54,9 +75,10 @@ class WrapRow(context: Context) : ViewGroup(context) {
             val lp = c.layoutParams as MarginLayoutParams
             val cw = c.measuredWidth + lp.leftMargin + lp.rightMargin
             val ch = c.measuredHeight + lp.topMargin + lp.bottomMargin
-            if (x > 0 && x + cw > avail) {
+            if (line < breaks.size && i == breaks[line]) {
                 y += lineHeight
-                x = 0
+                line++
+                x = if (centered) ((avail - widths[line]) / 2).coerceAtLeast(0) else 0
                 lineHeight = 0
             }
             val left = if (rtl) r - l - paddingRight - x - cw + lp.leftMargin else paddingLeft + x + lp.leftMargin

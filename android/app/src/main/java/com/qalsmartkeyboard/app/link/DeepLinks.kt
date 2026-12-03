@@ -53,6 +53,9 @@ enum class DeepLinkAction {
 
     /** The settings' "Translate into" page, opened from the translate panel's settings button (ADR 0037); Back returns to typing. */
     SHOW_KEYBOARD_TRANSLATION,
+
+    /** The Zekey password manager, opened from the keyboard's tools panel Passwords tile; Back returns to typing. */
+    SHOW_PASSWORD_MANAGER,
 }
 
 /**
@@ -92,6 +95,7 @@ object DeepLinks {
         link == AiLink.LANGUAGES -> DeepLinkAction.SHOW_KEYBOARD_LANGUAGES
         link == AiLink.THEMES -> DeepLinkAction.SHOW_KEYBOARD_THEMES
         link == AiLink.TRANSLATION -> DeepLinkAction.SHOW_KEYBOARD_TRANSLATION
+        link == AiLink.PASSWORD_MANAGER -> DeepLinkAction.SHOW_PASSWORD_MANAGER
         else -> DeepLinkAction.SHOW_PLANS
     }
 }

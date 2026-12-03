@@ -28,7 +28,7 @@ class ToolsTest {
         assertEquals(
             listOf(
                 Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.VOICE, Tool.WORD_ART,
-                Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS,
+                Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS,
             ),
             tools(full),
         )
@@ -52,7 +52,7 @@ class ToolsTest {
             // The controller never offers AI there; voice is off in password fields (VoiceController.fieldAllowsVoice).
             val c = ToolContext(profile(type))
             assertFalse("$type", c.clipboardAllowed)
-            assertEquals("$type", listOf(Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), tools(c))
+            assertEquals("$type", listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
             assertEquals("$type", listOf(Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
         }
     }
@@ -67,7 +67,7 @@ class ToolsTest {
             val p = profile(type)
             assertFalse(p.allowsAi)
             val c = ToolContext(p, voiceOffered = true)
-            assertEquals("$type", listOf(Tool.CLIPBOARD, Tool.VOICE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), tools(c))
+            assertEquals("$type", listOf(Tool.CLIPBOARD, Tool.VOICE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
         }
     }
 
@@ -140,7 +140,7 @@ class ToolsTest {
         assertEquals(
             listOf(
                 Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.VOICE, Tool.WORD_ART,
-                Tool.WRITING_MODE, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS,
+                Tool.WRITING_MODE, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS,
             ),
             tools(c),
         )

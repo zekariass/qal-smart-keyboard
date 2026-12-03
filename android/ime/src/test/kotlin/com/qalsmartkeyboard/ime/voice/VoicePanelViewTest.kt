@@ -120,15 +120,17 @@ class VoicePanelViewTest {
         assertEquals(View.GONE, h.panel.notice.visibility)
     }
 
-    @Test fun thePickerListsLanguagesWithTheirStateAndSelects() {
+    @Test fun thePickerListsLanguagesByNameOnlyAndSelects() {
         val h = H()
         h.c.onMicTapped()
         h.panel.chip.performClick()
         assertTrue(h.c.pickerOpen)
         val rows = (0 until h.panel.pickerList.childCount).map { h.panel.pickerList.getChildAt(it) as TextView }
         val texts = rows.map { it.text.toString() }
-        assertTrue(texts.toString(), texts.contains("✓ Amharic (Ethiopia)\n" + h.s(R.string.voice_support_online)))
-        assertTrue(texts.toString(), texts.contains("Tigrinya (Ethiopia)\n" + h.s(R.string.voice_support_none)))
+        assertTrue(texts.toString(), texts.contains("✓ Amharic (Ethiopia)"))
+        assertTrue(texts.toString(), texts.contains("Tigrinya (Ethiopia)"))
+        assertTrue(texts.toString(), texts.none { it.contains("\n") }) // names only, no support lines
+        assertTrue(rows.first { it.text == "Tigrinya (Ethiopia)" }.alpha < 1f) // an unusable one is dimmed
         assertTrue(texts.toString(), texts.contains(h.s(R.string.voice_more_languages) + "  ›"))
         rows.first { it.text.startsWith(h.s(R.string.voice_more_languages)) }.performClick()
         val more = (0 until h.panel.pickerList.childCount).map { (h.panel.pickerList.getChildAt(it) as TextView).text.toString() }

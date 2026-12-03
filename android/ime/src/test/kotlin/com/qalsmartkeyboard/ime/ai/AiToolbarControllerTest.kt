@@ -38,12 +38,13 @@ class AiToolbarControllerTest {
 
     // ------------------------------------------------------------ flow
 
-    @Test fun rewriteTheSentenceThenReplace() {
+    @Test fun rewriteTheWholeFieldThenReplace() {
         val h = H("Hello. How are you")
         h.c.run(AiQuickAction.REWRITE)
         assertTrue(h.panel is AiPanel.Working)
         val sent = h.actions.submitted.single().request
-        assertEquals("How are you", sent.text)
+        // The field's whole text is the input, read automatically at tap time: not the sentence before the cursor.
+        assertEquals("Hello. How are you", sent.text)
         assertEquals(AiTask.Rewrite(null), sent.task)
         assertEquals("key-1", sent.requestId)
         // Typing continues while the request is in flight: nothing blocks, no second call.
@@ -51,7 +52,7 @@ class AiToolbarControllerTest {
         assertEquals(1, h.actions.submitted.size)
 
         h.actions.answer(0, FakeAiActions.ok("እንዴት ነህ"))
-        assertEquals("How are you", h.review().original)
+        assertEquals("Hello. How are you", h.review().original)
         assertEquals("እንዴት ነህ", h.review().shownText)
         assertEquals("Hello. How are you?", h.ed.text.toString()) // nothing inserted yet
 
@@ -61,16 +62,33 @@ class AiToolbarControllerTest {
         assertTrue(h.panel is AiPanel.Closed)
     }
 
-    @Test fun replaceSentenceKeepsTrailingWhitespace() {
-        val h = H("One. Two three ")
+    @Test fun anUnchangedFieldIsReplacedWholesale() {
+        val h = H("fix this draft please")
         h.c.run(AiQuickAction.GRAMMAR)
-        h.actions.answer(0, FakeAiActions.ok("Two three."))
+        assertEquals("fix this draft please", h.actions.submitted.single().request.text)
+        h.actions.answer(0, FakeAiActions.ok("Fix this draft, please."))
         assertEquals(AiApplied.REPLACED, h.c.replace())
-        assertEquals("One. Two three. ", h.ed.text.toString())
-        assertEquals(16, h.ed.selStart)
+        assertEquals("Fix this draft, please.", h.ed.text.toString())
+        assertEquals(23, h.ed.selStart) // the cursor lands at the end of the replacement
     }
 
-    @Test fun selectionWinsOverTheSentenceAndIsReplaced() {
+    @Test fun anOversizedFieldIsRefusedLocallyEvenWithoutASelection() {
+        val h = H("x".repeat(AiTextTarget.MAX_CHARS + 1)) // no selection: the whole field overflows
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals(AiFailure.TooLong, h.failed())
+        assertTrue(h.actions.submitted.isEmpty())
+    }
+
+    @Test fun replaceAcrossSeveralSentencesRewritesThemAll() {
+        val h = H("One. Two three")
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals("One. Two three", h.actions.submitted.single().request.text) // both sentences, not the last one
+        h.actions.answer(0, FakeAiActions.ok("One. Two, three."))
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("One. Two, three.", h.ed.text.toString())
+    }
+
+    @Test fun selectionWinsOverTheFieldAndIsReplaced() {
         val h = H("Keep this. Fix me please. After")
         h.ed.selStart = 11
         h.ed.selEnd = 24

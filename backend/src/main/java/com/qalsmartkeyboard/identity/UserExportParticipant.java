@@ -31,9 +31,13 @@ public interface UserExportParticipant {
 	int PRIVACY = 400;
 	/** Personalization tables with a participant of their own (the creative backup, ADR 0050). */
 	int PERSONALIZATION = 450;
+	/** Password-manager vault sync tables (zero-knowledge client ciphertext only). */
+	int PASSWORD_MANAGER = 460;
 	int LANGUAGES = 500;
 	int GLOSSARIES = 600;
 	int USAGE = 700;
+	/** Rewarded-ad sessions and theme entitlements (reward ledgers stay pseudonymised). */
+	int MONETIZATION = 750;
 	int ENTITLEMENTS = 800;
 	int AI_GATEWAY = 900;
 	/** Tables whose owning module has no code yet (privacy holds them until it does). */

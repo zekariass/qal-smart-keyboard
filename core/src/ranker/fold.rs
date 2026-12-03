@@ -203,6 +203,10 @@ pub(super) const SUB_NEAR_COST: f64 = 0.7;
 pub(super) const SUB_COST: f64 = 1.0;
 pub(super) const INDEL_COST: f64 = 1.0;
 pub(super) const TRANSPOSE_COST: f64 = 0.8;
+/// Multiplier for a substitution of the word's FIRST letter: users rarely mistype it (and the
+/// autocorrect harm guard refuses first-letter changes anyway), while every vowel/consonant swap
+/// of it is otherwise a cheap "correction" that crowds honest completions off the strip.
+pub(super) const FIRST_POS_SUB_FACTOR: f64 = 2.0;
 
 /// All strings one edit away from `word` with their weighted cost (callers keep the cheapest
 /// per string). Latin: delete, transpose, substitute and insert a-z (adjacent keys are cheaper).
@@ -232,11 +236,14 @@ pub(super) fn neighbours(word: &str) -> Vec<(String, f64)> {
                 if s != c {
                     let mut v = chars.clone();
                     v[i] = s;
-                    let cost = if keys_adjacent(c, s) {
+                    let mut cost = if keys_adjacent(c, s) {
                         SUB_NEAR_COST
                     } else {
                         SUB_COST
                     };
+                    if i == 0 {
+                        cost *= FIRST_POS_SUB_FACTOR;
+                    }
                     out.push((build(&v), cost));
                 }
             }

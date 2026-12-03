@@ -58,6 +58,15 @@ class OnboardingModelTest {
     private val enabledOnly = ImeStatus(enabled = true, selected = false)
     private val both = ImeStatus(enabled = true, selected = true)
 
+    /** Continues through the feature introductions until [target]; fails rather than looping forever at a blocked setup step. */
+    private suspend fun advanceTo(m: OnboardingModel, target: OnboardingStep) {
+        repeat(OnboardingStep.entries.size + 2) {
+            if (m.state.value.step == target) return
+            m.next()
+        }
+        assertEquals(target, m.state.value.step)
+    }
+
     // --- pure rules ---
 
     @Test fun continueRules() {
@@ -67,7 +76,8 @@ class OnboardingModelTest {
         assertFalse(OnboardingFlow.canContinue(SELECT, enabledOnly))
         assertTrue(OnboardingFlow.canContinue(SELECT, both))
         assertTrue(OnboardingFlow.canContinue(LANGUAGES, none))
-        assertTrue(OnboardingFlow.canContinue(TUTORIAL, none))
+        assertFalse(OnboardingFlow.canContinue(TUTORIAL, none))
+        assertTrue(OnboardingFlow.canContinue(TUTORIAL, both))
         assertTrue(OnboardingFlow.canContinue(ACCOUNT, none))
     }
 
@@ -103,6 +113,7 @@ class OnboardingModelTest {
         assertEquals(1, d.enabled.size)
         d = d.copy(enabled = setOf("am")).move("om", -3).move("om", -1)
         assertEquals("om", d.order.first())
+        assertEquals(listOf("om", "ti", "en", "am", "ar"), d.moveTo("am", 3).order)
         // Latin-only languages cannot be given a Fidel mode.
         assertEquals(d, d.withMode("om", InputMode.DIRECT_SCRIPT_LAYOUT))
     }
@@ -118,16 +129,21 @@ class OnboardingModelTest {
 
         m.onSystemState(none)
         assertEquals(PRIVACY, m.state.value.step) // system facts do not move the privacy step
-        m.next()
-        assertEquals(ENABLE, m.state.value.step)
+        advanceTo(m, ENABLE)
         m.next() // blocked: not enabled
         assertEquals(ENABLE, m.state.value.step)
 
-        m.onSystemState(enabledOnly) // user came back from system settings
+        m.onSystemState(enabledOnly) // user came back from system settings: same step, now continuable
+        assertEquals(ENABLE, m.state.value.step)
+        assertTrue(m.state.value.canContinue)
+        m.next()
         assertEquals(SELECT, m.state.value.step)
         m.next() // blocked: not selected
         assertEquals(SELECT, m.state.value.step)
-        m.onSystemState(both)
+        m.onSystemState(both) // same picker step, now continuable
+        assertEquals(SELECT, m.state.value.step)
+        assertTrue(m.state.value.canContinue)
+        m.next()
         assertEquals(LANGUAGES, m.state.value.step)
 
         m.edit { it.makePrimary("ti").withMode("ti", InputMode.DIRECT_SCRIPT_LAYOUT).toggle("om") }
@@ -152,6 +168,23 @@ class OnboardingModelTest {
         val again = open()
         assertTrue(again.onboardingCompleted.first())
         assertEquals(saved, again.current())
+    }
+
+
+    @Test fun systemStateUnlocksTheVisibleKeyboardStepWithoutAdvancingPastIt() = runBlocking {
+        val m = OnboardingModel(open())
+        m.start()
+        m.next() // PRIVACY -> FEATURE_LANGUAGE
+        while (m.state.value.step != ENABLE) m.next()
+        m.onSystemState(enabledOnly)
+        assertEquals(ENABLE, m.state.value.step)
+        assertTrue(m.state.value.canContinue)
+
+        m.next()
+        assertEquals(SELECT, m.state.value.step)
+        m.onSystemState(both)
+        assertEquals(SELECT, m.state.value.step)
+        assertTrue(m.state.value.canContinue)
     }
 
     @Test fun skipMarksCompletedWithoutTouchingSettings() = runBlocking {
@@ -189,8 +222,7 @@ class OnboardingModelTest {
         m.onSystemState(both)
         m.edit { it.withMode("am", InputMode.DIRECT_SCRIPT_LAYOUT) }
         m.edit { it } // no-op edit
-        m.next() // PRIVACY -> ENABLE, then reconcile skips ENABLE and SELECT (system already satisfied)
-        assertEquals(LANGUAGES, m.state.value.step)
+        advanceTo(m, LANGUAGES) // after the intro, ENABLE/SELECT are skipped because the system already satisfies them
         m.next()
         val s = repo.current()
         assertEquals(null, s.lastModes["am"])
@@ -210,7 +242,7 @@ class OnboardingModelTest {
         val first = OnboardingModel(fresh)
         first.start()
         first.onSystemState(both)
-        first.next() // PRIVACY -> LANGUAGES (enable and select already done)
+        advanceTo(first, LANGUAGES) // enable and select are already done
         first.next() // LANGUAGES -> ACCOUNT, untouched
         assertEquals(phonetic, fresh.current().modeInForce("am"))
         restart()
@@ -219,17 +251,76 @@ class OnboardingModelTest {
         val repo = open()
         repo.update { it.copy(writingModes = mapOf("am" to "FIDEL"), lastModes = mapOf("am" to "FIDEL")) }
         val m = OnboardingModel(repo)
-        m.start()
+        m.start(restoreProgress = false)
         m.onSystemState(both)
         assertEquals(InputMode.DIRECT_SCRIPT_LAYOUT, m.state.value.draft.modes["am"])
         m.edit { it.withMode("am", phonetic) }
-        m.next()
+        advanceTo(m, LANGUAGES)
         m.next()
         val s = repo.current()
         assertEquals(phonetic, s.modeInForce("am")) // the keyboard opens in Phonetic now
         assertEquals(phonetic, s.language("am")!!.inputMode)
         assertEquals(null, s.writingModes["am"])
         assertEquals(null, s.lastModes["am"])
+    }
+
+    @Test fun interruptedFlowRestoresStepAndDraftAfterColdRestart() = runBlocking {
+        var repo = open()
+        var m = OnboardingModel(repo)
+        m.start(restoreProgress = true)
+        advanceTo(m, ENABLE)
+        m.edit { it.makePrimary("ti").toggle("om") }
+        assertEquals(ENABLE, m.state.value.step)
+        restart()
+
+        // A cold start has no SavedStateHandle; the repository's additive progress record resumes the flow.
+        repo = open()
+        m = OnboardingModel(repo)
+        m.start(restoreProgress = true)
+        assertEquals(ENABLE, m.state.value.step)
+        assertEquals("ti", m.state.value.draft.primary)
+        assertFalse("om" in m.state.value.draft.enabled)
+        assertEquals(KeyboardSettings.DEFAULT, repo.current()) // still a draft until the language step commits it
+    }
+
+    @Test fun explicitRerunIgnoresInterruptedProgress() = runBlocking {
+        var repo = open()
+        var m = OnboardingModel(repo)
+        m.start()
+        m.edit { it.makePrimary("ti") }
+        restart()
+
+        repo = open()
+        m = OnboardingModel(repo)
+        m.start(restoreProgress = false)
+        assertEquals(PRIVACY, m.state.value.step)
+        assertEquals("am", m.state.value.draft.primary)
+    }
+
+    @Test fun finishClearsInterruptedProgress() = runBlocking {
+        var repo = open()
+        var m = OnboardingModel(repo)
+        m.start()
+        m.next()
+        m.finish()
+        assertEquals(null, repo.onboardingProgress())
+        restart()
+
+        repo = open()
+        m = OnboardingModel(repo)
+        m.start()
+        assertEquals(PRIVACY, m.state.value.step)
+    }
+
+    @Test fun returnToKeyboardSetupChoosesTheMissingStep() = runBlocking {
+        val m = OnboardingModel(open())
+        m.start()
+        m.onSystemState(none)
+        m.returnToKeyboardSetup()
+        assertEquals(ENABLE, m.state.value.step)
+        m.onSystemState(enabledOnly)
+        m.returnToKeyboardSetup()
+        assertEquals(SELECT, m.state.value.step)
     }
 
     @Test fun backNavigationStaysInRange() = runBlocking {

@@ -85,3 +85,33 @@ New: `ai_tile_tone_description` ("Rewrite, tone: %1$s"), `ai_grid_offline`, `ai_
 ## Open
 - The tone tiles' labels are adjectives ("Friendly"); if users read them as states rather than actions, "Make friendly"
   style labels need a second line in Oromo.
+
+## Amendment (2026-12-01): section colours, row-aligned sections, the bare AI Assist tile removed
+**Requested by:** product owner.
+
+**Cause.** The grid was 23 same-coloured tiles under three grey headers; the sections read as one long list, and the
+last tile, "AI Assist", only opened the Assist panel whose actions (reply, explain, summarise, format) are the grid's
+own tiles — a redundant duplicate. The owner asked for a colour scheme per section and the redundant tile gone.
+
+**Decisions.**
+
+1. **Each section has its own colour scheme** (`AiSection` on `AiTool`, `AiSectionColors`): Fix text is blue,
+   Understand & reply emerald, Change tone violet (the brand family). A tile's fill is the theme's key colour blended
+   toward the section hue (20% on light themes, 34% on dark — a soft tint that keeps every keyboard theme
+   recognisable), the glyph and the section header take the saturated hue, in the light or dark variant that reads on
+   that tint. `TileGridView` tiles accept an optional `TileColors` (fill, pressed, glyph); null falls back to the
+   theme's key colours, so the tools and clipboard panels are unchanged.
+2. **Sections never share a row.** `TileGridView` packs rows of four greedily by default; the AI grid overrides the
+   packing to break a row at every section boundary, so a coloured tile never sits under another section's header.
+   Partial rows keep their remaining slots empty — Ask AI, the fifth understand tile, gets a row of its own (which
+   suits the grid's one conversational feature). A Write Email promoted to the front in e-mail bodies leads the fix
+   block it precedes (packed with it, in its own section's colour) rather than sitting alone in the first row.
+3. **The bare "AI Assist" tile is removed.** Its four actions are grid tiles in their sections; the Assist panel
+   itself is unchanged (reply, explain, summarise and format tiles still open it on their action). Ask AI moves from
+   the tail into Understand & reply, the section of its conversational purpose. `ToolIcon.ASSIST` remains — it marks
+   the Assist panel itself. The tile-order enum order *is* the grid order, so the sections are contiguous runs of it.
+
+**Consequences.** The strings `tool_ai_assist` / `ai_assist_chip_description` lost their last use. `AiToolsGridTest`
+gained: one colour scheme per section, three distinct schemes, every tile coloured, Ask AI sharing reply's scheme, the
+fill a tint between key and hue, hue variants per theme lightness; the render test draws the coloured grid for the
+visual review. Users who opened Assist from the grid now open it on a concrete action — one tap less to a result.

@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -23,6 +24,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     api(libs.androidx.datastore.preferences)
     api(libs.kotlinx.coroutines.core)
+    implementation(libs.bouncycastle.bcprov)
+    implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
     testImplementation(libs.okio)
     testImplementation(libs.androidx.datastore.core.okio)

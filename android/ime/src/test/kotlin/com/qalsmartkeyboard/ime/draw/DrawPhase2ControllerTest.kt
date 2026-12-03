@@ -288,6 +288,50 @@ class DrawPhase2ControllerTest {
         assertEquals(2, c.session.objects.size)
     }
 
+    @Test fun aPinchScalesAnObjectAboutAPointAndSelectsItWithOneUndoableStep() {
+        c.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 20f, 20f, 60f, 60f, widthDp = 4f))
+        val id = c.session.objects.single().id
+        c.session.select(null)
+        c.scaleObject(id, 2f, 40f, 40f)
+        val s = c.session.objects.single() as ShapeObject
+        assertEquals(0f, s.x1, 0.01f)
+        assertEquals(80f, s.x2, 0.01f)
+        assertEquals(8f, s.widthDp, 0.01f)
+        assertEquals("a pinch picks like a tap", id, c.session.selectedId)
+        c.undo()
+        val orig = c.session.objects.single() as ShapeObject
+        assertEquals(20f, orig.x1, 0.01f)
+        assertEquals(4f, orig.widthDp, 0.01f)
+        // A pinch is clamped and a factor of one is no change at all.
+        c.scaleObject(id, 5_000f, 40f, 40f)
+        assertEquals(-160f, (c.session.objects.single() as ShapeObject).x1, 0.01f)
+        c.undo()
+        c.scaleObject(id, 1f, 40f, 40f)
+        assertTrue(c.session.undo()) // a factor of one pushed no step: the add is the only thing left to undo
+        assertTrue(c.session.objects.isEmpty())
+    }
+
+    @Test fun aPinchScalesTheRegionsContentsAndItsBoxWithUndo() {
+        c.session.addStroke(stroke(20f))
+        c.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 40f, 40f, 80f, 80f))
+        c.selectRegion(0f, 0f, 200f, 150f)
+        c.scaleRegion(2f, 100f, 75f) // the box's centre
+        assertEquals(-100f, c.region!!.left, 0.01f)
+        assertEquals(-75f, c.region!!.top, 0.01f)
+        assertEquals(300f, c.region!!.right, 0.01f)
+        assertEquals(225f, c.region!!.bottom, 0.01f)
+        assertEquals(-60f, c.session.strokes.first().points.first().x, 0.01f)
+        val box = c.session.objects.single() as ShapeObject
+        assertEquals(-20f, box.x1, 0.01f)
+        assertEquals(60f, box.x2, 0.01f)
+        c.undo()
+        assertNull("undo drops the box", c.region)
+        assertEquals(20f, c.session.strokes.first().points.first().x, 0.01f)
+        assertEquals(40f, (c.session.objects.single() as ShapeObject).x1, 0.01f)
+        c.redo()
+        assertEquals(-60f, c.session.strokes.first().points.first().x, 0.01f)
+    }
+
     @Test fun anObjectCannotBeDraggedCompletelyOffTheCanvas() {
         c.selectShape(ShapeKind.RECTANGLE)
         c.placeShape(10f, 10f, 60f, 50f)
@@ -298,6 +342,76 @@ class DrawPhase2ControllerTest {
         assertTrue(b.top < c.session.height)
         c.moveSelected(-50_000f, -50_000f)
         assertTrue(c.session.selected()!!.bounds().right > 0f)
+    }
+
+    // ---- the region ------------------------------------------------------------------------------------------------
+
+    @Test fun aMarqueeSelectsItsContentsAndMovingItMovesEverythingWithUndo() {
+        c.session.addStroke(stroke(20f))
+        c.session.addStroke(stroke(300f))
+        val box = c.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 50f, 50f, 90f, 90f))!!
+        c.selectAt(box.id)
+        c.selectRegion(0f, 0f, 200f, 150f)
+        assertNotNull(c.region)
+        assertNull("the region replaces the object selection", c.session.selected())
+        assertEquals(1, c.regionStrokes.size)
+        assertEquals(listOf(box), c.regionObjects)
+        c.moveRegion(60f, 30f)
+        assertEquals(60f, c.region!!.left, 0.01f)
+        assertEquals(30f, c.region!!.top, 0.01f)
+        assertEquals(80f, c.session.strokes.first().points.first().x, 0.01f)
+        assertEquals(110f, (c.session.objects.first() as ShapeObject).x1, 0.01f)
+        assertEquals(300f, c.session.strokes.last().points.first().x, 0.01f) // the outside stroke stays
+        c.undo()
+        assertNull("undo drops the box", c.region)
+        assertEquals(20f, c.session.strokes.first().points.first().x, 0.01f)
+        assertEquals(50f, (c.session.objects.first() as ShapeObject).x1, 0.01f)
+        c.redo()
+        assertEquals(80f, c.session.strokes.first().points.first().x, 0.01f)
+    }
+
+    @Test fun aBoxOverNothingIsNoRegionAndATapOrToolChangeDropsIt() {
+        c.session.addStroke(stroke(20f))
+        c.selectRegion(200f, 100f, 350f, 230f)
+        assertNull("a box over nothing is no region", c.region)
+        c.selectRegion(0f, 0f, 100f, 100f)
+        assertNotNull(c.region)
+        c.selectAt(null)
+        assertNull("a tap drops the box", c.region)
+        c.selectRegion(0f, 0f, 100f, 100f)
+        c.selectTool(DrawTool.PEN)
+        assertNull("a tool change drops the box", c.region)
+    }
+
+    @Test fun deletingARegionRemovesItsContentsAndUndoBringsThemBack() {
+        c.session.addStroke(stroke(20f))
+        c.session.addObject(ShapeObject(0, ShapeKind.RECTANGLE, 40f, 40f, 80f, 80f))
+        c.selectRegion(0f, 0f, 200f, 150f)
+        c.deleteRegion()
+        assertNull(c.region)
+        assertTrue(c.session.isEmpty)
+        c.undo()
+        assertEquals(1, c.session.strokes.size)
+        assertEquals(1, c.session.objects.size)
+    }
+
+    @Test fun fillingARegionFillsItsOutlineShapesOrCoversItForPlainInk() {
+        c.session.addObject(ShapeObject(0, ShapeKind.ELLIPSE, 40f, 40f, 90f, 80f))
+        c.selectRegion(0f, 0f, 200f, 150f)
+        c.fillRegion()
+        assertTrue((c.session.objects.single() as ShapeObject).filled)
+        c.undo()
+        assertFalse((c.session.objects.single() as ShapeObject).filled)
+        c.redo()
+        c.session.removeObject(c.session.objects.first().id)
+        c.session.addStroke(stroke(30f))
+        c.selectRegion(0f, 0f, 200f, 150f)
+        c.fillRegion()
+        val cover = c.session.objects.single() as ShapeObject
+        assertEquals("a region of only ink gets a colour block", ShapeKind.RECTANGLE, cover.kind)
+        assertTrue(cover.filled)
+        assertEquals(0f, cover.x1, 0.01f)
+        assertEquals(200f, cover.x2, 0.01f)
     }
 
     // ---- the eraser ------------------------------------------------------------------------------------------------

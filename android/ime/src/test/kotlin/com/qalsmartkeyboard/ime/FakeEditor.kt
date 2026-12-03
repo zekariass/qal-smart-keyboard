@@ -176,6 +176,20 @@ class FakeEditor(initial: String = "") : EditorOps {
         return true
     }
 
+    override fun getAllText(maxChars: Int): CharSequence? {
+        calls += "getAllText"
+        if (!answersTextQueries) return null
+        return text.substring(0, minOf(text.length, maxChars))
+    }
+
+    override fun selectAll(): Boolean {
+        calls += "selectAll"
+        selStart = 0
+        selEnd = text.length
+        report()
+        return true
+    }
+
     /** What `getCursorCapsMode` answers (0: never capitalise; e.g. `TextUtils.CAP_MODE_SENTENCES`). */
     var capsMode = 0
 

@@ -175,7 +175,7 @@ class BillingCreditPacksIT {
 				WHERE provider_account_id = (SELECT id FROM payment_provider_accounts WHERE account_code = ?)""", ACCOUNT);
 		jdbc.update("""
 				UPDATE billing_products SET product_status = 'ACTIVE'
-				WHERE product_code IN ('PLAN_PREMIUM', 'PLAN_PREMIUM_PLUS', 'CREDITS_100', 'CREDITS_500', 'CREDITS_1500')""");
+				WHERE product_code IN ('PLAN_PREMIUM', 'CREDITS_100', 'CREDITS_500', 'CREDITS_1500')""");
 		jdbc.update("""
 				UPDATE billing_market_channel_policies
 				   SET approval_status = 'APPROVED', reviewed_at = NOW(), reviewed_by_user_id = COALESCE(reviewed_by_user_id, ?),

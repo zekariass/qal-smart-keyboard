@@ -63,6 +63,7 @@ class BillingClientTest {
         assertEquals(listOf("ARIFPAY_CHECKOUT", "CHAPA_NEW_METHOD"), o.paymentMethods.map { it.methodCode })
         assertTrue(o.paymentMethods[0].isDefault)
         assertEquals("SOMETHING_NEW", o.paymentMethods[1].methodType) // an enum value this build does not know
+        assertEquals(listOf("MONTHLY_AI_ALLOWANCES", "ALL_AI_FEATURES", "PREMIUM_THEMES"), o.subscriptionBenefits.single().benefits)
         val premium = o.products.single()
         assertEquals(Money(29900, "ETB", 2), premium.prices.first { it.billingPeriod == "MONTHLY" }.listPrice)
         assertEquals(Money(299000, "ETB", 2), premium.prices.first { it.billingPeriod == "ANNUAL" }.listPrice)
@@ -247,6 +248,7 @@ class BillingClientTest {
                         {"billingPeriod":"ANNUAL","renewalModel":"MANUAL_RENEW","listPrice":{"amountMinor":299000,"currency":"ETB","exponent":2},"taxBehavior":"INCLUSIVE"}]}],
             "paymentMethods":[{"methodCode":"ARIFPAY_CHECKOUT","providerCode":"ARIFPAY","displayName":"ArifPay","methodType":"HOSTED_CHECKOUT","requiresRedirect":true,"priority":1,"isDefault":true},
                               {"methodCode":"CHAPA_NEW_METHOD","providerCode":"CHAPA","displayName":"Chapa","methodType":"SOMETHING_NEW","priority":2,"isDefault":false}],
+            "subscriptionBenefits":[{"planCode":"PREMIUM","benefits":["MONTHLY_AI_ALLOWANCES","ALL_AI_FEATURES","PREMIUM_THEMES"]}],
             "policyEvaluatedAt":"2026-11-20T09:00:00Z"}"""
 
         val ORDER = """{"orderId":"$ORDER_ID","orderReference":"EAK-ET-2611-7Q4M2X","orderType":"SUBSCRIPTION_PURCHASE","status":"STATUS",

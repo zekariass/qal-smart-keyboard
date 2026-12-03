@@ -410,6 +410,37 @@ class PlansModelTest {
         assertEquals(1, refreshes)
     }
 
+
+    @Test fun restoreTriesActiveSubscriptionsUntilTheServerConfirmsOne() = runBlocking {
+        optionsBody = STORE_OPTIONS
+        storeReport = { request ->
+            val body = request.body.clone().readUtf8()
+            if (body.contains("\"productId\":\"legacy_sub\"")) json(404, """{"error":"unknown product"}""")
+            else json(200, """{"storePurchaseId":"$ORDER_ID","status":"ACTIVE","environment":"SANDBOX"}""")
+        }
+        val fake = FakeStore(restoreResult = StoreRestore.Restored(listOf("legacy_sub", "premium_monthly")))
+        val m = model(fake, DistributionChannel.GOOGLE_PLAY)
+        m.load()
+        m.restorePurchases()
+        val reports = requests.filter { it.method == "POST" && it.path!!.endsWith("/billing/store-purchases") }
+        assertEquals(2, reports.size)
+        assertTrue(reports[0].body.clone().readUtf8().contains("\"productId\":\"legacy_sub\""))
+        assertTrue(reports[1].body.clone().readUtf8().contains("\"productId\":\"premium_monthly\""))
+        assertTrue(reports.all { it.body.clone().readUtf8().contains("\"purchaseToken\":\"\"") })
+        assertFalse(m.state.value.restoring)
+        assertEquals(PlansMessage.RESTORE_SUCCESS, m.state.value.message)
+    }
+
+    @Test fun restoreWithNoActiveSubscriptionsReportsNothingToRestore() = runBlocking {
+        optionsBody = STORE_OPTIONS
+        val m = model(FakeStore(restoreResult = StoreRestore.Restored(emptyList())), DistributionChannel.GOOGLE_PLAY)
+        m.load()
+        m.restorePurchases()
+        assertEquals(PlansMessage.NOTHING_TO_RESTORE, m.state.value.message)
+        assertFalse(m.state.value.restoring)
+        assertFalse(calls().any { it.endsWith("/billing/store-purchases") })
+    }
+
     @Test fun storeHiddenWithoutKeyAndCancelledPurchaseChangesNothing() = runBlocking {
         optionsBody = STORE_OPTIONS
         val m = model(FakeStore(outcome = StorePurchaseOutcome.Cancelled))
@@ -481,7 +512,7 @@ class PlansModelTest {
         assertTrue(none.state.value.packs.isEmpty())
     }
 
-    @Test fun aGuestSeesTheStorePacksWithoutAPriceAndBuyingNeedsAnAccount() = runBlocking {
+    @Test fun aGuestSeesTheStorePacksWithPricesAndBuyingNeedsAnAccount() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_100)
         buyer = BuyerKind.GUEST
         val fake = FakeStore.withPacks()
@@ -489,8 +520,10 @@ class PlansModelTest {
         m.load()
         assertEquals(PlansPhase.READY, m.state.value.phase)
         assertEquals(listOf("CREDITS_100"), m.state.value.packs.map { it.productCode })
-        assertNull(m.state.value.packs.single().displayPrice) // never the placeholder
-        assertEquals(0, fake.offeringCalls)
+        // The paywall shows a guest the store's own prices (never the server's placeholder): a guest has a backend
+        // user id, so the store can price their offers - and only the purchase tap asks to sign in.
+        assertEquals("\$0.99", m.state.value.packs.single().displayPrice)
+        assertEquals(1, fake.offeringCalls)
         m.buyPackFromStore(host, "CREDITS_100")
         assertEquals(PlansMessage.NEEDS_ACCOUNT, m.state.value.message)
         assertTrue(fake.purchases.isEmpty())
@@ -692,6 +725,7 @@ class PlansModelTest {
         val outcome: StorePurchaseOutcome = StorePurchaseOutcome.Purchased("premium_monthly", "tok", "com.qalsmartkeyboard.app"),
         val plans: List<StoreOffer> = listOf(StoreOffer("monthly", "premium_monthly", "MONTHLY", "Premium", "\$4.99")),
         val credits: List<StoreOffer> = emptyList(),
+        val restoreResult: StoreRestore = StoreRestore.Restored(listOf("premium_monthly")),
     ) : StoreBilling {
         override val available = true
         val purchases = mutableListOf<Triple<String, String, String?>>()
@@ -707,6 +741,7 @@ class PlansModelTest {
             onPurchase()
             return outcome
         }
+        override suspend fun restore(appUserId: String): StoreRestore = restoreResult
 
         companion object {
             fun withPacks(

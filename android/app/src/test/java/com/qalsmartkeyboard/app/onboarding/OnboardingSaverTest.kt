@@ -65,10 +65,11 @@ class OnboardingSaverTest {
     @Test fun modelBoundToAHandleResumesTheSameStepAfterProcessDeath() = runBlocking {
         val handle = SavedStateHandle()
         val scope = CoroutineScope(Dispatchers.Unconfined).also { scopes += it }
-        val first = OnboardingModel(repository())
+        val repository = repository()
+        val first = OnboardingModel(repository)
         OnboardingSaver.bind(handle, scope, first.state)
         first.start()
-        first.next() // privacy -> enable
+        repeat(5) { first.next() } // privacy and the feature introductions -> enable
         first.edit { it.makePrimary("ti") }
         assertEquals(OnboardingStep.ENABLE, first.state.value.step)
 
@@ -79,12 +80,13 @@ class OnboardingSaverTest {
             OnboardingSaver.KEY_ENABLED to handle.get<ArrayList<String>>(OnboardingSaver.KEY_ENABLED),
             OnboardingSaver.KEY_MODES to handle.get<ArrayList<String>>(OnboardingSaver.KEY_MODES),
         ))
-        val second = OnboardingModel(repository(), OnboardingSaver.restore(survivor))
+        val second = OnboardingModel(repository, OnboardingSaver.restore(survivor))
         assertEquals(OnboardingStep.ENABLE, second.state.value.step)
         assertEquals("ti", second.state.value.draft.primary)
-        // Back from system settings with the keyboard enabled: the usual reconcile moves on.
+        // Back from system settings with the keyboard enabled: the restored step stays visible and becomes continuable.
         second.onSystemState(enabledOnly)
-        assertEquals(OnboardingStep.SELECT, second.state.value.step)
+        assertEquals(OnboardingStep.ENABLE, second.state.value.step)
+        assertEquals(true, second.state.value.canContinue)
     }
 
     @Test fun restoreIsLenientWithGarbage() {

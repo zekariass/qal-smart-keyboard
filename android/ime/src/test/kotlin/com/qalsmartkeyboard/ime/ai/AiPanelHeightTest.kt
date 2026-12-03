@@ -16,6 +16,7 @@ import com.qalsmartkeyboard.ime.KeyboardMetrics
 import com.qalsmartkeyboard.ime.KeyboardSurface
 import com.qalsmartkeyboard.ime.ComposerUpdate
 import com.qalsmartkeyboard.ime.TextSink
+import com.qalsmartkeyboard.ime.toolbar.DrawPanelView
 import com.qalsmartkeyboard.ime.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -110,6 +111,32 @@ class AiPanelHeightTest {
         assertEquals(0, KeyboardMetrics.aiPanelHeightPx(0, density, window, false))
     }
 
+    @Test fun theDrawPanelStretchesTheCanvasWithinABiggerWindowShare() {
+        val density = 2f
+        val keys = (260 * density).roundToInt()
+        val width = (360 * density).roundToInt()
+        val window = (640 * density).roundToInt()
+        val inset = (56 * density).roundToInt()
+        val ai = KeyboardMetrics.aiPanelHeightInWindowPx(keys, density, width, window, inset)
+        val chromePx = (DrawPanelView.CHROME_DP * density).roundToInt()
+        val canvas = ai - chromePx
+        val boost = KeyboardMetrics.DRAW_CANVAS_BOOST
+        // Room enough: the panel is the AI height plus the boost of the canvas it would hold (controls unchanged).
+        assertEquals(ai + Math.round(canvas * boost), KeyboardMetrics.drawPanelHeightInWindowPx(ai, DrawPanelView.CHROME_DP, density, width, window, inset))
+        // The draw window may stretch to 82 % of it, minus the bar and the insets: the boost trims, never below the AI height.
+        val short = (540 * density).roundToInt()
+        val capped = KeyboardMetrics.drawPanelHeightInWindowPx(ai, DrawPanelView.CHROME_DP, density, width, short, inset)
+        assertEquals((short * KeyboardMetrics.DRAW_PORTRAIT_WINDOW_SHARE).toInt() - (CandidateStripView.HEIGHT_DP * density).roundToInt() - inset, capped)
+        assertTrue(capped in ai..(ai + Math.round(canvas * boost)))
+        // Too short for any boost: the AI height is the floor.
+        assertEquals(ai, KeyboardMetrics.drawPanelHeightInWindowPx(ai, DrawPanelView.CHROME_DP, density, width, (440 * density).roundToInt(), inset))
+        // Landscape on a roomier window: the same boost under the 72 % share.
+        val landAi = KeyboardMetrics.aiPanelHeightInWindowPx((195 * density).roundToInt(), density, (800 * density).roundToInt(), window, inset)
+        val land = KeyboardMetrics.drawPanelHeightInWindowPx(landAi, DrawPanelView.CHROME_DP, density, (800 * density).roundToInt(), window, inset)
+        assertTrue(land > landAi)
+        assertTrue(land <= (window * KeyboardMetrics.DRAW_LANDSCAPE_WINDOW_SHARE).toInt() - (CandidateStripView.HEIGHT_DP * density).roundToInt() - inset + Math.round(density))
+    }
+
     @Test fun landscapeGetsLessOrNothing() {
         val density = 2.625f
         // A phone on its side: the keys already take what the window allows.
@@ -161,15 +188,12 @@ class AiPanelHeightTest {
         assertTrue("the body is taller than its window: ${body.getChildAt(0).measuredHeight} > ${body.height}", body.getChildAt(0).measuredHeight > body.height)
         body.scrollTo(0, Int.MAX_VALUE)
         assertTrue("the body scrolls", body.scrollY > 0)
-        // The footer scrolls sideways with a fade at the edge, and its last button can be reached.
-        val footer = panel.footerScroll
-        assertTrue(footer.isHorizontalFadingEdgeEnabled)
-        val row = panel.footerRow!!
-        val last = row.getChildAt(row.childCount - 1)
-        // At 360 dp the five result buttons are wider than the panel: the row scrolls (with the fade) to its end.
-        val maxScroll = row.right + footer.paddingRight - footer.width
-        assertTrue("the row overflows", maxScroll > 0)
-        assertTrue(row.left + last.right <= maxScroll + footer.width)
+        // The footer wraps onto further lines instead of scrolling sideways: at 360 dp the five result
+        // buttons take more than one line, and every one of them lies fully inside the panel.
+        val row = panel.footerRow as WrapRow
+        val tops = (0 until row.childCount).map { row.getChildAt(it).top }.toSet()
+        assertTrue("the buttons wrap onto further lines: $tops", tops.size > 1)
+        assertEquals("every button fully visible", row.childCount, row.fullyVisible().size)
     }
 
     @Test fun theQuickResultButtonsAllFitAt360DpInEveryUiLanguage() {

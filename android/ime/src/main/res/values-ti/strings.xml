@@ -2,7 +2,7 @@
 <!-- Tigrinya (ti). DRAFT (rule N9): machine-assisted first draft, to be reviewed by the native-speaker panel.
      Glossary and style: docs/l10n/ui-glossary-am-ti-om.md -->
 <resources>
-    <string name="ime_name">Qal Smart Keyboard</string>
+    <string name="ime_name">Zekey Smart Keyboard</string>
     <string name="subtype_english_qwerty">እንግሊዝኛ (QWERTY)</string>
     <!-- Top bar -->
     <string name="top_bar_settings">ቅጥዕታት ኪቦርድ</string>
@@ -12,6 +12,9 @@
     <string name="top_bar_candidate_add">ናብ መዝገበ ቃላትኩም ወስኹ</string>
     <string name="top_bar_candidate_autocorrect">%1$s፣ ባዕላዊ መአረሚ</string>
     <string name="top_bar_back_to_tools">ናብ መሳርሒታት ተመለስ</string>
+    <string name="monetisation_credits_message">%1$d ናይ AI ክረዲት ተሪፉ · ፕሪሚየም ተወሳኺ ይህብ</string>
+    <string name="monetisation_no_credits_message">ናይ AI ክረዲት የለን · ፕሪሚየም ግዝኡ ወይ ክረዲት ወስኹ</string>
+    <string name="monetisation_banner_description">%1$s። %2$s</string>
     <!-- Accessibility: keys -->
     <string name="key_globe_long_action">ሰሌዳ ቀይሩ</string>
     <string name="key_emoji_description">ኢሞጂ</string>
@@ -58,7 +61,8 @@
     <string name="ai_tool_shorten">ሓጽሩ</string>
     <string name="ai_tool_expand">ኣራዝሙ</string>
     <string name="ai_tool_clarify">ግልጺ ግበሩ</string>
-    <string name="ai_reply_intent_label">ኣቋም መልሲ (ኣማራጺ)</string>
+    <string name="ai_reply_intent_label">ኣቋም መልሲ</string>
+    <string name="ai_intent_varied">ዝተፈላለየ</string>
     <string name="ai_intent_agree">ሰማምዕ</string>
     <string name="ai_intent_disagree">ብትሁትነት ኣይትሰማምዕ</string>
     <string name="ai_intent_clarify">ኣብራሪ ጠይቕ</string>
@@ -78,10 +82,14 @@
     <string name="ai_doctype_business">ናይ ንግዲ መልእኽቲ</string>
     <string name="ai_tile_tone_description">ደጊምኩም ጽሓፉ፣ ቃና፦ %1$s</string>
     <string name="ai_grid_offline">ካብ መስመር ወጻኢ፦ AI ምትእስሳር የድልዮ</string>
+    <string name="ai_grid_section_fix_text">ጽሑፍ ኣርትዖ</string>
+    <string name="ai_grid_section_understand">ምርዳእን መልስን</string>
+    <string name="ai_grid_section_change_tone">ቃና ቀይር</string>
     <string name="ai_grid_quota">%1$s፦ %2$s</string>
     <string name="ai_grid_credits">ናይ AI ክረዲት፦ %1$d</string>
     <string name="ai_status_offline">ካብ መስመር ወጻኢ</string>
-    <string name="ai_status_signed_out">AI ንምጥቃም እተዉ</string>
+    <string name="ai_status_signed_out">AI ብነጻ ፈትኑ፦ ኣካዉንት ኣየድልይን</string>
+    <string name="ai_status_guest_pending">ናጻ ክፍለ-ጊዜ AI ይጅምር ኣሎ…</string>
     <string name="ai_status_update">ምሕዳስ የድሊ</string>
     <string name="ai_quota_of">%1$d ካብ %2$d ተሪፉ</string>
     <string name="ai_quota_left">%1$d ተሪፉ</string>
@@ -89,7 +97,7 @@
     <string name="ai_period_weekly">እዚ ሰሙን</string>
     <string name="ai_period_monthly">እዚ ወርሒ</string>
     <string name="ai_period_yearly">እዚ ዓመት</string>
-    <string name="ai_working">ይሰርሕ ኣሎ። ምጽሓፍ ክትቅጽሉ ትኽእሉ ኢኹም።</string>
+    <string name="ai_working">ይሰርሕ ኣሎ…</string>
     <string name="ai_original">መበቆላዊ</string>
     <string name="ai_result">ውጽኢት</string>
     <string name="ai_main_result">ዝበለጸ</string>
@@ -118,14 +126,14 @@
     <string name="ai_err_guardrail">ነዚ ጽሑፍ ውሑስ ውጽኢት ክፍጠር ኣይከኣለን።</string>
     <string name="ai_err_content_rejected">እዚ ጽሑፍ ክስራሕ ኣይከኣልን።</string>
     <string name="ai_err_language">እዚ ቋንቋ ነዚ ተግባር ገና ኣይድገፍን።</string>
-    <string name="ai_err_sign_in">ባህርያት AI ንምጥቃም እተዉ።</string>
+    <string name="ai_err_sign_in">ባሕርያት AI ብነጻ ፈትኑ፦ ኣካዉንት ኣየድልይን።</string>
     <string name="ai_err_account">AI ነዚ ኣካውንት ኣይርከብን። ንዝርዝር ነቲ ኣፕ ርኣዩ።</string>
     <string name="ai_err_update">ባህርያት AI ምጥቃም ንምቕጻል ነቲ ኣፕ ኣሐድሱ።</string>
     <string name="ai_err_unavailable">ኣገልግሎት AI ሕጂ ኣይርከብን። ቀልጢፍኩም ደጊምኩም ፈትኑ።</string>
     <string name="ai_err_other">ገለ ጌጋ ተፈጢሩ። ደጊምኩም ፈትኑ።</string>
     <string name="ai_err_nothing">ገለ ጽሑፍ ምረጹ፣ ወይ ጠቋሚ ድሕሪ ሓረግ ኣቐምጡ።</string>
     <string name="ai_err_too_long">እቲ ምርጫ ኣዝዩ ነዊሕ እዩ። ካብ 5000 ፊደላት ዝወሓደ ምረጹ።</string>
-    <string name="ai_link_sign_in">እተዉ</string>
+    <string name="ai_link_sign_in">ፈትኑ</string>
     <string name="ai_link_settings">ቅጥዕታት ክፈቱ</string>
     <string name="ai_link_upgrade">ጥቕልታት ርኣዩ</string>
     <string name="ai_link_buy_credits">ክረዲት ግዝኡ</string>
@@ -147,7 +155,6 @@
     <string name="translate_into_title">መዕለቢ ቋንቋ</string>
     <string name="translate_input_spoken">ዝትርጎም ጽሑፍ፡ %1$s</string>
     <string name="translate_direction_spoken">ካብ %1$s ናብ %2$s</string>
-    <string name="ai_assist_chip_description">ሓገዝ AI: ኣብ ዝተመረጸ ወይ ዝተቐድሐ ጽሑፍ ምብራህ፣ ምጥቕላል፣ ምምላስን ካልእን</string>
     <string name="ai_assist_title">ሓገዝ AI</string>
     <string name="ai_panel_back">ተመለሱ</string>
     <string name="ai_panel_close">ናብ ኪቦርድ ተመለሱ</string>
@@ -159,7 +166,7 @@
     <string name="ai_source_hint">ንምጽሓፍ ጠውቑ</string>
     <string name="ai_source_edit">%1$s፣ %2$d ፊደላት። ንምእራም ክልተ ግዜ ጠውቑ</string>
     <string name="ai_source_clear">ኣጽርዩ</string>
-    <string name="ai_source_empty">ኣብቲ ኣፕ ጽሑፍ ምረጹ፣ ዝቐዳሕኩምዎ ለጥፉ፣ ወይ ኣብዚ ጽሓፉ።</string>
+    <string name="ai_source_empty">ዝቐዳሕኩምዎ ጽሑፍ ለጥፉ፣ ወይ ኣብዚ ጽሓፉ።</string>
     <string name="ai_source_too_long">ኣዝዩ ነዊሕ: %1$s ፊደላት። ንምልኣኽ ኣሕጽርዎ።</string>
     <string name="ai_show_more">ተወሳኺ ኣርእዩ</string>
     <string name="ai_show_less">ውሑድ ኣርእዩ</string>
@@ -246,7 +253,8 @@
     <string name="ai_email_draft_label">ንድፍኹም</string>
     <string name="ai_email_draft_empty">ኣብዚ ቦታ ዝጸሓፍኩምዎ ተጠቐሙ፣ ለጥፍዎ፣ ወይ ጽሓፍዎ።</string>
     <string name="ai_email_tone">ቃና</string>
-    <string name="ai_email_length_language">ንውሓትን ቋንቋን</string>
+    <string name="ai_email_length">ርዝመት</string>
+    <string name="ai_email_language">ቋንቋ</string>
     <string name="ai_email_write_in">ብ%1$s ጽሓፉ</string>
     <string name="ai_email_names_show">ኣስማት ወስኹ (ኣማራጺ)</string>
     <string name="ai_email_names_hide">ኣስማት ሕብኡ</string>
@@ -349,7 +357,7 @@
     <string name="voice_listening_short">ይሰምዕ ኣሎ</string>
     <string name="voice_processing">የመስርሕ ኣሎ…</string>
     <string name="voice_ready">ንምዝራብ ነቲ ማይክሮፎን ጠውቑ።</string>
-    <string name="voice_notice">ኣገልግሎት ዘረባ ስልክኹም (ንኣብነት Google) ድምጽኹም ናብ ጽሑፍ ይቕይሮ፣ ነዚ ድማ ኢንተርነት ክጥቀም ይኽእል። Qal ድምጽኹም ኣይቀድሕን ኣይዕቅብን።</string>
+    <string name="voice_notice">ኣገልግሎት ዘረባ ስልክኹም (ንኣብነት Google) ድምጽኹም ናብ ጽሑፍ ይቕይሮ፣ ነዚ ድማ ኢንተርነት ክጥቀም ይኽእል። Zekey ድምጽኹም ኣይቀድሕን ኣይዕቅብን።</string>
     <string name="voice_picker_title">ቋንቋ ብድምጺ ምጽሓፍ</string>
     <string name="voice_picker_checking">ኣገልግሎት ዘረባ እዚ ስልኪ ኣየኖት ቋንቋታት ከም ዝድግፍ ይፍትሽ ኣሎ…</string>
     <string name="voice_more_languages">ተወሰኽቲ ቋንቋታት</string>
@@ -370,7 +378,7 @@
     <string name="voice_err_busy">ኣገልግሎት ዘረባ ተሓዚ እዩ። ቁሩብ ጸኒሕኩም ደጊምኩም ፈትኑ።</string>
     <string name="voice_err_server">ኣገልግሎት ዘረባ ጸገም ኣጋጢምዎ። ደጊምኩም ፈትኑ።</string>
     <string name="voice_err_client">ብድምጺ ምጽሓፍ ብዘይተጸበናዮ ደው ኢሉ። ደጊምኩም ፈትኑ።</string>
-    <string name="voice_err_permission">Qal ንብድምጺ ምጽሓፍ ማይክሮፎን ንምጥቃም ፍቓድ የድልዮ።</string>
+    <string name="voice_err_permission">Zekey ንብድምጺ ምጽሓፍ ማይክሮፎን ንምጥቃም ፍቓድ የድልዮ።</string>
     <string name="voice_err_unavailable">ኣብዚ ስልኪ ዝኾነ ኣገልግሎት ዘረባ የለን።</string>
 
     <!-- UI language: language names, writing modes, key descriptions -->
@@ -379,8 +387,8 @@
     <string name="language_name_om">ኣፋን ኦሮሞ</string>
     <string name="language_name_en">እንግሊዝኛ</string>
     <string name="language_name_ar">ዓረብኛ</string>
-    <string name="kb_mode_phonetic">ፎነቲክ</string>
-    <string name="kb_mode_english">እንግሊዝኛ</string>
+    <string name="kb_mode_phonetic">abc→ሀ</string>
+    <string name="kb_mode_english">abc</string>
     <string name="kb_spoken_fidel">ፊደል</string>
     <string name="kb_spoken_fidel_grid">ሰሌዳ ፊደል</string>
     <string name="kb_spoken_phonetic_keys">ፎነቲክ ላቲን መጠወቕታት</string>
@@ -591,12 +599,12 @@
     <string name="wordart_style_soc_hashtag">ሃሽታግ</string>
     <!-- Keyboard toolbar, tools panel and clipboard panel (ADR 0035). DRAFT (N9). -->
     <string name="tools_title">መሳርሒታት</string>
-    <string name="tool_ai_assist">ሓገዝ AI</string>
     <string name="tool_email">ኢመይል ጽሓፉ</string>
     <string name="tool_clipboard">ሰሌዳ ቅዳሕ</string>
     <string name="tool_writing_mode">ኣገባብ ጽሕፈት</string>
     <string name="tool_languages">ቋንቋታት</string>
     <string name="tool_theme">ገጽታ</string>
+    <string name="tool_password_manager">ፓስዎርዳት</string>
     <string name="tool_settings">ቅጥዕታት</string>
     <string name="tool_locked">%1$s፣ ተዓጽዩ</string>
     <string name="clip_clear_all">ኩሉ ደምስሱ</string>
@@ -613,7 +621,7 @@
     <string name="wordart_open_preview">ዓቢ ቅድመ-ምርኣይ ክፈቱ</string>
     <string name="wordart_typing_label">ጽሑፍ ስነ-ጥበብ ቃላት</string>
     <!-- Translation languages and AI reliability (ADR 0040). DRAFT (N9). -->
-    <string name="ai_err_unreachable">ምስ ኣገልጋሊ Qal ክራኸብ ኣይተኻእለን። ምትእስሳር ኢንተርነትኩም ኣረጋግጹ እሞ ደጊምኩም ፈትኑ።</string>
+    <string name="ai_err_unreachable">ምስ ኣገልጋሊ Zekey ክራኸብ ኣይተኻእለን። ምትእስሳር ኢንተርነትኩም ኣረጋግጹ እሞ ደጊምኩም ፈትኑ።</string>
     <string name="translate_search_languages">ቋንቋታት ድለዩ</string>
     <string name="translate_search_clear">ምድላይ ኣጽርዩ</string>
     <string name="translate_no_languages">ዝኾነ ቋንቋ ኣይተረኽበን</string>
@@ -668,8 +676,8 @@
     <string name="conv_mode_area">ስፍሓት</string>
     <string name="conv_mode_speed">ፍጥነት</string>
     <string name="conv_mode_data">ዳታ</string>
-    <string name="conv_from">ካብ %1$s፣ ን ዝቕጽል ክፍሊ ንክትመርጹ ተንከፉ</string>
-    <string name="conv_to">ናብ %1$s፣ ን ዝቕጽል ክፍሊ ንክትመርጹ ተንከፉ</string>
+    <string name="conv_from">ካብ %1$s፣ ክፍሊ ንምምራጽ ተንከፉ</string>
+    <string name="conv_to">ናብ %1$s፣ ክፍሊ ንምምራጽ ተንከፉ</string>
     <string name="conv_swap">ክፍልታት ቐያይሩ</string>
     <string name="conv_key_negate">ሱር ወይ ኣሉታ</string>
     <string name="conv_type_number">ቁጽሪ ጽሓፉ</string>
@@ -704,6 +712,10 @@
     <string name="qr_too_long">ን QR ኮድ ብዙሕ ነዊሕ እዩ</string>
     <string name="qr_copy_text">ጽሑፍ ቅዳሕ</string>
     <string name="qr_image_description">QR ኮድ</string>
+    <string name="qr_write_hint">ኽብለት ጸሓፍ…</string>
+    <string name="qr_write_hint_wifi">ኽብለት፡ ስም ኔትወርክ ኣብ ኣኼዳ መስመር፣ ፓስወርድ ኣብ ካልኣይ</string>
+    <string name="qr_write_desc">ናይ QR ኮድ ጽሓፍ ብኪቦርድ ጸሓፍ</string>
+    <string name="qr_field_name">ጽሓፍ QR</string>
     <!-- Draw & Sketch and the QR image buttons (T8.4). DRAFT (N9). -->
     <string name="tool_draw">ስእሊ</string>
     <string name="draw_tool_pen">እስክሪፕቶ</string>
@@ -743,6 +755,7 @@
     <string name="draw_insert">የእትዉ</string>
     <string name="draw_share">ኣካፍል</string>
     <string name="draw_gallery">ማእከል ስእልታት</string>
+    <string name="draw_use_in_sticker">ስቲከር ግበሮ</string>
     <string name="draw_canvas_description">ሸራ ስእሊ</string>
     <string name="draw_insert_description">ስእሊ</string>
     <string name="draw_share_title">ስእሊ ኣካፍል</string>
@@ -850,6 +863,8 @@
     <string name="sticker_tab_mine">ናተይ ተለጣፊታት</string>
     <string name="sticker_pack_greetings">ሰላምታ</string>
     <string name="sticker_pack_celebrations">በዓላት</string>
+    <string name="sticker_pack_love">ፍቕሪ</string>
+    <string name="sticker_pack_birthday">ልደት</string>
     <string name="sticker_pack_reactions">ምላሻት</string>
     <string name="sticker_pack_locked_desc">%1$s ጥቕላል፣ ተዓጽዩ</string>
     <string name="sticker_pack_item_locked_desc">%1$s፣ ተዓጽዩ</string>
@@ -900,6 +915,8 @@
     <string name="sticker_shape_circle">ክቢ</string>
     <string name="sticker_shape_rounded">ክቡብ</string>
     <string name="sticker_shape_badge">ባጅ</string>
+    <string name="sticker_shape_star">ኮኾብ</string>
+    <string name="sticker_shape_heart">ልቢ</string>
     <string name="sticker_shape_desc">ድሕረ-ባይታ፦ %1$s</string>
     <string name="sticker_fill_desc">ሕብሪ ድሕረ-ባይታ %1$d</string>
     <string name="sticker_status_saved">ኣብ ናተይ ተለጣፊታት ተቐሚጡ</string>
@@ -927,6 +944,10 @@
     <string name="draw_shape_arrow">ቀስቲ</string>
     <string name="draw_shape_rect">ርብዒ</string>
     <string name="draw_shape_ellipse">ክቢ</string>
+    <string name="draw_shape_triangle">ስሉስ ማዕዘን</string>
+    <string name="draw_shape_star">ኮኾብ</string>
+    <string name="draw_shape_pentagon">ሓሙሽተ ማዕዘን</string>
+    <string name="draw_shape_hexagon">ሽዱሽተ ማዕዘን</string>
     <string name="draw_shape_fill">ቅርጺ መልእ</string>
     <string name="draw_text">ጽሑፍ</string>
     <string name="draw_text_size_small">ዓቐን ጽሑፍ፦ ንኣሽቶ</string>
@@ -949,6 +970,14 @@
     <string name="draw_gallery_full">ጋለሪ መሊኡ። ሓዱሽ ንምዕቃብ ሓደ ደምስሱ።</string>
     <string name="draw_hint_shape">ቅርጺ ንምስላል ኣብ ሸራ ስሓቡ</string>
     <string name="draw_hint_text">ጽሑፍ ንምጥሓል ሸራ ተንከፉ</string>
-    <string name="draw_hint_select">ንምምራጽ ኣካል ተንከፉ፣ ንምንቅናቕ ስሓቡ</string>
+    <string name="draw_hint_select">ንምምራጽ ኣካል ተንከፉ፣ ወይስ ኣብ ክፍሊ እቲ ስእሊ ሳጥን ስሓቡ</string>
+    <string name="draw_hint_region">ንኽንቀሳቐስ ኣብ ውሽጢ ሳጥን ስሑቕ፣ ንምዕባስ ወይስ ንምንእሰይ ብክልተ ፍጉዳት ተንከፉ</string>
+    <string name="draw_hint_picked">ነቲ ነገር ንምንቅስቃስ ስሑቡ፣ ንምዕባስ ወይስ ንምንእሰይ ብክልተ ፍጉዳት</string>
+    <string name="draw_region_fill">ክልሉ ሙላ</string>
+    <string name="draw_region_delete">ምርጫ ደምስስ</string>
     <string name="draw_typing_text">ጽሑፍ ስእሊ</string>
+    <string name="ai_source_field">ካብቲ መተግበሪ ጽሑፍ</string>
+    <string name="ai_email_options">ኣማራጽታት</string>
+    <string name="ai_email_pick_document_type">እንታይ ከም እትጽሕፍ ምረጽ</string>
+    <string name="ai_email_pick_tone">ቃና ምረጽ</string>
 </resources>

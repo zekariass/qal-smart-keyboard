@@ -83,6 +83,40 @@
                 android:resource="@xml/cards_file_paths" />
         </provider>
 
+
+        <!-- Zekey Password Manager autofill (API 26+). Android shows it only after the user selects it in system settings. -->
+        <service
+            android:name=".autofill.ZekeyAutofillService"
+            android:exported="true"
+            android:label="@string/pm_title"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/zekey_autofill_service" />
+        </service>
+        <activity
+            android:name=".autofill.AutofillUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
+
+        <service
+            android:name=".autofill.ZekeyCredentialProviderService"
+            android:exported="true"
+            android:label="@string/pm_title"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.credentials"
+                android:resource="@xml/zekey_credential_provider" />
+        </service>
+
         <!-- ADR 0024: Sentry starts only from QalApplication (a DSN in the build AND the privacy switch on), never by
              itself. Auto-init off, and the SDK's start-up providers are removed from the merged manifest. -->
         <meta-data
@@ -96,6 +130,12 @@
             android:name="io.sentry.android.core.SentryPerformanceProvider"
             android:authorities="${applicationId}.SentryPerformanceProvider"
             tools:node="remove" />
+        <!-- Google AdMob application id. Development builds use Google's public test app id unless
+             qal.admobApplicationId is set; production must provide the real AdMob application id. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobApplicationId}" />
+
     </application>
 
 </manifest>

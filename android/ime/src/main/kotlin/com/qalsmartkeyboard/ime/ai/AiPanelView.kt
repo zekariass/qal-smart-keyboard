@@ -9,7 +9,6 @@ import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -56,21 +55,16 @@ class AiPanelView(context: Context) : LinearLayout(context) {
     private val header = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val bodyScroll = ScrollView(context).apply { isFillViewport = false }
     private val body = LinearLayout(context).apply { orientation = VERTICAL }
-    private val footer = HorizontalScrollView(context).apply {
-        isHorizontalScrollBarEnabled = false
-        isFillViewport = true
-        // Buttons that do not fit fade out at the edge, so the row reads as "scroll for more" (ADR 0044).
-        isHorizontalFadingEdgeEnabled = true
-        setFadingEdgeLength((32f * resources.displayMetrics.density).toInt())
-    }
+    /** Footer buttons wrap to a second line instead of scrolling (ADR 0044: Cancel was cut off at 360 dp). */
+    private val footer = WrapRow(context)
 
-    /** The footer's sideways scroller (tests: its last button is reachable). */
-    internal val footerScroll: HorizontalScrollView get() = footer
-
-    /** Sideways scroll positions of the chip rows, kept across re-renders (keyed by row). */
+    /** Sideways scroll positions of the scrollable chip rows, kept across re-renders (keyed by row). */
     private val rowScroll = HashMap<String, Int>()
-    private val rows = HashMap<String, HorizontalScrollView>()
+    private val rows = HashMap<String, android.widget.HorizontalScrollView>()
     private var lastStepKey: String? = null
+    /** The row an open dropdown hangs from, scrolled into view when the dropdown opens (else it opens off-screen). */
+    private var pickerAnchor: View? = null
+    private var pickerWasOpen = false
 
     init {
         orientation = VERTICAL
@@ -94,6 +88,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         setBackgroundColor(theme.stripBg)
         rows.forEach { (k, v) -> rowScroll[k] = v.scrollX }
         rows.clear()
+        pickerAnchor = null
         val keepScroll = bodyScroll.scrollY
         header.removeAllViews()
         body.removeAllViews()
@@ -114,7 +109,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             AiScreen.CHAT, AiScreen.CLOSED -> return // the chat has its own panel ([ChatPanelView])
         }
         footer.removeAllViews()
-        footer.addView(LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; buttons.forEach { addView(it) } })
+        buttons.forEach { footer.addView(it) }
         footer.visibility = if (buttons.isEmpty()) GONE else VISIBLE
         val sameStep = stepKey == lastStepKey
         if (!sameStep) {
@@ -123,8 +118,16 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         }
         lastStepKey = stepKey
         val restoreY = if (sameStep) keepScroll else 0
+        val anchor = pickerAnchor
+        val scrollToAnchor = anchor != null && !pickerWasOpen
+        pickerWasOpen = anchor != null
         post {
-            bodyScroll.scrollTo(0, restoreY)
+            if (scrollToAnchor) {
+                // A dropdown that just opened shows under its row: bring the row to the top so the choices are seen.
+                bodyScroll.scrollTo(0, (anchor.top - (4f * d).toInt()).coerceAtLeast(0))
+            } else {
+                bodyScroll.scrollTo(0, restoreY)
+            }
             rows.forEach { (k, v) -> rowScroll[k]?.let { x -> v.scrollTo(x, 0) } }
         }
     }
@@ -155,8 +158,11 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         setPadding(0, (10f * d).toInt(), 0, (2f * d).toInt())
     }
 
-    private fun chipRow(ui: AiUi, key: String, views: List<View>): HorizontalScrollView =
+    private fun chipRow(ui: AiUi, key: String, views: List<View>): android.widget.HorizontalScrollView =
         ui.scrollRow(*views.toTypedArray()).also { rows[key] = it }
+
+    /** A chip row that wraps onto further lines — used for bounded option sets (actions, intents, formats, tones). */
+    private fun wrapRow(views: List<View>): WrapRow = WrapRow(context).apply { views.forEach { addView(it) } }
 
     private fun blockBanner(ui: AiUi, a: AiAvailability): View? {
         val (text, link) = when (a.block) {
@@ -213,7 +219,9 @@ class AiPanelView(context: Context) : LinearLayout(context) {
 
     /** Returns the step key and the announcement for a step change. */
     private fun renderAssist(ui: AiUi, a: AiAssistController, buttons: MutableList<View>): Pair<String, String?> {
-        header(ui, context.getString(R.string.ai_assist_title), onBack = { workspace?.back() })
+        // A pinned action (the grid's Reply / Explain / Summarise / Format tiles) names the panel after it.
+        val title = if (a.actionPinned) AiMessages.action(context, a.action) else context.getString(R.string.ai_assist_title)
+        header(ui, title, onBack = { workspace?.back() })
         return when (val s = a.step) {
             AiAssistStep.Compose -> {
                 assistCompose(ui, a, buttons)
@@ -242,6 +250,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             val label = context.getString(
                 when (a.sourceKind) {
                     AiSourceKind.SELECTION -> R.string.ai_source_selection
+                    AiSourceKind.FIELD -> R.string.ai_source_field
                     AiSourceKind.CLIPBOARD -> R.string.ai_source_clipboard
                     else -> R.string.ai_source_typed
                 },
@@ -268,17 +277,19 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             body.addView(chipRow(ui, "sourceChoices", choices))
             if (a.clip == ClipAvailability.SENSITIVE) body.addView(ui.label(context.getString(R.string.ai_clipboard_sensitive), 13f, secondary = true))
         }
-        // 2. The action.
-        body.addView(section(ui, context.getString(R.string.ai_section_action)))
-        val chips = AiAssistAction.entries.map { act ->
-            val locked = a.isLocked(act)
-            val name = AiMessages.action(context, act)
-            ui.chip(
-                name, AiIcons.of(act), selected = act == a.action, locked = locked,
-                description = if (locked) context.getString(R.string.ai_action_locked, name) else name,
-            ) { a.selectAction(act) }
+        // 2. The action — offered only when the panel was not opened on one already (the grid tile was that choice).
+        if (!a.actionPinned) {
+            body.addView(section(ui, context.getString(R.string.ai_section_action)))
+            val chips = AiAssistAction.entries.map { act ->
+                val locked = a.isLocked(act)
+                val name = AiMessages.action(context, act)
+                ui.chip(
+                    name, AiIcons.of(act), selected = act == a.action, locked = locked,
+                    description = if (locked) context.getString(R.string.ai_action_locked, name) else name,
+                ) { a.selectAction(act) }
+            }
+            body.addView(wrapRow(chips))
         }
-        body.addView(chipRow(ui, "actions", chips))
         // 3. The output language.
         val out = a.outputLanguage()
         val outRow = ui.row()
@@ -296,6 +307,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         }
         body.addView(outRow.apply { setPadding(0, (8f * d).toInt(), 0, 0) })
         if (a.outputPickerOpen) {
+            pickerAnchor = outRow
             val langs = a.outputChoices().map { code ->
                 val name = AiMessages.language(context, code)
                 ui.chip(name, if (code == out) AiIcons.CHECK else null, selected = code == out) { a.chooseOutput(code) }
@@ -304,17 +316,28 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             if (a.hasMoreOutputs()) langs += ui.chip(context.getString(R.string.ai_output_more_languages)) { a.moreOutputs() }
             body.addView(chipRow(ui, "outputs", langs))
         }
-        // 4. Reply: a preset stance (optional) and what the user wants to say.
+        // 4. Reply: the stance as one dropdown row (like the output language), then what the user wants to say.
         if (a.action == AiAssistAction.REPLY) {
-            body.addView(section(ui, context.getString(R.string.ai_reply_intent_label)))
-            body.addView(
-                chipRow(
-                    ui, "replyIntents",
-                    AiReplyIntent.entries.map { i ->
-                        ui.chip(AiMessages.intent(context, i), selected = a.replyIntent == i) { a.chooseIntent(i) }
-                    },
-                ),
+            val stanceRow = ui.row()
+            stanceRow.addView(ui.label(context.getString(R.string.ai_reply_intent_label), 13f, secondary = true).apply { setPadding(0, 0, (6f * d).toInt(), 0) })
+            val stanceName = a.replyIntent?.let { AiMessages.intent(context, it) } ?: context.getString(R.string.ai_intent_varied)
+            stanceRow.addView(
+                ui.chip(
+                    stanceName + "  ▾", selected = a.intentPickerOpen,
+                    description = context.getString(R.string.ai_reply_intent_label) + ", " + stanceName,
+                ) { a.toggleIntentPicker() },
             )
+            body.addView(stanceRow.apply { setPadding(0, (8f * d).toInt(), 0, 0) })
+            if (a.intentPickerOpen) {
+                pickerAnchor = stanceRow
+                val choices = mutableListOf(
+                    ui.chip(context.getString(R.string.ai_intent_varied), if (a.replyIntent == null) AiIcons.CHECK else null, selected = a.replyIntent == null) { a.chooseIntent(null) },
+                )
+                choices += AiReplyIntent.entries.map { i ->
+                    ui.chip(AiMessages.intent(context, i), if (a.replyIntent == i) AiIcons.CHECK else null, selected = a.replyIntent == i) { a.chooseIntent(i) }
+                }
+                body.addView(chipRow(ui, "intents", choices))
+            }
             body.addView(
                 ui.field(
                     context.getString(R.string.ai_reply_note_label), a.note.text, context.getString(R.string.ai_reply_note_hint),
@@ -327,12 +350,9 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         if (a.action == AiAssistAction.FORMAT) {
             body.addView(section(ui, context.getString(R.string.ai_format_label)))
             body.addView(
-                chipRow(
-                    ui, "formats",
-                    AiFormat.entries.map { f ->
-                        ui.chip(AiMessages.format(context, f), selected = a.format == f) { a.chooseFormat(f) }
-                    },
-                ),
+                wrapRow(AiFormat.entries.map { f ->
+                    ui.chip(AiMessages.format(context, f), selected = a.format == f) { a.chooseFormat(f) }
+                }),
             )
         }
         notice(ui, a.notice)
@@ -414,21 +434,10 @@ class AiPanelView(context: Context) : LinearLayout(context) {
 
     private fun emailCompose(ui: AiUi, e: AiEmailController, buttons: MutableList<View>) {
         blockBanner(ui, e.availability)?.let(body::addView)
-        // The document kind (ADR 0048): E-mail by default; job application, CV, cover letter and business message too.
-        body.addView(
-            chipRow(
-                ui, "docType",
-                AiDocumentType.entries.map { t ->
-                    ui.chip(AiMessages.documentType(context, t), selected = e.documentType == t) { e.chooseDocumentType(t) }
-                },
-            ).apply { setPadding(0, (4f * d).toInt(), 0, 0) },
-        )
         // Mode: New · Reply · Improve.
         body.addView(
-            chipRow(
-                ui, "mode",
-                AiEmailMode.entries.map { m -> ui.chip(AiMessages.mode(context, m), selected = e.mode == m) { e.setMode(m) } },
-            ).apply { setPadding(0, (4f * d).toInt(), 0, 0) },
+            wrapRow(AiEmailMode.entries.map { m -> ui.chip(AiMessages.mode(context, m), selected = e.mode == m) { e.setMode(m) } })
+                .apply { setPadding(0, (4f * d).toInt(), 0, 0) },
         )
         // The e-mail received (Reply) or the draft (Improve).
         when (e.mode) {
@@ -465,30 +474,58 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 maxLines = 4, description = instrLabel,
             ) { e.startTyping(AiEmailField.INSTRUCTIONS) },
         )
-        // Tone (with the chosen tone's explanation), length, language.
-        body.addView(section(ui, context.getString(R.string.ai_email_tone)))
-        body.addView(
-            chipRow(
-                ui, "tone",
-                AiEmailTone.entries.map { t ->
-                    ui.chip(AiMessages.tone(context, t), selected = e.tone == t, description = AiMessages.tone(context, t) + ". " + AiMessages.toneHint(context, t)) { e.chooseTone(t) }
-                },
-            ),
+        // The options, collapsed: one chip each (the document kind, the tone, the language) that opens its choices on a
+        // tap, plus the length row — three choices are one row already. Defaults fit most e-mails, so nothing here is
+        // in the way of the one input that matters (what to say) and Generate.
+        body.addView(section(ui, context.getString(R.string.ai_email_options)))
+        val pickers = ui.row()
+        pickers.addView(
+            ui.chip(
+                AiMessages.documentType(context, e.documentType) + "  ▾", selected = e.picker == AiEmailPicker.DOCUMENT_TYPE,
+                description = context.getString(R.string.ai_email_pick_document_type),
+            ) { e.togglePicker(AiEmailPicker.DOCUMENT_TYPE) },
         )
-        body.addView(ui.label(AiMessages.toneHint(context, e.tone), 12f, secondary = true))
-        body.addView(section(ui, context.getString(R.string.ai_email_length_language)))
+        pickers.addView(
+            ui.chip(
+                AiMessages.tone(context, e.tone) + "  ▾", selected = e.picker == AiEmailPicker.TONE,
+                description = context.getString(R.string.ai_email_pick_tone),
+            ) { e.togglePicker(AiEmailPicker.TONE) },
+        )
+        pickers.addView(
+            ui.chip(
+                AiLanguages.name(e.language) + "  ▾", selected = e.picker == AiEmailPicker.LANGUAGE,
+                description = context.getString(R.string.ai_email_write_in, AiLanguages.name(e.language)),
+            ) { e.togglePicker(AiEmailPicker.LANGUAGE) },
+        )
+        body.addView(pickers.apply { setPadding(0, (2f * d).toInt(), 0, 0) })
+        when (e.picker) {
+            AiEmailPicker.DOCUMENT_TYPE -> body.addView(
+                wrapRow(AiDocumentType.entries.map { t ->
+                    ui.chip(AiMessages.documentType(context, t), if (e.documentType == t) AiIcons.CHECK else null, selected = e.documentType == t) { e.chooseDocumentType(t) }
+                }),
+            )
+            AiEmailPicker.TONE -> {
+                body.addView(
+                    wrapRow(AiEmailTone.entries.map { t ->
+                        ui.chip(AiMessages.tone(context, t), if (e.tone == t) AiIcons.CHECK else null, selected = e.tone == t, description = AiMessages.tone(context, t) + ". " + AiMessages.toneHint(context, t)) { e.chooseTone(t) }
+                    }),
+                )
+                body.addView(ui.label(AiMessages.toneHint(context, e.tone), 12f, secondary = true))
+            }
+            AiEmailPicker.LANGUAGE -> body.addView(
+                wrapRow(AiLanguages.ALL.map { code ->
+                    ui.chip(
+                        AiLanguages.name(code), if (e.language == code) AiIcons.CHECK else null, selected = e.language == code,
+                        description = context.getString(R.string.ai_email_write_in, AiLanguages.name(code)),
+                    ) { e.chooseLanguage(code) }
+                }),
+            )
+            null -> Unit
+        }
         body.addView(
-            chipRow(
-                ui, "lengthLanguage",
-                AiLength.entries.map { l -> ui.chip(AiMessages.length(context, l), selected = e.length == l) { e.chooseLength(l) } } +
-                    listOf(View(context).apply { layoutParams = LayoutParams((10f * d).toInt(), 1) }) +
-                    AiLanguages.ALL.map { code ->
-                        ui.chip(
-                            AiLanguages.name(code), if (e.language == code) AiIcons.CHECK else null, selected = e.language == code,
-                            description = context.getString(R.string.ai_email_write_in, AiLanguages.name(code)),
-                        ) { e.chooseLanguage(code) }
-                    },
-            ),
+            wrapRow(AiLength.entries.map { l ->
+                ui.chip(AiMessages.length(context, l), selected = e.length == l) { e.chooseLength(l) }
+            }).apply { setPadding(0, (2f * d).toInt(), 0, 0) },
         )
         // Names (optional).
         body.addView(
@@ -588,6 +625,6 @@ class AiPanelView(context: Context) : LinearLayout(context) {
     }
 
     internal val bodyView: LinearLayout get() = body
-    internal val footerRow: ViewGroup? get() = footer.getChildAt(0) as? ViewGroup
+    internal val footerRow: ViewGroup? get() = footer.takeIf { it.childCount > 0 }
     internal val headerRow: ViewGroup get() = header
 }

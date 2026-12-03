@@ -36,8 +36,8 @@ import kotlin.math.min
  *
  * - the **tools button** ([Target.Tools], a 2×2 grid): opens the tools panel in place of the keys. While a tool panel is
  *   open ([panelTitle] set) the bar shows only a back arrow and the panel's title;
- * - the **writing-mode pill** (am/ti only): names the active mode (ፊደል / Phonetic / English); a tap cycles to the next
- *   mode (Phonetic → Fidel → English → Phonetic);
+ * - the **writing-mode pill** (am/ti only): names the active mode by its script (abc→ሀ / ሀለመ / abc); a tap cycles to
+ *   the next mode (Phonetic → Fidel → English → Phonetic);
  * - the **middle** ([middleRange]): the pinned **shortcuts** when idle ([setShortcuts]: Translate, AI, Clipboard,
  *   Settings, Theme, Emoji — every one is a 48 dp target and, when they do not all fit, the middle scrolls sideways on
  *   a drag so nothing drops off the bar). The AI shortcut is the "AI" wordmark ([ToolIcon.AI], ADR 0041): it opens the

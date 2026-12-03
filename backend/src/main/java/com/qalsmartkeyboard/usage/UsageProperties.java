@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.usage;
 
 import java.time.DateTimeException;
 import java.time.Duration;
+import java.math.BigDecimal;
 import java.time.ZoneId;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -17,13 +18,22 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param creditExpiryEnabled run the credit lot expiry job (B4.3) as a db-scheduler recurring task
  * @param creditExpiryInterval delay between expiry job runs (SD 15.4: daily; shorter keeps the ledger current)
  * @param creditExpiryBatchSize lots expired per batch (the run continues while batches are full)
+ * @param dailyGrantEnabled   run the daily free credit grant (V35) as a db-scheduler recurring task
+ * @param dailyGrantInterval  delay between grant job runs (idempotent per market day, so frequency is harmless)
+ * @param dailyGrantGuestCredits credits granted to each active guest per market day (0 disables the guest grant)
+ * @param dailyGrantRegisteredCredits credits granted to each registered user without an active paid subscription per
+ *                           market day; 0 (the default) disables it — the simplified model grants guests only
+ * @param dailyGrantBatchSize users scanned per batch (the run continues while batches are full)
  */
 @ConfigurationProperties("qal.usage")
 record UsageProperties(@DefaultValue("Africa/Addis_Ababa") String defaultTimeZone,
 		@DefaultValue("15m") Duration reservationTtl, @DefaultValue("true") boolean sweeperEnabled,
 		@DefaultValue("1m") Duration sweepInterval, @DefaultValue("100") int sweepBatchSize,
 		@DefaultValue("true") boolean creditExpiryEnabled, @DefaultValue("1h") Duration creditExpiryInterval,
-		@DefaultValue("100") int creditExpiryBatchSize) {
+		@DefaultValue("100") int creditExpiryBatchSize,
+		@DefaultValue("true") boolean dailyGrantEnabled, @DefaultValue("1h") Duration dailyGrantInterval,
+		@DefaultValue("5") BigDecimal dailyGrantGuestCredits, @DefaultValue("0") BigDecimal dailyGrantRegisteredCredits,
+		@DefaultValue("500") int dailyGrantBatchSize) {
 
 	UsageProperties {
 		try {
@@ -45,6 +55,15 @@ record UsageProperties(@DefaultValue("Africa/Addis_Ababa") String defaultTimeZon
 		}
 		if (creditExpiryBatchSize < 1) {
 			throw new IllegalArgumentException("qal.usage.credit-expiry-batch-size must be positive");
+		}
+		if (dailyGrantInterval.isNegative() || dailyGrantInterval.isZero()) {
+			throw new IllegalArgumentException("qal.usage.daily-grant-interval must be positive");
+		}
+		if (dailyGrantGuestCredits.signum() < 0 || dailyGrantRegisteredCredits.signum() < 0) {
+			throw new IllegalArgumentException("qal.usage daily grant amounts must not be negative");
+		}
+		if (dailyGrantBatchSize < 1) {
+			throw new IllegalArgumentException("qal.usage.daily-grant-batch-size must be positive");
 		}
 	}
 

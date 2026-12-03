@@ -17,5 +17,7 @@ public enum CreditSource {
 	/** Credit given back for a failed or refunded service (not a payment refund of a purchase). */
 	REFUND,
 	/** Manual correction that adds credit. */
-	ADJUSTMENT
+	ADJUSTMENT,
+	/** Credit earned through a cryptographically verified rewarded advertisement. */
+	REWARDED_AD
 }

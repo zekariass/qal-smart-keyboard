@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.usage;
 
+import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -35,7 +36,9 @@ import com.qalsmartkeyboard.identity.GuestMergeParticipant;
  *
  * <p>Not moved, on purpose: the guest's counters stay as they are (history; {@code usage_events} and
  * {@code usage_reservations} reference them), and {@code usage_events} is an append-only ledger keyed by subject id.
- * Credits ({@code ai_credit_accounts}) and subscriptions are not touched: guests cannot buy (SD 9.1), so they have none.
+ * Credits move with the guest (TIME_BASED_V3): guests cannot buy (SD 9.1), but the daily credit grant is theirs —
+ * their lots are rehomed to the target's credit account (created when missing) so free usage is not lost by
+ * registering. Subscriptions are not touched: guests hold none.
  */
 @Component
 class UsageGuestMerge implements GuestMergeParticipant {
@@ -44,12 +47,14 @@ class UsageGuestMerge implements GuestMergeParticipant {
 
 	private final JdbcClient jdbc;
 	private final EntitlementResolver entitlements;
+	private final Credits credits;
 	private final UsageCounters counters;
 	private final UserWindows windows;
 
-	UsageGuestMerge(JdbcClient jdbc, EntitlementResolver entitlements, UsageProperties properties) {
+	UsageGuestMerge(JdbcClient jdbc, EntitlementResolver entitlements, UsageProperties properties, Credits credits) {
 		this.jdbc = jdbc;
 		this.entitlements = entitlements;
+		this.credits = credits;
 		this.counters = new UsageCounters(jdbc);
 		this.windows = new UserWindows(jdbc, properties.zone());
 	}
@@ -59,10 +64,11 @@ class UsageGuestMerge implements GuestMergeParticipant {
 		return USAGE;
 	}
 
+	private record Consumption(String feature, long units) {
+	}
+
 	@Override
 	public void mergeGuest(UUID guest, UUID target, Instant now) {
-		record Consumption(String feature, long units) {
-		}
 		List<Consumption> current = jdbc.sql("""
 				SELECT feature_code, used_units + reserved_units AS units
 				FROM usage_counters
@@ -73,9 +79,21 @@ class UsageGuestMerge implements GuestMergeParticipant {
 				""").param("guest", guest).param("now", Timestamp.from(now))
 				.query((rs, n) -> new Consumption(rs.getString("feature_code"), rs.getLong("units")))
 				.list();
-		if (current.isEmpty()) {
-			return;
+		if (!current.isEmpty()) {
+			carryUsage(guest, target, now, current);
 		}
+		// in-flight reservations belong to the target now: settling one charges the moved credit account
+		int reservations = jdbc.sql("""
+				UPDATE usage_reservations SET user_id = :target
+				WHERE user_id = :guest AND reservation_status = 'RESERVED'
+				""").param("target", target).param("guest", guest).update();
+		if (reservations > 0) {
+			log.info("Guest merge {} -> {}: {} in-flight reservation(s) reassigned", guest, target, reservations);
+		}
+		carryCredits(guest, target, now);
+	}
+
+	private void carryUsage(UUID guest, UUID target, Instant now, List<Consumption> current) {
 		ResolvedEntitlements resolved = entitlements.resolve(target, now);
 		long carried = 0;
 		int counted = 0;
@@ -93,5 +111,42 @@ class UsageGuestMerge implements GuestMergeParticipant {
 		}
 		log.info("Guest merge {} -> {}: {} unit(s) of current usage carried over in {} counter update(s)", guest,
 				target, carried, counted);
+	}
+
+	/**
+	 * Rehomes the guest's credits to the target (TIME_BASED_V3). The ledger is append-only and references lots by
+	 * (lot, account), so lots can never move accounts: when the target has no credit account of its own the guest's
+	 * account is reassigned wholesale — audit-perfect, nothing else changes. When both sides have accounts the
+	 * guest's remaining balance is granted to the target as one ADJUSTMENT lot (idempotent by the merge reference)
+	 * and the guest's lots are emptied; the guest account's ledger keeps the audit of its life up to the merge.
+	 */
+	private void carryCredits(UUID guest, UUID target, Instant now) {
+		List<UUID> accounts = jdbc.sql("""
+				SELECT id, user_id FROM ai_credit_accounts WHERE user_id IN (:guest, :target) ORDER BY id FOR UPDATE
+				""").param("guest", guest).param("target", target)
+				.query((rs, n) -> rs.getObject("user_id", UUID.class)).list();
+		if (!accounts.contains(guest)) {
+			return; // the guest never held credits
+		}
+		if (!accounts.contains(target)) {
+			jdbc.sql("UPDATE ai_credit_accounts SET user_id = :target, updated_at = :now WHERE user_id = :guest")
+					.param("target", target).param("now", Timestamp.from(now)).param("guest", guest).update();
+			log.info("Guest merge {} -> {}: credit account reassigned", guest, target);
+			return;
+		}
+		BigDecimal balance = jdbc.sql("SELECT balance_units FROM ai_credit_accounts WHERE user_id = :guest")
+				.param("guest", guest).query(BigDecimal.class).single();
+		if (balance.signum() <= 0) {
+			return;
+		}
+		credits.grant(target, balance, CreditSource.ADJUSTMENT, "guest-merge:" + guest, null);
+		int emptied = jdbc.sql("""
+				UPDATE ai_credit_lots SET remaining_units = 0, updated_at = :now
+				WHERE credit_account_id = (SELECT id FROM ai_credit_accounts WHERE user_id = :guest) AND remaining_units > 0
+				""").param("now", Timestamp.from(now)).param("guest", guest).update();
+		jdbc.sql("UPDATE ai_credit_accounts SET balance_units = 0, updated_at = :now WHERE user_id = :guest")
+				.param("now", Timestamp.from(now)).param("guest", guest).update();
+		log.info("Guest merge {} -> {}: {} credit unit(s) re-granted to the target, {} lot(s) emptied", guest, target,
+				balance, emptied);
 	}
 }

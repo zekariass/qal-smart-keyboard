@@ -1,7 +1,10 @@
 package com.qalsmartkeyboard.app.settings
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -9,9 +12,11 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -30,6 +35,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -37,9 +46,52 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+
+internal data class SettingsPalette(
+    val backgroundTop: Color,
+    val backgroundBottom: Color,
+    val card: Color,
+    val elevated: Color,
+    val border: Color,
+    val accent: Color,
+    val accentStrong: Color,
+    val iconSurface: Color,
+    val textMuted: Color,
+)
+
+@Composable
+internal fun settingsPalette(): SettingsPalette = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+    SettingsPalette(
+        backgroundTop = Color(0xFF09080F),
+        backgroundBottom = Color(0xFF120D1E),
+        card = Color(0xFF171321),
+        elevated = Color(0xFF241735),
+        border = Color(0xFF342C42),
+        accent = Color(0xFFC77DFF),
+        accentStrong = Color(0xFFB545F2),
+        iconSurface = Color(0xFF2A1B3B),
+        textMuted = Color(0xFFAAA5B8),
+    )
+} else {
+    SettingsPalette(
+        backgroundTop = Color(0xFFFCFAFF),
+        backgroundBottom = Color(0xFFF2EBFA),
+        card = Color(0xFFFFFFFF),
+        elevated = Color(0xFFF4EDFC),
+        border = Color(0xFFE4D8F1),
+        accent = Color(0xFF8B35F0),
+        accentStrong = Color(0xFF9333EA),
+        iconSurface = Color(0xFFF0E4FE),
+        textMuted = Color(0xFF6E657B),
+    )
+}
+
+internal fun settingsBackgroundBrush(palette: SettingsPalette): Brush =
+    Brush.verticalGradient(listOf(palette.backgroundTop, palette.backgroundBottom, palette.backgroundTop))
 
 /*
  * The building blocks every settings page shares (ADR 0036): one scaffold (top app bar with Back, a scrolling column
@@ -62,29 +114,38 @@ fun SettingsScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = {
-            TopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_settings_arrow_back), contentDescription = backDescription) }
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
-        },
-    ) { padding ->
+    val palette = settingsPalette()
+    Box(Modifier.fillMaxSize().background(settingsBackgroundBrush(palette))) {
+        Scaffold(
+            modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_settings_arrow_back), contentDescription = backDescription) }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = palette.backgroundTop.copy(alpha = 0.94f),
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                        navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { padding ->
         val direction = LocalLayoutDirection.current
         Column(
             Modifier.fillMaxSize()
                 .padding(top = padding.calculateTopPadding(), start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
                 .verticalScroll(rememberScrollState()),
         ) {
-            content()
-            Spacer(Modifier.height(padding.calculateBottomPadding() + 16.dp))
+                content()
+                Spacer(Modifier.height(padding.calculateBottomPadding() + 16.dp))
+            }
         }
     }
 }
@@ -95,8 +156,9 @@ fun SettingsHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
+        color = settingsPalette().accent,
+        fontWeight = FontWeight.SemiBold,
+        modifier = modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 7.dp).semantics { heading() },
     )
 }
 
@@ -113,7 +175,13 @@ fun SettingsNote(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun RowIcon(@DrawableRes icon: Int) {
-    Icon(painterResource(icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    val palette = settingsPalette()
+    Box(
+        Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(palette.iconSurface).border(1.dp, palette.border, RoundedCornerShape(13.dp)),
+        contentAlignment = androidx.compose.ui.Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = palette.accent, modifier = Modifier.size(20.dp))
+    }
 }
 
 @Composable
@@ -137,7 +205,7 @@ fun SettingsRow(
         supportingContent = summary?.let { { Summary(it) } },
         leadingContent = icon?.let { { RowIcon(it) } },
         trailingContent = trailing,
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
     )
 }
@@ -148,7 +216,7 @@ fun SettingsValueRow(title: String, value: String, modifier: Modifier = Modifier
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Summary(value) },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.semantics(mergeDescendants = true) {},
     )
 }
@@ -169,7 +237,7 @@ fun SettingsSwitchRow(
         supportingContent = summary?.let { { Summary(it) } },
         leadingContent = icon?.let { { RowIcon(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
     )
 }
@@ -187,7 +255,7 @@ fun SettingsRadioRow(
         headlineContent = { Text(title) },
         supportingContent = summary?.let { { Summary(it) } },
         leadingContent = { RadioButton(selected = selected, onClick = null) },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
     )
 }
@@ -206,7 +274,7 @@ fun SettingsCheckboxRow(
         headlineContent = { Text(title) },
         supportingContent = summary?.let { { Summary(it) } },
         trailingContent = { Checkbox(checked = checked, onCheckedChange = null, enabled = enabled) },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
     )
 }

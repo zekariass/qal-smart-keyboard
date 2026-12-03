@@ -547,6 +547,7 @@ class TranslateController(
         val text = r.shownText
         val replaced = when (val src = captured?.takeIf { replacesFieldText }) {
             is AiSource.Selection -> editor.replaceSelection(src.text, text)
+            is AiSource.Field -> editor.replaceAll(src.text, text)
             is AiSource.Sentence -> editor.replaceBeforeCursor(src.text + src.trailing, text + src.trailing)
             null -> false
         }

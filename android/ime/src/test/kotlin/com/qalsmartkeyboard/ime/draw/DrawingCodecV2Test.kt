@@ -20,9 +20,11 @@ class DrawingCodecV2Test {
         ),
         meta = mapOf("qal.created" to "123456789"),
         objects = listOf(
-            TextObject(0, "ሰላም ዓለም hello\nline two", 20f, 30.5f, TextSize.LARGE, 0xFF112233.toInt(), true, 180f),
+            TextObject(0, "ሰላም ዓለም hello\nline two", 20f, 30.5f, TextSize.LARGE, 0xFF112233.toInt(), true, 180f, scale = 1.5f),
             ShapeObject(0, ShapeKind.ARROW, 1f, 2f, 3f, 4f, 0xFFABCDEF.toInt(), 6f, false),
             ShapeObject(0, ShapeKind.ELLIPSE, 10f, 20f, 110f, 90f, 0xFF000000.toInt(), 2f, true),
+            ShapeObject(0, ShapeKind.STAR, 30f, 40f, 80f, 90f, 0xFF445566.toInt(), 3f, true),
+            ShapeObject(0, ShapeKind.HEXAGON, 5f, 5f, 45f, 40f, 0xFF778899.toInt(), 4f, false),
         ),
     )
 
@@ -49,6 +51,11 @@ class DrawingCodecV2Test {
         }
         for (bg in DrawBackground.PRESETS) {
             assertEquals(bg, (DrawingCodec.decode(DrawingCodec.encode(Drawing(10f, 10f, bg))) as DecodeResult.Ok).drawing.background)
+        }
+        for (k in ShapeKind.entries) {
+            val obj = ShapeObject(0, k, 1f, 2f, 30f, 40f, 0xFF000000.toInt(), 3f, k.polygonal)
+            val back = (DrawingCodec.decode(DrawingCodec.encode(Drawing(10f, 10f, objects = listOf(obj)))) as DecodeResult.Ok).drawing
+            assertEquals(k, (back.objects.single() as ShapeObject).kind)
         }
     }
 
@@ -141,6 +148,29 @@ class DrawingCodecV2Test {
         assertEquals(DecodeResult.Corrupt, DrawingCodec.decode(withShape(0f, 5f)))
         assertEquals(DecodeResult.Corrupt, DrawingCodec.decode(withShape(4f, Float.NaN)))
         assertEquals(DecodeResult.Corrupt, DrawingCodec.decode(withShape(4f, 1e9f)))
+    }
+
+    @Test fun aTextPayloadWithoutTheAppendedScaleReadsScaleOne() {
+        // The scale float is appended after the text: a payload an older build wrote simply lacks it.
+        val out = ByteArrayOutputStream()
+        DataOutputStream(out).use { o ->
+            header(o, 1)
+            val objs = ByteArrayOutputStream()
+            DataOutputStream(objs).use { b ->
+                b.writeShort(1)
+                val payload = ByteArrayOutputStream()
+                DataOutputStream(payload).use { p ->
+                    p.writeFloat(10f); p.writeFloat(20f); p.writeFloat(100f)
+                    p.writeByte(TextSize.LARGE.code); p.writeByte(0)
+                    p.writeInt(0xFF000000.toInt()); p.writeUTF("hi")
+                }
+                b.writeByte(0); b.writeInt(payload.size()); payload.writeTo(b)
+            }
+            o.writeShort(1); o.writeInt(objs.size()); objs.writeTo(o)
+        }
+        val t = (DrawingCodec.decode(out.toByteArray()) as DecodeResult.Ok).drawing.objects.single() as TextObject
+        assertEquals(1f, t.scale, 0f)
+        assertEquals("hi", t.text)
     }
 
     @Test fun textIsCutAtTheLimitOnWrite() {

@@ -64,6 +64,10 @@ class EntitlementManager(
     @Volatile private var lastTokenAttempt = 0L
     @Volatile private var lastQuotaFetch = 0L
     @Volatile private var plan: String? = null
+
+    /** The backend plan rank (`plan.planRank` of `/me/entitlements`), or null while unknown. */
+    @Volatile var planRank: Int? = null
+        private set
     private val quotaByKind = ConcurrentHashMap<AiTaskKind, AiQuotaHint>()
 
     @Volatile private var entitledKinds: Set<AiTaskKind>? = null
@@ -123,6 +127,7 @@ class EntitlementManager(
         entitledCodes = null
         creditBalance = null
         plan = null
+        planRank = null
         lastQuotaFetch = 0
         lastTokenAttempt = 0
         store.dropToken()
@@ -132,7 +137,8 @@ class EntitlementManager(
     /** Blocking. [force] skips the throttles (not the 60-per-hour server limit). */
     fun refresh(force: Boolean = false) {
         if (!session.signedIn()) {
-            if (verified != null) clear()
+            // The token may already be gone while plan/credit hints are still cached; signed-out state must clear both.
+            if (verified != null || quotaByKind.isNotEmpty() || entitledKinds != null || creditBalance != null || plan != null || planRank != null) clear()
             return
         }
         val now = clock()
@@ -159,12 +165,30 @@ class EntitlementManager(
         refresh(force = true)
     }
 
-    /** The usage block of an AI answer (the freshest figure; no extra call). */
-    fun recordUsage(kind: AiTaskKind, remaining: Int?, resetsAtMs: Long?) {
-        if (remaining == null) return
-        val old = quotaByKind[kind]
-        quotaByKind[kind] = AiQuotaHint(remaining, old?.limit, old?.period ?: AiPeriod.NONE, resetsAtMs ?: old?.resetsAtMs)
-        onChanged()
+    /** The usage block of an AI answer (the freshest figures; no extra call). */
+    fun recordUsage(kind: AiTaskKind, remaining: Int?, resetsAtMs: Long?, creditBalance: Double? = null) {
+        var changed = false
+        if (remaining != null) {
+            val old = quotaByKind[kind]
+            quotaByKind[kind] = AiQuotaHint(remaining, old?.limit, old?.period ?: AiPeriod.NONE, resetsAtMs ?: old?.resetsAtMs)
+            changed = true
+        }
+        if (writeCreditBalance(creditBalance)) changed = true
+        if (changed) onChanged()
+    }
+
+    /** A credit balance reported outside a successful answer (for example a quota refusal). */
+    fun recordCreditBalance(balance: Double?) {
+        if (writeCreditBalance(balance)) onChanged()
+    }
+
+    /** Stores the display balance (whole credits, rounded down); exact fractions are spendable but not shown as one. */
+    private fun writeCreditBalance(balance: Double?): Boolean {
+        if (balance == null || balance < 0) return false
+        val whole = kotlin.math.floor(balance + 1e-9).toLong()
+        if (creditBalance == whole) return false
+        creditBalance = whole
+        return true
     }
 
     private fun fetchToken() {
@@ -210,7 +234,9 @@ class EntitlementManager(
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) return
                 val o = Json.parseToJsonElement(r.body?.string() ?: return) as? JsonObject ?: return
-                plan = AiWire.str(o["plan"] as? JsonObject, "displayName") ?: AiWire.str(o["plan"] as? JsonObject, "planCode")
+                val planObject = o["plan"] as? JsonObject
+                plan = AiWire.str(planObject, "displayName") ?: AiWire.str(planObject, "planCode")
+                planRank = (planObject?.get("planRank") as? JsonPrimitive)?.intOrNull
                 val fresh = HashMap<AiTaskKind, AiQuotaHint>()
                 val enabled = HashSet<AiTaskKind>()
                 val codes = HashSet<String>()

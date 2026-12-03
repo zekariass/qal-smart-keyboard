@@ -15,6 +15,7 @@ class ServerThemeAccess(
     private val session: SessionInfo,
     private val connectivity: Connectivity,
     private val changes: (() -> Unit) -> AutoCloseable,
+    private val rewardedThemes: (String) -> Boolean = { false },
 ) : ThemeAccess {
     override val premium: PremiumThemeAccess
         get() {
@@ -27,6 +28,8 @@ class ServerThemeAccess(
                 else -> PremiumThemeAccess.NOT_ON_PLAN
             }
         }
+
+    override fun rewardedThemeAllowed(themeId: String): Boolean = rewardedThemes(themeId)
 
     override fun addListener(listener: () -> Unit): AutoCloseable = changes(listener)
 }

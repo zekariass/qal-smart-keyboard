@@ -64,6 +64,12 @@ enum class PlansMessage {
     PRODUCT_UNAVAILABLE,
     CHECKOUT_UNAVAILABLE,
     STORE_FAILED,
+
+    /** A store restore that found no active subscription to bring back. */
+    NOTHING_TO_RESTORE,
+
+    /** A store restore was confirmed by the backend and entitlements were refreshed. */
+    RESTORE_SUCCESS,
 }
 
 /** One product price the user can pick (gateway flow): exactly the server's money. */
@@ -219,6 +225,10 @@ data class PlansState(
     val message: PlansMessage? = null,
     /** A server notice to show as is (`BillingOptions.notice`, already localised by the server). */
     val notice: String? = null,
+    /** Backend-derived benefit codes of the sellable premium plan; empty from an older server. */
+    val premiumBenefits: List<String> = emptyList(),
+    /** A store restore is running (the footer action): the paywall shows it on the restore row. */
+    val restoring: Boolean = false,
 ) {
     val selected: PlanOffer? get() = offers.firstOrNull { it.key == selectedOffer }
 
@@ -308,6 +318,7 @@ class PlansModel(
         options = opts
         val current = loadCurrent(who)
         val credits = loadCredits()
+        val premiumBenefits = opts.subscriptionBenefits.firstOrNull()?.benefits.orEmpty()
         if (!opts.purchaseUiAllowed || opts.paymentMethods.isEmpty() || !(opts.gatewayFlow || opts.storeFlow)) {
             // A server notice on a closed market is the "no store in this build" answer (the direct APK in a store market).
             val reason = if (opts.notice != null && !store.available) UnavailableReason.STORE_NOT_IN_BUILD else UnavailableReason.MARKET
@@ -337,6 +348,7 @@ class PlansModel(
                         selectedOffer = s.selectedOffer?.takeIf { k -> offers.any { it.key == k } } ?: offers.takeIf { it.isNotEmpty() }?.let(::defaultOffer),
                         selectedMethod = s.selectedMethod?.takeIf { c -> methods.any { it.methodCode == c } } ?: methods.first().methodCode,
                         notice = opts.notice,
+                        premiumBenefits = premiumBenefits,
                     )
                 }
             }
@@ -354,15 +366,18 @@ class PlansModel(
             return
         }
         val uid = userId()
-        val registered = who == BuyerKind.REGISTERED && uid != null
+        // Guests see the same paywall as registered users (the purchase tap prompts sign-in): a guest still has a
+        // backend user id, so the store can price their offers - and a purchase they later complete after signing
+        // in is verified against the same persistent identity.
+        val signedIn = uid != null
         // Store plans come from the RevenueCat offering; the server lists only the credit packs of a store market.
-        val offers = if (registered) guarded { store.offers(uid!!) } ?: emptyList() else emptyList()
+        val offers = if (signedIn) guarded { store.offers(uid!!) } ?: emptyList() else emptyList()
         val serverPacks = packsOf(opts).filter { it.storeProductId != null }
         // Never the server's placeholder price: a pack shows the store's price, and is hidden when the store has none.
-        val packs = if (registered) storePacksOf(uid!!, serverPacks) else serverPacks.map { it.copy(displayPrice = null) }
+        val packs = if (signedIn) storePacksOf(uid!!, serverPacks) else serverPacks.map { it.copy(displayPrice = null) }
         _state.update { s ->
             s.copy(
-                phase = if (registered && offers.isEmpty() && packs.isEmpty()) PlansPhase.ERROR else PlansPhase.READY,
+                phase = if (signedIn && offers.isEmpty() && packs.isEmpty()) PlansPhase.ERROR else PlansPhase.READY,
                 storeFlow = true,
                 unavailable = null,
                 current = current,
@@ -371,8 +386,9 @@ class PlansModel(
                 packs = packs,
                 methods = emptyList(),
                 storeOffers = offers,
-                selectedOffer = s.selectedOffer?.takeIf { k -> offers.any { it.id == k } } ?: offers.firstOrNull()?.id,
+                selectedOffer = s.selectedOffer?.takeIf { k -> offers.any { it.id == k } } ?: (offers.firstOrNull { it.period == "MONTHLY" } ?: offers.firstOrNull())?.id,
                 notice = opts.notice,
+                premiumBenefits = opts.subscriptionBenefits.firstOrNull()?.benefits.orEmpty(),
             )
         }
     }
@@ -801,6 +817,60 @@ class PlansModel(
         }
     }
 
+    /**
+     * "Restore purchases" (store flow): the store re-associates what this customer owns (a new phone, a reinstall),
+     * then the first active subscription product is re-reported so the backend re-reads the customer and syncs the
+     * plan it shows. The store's own answer never unlocks anything by itself; a restore with nothing active simply
+     * reloads. Buying back credits this way is impossible by design: consumables are the backend ledger's, not the store's.
+     */
+    suspend fun restorePurchases() {
+        val s = _state.value
+        if (!s.storeFlow || s.phase != PlansPhase.READY || s.restoring || s.checkout.step != CheckoutStep.IDLE) return
+        val uid = userId()
+        if (uid == null) {
+            _state.update { it.copy(message = PlansMessage.NEEDS_ACCOUNT) }
+            return
+        }
+        _state.update { it.copy(restoring = true, message = null) }
+        val outcome = try {
+            store.restore(uid)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            StoreRestore.Failed
+        }
+        if (outcome is StoreRestore.Restored) {
+            val products = outcome.subscriptionProductIds.distinct()
+            var confirmed = false
+            for (product in products) {
+                try {
+                    // No token is sent on a restore: the server never trusted it - it re-reads the customer store-side.
+                    // One confirmed product is enough because every report performs a full store-side sync, but trying
+                    // the active ids in order also tolerates an old unrelated subscription being returned first.
+                    billing.reportStorePurchase(newKey(), product, "", packageName)
+                    confirmed = true
+                    break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ApiError) {
+                    // Try the next active subscription product; a legacy or unrelated product must not hide a valid one.
+                }
+            }
+            val resultMessage = when {
+                products.isEmpty() -> PlansMessage.NOTHING_TO_RESTORE
+                confirmed -> PlansMessage.RESTORE_SUCCESS
+                else -> PlansMessage.STORE_FAILED
+            }
+            _state.update { it.copy(restoring = false, message = resultMessage) }
+            load()
+            // load() deliberately clears transient checkout errors at its start; restore feedback is the result of
+            // this user action and must survive the entitlement refresh it triggered.
+            _state.update { it.copy(restoring = false, message = resultMessage) }
+        } else {
+            _state.update { it.copy(restoring = false, message = PlansMessage.STORE_FAILED) }
+        }
+    }
+
     // ---------------------------------------------------------------- store credit packs (T8.10)
 
     /**
@@ -1045,7 +1115,7 @@ class PlansModel(
         /** A pending checkout older than this is forgotten (the reconciliation job settles it server side). */
         const val PENDING_MAX_AGE_MS = 48 * 3600_000L
 
-        val PERIOD_ORDER = listOf("MONTHLY", "ANNUAL", "QUARTERLY", "WEEKLY", "ONE_TIME", "LIFETIME")
+        val PERIOD_ORDER = listOf("MONTHLY", "SEMIANNUAL", "ANNUAL", "QUARTERLY", "WEEKLY", "ONE_TIME", "LIFETIME")
         val FINAL_UNPAID = setOf("FAILED", "CANCELLED", "EXPIRED", "REFUNDED", "PARTIALLY_REFUNDED")
         val FAILED_ATTEMPT = setOf("FAILED", "CANCELLED", "EXPIRED")
         val LIVE_SUBSCRIPTION = setOf("ACTIVE", "GRACE_PERIOD", "PENDING")

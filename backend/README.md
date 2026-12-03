@@ -130,7 +130,7 @@ entitlement, reserve, idempotency, routing with failover, output guardrails, set
   `ON_DEVICE_ONLY_PREFERRED` codes), 409 (`IDEMPOTENCY_KEY_REUSED`, `REQUEST_IN_PROGRESS`), 422 (`OUTPUT_GUARDRAIL_FAILED`,
   `CONTENT_REJECTED`, nothing charged), 429 (`QUOTA_EXCEEDED` with `upgradeOptions`; also `RATE_LIMITED`, 20 a minute per
   user, policy `ai.chat.user`), 503 (nothing charged).
-- **Metering:** one `REQUEST` unit per turn (PREMIUM 100, PREMIUM_PLUS 400, BUSINESS 1000 a month, V27), then prepaid
+- **Metering:** one `REQUEST` unit per turn (PREMIUM 300 a month, V35; free and guest usage is pay-per-use), then prepaid
   credits at `credit_cost_per_unit` 2. Nothing is charged on any failure.
 - **Time budget:** 20 s per provider attempt, 30 s in total (`AiPipeline.DEFAULT_FEATURE_TIMEOUTS`; override with
   `qal.ai.pipeline.feature-timeouts.AI_CHAT`); `max_completion_tokens` 8192 for chat (`qal.ai.openai.max-output-tokens-by-feature`).
@@ -1626,3 +1626,16 @@ Android and iOS client generation are added with their own steps (A2.1, I-steps)
 `QAL_KMS_PROVIDER=local QAL_LOCAL_KMS_KEK=$(openssl rand -base64 32) QAL_OTP_SECRET_KEY=$(openssl rand -base64 32) QAL_SMS_PROVIDER=log`
 (plus `QAL_ATTESTATION_MOCK=true` for `POST /auth/guest` to work locally)
 plus `QAL_JWT_PRIVATE_KEY`/`QAL_JWT_PUBLIC_KEY` from the openssl commands in "Identity: sessions and tokens".
+
+## Rewarded ads and backend-managed themes
+
+Rewarded ads are backend-authoritative. Production rollout requires all of the following before enabling the seeded switches/placements:
+
+1. Create the Android app and rewarded ad units in AdMob. Configure each ad unit's reward item and amount to match the backend `admob_ad_unit_profiles.expected_reward_item` / `expected_reward_amount` rows entered through the admin dashboard.
+2. Set the Android application id in the app build configuration (`qal.admobApplicationId`); never use the Google test application id or test ad units in production.
+3. In AdMob, enable server-side verification for every rewarded unit and point its callback at `https://<backend-host>/api/v1/integrations/admob/ssv`. The callback is intentionally unauthenticated at the bearer-token layer because Google verifies it cryptographically; reward tokens are single-use and transaction ids are unique.
+4. Configure the UMP consent message in AdMob. The app gathers consent through the UMP SDK, but backend geography and eligibility still decide whether a reward placement is available.
+5. In the admin dashboard, create or verify AdMob ad-unit profiles for environment `PRODUCTION`, then consciously enable global ads, rewarded ads, the credit/theme reward switches, the placements and the reward rules for the intended countries/regions. The seeded `GOOGLE_TEST_REWARDED` profile and both rewarded placements are inactive/disabled by design.
+6. Themes are declarative schemaVersion-1 visual-token manifests only. Publish rewarded themes, then configure their reward access (permanent or temporary, duration, repeat, daily limit, cooldown and ad-unit profile) in the dashboard. No app release is needed for backend-published manifest/configuration changes.
+
+Local development may use Google's public rewarded test ad unit only with the seeded inactive test profile explicitly enabled. Real Google SSV callbacks cannot be locally signed or replayed; the exactly-once callback/grant path is covered by PostgreSQL integration tests.

@@ -234,7 +234,7 @@ class SchemaGuardsIT {
     void entitlementGating() throws SQLException {
         assertRejected("16 entitlement on a free TYPING feature", """
                 INSERT INTO plan_entitlements (plan_id, feature_code, metering_unit, access_enabled, included_units, reset_period)
-                SELECT id, 'PHONETIC_TRANSLITERATION', 'NONE', TRUE, NULL, 'NONE' FROM subscription_plans WHERE plan_code = 'PREMIUM_PLUS'
+                SELECT id, 'PHONETIC_TRANSLITERATION', 'NONE', TRUE, NULL, 'NONE' FROM subscription_plans WHERE plan_code = 'PREMIUM'
                 ON CONFLICT DO NOTHING""");
         assertRejected("17 entitlement metering unit differs from feature", """
                 UPDATE plan_entitlements SET metering_unit = 'REQUEST'
@@ -322,10 +322,12 @@ class SchemaGuardsIT {
         exec("""
                 INSERT INTO organization_members (organization_id, user_id, member_role)
                 VALUES (pg_temp.c('org'), pg_temp.c('user'), 'OWNER'), (pg_temp.c('org'), pg_temp.c('user3'), 'MEMBER')""");
+        // V36 removed the seeded organisation plan; the seat-count trigger is plan-agnostic, a fixture plan stands in
+        exec("INSERT INTO subscription_plans (plan_code, display_name, plan_rank) VALUES ('GUARD_ORG', 'Guard Org Plan', 95)");
         exec("""
                 WITH s AS (
                     INSERT INTO organization_subscriptions (organization_id, plan_id, seat_count, subscription_status)
-                    SELECT pg_temp.c('org'), id, 1, 'ACTIVE' FROM subscription_plans WHERE plan_code = 'BUSINESS'
+                    SELECT pg_temp.c('org'), id, 1, 'ACTIVE' FROM subscription_plans WHERE plan_code = 'GUARD_ORG'
                     RETURNING id)
                 INSERT INTO ctx SELECT 'org_sub', id FROM s""");
         exec("""

@@ -42,6 +42,9 @@ enum class Tool(val icon: ToolIcon) {
     STICKERS(ToolIcon.STICKER),
     LANGUAGES(ToolIcon.LANGUAGES),
     THEME(ToolIcon.THEME),
+
+    /** The Zekey password manager, opened in the companion app (zero-knowledge vault unlock happens there). */
+    PASSWORD_MANAGER(ToolIcon.LOCK),
     SETTINGS(ToolIcon.SETTINGS),
 }
 
@@ -111,6 +114,7 @@ object ToolSet {
         }
         add(ToolEntry(Tool.LANGUAGES))
         add(ToolEntry(Tool.THEME))
+        add(ToolEntry(Tool.PASSWORD_MANAGER))
         add(ToolEntry(Tool.SETTINGS))
     }
 
@@ -151,6 +155,9 @@ interface ToolHost {
     fun openLanguages()
     fun openTheme()
     fun openSettings()
+
+    /** The tools panel's Passwords tile: opens the Zekey password manager in the companion app. */
+    fun openPasswordManager() {}
 
     /**
      * ADR 0043: the Layout panel picked [choice]: apply and save it for the current language (the panel has closed; any
@@ -283,6 +290,7 @@ class ToolsController(
             Tool.WRITING_MODE -> host.cycleWritingMode()
             Tool.LANGUAGES -> host.openLanguages()
             Tool.THEME -> host.openTheme()
+            Tool.PASSWORD_MANAGER -> host.openPasswordManager()
             Tool.SETTINGS -> host.openSettings()
             Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS -> Unit
         }

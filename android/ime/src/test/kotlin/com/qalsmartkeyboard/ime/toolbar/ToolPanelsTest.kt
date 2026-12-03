@@ -71,7 +71,7 @@ class ToolPanelsTest {
             assertTrue("$l in $labels", l in labels)
         }
         // ADR 0041: one AI entry (Assist and Write Email are tiles of the AI tools grid).
-        assertEquals(17, p.shown.size) // the ten tools, the five T8.3 utilities, Draw (T8.4) and Stickers (T8.7)
+        assertEquals(18, p.shown.size) // the ten tools, the five T8.3 utilities, Draw (T8.4), Stickers (T8.7), Password manager
         assertEquals("AI tools", p.tileFor(Tool.AI)!!.contentDescription.toString())
         // Every tile is one Button node with its name; a tap reports the tool.
         val tile = p.tileFor(Tool.CLIPBOARD)!!
@@ -104,7 +104,7 @@ class ToolPanelsTest {
     @Test fun aPasswordFieldsPanelOnlyHasTheKeyboardsOwnTools() {
         val password = InputProfile.from(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, false, 0)
         val (p, _) = toolsPanel(ToolContext(password))
-        assertEquals(listOf(Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), p.shown.map { it.tool })
+        assertEquals(listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), p.shown.map { it.tool })
         assertNull(p.tileFor(Tool.CLIPBOARD))
     }
 

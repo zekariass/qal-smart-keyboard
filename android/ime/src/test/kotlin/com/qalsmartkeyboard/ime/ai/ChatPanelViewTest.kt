@@ -344,6 +344,19 @@ class ChatPanelViewTest {
         assertTrue(empty.texts().contains("There is no text in the field to use."))
     }
 
+    @Test fun theUnattachedFieldChipCarriesTheAccentAndDropsItOnceAttached() {
+        val h = H()
+        // Before the tap the suggested action wears the accent colour, so it stands out from the language chip beside it.
+        val before = h.view.fieldChipView as TextView
+        assertEquals(h.view.theme.accentText, before.currentTextColor)
+        val langChip = h.view.languageChipView as TextView
+        assertTrue("the language chip stays neutral", langChip.currentTextColor != before.currentTextColor)
+        h.click("Use text in field")
+        // Attached, it is a plain selected toggle (neutral key text on the pressed fill), no longer the accent callout.
+        val after = h.view.fieldChipView as TextView
+        assertEquals(h.view.theme.keyText, after.currentTextColor)
+    }
+
     @Test fun theReplyLanguageChipOpensTheCatalogueList() {
         val h = H()
         (h.view.languageChipView as TextView).performClick()

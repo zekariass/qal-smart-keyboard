@@ -77,7 +77,7 @@ class AiToolsGridTest {
         val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, text.length, text.length) }
         val editor = EditorAiAccess(adapter) { adapter.finishComposition() }
         val resultPanel = AiToolbarView(ui)
-        val quick = AiToolbarController(actions, editor, { it() }, {}, onChanged = { resultPanel.render() })
+        val quick = AiToolbarController(actions, editor, { it() }, {}, onChanged = { resultPanel.render(); sync() })
         val workspace = AiWorkspace(actions, editor, FakeClipboard(), AiLanguagePrefs.InMemory(), { it() }, { "am" }, { "en" })
         val bar = KeyboardBar(ui, CandidateStripView(ui), resultPanel)
         val calls = ArrayList<String>()
@@ -140,7 +140,7 @@ class AiToolsGridTest {
                 grid.render()
             }
             grid.visibility = if (open) View.VISIBLE else View.GONE
-            keys.visibility = if (tools.panel == ToolPanel.NONE) View.VISIBLE else View.GONE
+            keys.visibility = if (tools.panel == ToolPanel.NONE && quick.panel is AiPanel.Closed) View.VISIBLE else View.GONE
             bar.strip.panelTitle = if (open) ui.getString(com.qalsmartkeyboard.ime.R.string.top_bar_ai_open) else null
             column.measureAndLayout()
         }
@@ -194,9 +194,10 @@ class AiToolsGridTest {
                 AiTool.TRANSLATE, AiTool.GRAMMAR, AiTool.REWRITE, AiTool.SIMPLIFY,
                 AiTool.SHORTEN, AiTool.EXPAND, AiTool.CLARIFY, AiTool.FORMAT,
                 AiTool.REPLY, AiTool.EMAIL, AiTool.EXPLAIN, AiTool.SUMMARIZE,
+                AiTool.CHAT,
                 AiTool.PROFESSIONAL, AiTool.FRIENDLY, AiTool.POLITE, AiTool.CONCISE,
                 AiTool.APOLOGETIC, AiTool.HONORIFIC, AiTool.ROMANTIC, AiTool.CONFIDENT,
-                AiTool.FUNNY, AiTool.PERSUASIVE, AiTool.CHAT, AiTool.ASSIST,
+                AiTool.FUNNY, AiTool.PERSUASIVE,
             ),
             r.grid.shown.map { it.tool },
         )
@@ -259,7 +260,6 @@ class AiToolsGridTest {
             ),
             locked,
         )
-        assertFalse("Assist offers included actions", AiTool.ASSIST in locked)
         assertEquals("Rewrite, tone: Friendly, locked", r.tile(AiTool.FRIENDLY).contentDescription.toString())
         // A locked quick action still opens and says why (the upgrade link); nothing is sent.
         r.tile(AiTool.FRIENDLY).performClick()
@@ -276,8 +276,10 @@ class AiToolsGridTest {
     @Test fun askAiIsATileWithItsOwnLabelIconAndName() {
         val r = Rig()
         r.openFromBar()
-        assertEquals(AiTool.CHAT, r.grid.shown[r.grid.shown.size - 2].tool) // just before AI Assist, which stays last
-        assertEquals(AiTool.ASSIST, r.grid.shown.last().tool)
+        // In the understand & reply section, after Summarise and before the tones.
+        val at = r.grid.shown.map { it.tool }.indexOf(AiTool.CHAT)
+        assertEquals(AiTool.SUMMARIZE, r.grid.shown[at - 1].tool)
+        assertEquals(AiTool.PROFESSIONAL, r.grid.shown[at + 1].tool)
         assertEquals(com.qalsmartkeyboard.ime.toolbar.ToolIcon.CHAT, AiTool.CHAT.icon)
         assertEquals("Ask AI", r.labelOf(AiTool.CHAT).text.toString())
         assertEquals("Ask AI", r.tile(AiTool.CHAT).contentDescription.toString())
@@ -302,15 +304,12 @@ class AiToolsGridTest {
         r.openFromBar()
         assertTrue(r.grid.shown.first { it.tool == AiTool.CHAT }.locked)
         assertEquals("Ask AI, locked", r.tile(AiTool.CHAT).contentDescription.toString())
-        assertFalse("AI Assist does not depend on the chat", r.grid.shown.first { it.tool == AiTool.ASSIST }.locked)
         assertEquals(listOf(AiTool.CHAT), r.grid.shown.filter { it.locked }.map { it.tool })
         r.tile(AiTool.CHAT).performClick()
         assertEquals(AiFailure.NotEntitled, r.workspace.chat.blocker)
-        // A plan with only the chat leaves Assist locked only when nothing else is included.
         assertTrue(AiTool.CHAT.lockedBy(AiAvailability(entitled = emptySet())))
         assertFalse(AiTool.CHAT.lockedBy(AiAvailability(entitled = setOf(AiTaskKind.CHAT))))
         assertFalse(AiTool.CHAT.lockedBy(AiAvailability()))
-        assertTrue("Assist is locked when no text action is included, the chat does not count", AiTool.ASSIST.lockedBy(AiAvailability(entitled = setOf(AiTaskKind.CHAT, AiTaskKind.EMAIL))))
     }
 
     @Test fun signedOutIsOneLineWithSignInAndNoLocks() {
@@ -319,7 +318,7 @@ class AiToolsGridTest {
         r.openFromBar()
         val line = r.grid.noticeView as ViewGroup
         val text = line.getChildAt(0) as TextView
-        assertEquals("Sign in to use AI", text.text.toString())
+        assertEquals("Try AI free — no account needed", text.text.toString())
         val action = line.getChildAt(1) as TextView
         assertEquals(button, action.createAccessibilityNodeInfo().className)
         action.performClick()
@@ -330,6 +329,27 @@ class AiToolsGridTest {
         r.tile(AiTool.GRAMMAR).performClick()
         assertEquals(AiFailure.SignInRequired, (r.quick.panel as AiPanel.Failed).failure)
         assertTrue(r.actions.submitted.isEmpty())
+    }
+
+    @Test fun autoGuestPendingShowsSpinnerNoticeWithNoActionChip() {
+        val r = Rig()
+        r.actions.availability = AiAvailability(block = AiBlock.SIGNED_OUT)
+        r.grid.autoGuestPending = { true }
+        r.openFromBar()
+        val line = r.grid.noticeView as ViewGroup
+        val text = line.getChildAt(0) as TextView
+        assertEquals("Starting free AI session…", text.text.toString())
+        assertEquals("no action chip while pending", 1, line.childCount)
+    }
+
+    @Test fun autoGuestFallbackShowsSignInChipWhenPendingIsFalse() {
+        val r = Rig()
+        r.actions.availability = AiAvailability(block = AiBlock.SIGNED_OUT)
+        r.grid.autoGuestPending = { false }
+        r.openFromBar()
+        val line = r.grid.noticeView as ViewGroup
+        assertEquals("fallback: Try AI free notice present", 2, line.childCount)
+        assertEquals("Try AI free — no account needed", (line.getChildAt(0) as TextView).text.toString())
     }
 
     @Test fun offlineAndUpdateAreOneLineEach() {
@@ -355,49 +375,166 @@ class AiToolsGridTest {
         assertEquals(1, line.childCount)
     }
 
+    @Test fun aKnownFreePlanAddsASeePlansChipToTheAllowanceLine() {
+        val r = Rig()
+        r.actions.availability = AiAvailability(
+            quota = mapOf(AiTaskKind.TRANSLATE to AiQuotaHint(3, 10, AiPeriod.MONTHLY, null)),
+            planRank = 0,
+        )
+        r.openFromBar()
+        val line = r.grid.noticeView as ViewGroup
+        assertEquals("Translate: 3 of 10 left this month", (line.getChildAt(0) as TextView).text.toString())
+        val action = line.getChildAt(1) as TextView
+        assertEquals(button, action.createAccessibilityNodeInfo().className)
+        action.performClick()
+        assertEquals(listOf(AiLink.UPGRADE), r.links)
+    }
+
+    @Test fun aPremiumPlanKeepsTheAllowanceLineQuiet() {
+        val r = Rig()
+        r.actions.availability = AiAvailability(
+            quota = mapOf(AiTaskKind.TRANSLATE to AiQuotaHint(3, 10, AiPeriod.MONTHLY, null)),
+            planRank = 2,
+        )
+        r.openFromBar()
+        assertEquals(1, (r.grid.noticeView as ViewGroup).childCount)
+    }
+
     // ---------------------------------------------------------------- running a tile
 
-    @Test fun aQuickTileRunsTheSameControllerPathAsTheOldChip() {
+    @Test fun aQuickTileRunsInPlaceOfTheKeysOnTheWholeField() {
         val r = Rig("Hello. How are you")
         r.openFromBar()
         r.tile(AiTool.GRAMMAR).performClick()
-        // Back to the keys; the request is the old Grammar chip's: the sentence before the cursor, a fresh key.
+        // The grid closes and the keys leave: the working panel takes the key area while the request runs.
         assertEquals(ToolPanel.NONE, r.tools.panel)
-        assertEquals(View.VISIBLE, r.keys.visibility)
+        assertEquals(View.GONE, r.keys.visibility)
         val sent = r.actions.submitted.single().request
         assertEquals(AiTask.Grammar, sent.task)
-        assertEquals("How are you", sent.text)
+        // The field's whole text is the input, read automatically at tap time: both sentences, not the last one.
+        assertEquals("Hello. How are you", sent.text)
         assertTrue(r.quick.panel is AiPanel.Working)
-        assertEquals("the working panel opens above the bar", View.VISIBLE, r.resultPanel.visibility)
-        r.actions.answer(0, FakeAiActions.ok("How are you?"))
+        assertEquals("the working panel shows in the key area", View.VISIBLE, r.resultPanel.visibility)
+        r.actions.answer(0, FakeAiActions.ok("Hello. How are you?"))
         assertEquals(AiApplied.REPLACED, r.quick.replace())
+        // The field was untouched in flight: the result replaces it wholesale.
         assertEquals("Hello. How are you?", r.ed.text.toString())
+        // Applied: the panel closes and the keys are back.
+        assertTrue(r.quick.panel is AiPanel.Closed)
+        assertEquals(View.VISIBLE, r.keys.visibility)
         // A tone tile is TONE_ADJUST with its tone.
         r.openFromBar()
         r.tile(AiTool.HONORIFIC).performClick()
         assertEquals(AiTask.Rewrite(AiTone.HONORIFIC), r.actions.submitted[1].request.task)
     }
 
-    @Test fun replyExplainAndSummariseOpenAssistOnThatActionAndSendNothing() {
-        for ((tool, action) in listOf(AiTool.REPLY to AiAssistAction.REPLY, AiTool.EXPLAIN to AiAssistAction.EXPLAIN, AiTool.SUMMARIZE to AiAssistAction.SUMMARIZE, AiTool.FORMAT to AiAssistAction.FORMAT)) {
+    @Test fun explainSummariseAndFormatOpenAssistPinnedAndRunOnTheCapturedFieldText() {
+        for ((tool, action) in listOf(AiTool.EXPLAIN to AiAssistAction.EXPLAIN, AiTool.SUMMARIZE to AiAssistAction.SUMMARIZE, AiTool.FORMAT to AiAssistAction.FORMAT)) {
             val r = Rig()
             r.openFromBar()
             r.tile(tool).performClick()
             assertEquals(AiScreen.ASSIST, r.workspace.screen)
             assertEquals(action, r.workspace.assist.action)
-            assertTrue(r.actions.submitted.isEmpty())
+            assertTrue("the action is pinned: the grid tile was the choice, no action list again", r.workspace.assist.actionPinned)
+            // The field has text ("Hello. How are you"), captured on the tile tap: the action is already running.
+            assertEquals(1, r.actions.submitted.size)
+            assertEquals("Hello. How are you", r.actions.submitted.single().request.text)
+            assertTrue(r.workspace.assist.step is AiAssistStep.Working)
         }
+        // Reply is the exception: the field holds the user's own draft, not the message being answered — nothing is
+        // captured and nothing sends until the received message arrives (paste / type) and Run is tapped.
+        val reply = Rig()
+        reply.openFromBar()
+        reply.tile(AiTool.REPLY).performClick()
+        assertEquals(AiScreen.ASSIST, reply.workspace.screen)
+        assertEquals(AiAssistAction.REPLY, reply.workspace.assist.action)
+        assertTrue(reply.workspace.assist.actionPinned)
+        assertTrue("reply never answers the user's own draft", reply.actions.submitted.isEmpty())
+        assertEquals(AiAssistStep.Compose, reply.workspace.assist.step)
         val r = Rig()
         r.openFromBar()
         r.tile(AiTool.EMAIL).performClick()
         assertEquals(AiScreen.EMAIL, r.workspace.screen)
         r.openFromBar()
-        r.tile(AiTool.ASSIST).performClick()
-        assertEquals(AiScreen.ASSIST, r.workspace.screen)
-        r.openFromBar()
         r.tile(AiTool.TRANSLATE).performClick()
         assertEquals("translate", r.calls.last())
         assertTrue(r.actions.submitted.isEmpty())
+    }
+
+    // ---------------------------------------------------------------- section headers
+
+    @Test fun theGridIsSplitIntoThreeNamedSectionsInOrder() {
+        val r = Rig()
+        r.openFromBar()
+        r.grid.measureAndLayout()
+        // The section labels appear in reading order: fix text, understand & reply, change tone.
+        val texts = mutableListOf<String>()
+        fun collect(v: View) {
+            if (v is TextView && v.isAllCaps) texts += v.text.toString()
+            if (v is ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
+        }
+        collect(r.grid)
+        assertEquals(listOf("Fix text", "Understand & reply", "Change tone"), texts)
+    }
+
+    @Test fun theSectionHeadersDoNotChangeTheTileOrder() {
+        val r = Rig()
+        r.openFromBar()
+        assertEquals(
+            listOf(
+                AiTool.TRANSLATE, AiTool.GRAMMAR, AiTool.REWRITE, AiTool.SIMPLIFY,
+                AiTool.SHORTEN, AiTool.EXPAND, AiTool.CLARIFY, AiTool.FORMAT,
+                AiTool.REPLY, AiTool.EMAIL, AiTool.EXPLAIN, AiTool.SUMMARIZE,
+                AiTool.CHAT,
+                AiTool.PROFESSIONAL, AiTool.FRIENDLY, AiTool.POLITE, AiTool.CONCISE,
+                AiTool.APOLOGETIC, AiTool.HONORIFIC, AiTool.ROMANTIC, AiTool.CONFIDENT,
+                AiTool.FUNNY, AiTool.PERSUASIVE,
+            ),
+            r.grid.shown.map { it.tool },
+        )
+    }
+
+    // ---------------------------------------------------------------- section colours
+
+    @Test fun everySectionHasItsOwnColourSchemeAndEveryTileIsColoured() {
+        val r = Rig()
+        r.openFromBar()
+        val bySection = r.grid.shownTiles.groupBy { it.key.section }
+        assertEquals(setOf(AiSection.FIX_TEXT, AiSection.UNDERSTAND_REPLY, AiSection.CHANGE_TONE), bySection.keys)
+        for ((section, tiles) in bySection) {
+            val schemes = tiles.map { it.colors }.toSet()
+            assertEquals("$section: one colour scheme for the whole section", 1, schemes.size)
+            assertNotNull("$section: the tiles are coloured", schemes.single())
+        }
+        val distinct = bySection.values.map { it.first().colors }.toSet()
+        assertEquals("the three sections are three different schemes", 3, distinct.size)
+        // The glyph is the section hue, the fill a tint of it over the theme's key, never the plain key colour.
+        val fix = r.grid.shownTiles.first { it.key == AiTool.TRANSLATE }.colors!!
+        assertTrue(fix.background != r.grid.theme.key)
+        assertTrue(fix.pressed != fix.background)
+        // Chat sits in understand & reply; a promoted Write Email keeps its own section's colour.
+        assertEquals(
+            r.grid.shownTiles.first { it.key == AiTool.REPLY }.colors,
+            r.grid.shownTiles.first { it.key == AiTool.CHAT }.colors,
+        )
+    }
+
+    @Test fun sectionColoursAdaptToLightAndDarkThemes() {
+        for ((theme, expectLight) in listOf(ThemeCatalog.classic(true) to true, ThemeCatalog.classic(false) to false)) {
+            val r = Rig()
+            r.grid.theme = theme
+            r.openFromBar()
+            val fix = r.grid.shownTiles.first { it.key == AiTool.TRANSLATE }.colors!!
+            assertEquals(AiSectionColors.hue(AiSection.FIX_TEXT, expectLight), fix.icon)
+            // The fill stays close to the theme's key (a tint, not a solid hue): the hue never dominates.
+            val key = theme.key
+            for (channel in listOf(16, 8, 0)) {
+                val keyC = (key ushr channel) and 0xFF
+                val bgC = (fix.background ushr channel) and 0xFF
+                val hueC = (fix.icon ushr channel) and 0xFF
+                assertTrue("the fill lies between key and hue", Math.abs(bgC - keyC) <= Math.abs(hueC - keyC))
+            }
+        }
     }
 
     // ---------------------------------------------------------------- every language and theme

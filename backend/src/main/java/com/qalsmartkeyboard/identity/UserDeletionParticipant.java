@@ -33,8 +33,12 @@ public interface UserDeletionParticipant {
 	int PRIVACY = 300;
 	/** Personalization tables with a participant of their own (the creative backup, ADR 0050). */
 	int PERSONALIZATION = 350;
+	/** Password-manager vault sync tables (zero-knowledge client ciphertext only). */
+	int PASSWORD_MANAGER = 360;
 	int LANGUAGES = 400;
 	int USAGE = 500;
+	/** Rewarded-ad sessions and theme entitlements (reward ledgers stay pseudonymised). */
+	int MONETIZATION = 550;
 	int GLOSSARIES = 600;
 	int ENTITLEMENTS = 700;
 	int AI_GATEWAY = 750;

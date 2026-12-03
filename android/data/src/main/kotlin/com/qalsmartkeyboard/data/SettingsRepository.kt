@@ -22,6 +22,17 @@ import java.io.IOException
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "keyboard_settings")
 
 /**
+ * The onboarding progress that must survive a cold restart. Raw strings/lists only: the app module owns the
+ * step enum and validates the language data, while the store stays independent of it.
+ */
+data class OnboardingProgressSnapshot(
+    val step: String,
+    val languageOrder: List<String>,
+    val enabledLanguages: Set<String>,
+    val languageModes: Map<String, String>,
+)
+
+/**
  * Local settings store (A1.5), backed by a Preferences DataStore.
  *
  * Why Preferences and not Proto DataStore: the model is small and flat, Proto needs the protobuf
@@ -58,6 +69,40 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         store.edit { it[ONBOARDING_COMPLETED] = completed }
+    }
+
+    /** The interrupted onboarding draft, or null when there is no incomplete flow to resume. */
+    suspend fun onboardingProgress(): OnboardingProgressSnapshot? {
+        val prefs = try {
+            store.data.first()
+        } catch (e: IOException) {
+            androidx.datastore.preferences.core.emptyPreferences()
+        }
+        val step = prefs[ONBOARDING_STEP] ?: return null
+        return OnboardingProgressSnapshot(
+            step = step,
+            languageOrder = prefs[ONBOARDING_ORDER].orEmpty().split(LINE).filter { it.isNotEmpty() },
+            enabledLanguages = prefs[ONBOARDING_ENABLED].orEmpty().split(LINE).filter { it.isNotEmpty() }.toSet(),
+            languageModes = decodeMap(prefs[ONBOARDING_MODES]),
+        )
+    }
+
+    suspend fun saveOnboardingProgress(progress: OnboardingProgressSnapshot) {
+        store.edit {
+            it[ONBOARDING_STEP] = progress.step
+            it[ONBOARDING_ORDER] = progress.languageOrder.joinToString(LINE)
+            it[ONBOARDING_ENABLED] = progress.enabledLanguages.sorted().joinToString(LINE)
+            it[ONBOARDING_MODES] = encodeMap(progress.languageModes)
+        }
+    }
+
+    suspend fun clearOnboardingProgress() {
+        store.edit {
+            it.remove(ONBOARDING_STEP)
+            it.remove(ONBOARDING_ORDER)
+            it.remove(ONBOARDING_ENABLED)
+            it.remove(ONBOARDING_MODES)
+        }
     }
 
     /** Applies [transform] to the current settings atomically; the result is sanitised before it is saved. */
@@ -140,6 +185,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         private val PACK_MOBILE_DATA = booleanPreferencesKey("pack_updates_mobile_data")
         private val PACK_CHANNEL = stringPreferencesKey("pack_channel")
         private val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        private val ONBOARDING_STEP = stringPreferencesKey("onboarding_step")
+        private val ONBOARDING_ORDER = stringPreferencesKey("onboarding_language_order")
+        private val ONBOARDING_ENABLED = stringPreferencesKey("onboarding_languages_enabled")
+        private val ONBOARDING_MODES = stringPreferencesKey("onboarding_language_modes")
         private val CRASH_REPORTS = booleanPreferencesKey("crash_reports")
         private val RECENT_EMOJI = stringPreferencesKey("recent_emoji")
         private val EMOJI_TONES = stringPreferencesKey("emoji_tones")

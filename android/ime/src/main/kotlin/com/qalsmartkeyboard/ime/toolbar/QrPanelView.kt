@@ -54,7 +54,7 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
     var onImageInserted: () -> Unit = {}
 
     private var image: ImageView? = null
-    private var sourceView: TextView? = null
+    private var contentButton: TextView? = null
     private var hint: TextView? = null
     private var bitmap: Bitmap? = null
 
@@ -62,12 +62,12 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
     var shownState: QrState = QrState.Empty
         private set
 
-    /** The text of the source preview (tests). */
-    val sourceText: CharSequence get() = sourceView?.text ?: ""
+    /** The text of the content field button (tests): the source, or the write-text hint when empty. */
+    val sourceText: CharSequence get() = contentButton?.text ?: ""
 
     override fun build() {
         fun s(id: Int) = context.getString(id)
-        // One strip: what the code carries, then (Wi-Fi) the network's security, so the body keeps its height.
+        // Row 1: what the code carries, then (Wi-Fi) the network's security.
         val chips = ArrayList<View>()
         listOf(
             QrKind.TEXT to R.string.qr_kind_text,
@@ -83,6 +83,22 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
         }
         chipStrip(chips)
 
+        // Row 2: the content field — tap it and write the text with the keys (the typing strip edits it above them) —
+        // then the two quick fills, which read the field or the clipboard only on their explicit tap.
+        contentButton = button("", s(R.string.qr_write_desc), PadStyle.KEY, sp = 13f) {
+            controller.beginTyping()
+        }.also {
+            it.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            it.maxLines = 2
+        }
+        val useField = button(s(R.string.qr_use_field), s(R.string.qr_use_field), sp = 11f) { controller.setSource(fieldText()); refresh() }
+        val useClip = button(s(R.string.qr_use_clipboard), s(R.string.qr_use_clipboard), sp = 11f) { controller.setSource(clipboardText()); refresh() }
+        column.addView(
+            hbox(contentButton!! to 1f, useField to 0.62f, useClip to 0.62f),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) },
+        )
+
+        // Row 3: the code on the left; the output actions stacked one per row beside it, full width.
         val img = ImageView(context).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = s(R.string.qr_image_description)
@@ -90,29 +106,21 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
             setBackgroundColor(0xFFFFFFFF.toInt())
         }
         image = img
-        val source = caption("", 13f, 1)
-        sourceView = source
-        val hintView = caption("", 12f, 2)
-        hint = hintView
-        val useField = button(s(R.string.qr_use_field), s(R.string.qr_use_field), sp = 12f) { controller.setSource(fieldText()); refresh() }
-        val useClip = button(s(R.string.qr_use_clipboard), s(R.string.qr_use_clipboard), sp = 12f) { controller.setSource(clipboardText()); refresh() }
-        val copy = button(s(R.string.qr_copy_text), s(R.string.qr_copy_text), PadStyle.ACCENT, sp = 12f) {
+        val copy = button(s(R.string.qr_copy_text), s(R.string.qr_copy_text), PadStyle.KEY, sp = 12f) {
             (controller.state() as? QrState.Ready)?.let { onCopy(it.payload) }
         }
-        val imageButtons = if (imageShare == null) emptyList() else listOf(
-            button(s(R.string.draw_insert), s(R.string.qr_insert_image), sp = 12f) { sendImage(insert = true) },
-            button(s(R.string.draw_share), s(R.string.qr_share_image), sp = 12f) { sendImage(insert = false) },
-        )
-        // The actions sit two to a row (three rows at most) beside the code.
-        val buttons = listOf(useField, useClip, copy) + imageButtons
+        val actions = ArrayList<View>()
+        actions += copy
+        if (imageShare != null) {
+            actions += button(s(R.string.draw_insert), s(R.string.qr_insert_image), PadStyle.ACCENT, sp = 12f) { sendImage(insert = true) }
+            actions += button(s(R.string.draw_share), s(R.string.qr_share_image), sp = 12f) { sendImage(insert = false) }
+        }
         val side = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(source, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(hintView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2f) })
-            buttons.chunked(2).forEachIndexed { i, pair ->
+            actions.forEachIndexed { i, b ->
                 addView(
-                    hbox(*pair.map { it to 1f }.toTypedArray()),
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0f).apply { if (i > 0) topMargin = dp(4f) },
+                    b,
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { if (i > 0) topMargin = dp(4f) },
                 )
             }
         }
@@ -120,9 +128,12 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
             addView(img, LinearLayout.LayoutParams(dp(CODE_DP), dp(CODE_DP)))
-            addView(side, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8f) })
+            addView(side, LinearLayout.LayoutParams(0, dp(CODE_DP), 1f).apply { marginStart = dp(8f) })
         }
-        column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
+
+        hint = caption("", 11f, 1)
+        column.addView(hint, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         refresh()
     }
 
@@ -144,11 +155,12 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
                 img.visibility = View.VISIBLE // keeps the layout still; the white square is the empty code area
             }
         }
-        sourceView?.text = maskedSource()
+        val src = maskedSource()
+        contentButton?.text = src.ifEmpty {
+            context.getString(if (controller.kind == QrKind.WIFI) R.string.qr_write_hint_wifi else R.string.qr_write_hint)
+        }
         hint?.text = when {
             state is QrState.TooLong -> context.getString(R.string.qr_too_long)
-            controller.source.isEmpty() -> context.getString(if (controller.kind == QrKind.WIFI) R.string.qr_hint_wifi else R.string.qr_hint_text)
-            controller.kind == QrKind.WIFI -> ""
             else -> ""
         }
     }
@@ -195,8 +207,8 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
     }
 
     companion object {
-        /** The code's square, in dp (a 25-module code gets 5 px per module at 3x density). */
-        const val CODE_DP = 150f
+        /** The code's square, in dp: sized so the three actions beside it are full 48dp rows (152 less the gaps). */
+        const val CODE_DP = 154f
 
         /** The exported image's side, in pixels (whole pixels per module, so scanners read it). */
         const val EXPORT_PX = 512

@@ -235,12 +235,13 @@ class AiChatIT {
 				 WHERE feature_code = 'AI_CHAT'""")).containsEntry("category", "TEXT_AI")
 				.containsEntry("metering_unit", "REQUEST").containsEntry("is_entitlement_gated", true)
 				.satisfies(m -> assertThat((BigDecimal) m.get("credit_cost_per_unit")).isEqualByComparingTo("2"));
+		// V35: PREMIUM all-feature (300/month), FREE and GUEST pay-per-use (access on, nothing included);
+		// V36: the retired PREMIUM_PLUS and the draft BUSINESS rows are gone with their plans
 		assertThat(jdbc.queryForList("""
 				SELECT p.plan_code || ':' || e.access_enabled || ':' || COALESCE(e.included_units, 0)
 				  FROM plan_entitlements e JOIN subscription_plans p ON p.id = e.plan_id
 				 WHERE e.feature_code = 'AI_CHAT' ORDER BY p.plan_code""", String.class)).containsExactly(
-						"BUSINESS:true:1000", "FREE:false:0", "GUEST:false:0", "PREMIUM:true:100",
-						"PREMIUM_PLUS:true:400");
+						"FREE:true:0", "GUEST:true:0", "PREMIUM:true:300");
 	}
 
 	@Test
@@ -283,7 +284,7 @@ class AiChatIT {
 				.andExpect(jsonPath("$.usage.featureCode").value("AI_CHAT")).andExpect(jsonPath("$.usage.unitsCharged").value(1))
 				.andExpect(jsonPath("$.usage.unit").value("REQUEST"))
 				.andExpect(jsonPath("$.usage.usageSource").value("PLAN_ALLOWANCE"))
-				.andExpect(jsonPath("$.usage.remaining").value(99)).andReturn().getResponse().getContentAsString();
+				.andExpect(jsonPath("$.usage.remaining").value(299)).andReturn().getResponse().getContentAsString();
 		assertThat(used(user, "AI_CHAT")).isOne();
 
 		UUID id = UUID.fromString(JsonPath.read(response, "$.requestId"));
@@ -464,22 +465,23 @@ class AiChatIT {
 
 	// ======================================================================================= plans, quota, credits
 
+	/**
+	 * TIME_BASED_V3 (V35): metered features are pay-per-use on every plan, so free and guest users are not refused the
+	 * feature itself — without credits the answer is 429 QUOTA_EXCEEDED — and the capability stays visible to them.
+	 */
 	@Test
-	void guestsAndTheFreePlanAreNotEntitledAndTheCapabilityIsHiddenFromThem() throws Exception {
+	void guestsAndTheFreePlanUseChatPayPerUseAndSeeTheCapability() throws Exception {
 		UUID free = user(null);
-		chat(free, key(), one("Hi")).andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("FEATURE_NOT_ENTITLED"));
+		chat(free, key(), one("Hi")).andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 		UUID guest = user("GUEST", "GUEST");
-		chat(guest, "GUEST", key(), one("Hi")).andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("FEATURE_NOT_ENTITLED"));
+		chat(guest, "GUEST", key(), one("Hi")).andExpect(status().isTooManyRequests())
+				.andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 		assertThat(used(free, "AI_CHAT") + used(guest, "AI_CHAT")).isZero();
-		assertThat(jdbc.queryForObject("""
-				SELECT count(*) FROM ai_requests WHERE feature_code = 'AI_CHAT' AND error_code = 'FEATURE_NOT_ENTITLED'
-				   AND request_status = 'REJECTED'""", Long.class)).isEqualTo(2);
 
 		mvc.perform(get("/api/v1/ai/capabilities").header("Authorization",
 				"Bearer " + tokens.issue(free, UUID.randomUUID(), null, "REGISTERED").value()))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.items[?(@.featureCode=='AI_CHAT')]").isEmpty());
+				.andExpect(status().isOk()).andExpect(jsonPath("$.items[?(@.featureCode=='AI_CHAT')]").isNotEmpty());
 		UUID premium = user("PREMIUM");
 		mvc.perform(get("/api/v1/ai/capabilities").header("Authorization",
 				"Bearer " + tokens.issue(premium, UUID.randomUUID(), null, "REGISTERED").value()))
@@ -496,14 +498,15 @@ class AiChatIT {
 	void theAllowanceIsSpentFirstThenCreditsAndWithoutThemTheAnswerIs429WithUpgradeOptions() throws Exception {
 		UUID user = user("PREMIUM");
 		chat(user, key(), one("First")).andExpect(status().isOk());
-		jdbc.update("UPDATE usage_counters SET used_units = 100 WHERE user_id = ? AND feature_code = 'AI_CHAT'", user);
+		// V35 raised the monthly chat allowance to 300: the counter at 300 is exactly exhausted
+		jdbc.update("UPDATE usage_counters SET used_units = 300 WHERE user_id = ? AND feature_code = 'AI_CHAT'", user);
 		int calls = mock.callCount();
 		String exhausted = key();
 		chat(user, exhausted, one(SECRET)).andExpect(status().isTooManyRequests())
 				.andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED")).andExpect(jsonPath("$.featureCode").value("AI_CHAT"))
 				.andExpect(jsonPath("$.resetAt").exists()).andExpect(jsonPath("$.upgradeOptions").isArray());
 		assertThat(mock.callCount()).isEqualTo(calls);
-		assertThat(used(user, "AI_CHAT")).isEqualTo(100);
+		assertThat(used(user, "AI_CHAT")).isEqualTo(300);
 
 		// prepaid credits: 2 credits per turn once the allowance is used (V27 credit cost)
 		credits.grant(user, new BigDecimal("10"), CreditSource.GRANT, "chat-it-" + user, null);
@@ -512,7 +515,7 @@ class AiChatIT {
 				.andExpect(jsonPath("$.usage.creditsCharged").value(2))
 				.andExpect(jsonPath("$.usage.creditBalance").value(8)).andExpect(jsonPath("$.usage.unitsCharged").value(1));
 		assertThat(credits.balance(user, Instant.now()).exact()).isEqualByComparingTo("8");
-		assertThat(used(user, "AI_CHAT")).isEqualTo(100); // the allowance is untouched by a credit-paid turn
+		assertThat(used(user, "AI_CHAT")).isEqualTo(300); // the allowance is untouched by a credit-paid turn
 	}
 
 	// ======================================================================================= failures charge nothing

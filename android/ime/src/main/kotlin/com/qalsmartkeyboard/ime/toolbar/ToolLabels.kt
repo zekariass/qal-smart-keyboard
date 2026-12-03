@@ -23,6 +23,7 @@ fun toolLabel(c: Context, tool: Tool): String = c.getString(
         Tool.STICKERS -> R.string.tool_stickers
         Tool.LANGUAGES -> R.string.tool_languages
         Tool.THEME -> R.string.tool_theme
+        Tool.PASSWORD_MANAGER -> R.string.tool_password_manager
         Tool.SETTINGS -> R.string.tool_settings
     },
 )

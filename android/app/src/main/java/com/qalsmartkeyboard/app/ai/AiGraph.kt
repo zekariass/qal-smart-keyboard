@@ -22,6 +22,7 @@ import com.qalsmartkeyboard.api.ClientSurface
 import com.qalsmartkeyboard.api.TransportConfig
 import com.qalsmartkeyboard.app.BuildConfig
 import com.qalsmartkeyboard.app.auth.AuthGraph
+import com.qalsmartkeyboard.app.monetization.RewardedThemeStore
 import com.qalsmartkeyboard.app.privacy.PrivacyGraph
 import com.qalsmartkeyboard.app.sync.SyncGraph
 import com.qalsmartkeyboard.data.secure.EncryptedFileStore
@@ -84,8 +85,12 @@ class AiGraph private constructor(context: Context) {
         catalogStore = TranslationCatalogStore(File(context.noBackupFilesDir, "translation-catalog.json")),
     )
 
-    /** Premium keyboard themes (`PREMIUM_THEMES`), answered from the cached verified entitlement token. */
-    val themeAccess = ServerThemeAccess(entitlements, session, connectivity) { listener -> actions.addAvailabilityListener(listener) }
+    /** Backend-confirmed rewarded theme access, cached encrypted for offline keyboard use. */
+    val rewardedThemeStore = RewardedThemeStore(files)
+
+    /** Premium and rewarded keyboard themes, answered from cached verified/token-backed state only. */
+    val themeAccess = ServerThemeAccess(entitlements, session, connectivity, { listener -> actions.addAvailabilityListener(listener) },
+        rewardedThemeStore::isAllowed)
 
     /**
      * The card maker's premium gate (`CARD_MAKER`, T8.7): the verified token when it carries the feature, else the plan hints

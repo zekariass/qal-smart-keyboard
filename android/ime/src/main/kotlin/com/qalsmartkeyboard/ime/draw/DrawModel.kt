@@ -90,6 +90,13 @@ class Stroke(val points: List<Pt>, val colour: Int, val widthDp: Float, val tool
 
     /** Half the painted width: how far the ink reaches beside its points. */
     fun halfWidth(): Float = widthDp * StrokeStyle.widthFactor(tool, brush) / 2f
+
+    /** The stroke shifted by ([dx], [dy]) (a region move). */
+    fun moved(dx: Float, dy: Float): Stroke = Stroke(points.map { Pt(it.x + dx, it.y + dy, it.pressure) }, colour, widthDp, tool, brush)
+
+    /** The stroke scaled by [f] about ([cx], [cy]) (a region pinch): the points and the painted width grow together. */
+    fun scaled(f: Float, cx: Float, cy: Float): Stroke =
+        Stroke(points.map { Pt(cx + (it.x - cx) * f, cy + (it.y - cy) * f, it.pressure) }, colour, (widthDp * f).coerceIn(0.4f, 400f), tool, brush)
 }
 
 enum class BackgroundPattern(val code: Int) {
@@ -150,7 +157,7 @@ fun interface TextMeasure {
 /** A font-free estimate of a text box (about 0.55 em per character, 1.25 em per line), so the model works on the JVM. */
 object RoughText : TextMeasure {
     override fun bounds(t: TextObject): Bounds {
-        val em = t.size.units
+        val em = t.em
         val perLine = maxOf(1, (t.boxWidth / (em * 0.55f)).toInt())
         var lines = 0
         var longest = 0
@@ -219,10 +226,47 @@ data class Drawing(
 }
 
 enum class ShapeKind(val code: Int) {
-    LINE(0), ARROW(1), RECTANGLE(2), ELLIPSE(3),
+    LINE(0), ARROW(1), RECTANGLE(2), ELLIPSE(3), TRIANGLE(4), STAR(5), PENTAGON(6), HEXAGON(7),
     ;
 
+    /** A closed shape drawn inside the ([x1],[y1])-([x2],[y2]) box (the rectangle and the ellipse included). */
+    val boxed: Boolean get() = this != LINE && this != ARROW
+
+    /** One of the polygon kinds ([polygon] gives its vertices). */
+    val polygonal: Boolean get() = this == TRIANGLE || this == STAR || this == PENTAGON || this == HEXAGON
+
+    /**
+     * The vertices of a polygon kind inside the box ([x1],[y1])-([x2],[y2]), flat as [x, y, x, y, ...] drawing units: a
+     * regular n-gon starting at the top centre (the triangle sits on its base), or the five-point star (its inner radius
+     * is [STAR_INNER] of the outer). The model, the renderer and the button glyphs all use this one outline.
+     */
+    fun polygon(x1: Float, y1: Float, x2: Float, y2: Float): FloatArray {
+        require(polygonal) { "not a polygon kind: $this" }
+        val cx = (x1 + x2) / 2f
+        val cy = (y1 + y2) / 2f
+        val rx = abs(x2 - x1) / 2f
+        val ry = abs(y2 - y1) / 2f
+        val n = when (this) {
+            TRIANGLE -> 3
+            PENTAGON -> 5
+            HEXAGON -> 6
+            else -> 0 // STAR
+        }
+        val count = if (this == STAR) 10 else n
+        val out = FloatArray(count * 2)
+        for (i in 0 until count) {
+            val a = -Math.PI / 2.0 + i * 2.0 * Math.PI / count
+            val r = if (this == STAR && i % 2 == 1) STAR_INNER else 1f
+            out[2 * i] = cx + (rx * r * kotlin.math.cos(a)).toFloat()
+            out[2 * i + 1] = cy + (ry * r * kotlin.math.sin(a)).toFloat()
+        }
+        return out
+    }
+
     companion object {
+        /** The star's inner radius relative to its outer points. */
+        const val STAR_INNER = 0.42f
+
         fun fromCode(c: Int): ShapeKind? = entries.firstOrNull { it.code == c }
     }
 }
@@ -250,6 +294,9 @@ sealed interface DrawObject {
     fun withColour(colour: Int): DrawObject
     fun moved(dx: Float, dy: Float): DrawObject
 
+    /** The object scaled by [f] about ([cx], [cy]) (a pinch): its geometry and its painted width or text size grow together. */
+    fun scaled(f: Float, cx: Float, cy: Float): DrawObject
+
     /** The box of the object including its line width (text: [measure]'s box). */
     fun bounds(measure: TextMeasure = RoughText): Bounds
 
@@ -267,10 +314,22 @@ data class TextObject(
     override val colour: Int = InkDefaults.BLACK,
     val bold: Boolean = false,
     val boxWidth: Float = DEFAULT_BOX,
+
+    /** The pinch-applied size factor on top of [size] (1 = the nominal size). */
+    val scale: Float = 1f,
 ) : DrawObject {
+    /** The effective em: [size]'s nominal units times the pinch [scale]. */
+    val em: Float get() = size.units * scale
+
     override fun withId(id: Int) = copy(id = id)
     override fun withColour(colour: Int) = copy(colour = colour)
     override fun moved(dx: Float, dy: Float) = copy(x = x + dx, y = y + dy)
+    override fun scaled(f: Float, cx: Float, cy: Float) = copy(
+        x = cx + (x - cx) * f,
+        y = cy + (y - cy) * f,
+        scale = (scale * f).coerceIn(MIN_SCALE, MAX_SCALE),
+        boxWidth = (boxWidth * f).coerceIn(MIN_BOX, MAX_BOX),
+    )
     override fun bounds(measure: TextMeasure) = measure.bounds(this)
     override fun hit(x: Float, y: Float, slop: Float, measure: TextMeasure): Boolean {
         val b = measure.bounds(this)
@@ -282,12 +341,19 @@ data class TextObject(
     companion object {
         const val MAX_CHARS = 200
         const val DEFAULT_BOX = 240f
+
+        /** The [scale] a pinch may reach. */
+        const val MIN_SCALE = 0.2f
+        const val MAX_SCALE = 10f
+        private const val MIN_BOX = 24f
+        private const val MAX_BOX = 8000f
     }
 }
 
 /**
- * A line, arrow, rectangle or ellipse from ([x1], [y1]) to ([x2], [y2]) (the arrow points at the second; the rectangle and
- * the ellipse fill that box). [filled] paints the inside of a rectangle or ellipse; [widthDp] is the outline's thickness.
+ * A line, arrow, rectangle, ellipse or polygon (triangle, star, pentagon, hexagon) from ([x1], [y1]) to ([x2], [y2]): the
+ * arrow points at the second; the closed kinds fill that box (a polygon's vertices come from [ShapeKind.polygon]).
+ * [filled] paints the inside of a closed kind; [widthDp] is the outline's thickness.
  */
 data class ShapeObject(
     override val id: Int = 0,
@@ -303,6 +369,13 @@ data class ShapeObject(
     override fun withId(id: Int) = copy(id = id)
     override fun withColour(colour: Int) = copy(colour = colour)
     override fun moved(dx: Float, dy: Float) = copy(x1 = x1 + dx, y1 = y1 + dy, x2 = x2 + dx, y2 = y2 + dy)
+    override fun scaled(f: Float, cx: Float, cy: Float) = copy(
+        x1 = cx + (x1 - cx) * f,
+        y1 = cy + (y1 - cy) * f,
+        x2 = cx + (x2 - cx) * f,
+        y2 = cy + (y2 - cy) * f,
+        widthDp = (widthDp * f).coerceIn(MIN_WIDTH, MAX_WIDTH),
+    )
 
     /** The length of an arrow's head. */
     val headLength: Float get() = maxOf(10f, widthDp * 4f)
@@ -338,10 +411,30 @@ data class ShapeObject(
                 val d = hypot(nx, ny)
                 if (filled) d <= 1f + tol / minOf(rx, ry) else abs(d - 1f) * minOf(rx, ry) <= tol
             }
+            else -> { // the polygon kinds share one outline: filled hits inside it, else near an edge
+                val v = kind.polygon(x1, y1, x2, y2)
+                if (filled && pointInPolygon(x, y, v)) {
+                    true
+                } else {
+                    val n = v.size / 2
+                    var edge = false
+                    var i = 0
+                    while (i < n && !edge) {
+                        val j = (i + 1) % n
+                        edge = distanceToSegment(x, y, v[2 * i], v[2 * i + 1], v[2 * j], v[2 * j + 1]) <= tol
+                        i++
+                    }
+                    edge
+                }
+            }
         }
     }
 
     companion object {
+        /** The painted outline a pinch may reach. */
+        private const val MIN_WIDTH = 0.4f
+        private const val MAX_WIDTH = 400f
+
         fun distanceToSegment(px: Float, py: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
             val dx = bx - ax
             val dy = by - ay
@@ -349,6 +442,22 @@ data class ShapeObject(
             if (len2 == 0f) return hypot(px - ax, py - ay)
             val t = (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0f, 1f)
             return hypot(px - (ax + t * dx), py - (ay + t * dy))
+        }
+
+        /** Even-odd ray cast: ([px], [py]) inside the closed polygon of vertices [v] (flat x, y pairs; concave is fine). */
+        fun pointInPolygon(px: Float, py: Float, v: FloatArray): Boolean {
+            var inside = false
+            val n = v.size / 2
+            var j = n - 1
+            for (i in 0 until n) {
+                if ((v[2 * i + 1] > py) != (v[2 * j + 1] > py) &&
+                    px < (v[2 * j] - v[2 * i]) * (py - v[2 * i + 1]) / (v[2 * j + 1] - v[2 * i + 1]) + v[2 * i]
+                ) {
+                    inside = !inside
+                }
+                j = i
+            }
+            return inside
         }
     }
 }
@@ -423,6 +532,18 @@ class DrawSession(
         class AddObject(val obj: DrawObject, val index: Int) : Step
         class RemoveObject(val obj: DrawObject, val index: Int) : Step
         class Replace(val before: DrawObject, val after: DrawObject) : Step
+
+        /**
+         * One region edit (T8.16): the [strokesOut] are spliced from the ink and the [strokesIn] added at their indexes, the
+         * [objectsOut] / [objectsIn] the same among the objects. A move replaces items at their own indexes, a delete adds
+         * nothing back, a fill replaces objects. Undo reverses the splice.
+         */
+        class Region(
+            val strokesOut: List<IndexedValue<Stroke>>,
+            val strokesIn: List<IndexedValue<Stroke>>,
+            val objectsOut: List<IndexedValue<DrawObject>>,
+            val objectsIn: List<IndexedValue<DrawObject>>,
+        ) : Step
     }
 
     private val history = UndoStack<Step>(maxUndo)
@@ -477,6 +598,32 @@ class DrawSession(
     fun objectAt(x: Float, y: Float, slop: Float, measure: TextMeasure = RoughText): DrawObject? =
         things.lastOrNull { it.hit(x, y, slop, measure) }
 
+    /** Strokes with at least one point inside [b]: a marquee selects whole strokes (the box of a half-inside stroke still moves it all). */
+    fun strokesIn(b: Bounds): List<Stroke> = list.filter { s -> s.points.any { it.x in b.left..b.right && it.y in b.top..b.bottom } }
+
+    /** Objects whose bounds touch [b]. */
+    fun objectsIn(b: Bounds, measure: TextMeasure = RoughText): List<DrawObject> =
+        things.filter { val o = it.bounds(measure); o.left <= b.right && o.right >= b.left && o.top <= b.bottom && o.bottom >= b.top }
+
+    /**
+     * A region edit as one undoable step (T8.16): [strokesOut] spliced out of the ink and [strokesIn] spliced in at their
+     * indexes, [objectsOut] / [objectsIn] the same among the objects (a move keeps the indexes, a delete adds nothing back).
+     * Nothing happens when all four lists are empty.
+     */
+    fun applyRegion(
+        strokesOut: List<IndexedValue<Stroke>>,
+        strokesIn: List<IndexedValue<Stroke>>,
+        objectsOut: List<IndexedValue<DrawObject>>,
+        objectsIn: List<IndexedValue<DrawObject>>,
+    ) {
+        if (strokesOut.isEmpty() && strokesIn.isEmpty() && objectsOut.isEmpty() && objectsIn.isEmpty()) return
+        history.push(Step.Region(strokesOut, strokesIn, objectsOut, objectsIn))
+        splice(list, strokesOut, strokesIn)
+        splice(things, objectsOut, objectsIn)
+        keepSelectionValid()
+        if (strokesOut.isNotEmpty() || strokesIn.isNotEmpty()) inkChanged() else changed()
+    }
+
     fun addStroke(s: Stroke) {
         if (s.points.isEmpty()) return
         list += s
@@ -528,6 +675,11 @@ class DrawSession(
             is Step.AddObject -> things.removeAll { it.id == step.obj.id }
             is Step.RemoveObject -> things.add(step.index.coerceAtMost(things.size), step.obj)
             is Step.Replace -> things[things.indexOfFirst { it.id == step.after.id }] = step.before
+            is Step.Region -> {
+                splice(list, step.strokesIn, step.strokesOut)
+                splice(things, step.objectsIn, step.objectsOut)
+                if (step.strokesIn.isNotEmpty() || step.strokesOut.isNotEmpty()) inkRevision++
+            }
         }
         keepSelectionValid()
         changed()
@@ -541,6 +693,11 @@ class DrawSession(
             is Step.AddObject -> things.add(step.index.coerceAtMost(things.size), step.obj)
             is Step.RemoveObject -> things.removeAll { it.id == step.obj.id }
             is Step.Replace -> things[things.indexOfFirst { it.id == step.before.id }] = step.after
+            is Step.Region -> {
+                splice(list, step.strokesOut, step.strokesIn)
+                splice(things, step.objectsOut, step.objectsIn)
+                if (step.strokesIn.isNotEmpty() || step.strokesOut.isNotEmpty()) inkRevision++
+            }
         }
         keepSelectionValid()
         changed()
@@ -581,6 +738,12 @@ class DrawSession(
     private fun keepSelectionValid() {
         val s = selectedId
         if (s != null && find(s) == null) selectedId = null
+    }
+
+    /** Splices [out] of [dst] (descending, so the indexes hold) and [ins] back in (ascending); the indexes are the original positions. */
+    private fun <T> splice(dst: MutableList<T>, out: List<IndexedValue<T>>, ins: List<IndexedValue<T>>) {
+        for (iv in out.sortedByDescending { it.index }) dst.removeAt(iv.index.coerceAtMost(dst.size - 1))
+        for (iv in ins.sortedBy { it.index }) dst.add(iv.index.coerceAtMost(dst.size), iv.value)
     }
 
     private fun inkChanged() {

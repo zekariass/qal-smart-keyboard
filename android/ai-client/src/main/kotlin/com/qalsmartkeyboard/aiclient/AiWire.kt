@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.put
@@ -181,11 +182,15 @@ internal object AiWire {
             replayed = (o["replayed"] as? JsonPrimitive)?.booleanOrNull ?: false,
             language = str(o, if (task is AiTask.Translate) "destinationLanguage" else "language"),
             sourceLanguage = if (task is AiTask.Translate) str(o, "detectedSourceLanguage") ?: str(o, "sourceLanguage") else null,
+            creditBalance = creditBalance(usage),
         )
     }
 
     private fun notes(o: JsonObject): List<String> =
         (o["notes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { n -> str(n, "message") } }
+
+    /** `usage.creditBalance`: the exact server balance after the charge, or null when the answer omits it. */
+    private fun creditBalance(usage: JsonObject?): Double? = (usage?.get("creditBalance") as? JsonPrimitive)?.doubleOrNull
 
     /** `RepliesResponse`: the suggestions in order; the first one is also [AiResult.text]. Null without any. */
     private fun replies(o: JsonObject): AiResult? {
@@ -201,6 +206,7 @@ internal object AiWire {
             replayed = (o["replayed"] as? JsonPrimitive)?.booleanOrNull ?: false,
             language = str(o, "language"),
             suggestions = suggestions,
+            creditBalance = creditBalance(usage),
         )
     }
 
@@ -217,6 +223,7 @@ internal object AiWire {
             replayed = (o["replayed"] as? JsonPrimitive)?.booleanOrNull ?: false,
             language = str(o, "language"),
             truncated = str(o, "finishReason") == "LENGTH",
+            creditBalance = creditBalance(usage),
         )
     }
 
@@ -233,6 +240,7 @@ internal object AiWire {
             language = str(o, "language"),
             subject = str(o, "subject")?.takeIf { it.isNotBlank() },
             placeholders = (o["placeholders"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull },
+            creditBalance = creditBalance(usage),
         )
     }
 
@@ -267,6 +275,7 @@ internal object AiWire {
             // T8.10: PLAN options (or an untyped legacy entry) lead to the plans, CREDIT_PACK options to the credits.
             canUpgrade = upgradeTypes(e).any { it != "CREDIT_PACK" },
             canBuyCredits = upgradeTypes(e).any { it == "CREDIT_PACK" },
+            creditBalance = (e.extensions["creditBalance"] as? JsonPrimitive)?.doubleOrNull,
         )
         "RATE_LIMITED" -> AiFailure.RateLimited((e as? ApiError.RateLimited)?.retryAfterSeconds)
         "FEATURE_NOT_ENTITLED" -> AiFailure.NotEntitled

@@ -26,6 +26,9 @@ enum class AiQuickAction(val task: AiTask) {
     PERSUASIVE(AiTask.Rewrite(AiTone.PERSUASIVE)),
 }
 
+/** The conceptual groups of the AI tools grid: each has its own colour scheme and header in the grid. */
+enum class AiSection { FIX_TEXT, UNDERSTAND_REPLY, CHANGE_TONE }
+
 /**
  * The tiles of the AI tools grid (ADR 0041), each an AI feature that works today:
  *
@@ -34,8 +37,10 @@ enum class AiQuickAction(val task: AiTask) {
  * - [REPLY], [EXPLAIN] and [SUMMARIZE] open AI Assist on that action (ADR 0031): they read a received or selected text
  *   (the selection, or a copied message pasted on a tap) and their result is inserted, not swapped in (`/ai/replies`,
  *   `/ai/transform`);
- * - [EMAIL] opens Write Email (`/ai/drafts`), [ASSIST] opens AI Assist as it was left;
+ * - [EMAIL] opens Write Email (`/ai/drafts`);
  * - [CHAT] ("Ask AI", T8.5) opens the in-keyboard writing-assistant chat (`/ai/chat`).
+ *
+ * There is no bare "AI Assist" tile: its actions are the grid's own tiles, so it duplicated them.
  */
 enum class AiTool(val icon: ToolIcon, val quick: AiQuickAction? = null, val assist: AiAssistAction? = null) {
     TRANSLATE(ToolIcon.TRANSLATE),
@@ -50,6 +55,7 @@ enum class AiTool(val icon: ToolIcon, val quick: AiQuickAction? = null, val assi
     EMAIL(ToolIcon.EMAIL),
     EXPLAIN(ToolIcon.EXPLAIN, assist = AiAssistAction.EXPLAIN),
     SUMMARIZE(ToolIcon.SUMMARIZE, assist = AiAssistAction.SUMMARIZE),
+    CHAT(ToolIcon.CHAT),
     PROFESSIONAL(ToolIcon.PROFESSIONAL, quick = AiQuickAction.PROFESSIONAL),
     FRIENDLY(ToolIcon.FRIENDLY, quick = AiQuickAction.FRIENDLY),
     POLITE(ToolIcon.POLITE, quick = AiQuickAction.POLITE),
@@ -60,22 +66,24 @@ enum class AiTool(val icon: ToolIcon, val quick: AiQuickAction? = null, val assi
     CONFIDENT(ToolIcon.CONFIDENT, quick = AiQuickAction.CONFIDENT),
     FUNNY(ToolIcon.FUNNY, quick = AiQuickAction.FUNNY),
     PERSUASIVE(ToolIcon.PERSUASIVE, quick = AiQuickAction.PERSUASIVE),
-    CHAT(ToolIcon.CHAT),
-    ASSIST(ToolIcon.ASSIST),
     ;
 
     /** The rewrite tone of a tone tile, or null. */
     val tone: AiTone? get() = (quick?.task as? AiTask.Rewrite)?.tone
 
-    /**
-     * The cached plan state says the plan does not include this tool (unknown state never locks). AI Assist offers every
-     * text action: it is locked only when the plan includes none of them.
-     */
+    /** The grid section the tile belongs to (its colour scheme and header). */
+    val section: AiSection
+        get() = when (this) {
+            REPLY, EMAIL, EXPLAIN, SUMMARIZE, CHAT -> AiSection.UNDERSTAND_REPLY
+            PROFESSIONAL, FRIENDLY, POLITE, CONCISE, APOLOGETIC, HONORIFIC, ROMANTIC, CONFIDENT, FUNNY, PERSUASIVE -> AiSection.CHANGE_TONE
+            else -> AiSection.FIX_TEXT
+        }
+
+    /** The cached plan state says the plan does not include this tool (unknown state never locks). */
     fun lockedBy(a: AiAvailability): Boolean = when (this) {
         TRANSLATE -> a.locks(AiTaskKind.TRANSLATE)
         EMAIL -> a.locks(AiTaskKind.EMAIL)
         CHAT -> a.locks(AiTaskKind.CHAT)
-        ASSIST -> AiTaskKind.entries.filter { it != AiTaskKind.EMAIL && it != AiTaskKind.CHAT }.all { a.locks(it) }
         else -> a.locks(quick?.task?.kind ?: assist!!.kind)
     }
 
@@ -87,7 +95,6 @@ enum class AiTool(val icon: ToolIcon, val quick: AiQuickAction? = null, val assi
             this == TRANSLATE -> host.openTranslate()
             this == EMAIL -> host.openEmail()
             this == CHAT -> host.openChat()
-            this == ASSIST -> host.openAssist(null)
             q != null -> host.runQuick(q)
             action != null -> host.openAssist(action)
         }
@@ -115,8 +122,8 @@ interface AiToolHost {
 
 object AiToolSet {
     /**
-     * The grid's tiles in order (4 columns): translate and the quick fixes; reply, e-mail and understanding; then the tones;
-     * AI Assist last. [emailFirst]: the field looks like an e-mail body, so Write Email comes first. Only the cached plan
+     * The grid's tiles in order (4 columns): translate and the quick fixes; reply, e-mail, understanding and the chat;
+     * then the tones. [emailFirst]: the field looks like an e-mail body, so Write Email comes first. Only the cached plan
      * state is read (no call); signed out, offline or an update needed are one line above the grid, not locks.
      */
     fun tiles(availability: AiAvailability, emailFirst: Boolean = false): List<AiToolEntry> {

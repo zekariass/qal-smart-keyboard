@@ -2,7 +2,7 @@
 <!-- Afaan Oromoo (om). DRAFT (rule N9): machine-assisted first draft, to be reviewed by the native-speaker panel.
      Glossary and style: docs/l10n/ui-glossary-am-ti-om.md. -->
 <resources>
-    <string name="ime_name">Qal Smart Keyboard</string>
+    <string name="ime_name">Zekey Smart Keyboard</string>
     <string name="subtype_english_qwerty">Ingiliffa (QWERTY)</string>
     <!-- Top bar -->
     <string name="top_bar_settings">Qindaa\'ina kiiboordii</string>
@@ -12,6 +12,9 @@
     <string name="top_bar_candidate_add">Galmee jechootaa keessanitti dabalaa</string>
     <string name="top_bar_candidate_autocorrect">%1$s, ofumaan sirreessuu</string>
     <string name="top_bar_back_to_tools">Gara meeshaaleetti deebi\'i</string>
+    <string name="monetisation_credits_message">Kireedii AI %1$d hafeera · Premium dabalata kenna</string>
+    <string name="monetisation_no_credits_message">Kireedii AI hin hafne · Premium bitadhaa yookaan kireedii dabalaa</string>
+    <string name="monetisation_banner_description">%1$s. %2$s</string>
     <!-- Accessibility: keys -->
     <string name="key_globe_long_action">Qindaa\'ina furtuu jijjiiraa</string>
     <string name="key_emoji_description">Emojii</string>
@@ -58,7 +61,8 @@
     <string name="ai_tool_shorten">Gabaabsaa</string>
     <string name="ai_tool_expand">Dheeressaa</string>
     <string name="ai_tool_clarify">Ifa godhaa</string>
-    <string name="ai_reply_intent_label">Akkataa deebii (dirqalee)</string>
+    <string name="ai_reply_intent_label">Akkataa deebii</string>
+    <string name="ai_intent_varied">Garaagaraa</string>
     <string name="ai_intent_agree">Walii gali</string>
     <string name="ai_intent_disagree">Kabajaan wal hin-galine</string>
     <string name="ai_intent_clarify">Ibsa gaafadhu</string>
@@ -78,10 +82,14 @@
     <string name="ai_doctype_business">Ergaa daldalaa</string>
     <string name="ai_tile_tone_description">Irra deebi\'ii barreessi, akkaataa: %1$s</string>
     <string name="ai_grid_offline">Toora ala: AI walqunnamtii barbaada</string>
+    <string name="ai_grid_section_fix_text">Barreeffama sirreessi</string>
+    <string name="ai_grid_section_understand">Hubachuu fi deebii</string>
+    <string name="ai_grid_section_change_tone">Akkaataa jijjiiri</string>
     <string name="ai_grid_quota">%1$s: %2$s</string>
     <string name="ai_grid_credits">Kireediin AI: %1$d</string>
     <string name="ai_status_offline">Toora ala</string>
-    <string name="ai_status_signed_out">AI fayyadamuuf seenaa</string>
+    <string name="ai_status_signed_out">AI bilisaan yaalaa: herrega hin barbaachisu</string>
+    <string name="ai_status_guest_pending">Marii AI bilisaa jalqabamaa jira…</string>
     <string name="ai_status_update">Haaromsuun barbaachisa</string>
     <string name="ai_quota_of">%1$d kan %2$d keessaa hafe</string>
     <string name="ai_quota_left">%1$d hafe</string>
@@ -89,7 +97,7 @@
     <string name="ai_period_weekly">torban kana</string>
     <string name="ai_period_monthly">ji\'a kana</string>
     <string name="ai_period_yearly">bara kana</string>
-    <string name="ai_working">Hojjechaa jira. Barreessuu itti fufuu dandeessu.</string>
+    <string name="ai_working">Hojjechaa jira…</string>
     <string name="ai_original">Kan jalqabaa</string>
     <string name="ai_result">Bu\'aa</string>
     <string name="ai_main_result">Isa caalu</string>
@@ -118,14 +126,14 @@
     <string name="ai_err_guardrail">Barreeffama kanaaf bu\'aa nageenya qabu argachuun hin danda\'amne.</string>
     <string name="ai_err_content_rejected">Barreeffamni kun hojjetamuu hin danda\'u.</string>
     <string name="ai_err_language">Afaan kun hojii kanaaf ammaaf hin deeggaramu.</string>
-    <string name="ai_err_sign_in">Amaloota AI fayyadamuuf seenaa.</string>
+    <string name="ai_err_sign_in">Amaloota AI bilisaan yaalaa: herrega hin barbaachisu.</string>
     <string name="ai_err_account">AI akkaawuntii kanaaf hin argamu. Bal\'inaan appii keessatti ilaalaa.</string>
     <string name="ai_err_update">Amaloota AI fayyadamuu itti fufuuf appii haaromsaa.</string>
     <string name="ai_err_unavailable">Tajaajilli AI amma hin argamu. Dhiyootti irra deebi\'aa yaalaa.</string>
     <string name="ai_err_other">Rakkoon uumameera. Irra deebi\'aa yaalaa.</string>
     <string name="ai_err_nothing">Barreeffama filadhaa, ykn kursarii hima tokko booda kaa\'aa.</string>
     <string name="ai_err_too_long">Filannoon sun baay\'ee dheeraa dha. Qubee 5000 gadi filadhaa.</string>
-    <string name="ai_link_sign_in">Seenuu</string>
+    <string name="ai_link_sign_in">Yaalii</string>
     <string name="ai_link_settings">Qindaa\'ina banaa</string>
     <string name="ai_link_upgrade">Paakeejiiwwan ilaalaa</string>
     <string name="ai_link_buy_credits">Kireedii bitadhaa</string>
@@ -147,7 +155,6 @@
     <string name="translate_into_title">Afaan galmaa</string>
     <string name="translate_input_spoken">Barreeffama hiikamu: %1$s</string>
     <string name="translate_direction_spoken">%1$s irraa gara %2$s tti</string>
-    <string name="ai_assist_chip_description">Gargaarsa AI: barreeffama filatame ykn garagalfame ibsuu, cuunfuu, deebii kennuu fi kkf</string>
     <string name="ai_assist_title">Gargaarsa AI</string>
     <string name="ai_panel_back">Deebi\'aa</string>
     <string name="ai_panel_close">Gara kiiboordiitti deebi\'aa</string>
@@ -159,7 +166,7 @@
     <string name="ai_source_hint">Barreessuuf tuqaa</string>
     <string name="ai_source_edit">%1$s, qubee %2$d. Gulaaluuf al lama tuqaa</string>
     <string name="ai_source_clear">Qulqulleessaa</string>
-    <string name="ai_source_empty">Appii keessatti barreeffama filadhaa, waan garagalchitan maxxansaa, ykn asitti barreessaa.</string>
+    <string name="ai_source_empty">Waan garagalchitan maxxansaa, ykn asitti barreessaa.</string>
     <string name="ai_source_too_long">Baay\'ee dheeraa: qubee %1$s. Erguuf gabaabsaa.</string>
     <string name="ai_show_more">Dabalata agarsiisaa</string>
     <string name="ai_show_less">Xiqqeessaa agarsiisaa</string>
@@ -246,7 +253,8 @@
     <string name="ai_email_draft_label">Wixinee keessan</string>
     <string name="ai_email_draft_empty">Waan iddoo kana keessatti barreessitan fayyadamaa, maxxansaa, ykn barreessaa.</string>
     <string name="ai_email_tone">Akkaataa</string>
-    <string name="ai_email_length_language">Dheerinaa fi afaan</string>
+    <string name="ai_email_length">Dheerina</string>
+    <string name="ai_email_language">Afaan</string>
     <string name="ai_email_write_in">%1$s tiin barreessaa</string>
     <string name="ai_email_names_show">Maqaa dabalaa (filannoo)</string>
     <string name="ai_email_names_hide">Maqaa dhoksaa</string>
@@ -349,7 +357,7 @@
     <string name="voice_listening_short">Dhaggeeffachaa jira</string>
     <string name="voice_processing">Hojjechaa jira…</string>
     <string name="voice_ready">Dubbachuuf maayikiroofoonii tuqaa.</string>
-    <string name="voice_notice">Tajaajilli dubbii bilbila keessanii (fakkeenyaaf Google) sagalee keessan gara barreeffamaatti jijjiira, kanaafis interneetii fayyadamuu danda\'a. Qal sagalee keessan hin waraabu, hin kuusus.</string>
+    <string name="voice_notice">Tajaajilli dubbii bilbila keessanii (fakkeenyaaf Google) sagalee keessan gara barreeffamaatti jijjiira, kanaafis interneetii fayyadamuu danda\'a. Zekey sagalee keessan hin waraabu, hin kuusus.</string>
     <string name="voice_picker_title">Afaan sagaleedhaan barreessuu</string>
     <string name="voice_picker_checking">Afaanota tajaajilli dubbii bilbila kanaa deeggaru mirkaneessaa jira…</string>
     <string name="voice_more_languages">Afaanota dabalataa</string>
@@ -370,7 +378,7 @@
     <string name="voice_err_busy">Tajaajilli dubbii hojii irra jira. Yeroo muraasa booda irra deebi\'aa yaalaa.</string>
     <string name="voice_err_server">Tajaajilli dubbii rakkoo qabaate. Irra deebi\'aa yaalaa.</string>
     <string name="voice_err_client">Sagaleedhaan barreessuun osoo hin eegamin dhaabate. Irra deebi\'aa yaalaa.</string>
-    <string name="voice_err_permission">Qal sagaleedhaan barreessuuf maayikiroofoonii fayyadamuuf hayyama barbaada.</string>
+    <string name="voice_err_permission">Zekey sagaleedhaan barreessuuf maayikiroofoonii fayyadamuuf hayyama barbaada.</string>
     <string name="voice_err_unavailable">Bilbila kana irratti tajaajilli dubbii hin jiru.</string>
 
     <!-- UI language: language names, writing modes, key descriptions -->
@@ -379,8 +387,8 @@
     <string name="language_name_om">Afaan Oromoo</string>
     <string name="language_name_en">Afaan Ingiliffaa</string>
     <string name="language_name_ar">Afaan Arabaa</string>
-    <string name="kb_mode_phonetic">Foonetikii</string>
-    <string name="kb_mode_english">Ingiliffa</string>
+    <string name="kb_mode_phonetic">abc→ሀ</string>
+    <string name="kb_mode_english">abc</string>
     <string name="kb_spoken_fidel">Fidala</string>
     <string name="kb_spoken_fidel_grid">gabatee Fidalaa</string>
     <string name="kb_spoken_phonetic_keys">furtuuwwan Laatinii foonetikii</string>
@@ -590,12 +598,12 @@
     <string name="wordart_style_soc_hashtag">Haashtaagii</string>
     <!-- Keyboard toolbar, tools panel and clipboard panel (ADR 0035). DRAFT (N9). -->
     <string name="tools_title">Meeshaalee</string>
-    <string name="tool_ai_assist">Gargaarsa AI</string>
     <string name="tool_email">Imeelii barreessaa</string>
     <string name="tool_clipboard">Kuusaa garagalchaa</string>
     <string name="tool_writing_mode">Akkaataa barreessuu</string>
     <string name="tool_languages">Afaanota</string>
     <string name="tool_theme">Bifa</string>
+    <string name="tool_password_manager">Jecha icciitii</string>
     <string name="tool_settings">Qindaa\'ina</string>
     <string name="tool_locked">%1$s, cufameera</string>
     <string name="clip_clear_all">Hunda haqaa</string>
@@ -612,7 +620,7 @@
     <string name="wordart_open_preview">Agarsiisa guddaa banaa</string>
     <string name="wordart_typing_label">Barreeffama Aartii Jechaa</string>
     <!-- Translation languages and AI reliability (ADR 0040). DRAFT (N9). -->
-    <string name="ai_err_unreachable">Sarvara Qal waliin walqunnamuun hin danda\'amne. Walqunnamtii interneetii keessanii mirkaneessaatii irra deebi\'aa yaalaa.</string>
+    <string name="ai_err_unreachable">Sarvara Zekey waliin walqunnamuun hin danda\'amne. Walqunnamtii interneetii keessanii mirkaneessaatii irra deebi\'aa yaalaa.</string>
     <string name="translate_search_languages">Afaanota barbaadaa</string>
     <string name="translate_search_clear">Barbaacha haqaa</string>
     <string name="translate_no_languages">Afaan tokkollee hin argamne</string>
@@ -667,8 +675,8 @@
     <string name="conv_mode_area">Bal\'ina</string>
     <string name="conv_mode_speed">Saffisa</string>
     <string name="conv_mode_data">Daataa</string>
-    <string name="conv_from">%1$s irraa, kutaa itti aanu filachuuf tuqaa</string>
-    <string name="conv_to">%1$s tti, kutaa itti aanu filachuuf tuqaa</string>
+    <string name="conv_from">%1$s irraa, kutaa filachuuf tuqaa</string>
+    <string name="conv_to">%1$s tti, kutaa filachuuf tuqaa</string>
     <string name="conv_swap">Kutaalee jijjiiri</string>
     <string name="conv_key_negate">Dabalata ykn hir\'ata</string>
     <string name="conv_type_number">Lakkoofsa barreessi</string>
@@ -703,6 +711,10 @@
     <string name="qr_too_long">Koodii QR tiif baay\'ee dheeraa dha</string>
     <string name="qr_copy_text">Barreeffama garagalchi</string>
     <string name="qr_image_description">Koodii QR</string>
+    <string name="qr_write_hint">Barreessuuf tuqi…</string>
+    <string name="qr_write_hint_wifi">Barreessuuf tuqi: maqaan networkii sarara tokkoffaa, jechama icciitii lammaffaa</string>
+    <string name="qr_write_desc">Barreeffama QR code kiiboodii barreessi</string>
+    <string name="qr_field_name">Barreeffama QR</string>
     <!-- Draw & Sketch and the QR image buttons (T8.4). DRAFT (N9). -->
     <string name="tool_draw">Fakkii</string>
     <string name="draw_tool_pen">Qalama</string>
@@ -734,7 +746,7 @@
     <string name="draw_bg_sky">Cuquliisa laafaa</string>
     <string name="draw_bg_ruled">Sararawwan qabu</string>
     <string name="draw_bg_grid">Gabatee sararaa</string>
-    <string name="draw_width_thin">Qal\'aa</string>
+    <string name="draw_width_thin">Zekey\'aa</string>
     <string name="draw_width_medium">Giddu galeessa</string>
     <string name="draw_width_thick">Furdaa</string>
     <string name="draw_width_xthick">Baay\'ee furdaa</string>
@@ -742,6 +754,7 @@
     <string name="draw_insert">Galchi</string>
     <string name="draw_share">Qoodi</string>
     <string name="draw_gallery">Galarii</string>
+    <string name="draw_use_in_sticker">Stiikar godhi</string>
     <string name="draw_canvas_description">Kanvaasii fakkii</string>
     <string name="draw_insert_description">Fakkii</string>
     <string name="draw_share_title">Fakkii qoodi</string>
@@ -849,6 +862,8 @@
     <string name="sticker_tab_mine">Istikeraawwan koo</string>
     <string name="sticker_pack_greetings">Nagaa</string>
     <string name="sticker_pack_celebrations">Ayyaanota</string>
+    <string name="sticker_pack_love">Jaalala</string>
+    <string name="sticker_pack_birthday">Ayyaana dhalootaa</string>
     <string name="sticker_pack_reactions">Deebii miiraa</string>
     <string name="sticker_pack_locked_desc">Gareen %1$s, cufameera</string>
     <string name="sticker_pack_item_locked_desc">%1$s, cufameera</string>
@@ -899,6 +914,8 @@
     <string name="sticker_shape_circle">Geengoo</string>
     <string name="sticker_shape_rounded">Geengoo laafaa</string>
     <string name="sticker_shape_badge">Baajii</string>
+    <string name="sticker_shape_star">Urjii</string>
+    <string name="sticker_shape_heart">Onnee</string>
     <string name="sticker_shape_desc">Duubdeebii: %1$s</string>
     <string name="sticker_fill_desc">Bifa duubdeebii %1$d</string>
     <string name="sticker_status_saved">Istikeraawwan koo keessatti qabameera</string>
@@ -926,6 +943,10 @@
     <string name="draw_shape_arrow">Xiyyaa</string>
     <string name="draw_shape_rect">Rog-afaanii</string>
     <string name="draw_shape_ellipse">Geengoo</string>
+    <string name="draw_shape_triangle">Rog-sadii</string>
+    <string name="draw_shape_star">Urjii</string>
+    <string name="draw_shape_pentagon">Rog-shanii</string>
+    <string name="draw_shape_hexagon">Rog-ja\'aa</string>
     <string name="draw_shape_fill">Bifa guuti</string>
     <string name="draw_text">Barruu</string>
     <string name="draw_text_size_small">Guddina barruu: xiqqaa</string>
@@ -948,6 +969,14 @@
     <string name="draw_gallery_full">Galariin guutameera. Haaraa olkaa\'uuf tokko haqaa.</string>
     <string name="draw_hint_shape">Bifa kaasuuf kanvaasii irra harkisi</string>
     <string name="draw_hint_text">Barruu kaa\'uuf kanvaasii tuqi</string>
-    <string name="draw_hint_select">Filachuuf tuqi, sosochoosuuf harkisi</string>
+    <string name="draw_hint_select">Filachuuf tuqi, ykn keessummaa suuraa naannoo sanduuqa harkisi</string>
+    <string name="draw_hint_region">Soorchuu sanduuqa keessa harkisi, guddisuuf ykn xiqqeessuuf quboota lamaan tuqi</string>
+    <string name="draw_hint_picked">Meeshaa soorchuuf harkisi, guddisuuf ykn xiqqeessuuf quboota lamaan tuqi</string>
+    <string name="draw_region_fill">Naannoo guuti</string>
+    <string name="draw_region_delete">Filannoo haqi</string>
     <string name="draw_typing_text">Barruu suuraa</string>
+    <string name="ai_source_field">Barruu appii keessaa</string>
+    <string name="ai_email_options">Filannoolee</string>
+    <string name="ai_email_pick_document_type">Maal barreessuu filadhu</string>
+    <string name="ai_email_pick_tone">Akkataa filadhu</string>
 </resources>

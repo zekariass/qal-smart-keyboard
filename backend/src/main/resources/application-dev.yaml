@@ -2,6 +2,9 @@
 # Only dev-safe switches, no secrets. Every one of them is refused at startup under prod/production/staging by the
 # component that reads it, and the launcher refuses to run with such a profile. The KMS key-encryption key is NOT here:
 # it comes from QAL_LOCAL_KMS_KEK (the launcher generates and keeps one so stored data stays readable across restarts).
+server:
+  port: ${SERVER_PORT:8081}   # dev backend always on 8081 by default (override with SERVER_PORT)
+
 qal:
   crypto:
     kms:

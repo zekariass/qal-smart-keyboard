@@ -22,8 +22,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.ai.AiGraph
+import com.qalsmartkeyboard.app.monetization.MonetizationApi
+import com.qalsmartkeyboard.app.monetization.RewardedThemeController
+import com.qalsmartkeyboard.app.monetization.RewardedThemeState
+import com.qalsmartkeyboard.app.monetization.ThemeCatalogSync
 import com.qalsmartkeyboard.app.settings.SettingsScaffold
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
@@ -101,6 +108,35 @@ fun ThemesHost(
         ThemePickerModel(store, initialPreview)
     }
     val scope = rememberCoroutineScope()
+    val localContext = LocalContext.current
+    val appContext = localContext.applicationContext
+    var rewardController by remember { mutableStateOf<RewardedThemeController?>(null) }
+    var rewardedAccess by remember { mutableStateOf<(String) -> Boolean>({ false }) }
+
+    LaunchedEffect(appContext) {
+        val created = withContext(Dispatchers.IO) {
+            runCatching {
+                val graph = AiGraph.get(appContext)
+                val api = MonetizationApi(appContext)
+                val sync = ThemeCatalogSync(appContext, api, graph.rewardedThemeStore)
+                sync.loadCached()
+                sync.refresh()
+                RewardedThemeController(appContext, scope, api, graph.rewardedThemeStore) to graph.rewardedThemeStore
+            }.getOrNull()
+        }
+        if (created != null) {
+            rewardController = created.first
+            rewardedAccess = created.second::isAllowed
+        }
+    }
+
+    val rewardState = rewardController?.state
+    LaunchedEffect(rewardState?.unlockedThemeId) {
+        val unlocked = rewardState?.unlockedThemeId ?: return@LaunchedEffect
+        val result = withContext(Dispatchers.Default) { model.apply(unlocked, access) }
+        if (result == ApplyResult.APPLIED) model.closePreview()
+    }
+
     ThemesScreen(
         appliedId = appliedId,
         previewId = model.previewId,
@@ -112,6 +148,9 @@ fun ThemesHost(
         onUnlock = onUnlock,
         onBack = onBack,
         modifier = modifier,
+        rewardedAccess = { id -> rewardedAccess(id) || rewardState?.unlockedThemeId == id },
+        rewardedState = rewardState,
+        onWatchAd = { id -> (localContext as? Activity)?.let { activity -> rewardController?.show(activity, id) } },
     )
 }
 
@@ -131,21 +170,27 @@ fun ThemesScreen(
     onUnlock: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    rewardedAccess: (String) -> Boolean = { false },
+    rewardedState: RewardedThemeState? = null,
+    onWatchAd: (String) -> Unit = {},
 ) {
     BackHandler { if (previewId != null) onClosePreview() else onBack() }
     if (previewId != null) {
-        ThemeDetail(previewId, appliedId, access, systemDark, onApply, onUnlock, onClosePreview, modifier)
+        ThemeDetail(previewId, appliedId, access, systemDark, onApply, onUnlock, onClosePreview, modifier, rewardedAccess, rewardedState, onWatchAd)
         return
     }
-    val applied = ThemeCatalog.find(appliedId)
+    val applied = ThemePickerModel.findTheme(appliedId)
     SettingsScaffold(stringResource(R.string.themes_title), onBack, modifier) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (applied != null && applied.isPremium && access != PremiumThemeAccess.ALLOWED) {
                 LockedBanner(themeName(applied), applied.isLight, access, onUnlock)
             }
             for (group in ThemeGroup.entries) {
-                SectionTitle(stringResource(sectionTitle(group)))
-                CardGrid(ThemePickerModel.idsIn(group)) { id -> ThemeCard(id, appliedId, access, systemDark, onPreview) }
+                val ids = ThemePickerModel.idsIn(group)
+                if (ids.isNotEmpty()) {
+                    SectionTitle(stringResource(sectionTitle(group)))
+                    CardGrid(ids) { id -> ThemeCard(id, appliedId, access, systemDark, onPreview, rewardedAccess) }
+                }
             }
         }
     }
@@ -156,6 +201,7 @@ private fun sectionTitle(group: ThemeGroup): Int = when (group) {
     ThemeGroup.DARK -> R.string.themes_section_dark
     ThemeGroup.GRADIENT -> R.string.themes_section_gradient
     ThemeGroup.PREMIUM -> R.string.themes_section_premium
+    ThemeGroup.REWARDED -> R.string.themes_section_rewarded
 }
 
 @Composable
@@ -184,14 +230,16 @@ private fun CardGrid(ids: List<String>, card: @Composable (String) -> Unit) {
 private const val GRID_COLUMNS = 3
 
 @Composable
-private fun ThemeCard(id: String, appliedId: String, access: PremiumThemeAccess, systemDark: Boolean, onPreview: (String) -> Unit) {
+private fun ThemeCard(id: String, appliedId: String, access: PremiumThemeAccess, systemDark: Boolean, onPreview: (String) -> Unit, rewardedAccess: (String) -> Boolean) {
     val theme = ThemePickerModel.previewTheme(id, systemDark)
     val system = id == ThemeCatalog.SYSTEM_ID
     val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
     val premium = !system && theme.isPremium
+    val rewarded = !system && theme.isRewardedAd
     val isApplied = id == normalizedApplied(appliedId)
-    val locked = premium && access != PremiumThemeAccess.ALLOWED
-    val description = themeDescription(name, premium, locked, isApplied)
+    val rewardedOrPremiumAccess = rewardedAccess(id) || (theme.premiumAccessEnabled && access == PremiumThemeAccess.ALLOWED)
+    val locked = (premium && access != PremiumThemeAccess.ALLOWED) || (rewarded && !rewardedOrPremiumAccess)
+    val description = themeDescription(name, premium, rewarded, locked, isApplied)
     val shape = RoundedCornerShape(10.dp)
     val colors = MaterialTheme.colorScheme
     Column(
@@ -223,19 +271,21 @@ private fun ThemeCard(id: String, appliedId: String, access: PremiumThemeAccess,
         )
         if (system) Text(stringResource(R.string.themes_system_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (premium) PremiumBadge(locked)
+            if (premium || (rewarded && theme.premiumAccessEnabled)) PremiumBadge(locked)
+            if (rewarded) RewardedBadge(locked)
             if (isApplied) Text(stringResource(R.string.themes_applied), style = MaterialTheme.typography.labelMedium, color = colors.primary)
         }
     }
 }
 
 /** An unknown or legacy stored id counts as "system" (the keyboard does the same). */
-internal fun normalizedApplied(appliedId: String) = if (ThemeCatalog.find(appliedId) != null) appliedId else ThemeCatalog.SYSTEM_ID
+internal fun normalizedApplied(appliedId: String) = if (ThemePickerModel.findTheme(appliedId) != null) appliedId else ThemeCatalog.SYSTEM_ID
 
 @Composable
-private fun themeDescription(name: String, premium: Boolean, locked: Boolean, applied: Boolean): String = buildString {
+private fun themeDescription(name: String, premium: Boolean, rewarded: Boolean, locked: Boolean, applied: Boolean): String = buildString {
     append(name)
     if (premium) append(", ").append(stringResource(if (locked) R.string.themes_premium_locked else R.string.themes_premium))
+    if (rewarded) append(", ").append(stringResource(if (locked) R.string.themes_rewarded_locked else R.string.themes_rewarded_unlocked))
     if (applied) append(", ").append(stringResource(R.string.themes_applied))
 }
 
@@ -244,6 +294,14 @@ private fun PremiumBadge(locked: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         if (locked) LockIcon(MaterialTheme.colorScheme.tertiary)
         Text(stringResource(R.string.themes_badge_premium), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+    }
+}
+
+@Composable
+private fun RewardedBadge(locked: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (locked) LockIcon(MaterialTheme.colorScheme.secondary)
+        Text(stringResource(if (locked) R.string.themes_badge_rewarded else R.string.themes_rewarded_unlocked), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
     }
 }
 
@@ -280,16 +338,25 @@ private fun ThemeDetail(
     onUnlock: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier,
+    rewardedAccess: (String) -> Boolean,
+    rewardedState: RewardedThemeState?,
+    onWatchAd: (String) -> Unit,
 ) {
     val theme: KeyboardTheme = ThemePickerModel.previewTheme(previewId, systemDark)
     val system = previewId == ThemeCatalog.SYSTEM_ID
     val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
     val premium = !system && theme.isPremium
-    val locked = premium && access != PremiumThemeAccess.ALLOWED
+    val rewarded = !system && theme.isRewardedAd
+    val rewardedUnlocked = rewarded && rewardedAccess(previewId)
+    val premiumRewardAccess = rewarded && theme.premiumAccessEnabled && access == PremiumThemeAccess.ALLOWED
+    val rewardAccess = rewardedUnlocked || premiumRewardAccess
+    val premiumAlternative = rewarded && theme.premiumAccessEnabled
+    val locked = (premium && access != PremiumThemeAccess.ALLOWED) || (rewarded && !rewardAccess)
     val isApplied = previewId == normalizedApplied(appliedId)
     SettingsScaffold(name, onClose, modifier) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (premium) PremiumBadge(locked)
+            if (premium || (rewarded && theme.premiumAccessEnabled)) PremiumBadge(locked)
+            if (rewarded) RewardedBadge(locked)
             if (system) Text(stringResource(R.string.themes_system_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
             KeyboardThemePreview(
                 theme,
@@ -298,15 +365,50 @@ private fun ThemeDetail(
                 description = stringResource(R.string.themes_preview_description, name),
             )
             Text(stringResource(R.string.themes_preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (locked) Text(accessReason(access))
+            if (rewarded && theme.rewardEnabled) {
+                Text(
+                    if (theme.rewardPermanent) stringResource(R.string.themes_rewarded_disclosure_permanent)
+                    else stringResource(R.string.themes_rewarded_disclosure_temporary, rewardDurationText(theme.rewardDurationSeconds)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (premiumAlternative) {
+                Text(stringResource(R.string.themes_rewarded_premium_option), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (premium && locked) Text(accessReason(access))
+            rewardedState?.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            rewardedState?.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(4.dp))
             when {
                 isApplied -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_applied)) }
-                locked -> Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_unlock)) }
+                rewarded && !rewardAccess -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (theme.rewardEnabled) {
+                        Button(
+                            onClick = { onWatchAd(previewId) },
+                            enabled = rewardedState?.busy != true,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(if (rewardedState?.busy == true) R.string.rewarded_credits_busy else R.string.themes_watch_ad_to_unlock)) }
+                    }
+                    if (premiumAlternative) {
+                        OutlinedButton(onClick = onUnlock, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.themes_unlock))
+                        }
+                    }
+                    if (!theme.rewardEnabled && !premiumAlternative) {
+                        Text(stringResource(R.string.rewarded_state_unavailable), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                premium && locked -> Button(onClick = onUnlock, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_unlock)) }
                 else -> Button(onClick = { onApply(previewId); onClose() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_apply)) }
             }
         }
     }
+}
+
+private fun rewardDurationText(seconds: Int?): String {
+    val value = seconds ?: return ""
+    val hours = (value + 3599) / 3600
+    return if (hours < 24) "$hours h" else "${(hours + 23) / 24} d"
 }
 
 /** The theme's name in the UI language (ADR 0032). */

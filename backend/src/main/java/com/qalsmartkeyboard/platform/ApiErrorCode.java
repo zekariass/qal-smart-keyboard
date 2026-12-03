@@ -80,6 +80,10 @@ public enum ApiErrorCode {
 	PUBLICATION_CONFLICT(HttpStatus.CONFLICT, "Publication state conflict"),
 	SYNC_CURSOR_EXPIRED(HttpStatus.GONE, "Sync cursor expired"),
 	APPROVAL_REQUIRED(HttpStatus.FORBIDDEN, "A second admin must approve this action"),
+	ADVERTISING_DISABLED(HttpStatus.FORBIDDEN, "Advertising is disabled"),
+	REWARD_LIMIT_REACHED(HttpStatus.TOO_MANY_REQUESTS, "Reward limit reached"),
+	REWARD_SESSION_INVALID(HttpStatus.CONFLICT, "Reward session is invalid"),
+	THEME_UNAVAILABLE(HttpStatus.UNPROCESSABLE_CONTENT, "Theme is not available"),
 	BACKUP_ITEM_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Backup item is too large"),
 	BACKUP_QUOTA_EXCEEDED(HttpStatus.CONFLICT, "Backup storage limit reached"),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");

@@ -29,9 +29,18 @@ browser = "1.9.0"
 sentry = "8.62.0"
 # Global store billing (ADR 0047): RevenueCat, play flavour only (:billing-play).
 revenuecat = "11.4.2"
+# Rewarded ads (M5): Google Mobile Ads + UMP consent. Versions are deliberately behind the newest release.
+playServicesAds = "24.8.0"
+userMessagingPlatform = "3.2.0"
+# Password vault zero-knowledge cryptography (Argon2id/HKDF primitives; AES-GCM uses the platform JCA).
+bouncycastle = "1.81"
+androidxBiometric = "1.1.0"
+fragment = "1.8.5"
 
 [libraries]
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+play-services-ads = { group = "com.google.android.gms", name = "play-services-ads", version.ref = "playServicesAds" }
+user-messaging-platform = { group = "com.google.android.ump", name = "user-messaging-platform", version.ref = "userMessagingPlatform" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-customview = { group = "androidx.customview", name = "customview", version.ref = "customview" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -68,9 +77,13 @@ androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", ve
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 sentry-android-core = { group = "io.sentry", name = "sentry-android-core", version.ref = "sentry" }
 revenuecat-purchases = { group = "com.revenuecat.purchases", name = "purchases", version.ref = "revenuecat" }
+revenuecat-purchases-ui = { group = "com.revenuecat.purchases", name = "purchases-ui", version.ref = "revenuecat" }
 
 jna-android = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
 jna-jvm = { group = "net.java.dev.jna", name = "jna", version.ref = "jna" }
+bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "androidxBiometric" }
+androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragment" }
 
 [plugins]
 android-library = { id = "com.android.library", version.ref = "agp" }

@@ -41,7 +41,7 @@ class EntitlementManagerTest {
             .setBody("""{"jws":"$jws","keyId":"ent-2026-11","expiresAt":"2027-01-01T00:00:00Z","offlineGraceUntil":"2027-01-04T00:00:00Z"}""")
             .also { r -> date?.let { r.setHeader("Date", it) } }
 
-    private val entitlementsBody = """{"plan":{"planCode":"FREE","displayName":"Free","planRank":0,"source":"DEFAULT"},
+    private val entitlementsBody = """{"plan":{"planCode":"FREE","displayName":"Free","planRank":0,"source":"DEFAULT"},"creditBalance":2.75,
         "features":[{"featureCode":"TRANSLATE","accessEnabled":true,"includedUnits":10,"unit":"REQUEST","resetPeriod":"DAILY","used":7,"remaining":3,"resetsAt":"2026-11-17T21:00:00Z"},
                     {"featureCode":"GRAMMAR_CORRECTION","accessEnabled":false,"unit":"REQUEST","resetPeriod":"DAILY"},
                     {"featureCode":"ON_DEVICE_AI_MODELS","accessEnabled":true,"unit":"NONE","resetPeriod":"NONE"}],
@@ -226,7 +226,28 @@ class EntitlementManagerTest {
         assertEquals(AiPeriod.DAILY, q.period)
         assertEquals(1_794_949_200_000L, q.resetsAtMs)
         assertEquals("Free", m.planLabel)
+        assertEquals(0, m.planRank)
+        assertEquals(2L, m.creditBalance) // the UI displays whole credits, rounded down like the backend
         assertNull("a feature the plan does not include has no hint", m.quota[AiTaskKind.GRAMMAR])
+    }
+
+    @Test fun usageAnswersUpdateTheDisplayedCreditBalanceWithoutAnotherFetch() {
+        server.enqueue(tokenResponse(mint()))
+        server.enqueue(MockResponse().setBody(entitlementsBody))
+        val m = manager()
+        var changes = 0
+        m.onChanged = { changes++ }
+        m.refresh()
+        assertEquals(2L, m.creditBalance)
+        val before = changes
+        m.recordUsage(AiTaskKind.TRANSLATE, remaining = 2, resetsAtMs = null, creditBalance = 1.25)
+        assertEquals(1L, m.creditBalance)
+        assertTrue(changes > before)
+        m.recordUsage(AiTaskKind.TRANSLATE, remaining = 2, resetsAtMs = null, creditBalance = 1.99)
+        assertEquals(1L, m.creditBalance) // still the same displayed whole-credit balance
+        m.clear()
+        assertNull(m.creditBalance)
+        assertNull(m.planRank)
     }
 
     @Test fun aVerifiedPurchaseFetchesTheNewTokenAtOnceDespiteTheThrottle() {
@@ -243,12 +264,13 @@ class EntitlementManagerTest {
         m.refresh(force = true) // inside the 5-minute token retry window: no token call
         assertEquals(3, server.requestCount)
         server.enqueue(tokenResponse(mint(iat = now / 1000 - 10)))
-        server.enqueue(MockResponse().setBody(entitlementsBody.replace("\"FREE\",\"displayName\":\"Free\"", "\"PREMIUM\",\"displayName\":\"Premium\"")))
+        server.enqueue(MockResponse().setBody(entitlementsBody.replace("\"FREE\",\"displayName\":\"Free\",\"planRank\":0", "\"PREMIUM\",\"displayName\":\"Premium\",\"planRank\":10")))
         val before = changes
         m.planChanged()
         assertEquals(5, server.requestCount)
         assertTrue(m.gates(online = false).onDeviceModels)
         assertEquals("Premium", m.planLabel)
+        assertEquals(10, m.planRank)
         assertTrue(changes > before)
     }
 

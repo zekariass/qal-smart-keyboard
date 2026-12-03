@@ -75,7 +75,7 @@ class WritingModeTest {
         assertEquals(LayoutKind.PHONETIC, c.writingMode) // ADR 0007 U3 default
         c.switchLanguage("ti")
         assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), c.writingModeOptions)
-        assertEquals(listOf("Phonetic", "ፊደል", "English"), c.writingModeOptions.map { LanguageCatalog.writingModeLabel(it) })
+        assertEquals(listOf("abc→ሀ", "ሀለመ", "abc"), c.writingModeOptions.map { LanguageCatalog.writingModeLabel(it) })
     }
 
     @Test fun omAndEnHaveNoSelector() {
@@ -103,7 +103,7 @@ class WritingModeTest {
         assertEquals("S", sink.out.toString()) // committed, not lost
         assertEquals("", sink.composing)
         assertEquals(TypingMode.abc("am"), c.effectiveMode)
-        assertEquals("አማ · English", c.indicator)
+        assertEquals("አማ · abc", c.indicator)
         c.selectWritingMode(LayoutKind.FIDEL)
         assertEquals(LayoutKind.FIDEL, c.writingMode)
         c.selectWritingMode(LayoutKind.QUBEE) // not offered: ignored

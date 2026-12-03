@@ -516,9 +516,8 @@ class MeteringIT {
 					.containsEntry("resetAt", q.resetAt().toString()).containsKey("upgradeOptions");
 			assertThat(q.detail()).doesNotContain(user.toString());
 
-			// guests cannot buy: no options
+			// guests cannot buy: no options — and credit-only means the first unfunded reserve already hits the wall
 			UUID guest = guest();
-			metering.reserve(guest, "TRANSLATE", 3, key());
 			assertThat(quota(() -> metering.reserve(guest, "TRANSLATE", 1, key())).upgradeOptions()).isEmpty();
 		} finally {
 			jdbc.update("UPDATE billing_products SET product_status = 'DRAFT' WHERE product_code IN ('PLAN_PREMIUM', 'CREDITS_500')");
@@ -528,7 +527,17 @@ class MeteringIT {
 	@Test
 	void unentitledUnmeteredAndMalformedRequestsAreRefusedWithoutWriting() {
 		UUID user = user("REGISTERED", "Africa/Addis_Ababa");
+		// TIME_BASED_V3: a feature outside the plan allowance is pay-per-use — unfunded, that is QUOTA_EXCEEDED
 		assertThatThrownBy(() -> metering.reserve(user, "TONE_ADJUST", 1, key()))
+				.isInstanceOfSatisfying(QuotaExceededException.class,
+						e -> assertThat(e.code()).isEqualTo(ApiErrorCode.QUOTA_EXCEEDED));
+		// an explicit disabling override stays a flat refusal (abuse control beats pay-per-use)
+		UUID flag = jdbc.queryForObject("""
+				INSERT INTO feature_flags (flag_code, feature_code, is_enabled) VALUES (?, 'TRANSLATE', TRUE)
+				RETURNING id""", UUID.class, "no-translate-" + user);
+		jdbc.update("INSERT INTO user_feature_overrides (user_id, feature_flag_id, is_enabled) VALUES (?, ?, FALSE)",
+				user, flag);
+		assertThatThrownBy(() -> metering.reserve(user, "TRANSLATE", 1, key()))
 				.isInstanceOfSatisfying(ApiException.class,
 						e -> assertThat(e.code()).isEqualTo(ApiErrorCode.FEATURE_NOT_ENTITLED));
 		assertThatThrownBy(() -> metering.reserve(user, "DETECT_LANGUAGE", 1, key()))
@@ -566,31 +575,31 @@ class MeteringIT {
 	// ================================================================== guest merge carry-over (ADR 0010 open item)
 
 	@Test
-	void guestUsageCarriesIntoTheTargetsOwnWindowEvenWhenTheWindowsDiffer() {
+	void guestCreditsMoveToTheTargetOnMerge() {
+		// TIME_BASED_V3: guests are credit-only, so registering must not strand their daily-grant balance — the lots
+		// are rehomed to the target's credit account. Credit-funded usage writes no allowance counters, so nothing
+		// carries into the target's windows.
 		NOW.set(Instant.parse("2026-11-18T12:00:00Z"));
 		UUID guest = guest();
 		jdbc.update("UPDATE users SET time_zone = 'UTC' WHERE id = ?", guest);
+		fund(guest, new BigDecimal("10"));
 		metering.settle(metering.reserve(guest, "TRANSLATE", 2, key()).id(), 2);
 		Reservation inFlight = metering.reserve(guest, "TRANSLATE", 1, key());
+		BigDecimal before = jdbc.queryForObject(
+				"SELECT balance_units FROM ai_credit_accounts WHERE user_id = ?", BigDecimal.class, guest);
+		assertThat(before).isGreaterThan(BigDecimal.ZERO);
 		UUID target = user("REGISTERED", "America/New_York");
-		metering.reserve(target, "TRANSLATE", 4, key());
 
 		new TransactionTemplate(txManager)
 				.executeWithoutResult(s -> guestMerge.mergeGuest(guest, target, NOW.get()));
 
-		// the guest's UTC day overlaps the target's New York day but is not equal to it: 3 units land in the
-		// target's window, the one the engine uses next
-		UsageWindow ny = new UsageWindow(local("2026-11-18T00:00", ZoneId.of("America/New_York")),
-				local("2026-11-19T00:00", ZoneId.of("America/New_York")));
-		assertThat(count("SELECT count(*) FROM usage_counters WHERE user_id = ? AND feature_code = 'TRANSLATE'", target))
-				.isOne();
-		Reservation r = metering.reserve(target, "TRANSLATE", 3, key());
-		assertThat(r.window()).isEqualTo(ny);
-		assertCounter(counterOf(r.id()), 3, 7);
-		quota(() -> metering.reserve(target, "TRANSLATE", 1, key()));
-		// the guest's in-flight reservation still closes on the guest's own counter
+		assertThat(jdbc.queryForObject("SELECT balance_units FROM ai_credit_accounts WHERE user_id = ?",
+				BigDecimal.class, target)).isEqualByComparingTo(before);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM ai_credit_accounts WHERE user_id = ?", Integer.class,
+				guest)).isZero(); // the account itself moved — no row is left behind
+		// the moved credits are spendable by the target, and the guest's in-flight reservation still settles
+		assertThat(metering.reserve(target, "TONE_ADJUST", 1, key()).creditUnits()).isEqualTo(1);
 		assertThat(metering.settle(inFlight.id(), 1).status()).isEqualTo(ReservationStatus.SETTLED);
-		assertCounter(counterOf(r.id()), 3, 7);
 	}
 
 	// ================================================================== helpers

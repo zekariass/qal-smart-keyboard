@@ -173,7 +173,7 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
             LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
         )
         val canClear = c.entries.isNotEmpty() || !c.input.isBlank || c.fieldText != null
-        header.addView(ui.button(context.getString(R.string.chat_new), AiIcons.REFRESH, enabled = canClear) { tap { c.newChat() } }.also { newChatButton = it })
+        header.addView(ui.iconButton(AiIcons.REFRESH, context.getString(R.string.chat_new), enabled = canClear) { tap { c.newChat() } }.also { newChatButton = it })
         header.addView(ui.iconButton(AiIcons.KEYBOARD, context.getString(R.string.ai_panel_close)) { tap { onClose() } })
     }
 
@@ -186,7 +186,9 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
             description = context.getString(R.string.chat_reply_in_desc, langName),
         ) { tap { c.toggleLanguagePicker() } }
         val field = if (c.fieldText == null) {
-            ui.chip(context.getString(R.string.chat_use_field), AiIcons.PASTE, enabled = c.allowed && !c.busy) { tap { c.attachFieldText() } }
+            // The accent ring and the insert icon mark it as the suggested action (the only way the host field is read);
+            // the paste icon would wrongly suggest the clipboard.
+            ui.chip(context.getString(R.string.chat_use_field), AiIcons.INSERT, enabled = c.allowed && !c.busy, accented = true) { tap { c.attachFieldText() } }
         } else {
             ui.chip(
                 context.getString(R.string.chat_field_attached), AiIcons.CLOSE, selected = true,

@@ -28,6 +28,9 @@ class UsageConfiguration {
 	/** db-scheduler task name of the credit lot expiry job. */
 	static final String CREDIT_EXPIRY_TASK = "usage-credit-expiry";
 
+	/** db-scheduler task name of the daily free credit grant (V35). */
+	static final String DAILY_GRANT_TASK = "usage-daily-credit-grant";
+
 	/** Credit lots and ledger (B4.3): the {@link Credits} API and the metering engine's {@link CreditWallet}. */
 	@Bean
 	JdbcCredits credits(JdbcClient jdbc, PlatformTransactionManager transactionManager, UsageProperties properties,
@@ -78,5 +81,21 @@ class UsageConfiguration {
 	RecurringTask<Void> usageCreditExpiry(JdbcCredits credits, UsageProperties properties) {
 		return Tasks.recurring(CREDIT_EXPIRY_TASK, FixedDelay.of(properties.creditExpiryInterval()))
 				.execute((instance, context) -> credits.expireDue());
+	}
+
+	/**
+	 * The free daily credit grant of the simplified model (V35): guests (and optionally registered users without a
+	 * paid subscription) receive a small GRANT lot once per market day, expiring at day end. Idempotent per day, so
+	 * the interval only controls how quickly after midnight (and after signup) the grant lands.
+	 */
+	@Bean
+	@ConditionalOnProperty(prefix = "qal.usage", name = "daily-grant-enabled", havingValue = "true",
+			matchIfMissing = true)
+	RecurringTask<Void> usageDailyCreditGrant(JdbcClient jdbc, Credits credits, UsageProperties properties,
+			ObjectProvider<Clock> clock) {
+		DailyCreditGrant grant = new DailyCreditGrant(jdbc, credits, properties,
+				clock.getIfAvailable(Clock::systemUTC));
+		return Tasks.recurring(DAILY_GRANT_TASK, FixedDelay.of(properties.dailyGrantInterval()))
+				.execute((instance, context) -> grant.grantDue());
 	}
 }

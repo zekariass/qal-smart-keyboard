@@ -221,17 +221,17 @@ class StickerUiTest {
         assertEquals("names are unique", p.controls.size, p.controls.map { it.contentDescription.toString() }.toSet().size)
     }
 
-    @Test fun theStripListsMakeMyStickersAndAllThreePacksWithLocksWhenTheyAreLocked() {
+    @Test fun theStripListsMakeMyStickersAndAllFivePacksWithLocksWhenTheyAreLocked() {
         val locked = rig(PackAccess.NOT_ON_PLAN)
         assertAccessible(locked.panel, "strip")
-        for (name in listOf("Greetings", "Celebrations", "Reactions")) {
+        for (name in listOf("Greetings", "Celebrations", "Love", "Birthday", "Reactions")) {
             assertNotNull("$name pack is listed", locked.panel.control(ctx.getString(R.string.sticker_pack_locked_desc, name)))
             val chip = locked.panel.control(ctx.getString(R.string.sticker_pack_locked_desc, name)) as TextView
             assertNotNull("$name shows a lock", chip.compoundDrawablesRelative[0])
         }
         assertNotNull(locked.panel.control(ctx.getString(R.string.sticker_make_desc)))
         val open = rig(PackAccess.ALLOWED)
-        for (name in listOf("Greetings", "Celebrations", "Reactions")) {
+        for (name in listOf("Greetings", "Celebrations", "Love", "Birthday", "Reactions")) {
             val chip = open.panel.control(name) as TextView
             assertEquals("$name has no lock when the plan has it", null, chip.compoundDrawablesRelative[0])
         }
@@ -250,7 +250,7 @@ class StickerUiTest {
         assertEquals(StickerStatus.LOCKED, r.controller.status)
         assertEquals(ctx.getString(R.string.sticker_status_locked), r.panel.statusText.toString())
         assertTrue(r.share.log.isEmpty())
-        assertEquals(8, StickerPacks.GREETINGS.stickers.size)
+        assertEquals(12, StickerPacks.GREETINGS.stickers.size)
     }
 
     @Test fun signedOutOffersSignInAndAPlanThatHasThePackOffersNoUpsell() {
@@ -374,7 +374,7 @@ class StickerUiTest {
         r.controller.text.set("Selam")
         for (theme in ThemeCatalog.all) {
             r.panel.theme = theme
-            for (tab in listOf(null, StickerPackId.GREETINGS, StickerPackId.CELEBRATIONS)) {
+            for (tab in listOf(null, StickerPackId.GREETINGS, StickerPackId.LOVE, StickerPackId.BIRTHDAY, StickerPackId.CELEBRATIONS)) {
                 r.controller.selectTab(tab)
                 r.panel.relayout()
                 r.panel.draw(Canvas(Bitmap.createBitmap(widthPx, (300 * d).toInt(), Bitmap.Config.ARGB_8888)))

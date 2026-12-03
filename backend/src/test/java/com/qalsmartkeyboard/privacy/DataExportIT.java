@@ -404,6 +404,21 @@ class DataExportIT {
 		jdbc.update("INSERT INTO organization_members (organization_id, user_id) VALUES (?, ?)", org, u);
 		jdbc.update("INSERT INTO user_admin_roles (user_id, admin_role_id) SELECT ?, id FROM admin_roles "
 				+ "WHERE role_code = 'LANGUAGE_EDITOR'", u);
+		// monetisation: a verified rewarded-theme session and the entitlement it granted
+		UUID theme = jdbc.queryForObject("SELECT id FROM themes WHERE theme_key = 'classic_light'", UUID.class);
+		UUID adProfile = jdbc.queryForObject("SELECT id FROM admob_ad_unit_profiles WHERE profile_code = 'GOOGLE_TEST_REWARDED'",
+				UUID.class);
+		UUID rewardSession = UUID.randomUUID();
+		jdbc.update("""
+				INSERT INTO reward_sessions (id, verification_token_hash, user_id, placement_code, reward_type, theme_id, theme_key,
+				    reward_permanent, ad_unit_profile_id, ad_unit_id, expected_reward_item, expected_reward_amount, policy_snapshot,
+				    session_status, expires_at, verified_at, rewarded_at)
+				VALUES (?, ?, ?, 'REWARDED_THEME', 'THEME', ?, 'classic_light', TRUE, ?, 'ca-app-pub-test/one', 'credits', 1,
+				    '{}'::jsonb, 'REWARDED', now() + interval '10 minutes', now(), now())""", rewardSession, hex("reward-" + u),
+				u, theme, adProfile);
+		jdbc.update("""
+				INSERT INTO user_theme_entitlements (user_id, theme_id, unlock_source, reward_session_id)
+				VALUES (?, ?, 'REWARDED_AD', ?)""", u, theme, rewardSession);
 		// internal, never exported
 		jdbc.update("INSERT INTO user_password_credentials (user_id, password_hash) VALUES (?, '$argon2id$secret-hash')", u);
 	}
@@ -420,7 +435,8 @@ class DataExportIT {
 			Map.entry("subscriptions", 1), Map.entry("featureOverrides", 1), Map.entry("aiRequests", 2),
 			Map.entry("aiFeedback", 1), Map.entry("paymentOrders", 1), Map.entry("storePurchases", 1),
 			Map.entry("voiceJobs", 1), Map.entry("realtimeSessions", 1), Map.entry("organizationMemberships", 1),
-			Map.entry("creativeBackup", 2));
+			Map.entry("creativeBackup", 2), Map.entry("rewardSessions", 1), Map.entry("themeEntitlements", 1),
+			Map.entry("passwordVault", 0), Map.entry("passwordVaultEntries", 0), Map.entry("passwordVaultDevices", 0));
 
 	static JsonNode row(JsonNode archive, String section, int index) {
 		return archive.get("data").get(section).get(index);
@@ -558,6 +574,11 @@ class DataExportIT {
 		assertThat(java.util.Base64.getDecoder().decode(drawing.get("contentBase64").asString())).isEqualTo(DRAWING_A);
 		assertThat(java.util.Base64.getDecoder().decode(row(archive, "creativeBackup", 1).get("contentBase64").asString()))
 				.isEqualTo(DRAWING_B);
+		assertThat(row(archive, "rewardSessions", 0).get("placementCode").asString()).isEqualTo("REWARDED_THEME");
+		assertThat(row(archive, "rewardSessions", 0).get("themeKey").asString()).isEqualTo("classic_light");
+		assertThat(row(archive, "rewardSessions", 0).get("sessionStatus").asString()).isEqualTo("REWARDED");
+		assertThat(row(archive, "themeEntitlements", 0).get("themeKey").asString()).isEqualTo("classic_light");
+		assertThat(row(archive, "themeEntitlements", 0).get("unlockSource").asString()).isEqualTo("REWARDED_AD");
 
 		// ---- exclusions: nobody else's data, no secrets, nothing binary
 		String text = archive.toString();
@@ -576,7 +597,7 @@ class DataExportIT {
 				"user_dictionary_entries", "term_suggestions", "glossaries", "usage_counters", "usage_events",
 				"ai_credit_accounts", "user_feature_overrides", "user_subscriptions", "ai_requests", "ai_feedback",
 				"payment_orders", "store_purchases", "voice_jobs", "realtime_sessions", "organization_members",
-				"creative_backup_items");
+				"creative_backup_items", "reward_sessions", "user_theme_entitlements", "password_vaults", "password_vault_devices");
 		Set<String> excluded = Set.of(
 				// credentials and secrets
 				"user_password_credentials", "password_reset_tokens", "otp_challenges", "email_challenges",
@@ -586,7 +607,7 @@ class DataExportIT {
 				"user_typing_language_revisions", "user_app_rule_revisions", "user_dictionary_applied_changes",
 				"usage_reservations", "ai_request_fingerprints", "ai_replay_cache",
 				// internal records about the service
-				"user_admin_roles", "audit_events",
+				"user_admin_roles", "audit_events", "password_vault_audit_events",
 				// billing records no code writes yet: the billing module adds them with its participant (ADR 0022)
 				"payment_attempts", "payment_mandates", "subscription_payment_allocations", "organization_seat_assignments",
 				"payment_transactions", "payment_refunds");

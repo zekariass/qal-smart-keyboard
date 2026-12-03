@@ -31,8 +31,10 @@ import kotlin.math.roundToInt
  *
  * What a touch does depends on [input]: ink (one pointer only: the first finger or pen; a palm or second finger landing later
  * is ignored; MotionEvent history is consumed so fast strokes keep every sample), a shape dragged out ([onShapeDrawn]), a tap
- * for a text ([onTextTap]), or select / move ([onObjectTapped], [onObjectMoved]). The surface is drawn in drawing units fitted
- * (letterboxed) to the view, so a drawing keeps its shape when the keyboard changes size.
+ * for a text ([onTextTap]), or select / move ([onObjectTapped], [onObjectMoved], marquee [onRegionDrawn]). With the shape or
+ * select tool a second finger turns the touch into a pinch that scales the picked object ([onObjectScaled]) or the region
+ * ([onRegionScaled]). The surface is drawn in drawing units fitted (letterboxed) to the view, so a drawing keeps its shape
+ * when the keyboard changes size.
  */
 class DrawCanvasView(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
@@ -83,6 +85,21 @@ class DrawCanvasView(context: Context) : View(context) {
     /** The selected object was dragged by (dx, dy) drawing units. */
     var onObjectMoved: (Float, Float) -> Unit = { _, _ -> }
 
+    /** The object [Int] was pinch-scaled by the factor about ([Float], [Float]) drawing units. */
+    var onObjectScaled: (Int, Float, Float, Float) -> Unit = { _, _, _, _ -> }
+
+    /** A marquee was dragged on empty canvas with the select tool (drawing units); it becomes the region. */
+    var onRegionDrawn: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> }
+
+    /** The region was dragged by (dx, dy) drawing units. */
+    var onRegionMoved: (Float, Float) -> Unit = { _, _ -> }
+
+    /** The region was pinch-scaled by the factor about ([Float], [Float]) drawing units. */
+    var onRegionScaled: (Float, Float, Float) -> Unit = { _, _, _ -> }
+
+    /** The committed region box (drawing units), drawn dashed; a drag starting inside it moves the region. */
+    var region: Bounds? = null
+
     /** The palette tint of the checkerboard drawn under a transparent background. */
     var checkerLight: Int = 0xFFFFFFFF.toInt()
     var checkerDark: Int = 0xFFD0D0D0.toInt()
@@ -124,6 +141,21 @@ class DrawCanvasView(context: Context) : View(context) {
     private var gestureMoved = false
     private var dragId = -1
     private var gestureActive = false
+
+    // Select-tool gestures: the drag moves the region (it started inside it) or draws a marquee (it started on empty canvas).
+    private var regionDrag = false
+    private var marquee = false
+
+    // A two-finger pinch: it scales the object of [pinchId] (or the region when [pinchId] is -1) about ([pinchCx], [pinchCy])
+    // — the box's own centre — by [pinchFactor] = the live span over [pinchSpan]. One undoable change at the fingers' lift.
+    private var pinch = false
+    private var pinchId = -1
+    private var pinchPtr1 = -1
+    private var pinchPtr2 = -1
+    private var pinchSpan = 1f
+    private var pinchFactor = 1f
+    private var pinchCx = 0f
+    private var pinchCy = 0f
     private val selectionBox = RectF()
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var selectionDash: DashPathEffect? = null
@@ -203,18 +235,19 @@ class DrawCanvasView(context: Context) : View(context) {
             val dx = if (dragId >= 0 && gestureMoved) gestureX - gestureStartX else 0f
             val dy = if (dragId >= 0 && gestureMoved) gestureY - gestureStartY else 0f
             for (o in objects) {
+                val shown = if (pinch && o.id == pinchId) o.scaled(pinchFactor, pinchCx, pinchCy) else o
                 if (o.id == dragId && gestureMoved) {
                     canvas.save()
                     canvas.translate(dx, dy)
-                    objectRenderer.draw(canvas, o)
+                    objectRenderer.draw(canvas, shown)
                     canvas.restore()
                 } else {
-                    objectRenderer.draw(canvas, o)
+                    objectRenderer.draw(canvas, shown)
                 }
             }
-            val sel = if (dragId >= 0) session.find(dragId) else session.selected()
+            val sel = if (pinch && pinchId >= 0) session.find(pinchId) else if (dragId >= 0) session.find(dragId) else session.selected()
             if (sel != null && input != DrawInput.INK) {
-                val bounds = sel.bounds(objectRenderer)
+                val bounds = if (pinch && sel.id == pinchId) sel.scaled(pinchFactor, pinchCx, pinchCy).bounds(objectRenderer) else sel.bounds(objectRenderer)
                 val mx = if (sel.id == dragId && gestureMoved) dx else 0f
                 val my = if (sel.id == dragId && gestureMoved) dy else 0f
                 drawSelection(canvas, bounds.left + mx, bounds.top + my, bounds.right + mx, bounds.bottom + my)
@@ -222,6 +255,20 @@ class DrawCanvasView(context: Context) : View(context) {
         }
         if (gestureActive && input == DrawInput.SHAPE) {
             objectRenderer.draw(canvas, ShapeObject(0, shapeKind, gestureStartX, gestureStartY, gestureX, gestureY, colour, widthUnits, shapeFilled))
+        }
+        if (input == DrawInput.SELECT) {
+            val rg = region
+            if (rg != null) { // the committed region: the box follows the drag or the pinch, its contents at the lift
+                if (pinch && pinchId < 0) {
+                    drawSelection(canvas, pinchCx + (rg.left - pinchCx) * pinchFactor, pinchCy + (rg.top - pinchCy) * pinchFactor, pinchCx + (rg.right - pinchCx) * pinchFactor, pinchCy + (rg.bottom - pinchCy) * pinchFactor)
+                } else {
+                    val mx = if (regionDrag && gestureMoved) gestureX - gestureStartX else 0f
+                    val my = if (regionDrag && gestureMoved) gestureY - gestureStartY else 0f
+                    drawSelection(canvas, rg.left + mx, rg.top + my, rg.right + mx, rg.bottom + my)
+                }
+            } else if (marquee && gestureMoved) { // the box being drawn becomes the region
+                drawSelection(canvas, minOf(gestureStartX, gestureX), minOf(gestureStartY, gestureY), maxOf(gestureStartX, gestureX), maxOf(gestureStartY, gestureY))
+            }
         }
     }
 
@@ -280,7 +327,10 @@ class DrawCanvasView(context: Context) : View(context) {
                 parent?.requestDisallowInterceptTouchEvent(true)
                 begin(e)
             }
-            MotionEvent.ACTION_MOVE -> if (activePointer >= 0) {
+            MotionEvent.ACTION_POINTER_DOWN -> if (!pinch && e.pointerCount == 2) beginPinch(e)
+            MotionEvent.ACTION_MOVE -> if (pinch) {
+                pinchMove(e)
+            } else if (activePointer >= 0) {
                 val i = e.findPointerIndex(activePointer)
                 if (i >= 0) {
                     if (input == DrawInput.INK) {
@@ -292,8 +342,11 @@ class DrawCanvasView(context: Context) : View(context) {
                     }
                 }
             }
+            MotionEvent.ACTION_POINTER_UP -> if (pinch && e.getPointerId(e.actionIndex).let { it == pinchPtr1 || it == pinchPtr2 }) endPinch()
             MotionEvent.ACTION_UP -> {
-                if (activePointer >= 0) {
+                if (pinch) {
+                    endPinch()
+                } else if (activePointer >= 0) {
                     val i = e.findPointerIndex(activePointer)
                     if (input == DrawInput.INK) {
                         if (i >= 0) addSample(e.getX(i), e.getY(i), e.getPressure(i))
@@ -305,7 +358,8 @@ class DrawCanvasView(context: Context) : View(context) {
                 }
             }
             MotionEvent.ACTION_CANCEL -> cancel()
-            // ACTION_POINTER_DOWN / UP: a second finger or a palm is ignored; the stroke follows the first pointer.
+            // A second finger or a palm landing mid-stroke is ignored; with the shape or select tool a second finger is a
+            // pinch that scales the picked object or the region.
         }
         return true
     }
@@ -339,12 +393,30 @@ class DrawCanvasView(context: Context) : View(context) {
         gestureMoved = false
         gestureActive = true
         dragId = -1
-        if (input == DrawInput.SELECT) {
-            val slop = SLOP_DP * d / scale
-            val hit = session.objectAt(gestureStartX, gestureStartY, slop, objectRenderer)
-            // The object under the finger can be dragged straight away; it is selected when the finger lifts (the panel is
-            // rebuilt by a selection, never while a touch is in progress).
-            if (hit != null) dragId = hit.id
+        regionDrag = false
+        marquee = false
+        val slop = SLOP_DP * d / scale
+        when (input) {
+            DrawInput.SELECT -> {
+                val rg = region
+                if (rg != null && gestureStartX >= rg.left && gestureStartX <= rg.right && gestureStartY >= rg.top && gestureStartY <= rg.bottom) {
+                    regionDrag = true // a drag inside the committed region moves it
+                } else {
+                    // The object under the finger can be dragged straight away; it is selected when the finger lifts (the
+                    // panel is rebuilt by a selection, never while a touch is in progress). Empty canvas starts a marquee.
+                    val hit = session.objectAt(gestureStartX, gestureStartY, slop, objectRenderer)
+                    if (hit != null) dragId = hit.id else marquee = true
+                }
+            }
+            DrawInput.SHAPE -> {
+                // The still-selected shape is carried by a drag starting inside its dashed box instead of drawing a new one.
+                val sel = session.selected()
+                if (sel != null) {
+                    val b = sel.bounds(objectRenderer)
+                    if (gestureStartX >= b.left && gestureStartX <= b.right && gestureStartY >= b.top && gestureStartY <= b.bottom) dragId = sel.id
+                }
+            }
+            else -> Unit
         }
         invalidate()
     }
@@ -365,26 +437,94 @@ class DrawCanvasView(context: Context) : View(context) {
         val ex = gestureX
         val ey = gestureY
         val dragged = dragId
+        val movedRegion = regionDrag
+        val drewMarquee = marquee
         gestureActive = false
         gestureMoved = false
         dragId = -1
+        regionDrag = false
+        marquee = false
         activePointer = -1
         invalidate()
         when (input) {
-            DrawInput.SHAPE -> onShapeDrawn(sx, sy, if (moved) ex else sx, if (moved) ey else sy)
+            DrawInput.SHAPE -> when {
+                dragged >= 0 && moved -> onObjectMoved(ex - sx, ey - sy) // the selected shape was carried
+                dragged >= 0 -> Unit // a tap on the selected shape keeps it selected
+                else -> onShapeDrawn(sx, sy, if (moved) ex else sx, if (moved) ey else sy)
+            }
             DrawInput.TEXT -> if (!moved) {
                 val hit = session.objectAt(sx, sy, SLOP_DP * d / scale, objectRenderer)
                 if (hit is TextObject) onTextEdit(hit.id) else onTextTap(sx, sy)
             }
-            DrawInput.SELECT -> {
-                if (dragged >= 0) {
+            DrawInput.SELECT -> when {
+                movedRegion -> if (moved) onRegionMoved(ex - sx, ey - sy)
+                dragged >= 0 -> {
                     if (session.selectedId != dragged) onObjectTapped(dragged)
                     if (moved) onObjectMoved(ex - sx, ey - sy)
-                } else if (!moved) {
-                    onObjectTapped(null)
                 }
+                drewMarquee -> if (moved) onRegionDrawn(sx, sy, ex, ey) else onObjectTapped(null)
+                else -> if (!moved) onObjectTapped(null)
             }
             DrawInput.INK -> Unit
+        }
+    }
+
+    // ---- pinch (a two-finger resize) --------------------------------------------------------------------------------
+
+    /**
+     * A second finger landed: the touch becomes a pinch when there is something to scale — the object the first finger was
+     * dragging, else the committed region, else the selection. The one-finger gesture is dropped uncommitted.
+     */
+    private fun beginPinch(e: MotionEvent) {
+        if (input != DrawInput.SHAPE && input != DrawInput.SELECT) return
+        val id = when {
+            dragId >= 0 -> dragId
+            input == DrawInput.SELECT && region != null -> -1
+            else -> session.selected()?.id ?: return
+        }
+        // The object grows about its own box's centre, the region about the box centre: it resizes in place.
+        val b = (if (id >= 0) session.find(id)?.bounds(objectRenderer) else region) ?: return
+        gestureActive = false
+        gestureMoved = false
+        dragId = -1
+        regionDrag = false
+        marquee = false
+        pinch = true
+        pinchId = id
+        pinchPtr1 = e.getPointerId(0)
+        pinchPtr2 = e.getPointerId(1)
+        pinchSpan = max(1f, hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0)))
+        pinchFactor = 1f
+        pinchCx = (b.left + b.right) / 2f
+        pinchCy = (b.top + b.bottom) / 2f
+        invalidate()
+    }
+
+    private fun pinchMove(e: MotionEvent) {
+        val i1 = e.findPointerIndex(pinchPtr1)
+        val i2 = e.findPointerIndex(pinchPtr2)
+        if (i1 < 0 || i2 < 0) return
+        val span = max(1f, hypot(e.getX(i2) - e.getX(i1), e.getY(i2) - e.getY(i1)))
+        pinchFactor = (span / pinchSpan).coerceIn(MIN_PINCH, MAX_PINCH)
+        invalidate()
+    }
+
+    /** A finger of the pinch lifted: the scale is committed as one change and the touch is over (every finger lifts). */
+    private fun endPinch() {
+        val f = pinchFactor
+        val id = pinchId
+        val cx = pinchCx
+        val cy = pinchCy
+        pinch = false
+        pinchId = -1
+        pinchPtr1 = -1
+        pinchPtr2 = -1
+        pinchFactor = 1f
+        gestureActive = false
+        activePointer = -1
+        invalidate()
+        if (f != 1f) {
+            if (id >= 0) onObjectScaled(id, f, cx, cy) else onRegionScaled(f, cx, cy)
         }
     }
 
@@ -487,12 +627,19 @@ class DrawCanvasView(context: Context) : View(context) {
     }
 
     private fun cancel() {
-        if (activePointer < 0 && !gestureActive) return
+        if (activePointer < 0 && !gestureActive && !pinch) return
         n = 0
         activePointer = -1
         gestureActive = false
         gestureMoved = false
         dragId = -1
+        regionDrag = false
+        marquee = false
+        pinch = false
+        pinchId = -1
+        pinchPtr1 = -1
+        pinchPtr2 = -1
+        pinchFactor = 1f
         inkRevision = -1 // the half-drawn stroke is wiped by a rebuild from the strokes
         invalidate()
     }
@@ -506,5 +653,9 @@ class DrawCanvasView(context: Context) : View(context) {
 
         /** A touch that moved less than this (dp) is a tap. */
         private const val MOVE_SLOP_DP = 6f
+
+        /** The live pinch factor may range so far (the controller clamps the committed one further). */
+        private const val MIN_PINCH = 0.1f
+        private const val MAX_PINCH = 12f
     }
 }

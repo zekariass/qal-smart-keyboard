@@ -26,6 +26,13 @@ enum class PremiumThemeAccess {
 interface ThemeAccess {
     val premium: PremiumThemeAccess
 
+    /**
+     * Whether a backend rewarded-theme entitlement cached on this device currently covers [themeId]. Implementations
+     * answer from memory; the companion app refreshes the cache from `/me/themes`. Offline cache is convenience only:
+     * unlocking itself always requires a verified backend reward session.
+     */
+    fun rewardedThemeAllowed(themeId: String): Boolean = false
+
     /** [listener] runs on any thread when [premium] may have changed. Close the handle to remove it. */
     fun addListener(listener: () -> Unit): AutoCloseable
 }
@@ -69,10 +76,18 @@ object ThemeResolver {
      * @param systemDark the device is in dark mode (used by "system")
      * @param access what the port says about premium themes
      */
-    fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess): ResolvedTheme {
-        val chosen = ThemeCatalog.find(storedId)
+    fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess): ResolvedTheme =
+        resolve(storedId, systemDark, access, null)
+
+    fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess, themeAccess: ThemeAccess?): ResolvedTheme {
+        val chosen = RemoteThemeCatalog.find(storedId) ?: ThemeCatalog.find(storedId)
             ?: return ResolvedTheme(ThemeCatalog.classic(!systemDark), storedId ?: ThemeCatalog.SYSTEM_ID, false, access)
         if (chosen.isPremium && access != PremiumThemeAccess.ALLOWED) {
+            return ResolvedTheme(ThemeCatalog.classic(chosen.isLight), chosen.id, true, access)
+        }
+        val rewardedAllowed = (themeAccess?.rewardedThemeAllowed(chosen.id) ?: false) ||
+            (chosen.premiumAccessEnabled && access == PremiumThemeAccess.ALLOWED)
+        if (chosen.isRewardedAd && !rewardedAllowed) {
             return ResolvedTheme(ThemeCatalog.classic(chosen.isLight), chosen.id, true, access)
         }
         return ResolvedTheme(chosen, chosen.id, false, access)
