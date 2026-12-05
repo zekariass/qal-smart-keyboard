@@ -55,15 +55,18 @@ final class CreditReadService {
 
 	private final JdbcClient jdbc;
 	private final Credits credits;
+	private final DailyCreditGrant dailyGrant;
 	private final Clock clock;
 
-	CreditReadService(JdbcClient jdbc, Credits credits, Clock clock) {
+	CreditReadService(JdbcClient jdbc, Credits credits, DailyCreditGrant dailyGrant, Clock clock) {
 		this.jdbc = jdbc;
 		this.credits = credits;
+		this.dailyGrant = dailyGrant;
 		this.clock = clock;
 	}
 
 	CreditSummaryDto summary(UUID userId) {
+		dailyGrant.ensureToday(userId); // the balance shown includes today's free lot (A2-01)
 		Instant now = clock.instant();
 		List<CreditLotDto> lots = jdbc.sql("""
 				SELECT l.id, l.initial_units, l.remaining_units, l.lot_source, l.expires_at

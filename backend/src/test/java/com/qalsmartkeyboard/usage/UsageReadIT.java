@@ -221,10 +221,13 @@ class UsageReadIT {
 		String body = getOk("/api/v1/me/entitlements", g);
 		assertThat(JsonPath.<String>read(body, "$.plan.planCode")).isEqualTo("GUEST");
 		assertThat(JsonPath.<String>read(body, "$.plan.source")).isEqualTo("DEFAULT");
-		assertThat(feature(body, "TRANSLATE")).containsEntry("includedUnits", 3).containsEntry("used", 1)
-				.containsEntry("remaining", 2);
-		assertThat(feature(body, "SPEECH_TO_TEXT")).containsEntry("accessEnabled", false);
-		assertThat(JsonPath.<Number>read(body, "$.creditBalance").longValue()).isZero();
+		// TIME_BASED_V3 (V35): guests have no allowances, every metered feature is pay-per-use from the free daily
+		// grant of 5 credits (funded on the first reserve), so the translation was paid with 1 credit
+		assertThat(feature(body, "TRANSLATE")).containsEntry("accessEnabled", true).containsEntry("includedUnits", 0)
+				.containsEntry("used", 0).containsEntry("remaining", 0);
+		assertThat(feature(body, "SPEECH_TO_TEXT")).containsEntry("accessEnabled", true)
+				.containsEntry("includedUnits", 0);
+		assertThat(JsonPath.<Number>read(body, "$.creditBalance").longValue()).isEqualTo(4);
 		getOk("/api/v1/me/usage", g);
 	}
 
