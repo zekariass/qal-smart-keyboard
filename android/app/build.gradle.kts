@@ -17,6 +17,14 @@ plugins {
 //                                  Blank (the default: local, CI, tests): Sentry is never started and nothing is sent.
 //   qal.revenuecatAndroidKey       RevenueCat **public** Android SDK key (`goog_...`, ADR 0047), play flavour only. Blank (the
 //                                  default): store billing is hidden. A secret key (`sk_...`) fails the build.
+//   qal.admobApplicationId         AdMob application id (default: Google's public test app id, debug builds only)
+// Release signing, each from the property or the environment variable; nothing of it belongs in the repository:
+//   qal.releaseStoreFile / QAL_RELEASE_STORE_FILE            keystore path (resolved against android/)
+//   qal.releaseStorePassword / QAL_RELEASE_STORE_PASSWORD
+//   qal.releaseKeyAlias / QAL_RELEASE_KEY_ALIAS
+//   qal.releaseKeyPassword / QAL_RELEASE_KEY_PASSWORD
+//   qal.unsignedRelease            true: the release artifact is deliberately left unsigned (signed by a later step)
+// A release artifact is refused (task checkReleaseConfig) while any deployment value is missing or a placeholder.
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.isFile) f.inputStream().use { load(it) }
@@ -27,12 +35,62 @@ val entitlementJwks: String = deployProp("qal.entitlementJwksFile")?.let { rootP
 // A DSN is not a secret (it only allows sending events), but it differs per environment and must stay out of git.
 val sentryDsn: String = (deployProp("qal.sentryDsn") ?: providers.environmentVariable("QAL_SENTRY_DSN_ANDROID").orNull).orEmpty().trim()
 // ADR 0047: only a public SDK key may ship in the app; a secret API key would let anyone act on the RevenueCat project.
-val admobApplicationId: String = deployProp("qal.admobApplicationId") ?: "ca-app-pub-3940256099942544~3347511713"
+val testAdmobPublisher = "ca-app-pub-3940256099942544" // Google's public test ids
+val admobApplicationId: String = deployProp("qal.admobApplicationId") ?: "$testAdmobPublisher~3347511713"
 val revenuecatKey: String = deployProp("qal.revenuecatAndroidKey").orEmpty().trim().also { key ->
     if (key.startsWith("sk_") || key.startsWith("atk_")) {
         throw GradleException("qal.revenuecatAndroidKey must be the PUBLIC Android SDK key (goog_...), never a secret key")
     }
 }
+// Release signing (see the list above): all four values or none.
+val releaseSigning: List<String> = listOf(
+    "qal.releaseStoreFile" to "QAL_RELEASE_STORE_FILE",
+    "qal.releaseStorePassword" to "QAL_RELEASE_STORE_PASSWORD",
+    "qal.releaseKeyAlias" to "QAL_RELEASE_KEY_ALIAS",
+    "qal.releaseKeyPassword" to "QAL_RELEASE_KEY_PASSWORD",
+).map { (property, variable) -> (deployProp(property) ?: providers.environmentVariable(variable).orNull).orEmpty() }
+
+/** Why this configuration must not produce a release artifact; empty when it may. Names settings, never their values. */
+val releaseProblems: List<String> = buildList {
+    val api = deployProp("qal.apiBaseUrl").orEmpty().trim()
+    val host = runCatching { java.net.URI(api).host }.getOrNull().orEmpty().lowercase()
+    if (!api.startsWith("https://") || host.isEmpty() || host == "localhost" || host == "10.0.2.2" || host == "127.0.0.1" || host.endsWith(".example")) {
+        add("qal.apiBaseUrl must be the production https URL")
+    }
+    val keys = runCatching { (groovy.json.JsonSlurper().parseText(entitlementJwks) as Map<*, *>)["keys"] as List<*> }.getOrNull()
+    if (keys.isNullOrEmpty()) add("qal.entitlementJwksFile must name a JWK Set with the entitlement public keys (premium never verifies without them)")
+    if (!Regex("ca-app-pub-\\d{16}~\\d{10}").matches(admobApplicationId) || admobApplicationId.startsWith(testAdmobPublisher)) {
+        add("qal.admobApplicationId must be the real AdMob application id")
+    }
+    val signingGiven = releaseSigning.count { it.isNotBlank() }
+    when {
+        signingGiven == 0 -> if (deployProp("qal.unsignedRelease") != "true") {
+            add("release signing is not configured (qal.releaseStoreFile, ...StorePassword, ...KeyAlias, ...KeyPassword), or set qal.unsignedRelease=true")
+        }
+        signingGiven < releaseSigning.size -> add("release signing is incomplete: all four qal.release* values are needed")
+        !rootProject.file(releaseSigning[0]).isFile -> add("qal.releaseStoreFile does not name a file")
+    }
+    Regex("""<string name="(\w+_url)"[^>]*>\s*https?://[^<]*\.example[/<]""").findAll(file("src/main/res/values/strings.xml").readText())
+        .forEach { add("string ${it.groupValues[1]} still points to a placeholder .example address") }
+}
+
+abstract class CheckReleaseConfig : DefaultTask() {
+    @get:Input abstract val problems: ListProperty<String>
+
+    @TaskAction
+    fun check() {
+        val found = problems.get()
+        if (found.isNotEmpty()) throw GradleException("This release build is misconfigured:\n" + found.joinToString("\n") { " - $it" })
+    }
+}
+
+val checkReleaseConfig = tasks.register<CheckReleaseConfig>("checkReleaseConfig") { problems.set(releaseProblems) }
+// Every task that yields a release artifact depends on the check; it runs before the release build starts. Debug builds
+// and unit tests are not affected.
+tasks.matching { it.name.matches(Regex("(assemble|bundle|package|install)(Play|Direct)?Release(Bundle|UniversalApk)?")) }
+    .configureEach { dependsOn(checkReleaseConfig) }
+tasks.matching { it.name.matches(Regex("pre(Play|Direct)?ReleaseBuild")) }.configureEach { mustRunAfter(checkReleaseConfig) }
+
 fun quoted(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
@@ -57,6 +115,17 @@ android {
         buildConfigField("String", "SENTRY_DSN", quoted(sentryDsn))
         buildConfigField("long", "PLAY_INTEGRITY_PROJECT_NUMBER", (deployProp("qal.playIntegrityProjectNumber")?.toLongOrNull() ?: 0L).toString() + "L")
         manifestPlaceholders["admobApplicationId"] = admobApplicationId
+    }
+
+    signingConfigs {
+        if (releaseSigning.all { it.isNotBlank() }) {
+            create("release") {
+                storeFile = rootProject.file(releaseSigning[0])
+                storePassword = releaseSigning[1]
+                keyAlias = releaseSigning[2]
+                keyPassword = releaseSigning[3]
+            }
+        }
     }
 
     flavorDimensions += "distribution"
@@ -89,7 +158,9 @@ android {
             buildConfigField("boolean", "MOCK_ATTESTATION", (deployProp("qal.mockAttestation")?.toBoolean() ?: true).toString())
         }
         release {
-            // https only (TransportConfig refuses cleartext outside the local stack). Placeholder until the production host exists.
+            signingConfig = signingConfigs.findByName("release")
+            // https only (TransportConfig refuses cleartext outside the local stack). The fallback only lets the variant
+            // configure: checkReleaseConfig refuses to build an artifact with it.
             buildConfigField("String", "API_BASE_URL", quoted(deployProp("qal.apiBaseUrl") ?: "https://api.qalsmartkeyboard.example"))
             buildConfigField("boolean", "MOCK_ATTESTATION", "false")
             isMinifyEnabled = false

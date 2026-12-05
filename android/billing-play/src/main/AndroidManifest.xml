@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- ADR 0047: the RevenueCat SDK brings Google's advertising-id library; this app never collects the advertising
-         id (no attribution networks), so its permission is removed from the merged manifest. -->
+    <!-- ADR 0047: the RevenueCat SDK brings Google's advertising-id library; no attribution networks are used, so the
+         permission is removed from the merged manifest. This also removes the permission play-services-ads declares:
+         rewarded ads are served without the advertising id. Keeping or lifting this is a product decision (it changes the
+         Play data-safety declaration). -->
     <uses-permission
         android:name="com.google.android.gms.permission.AD_ID"
         tools:node="remove" />
