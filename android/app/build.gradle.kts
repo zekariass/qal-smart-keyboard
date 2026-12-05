@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -53,7 +54,7 @@ val releaseSigning: List<String> = listOf(
 /** Why this configuration must not produce a release artifact; empty when it may. Names settings, never their values. */
 val releaseProblems: List<String> = buildList {
     val api = deployProp("qal.apiBaseUrl").orEmpty().trim()
-    val host = runCatching { java.net.URI(api).host }.getOrNull().orEmpty().lowercase()
+    val host = runCatching { URI(api).host }.getOrNull().orEmpty().lowercase()
     if (!api.startsWith("https://") || host.isEmpty() || host == "localhost" || host == "10.0.2.2" || host == "127.0.0.1" || host.endsWith(".example")) {
         add("qal.apiBaseUrl must be the production https URL")
     }
