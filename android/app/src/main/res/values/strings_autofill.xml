@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pm_catalogue_offered_on_sites">This login will be offered only on: %1$s</string>
+    <string name="pm_catalogue_offered_in_apps">and in these apps: %1$s</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (A1 autofill hardening), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_catalogue_offered_on_sites">እዚ መእተዊ ኣብዚኦም ጥራይ እዩ ዝቐርብ፦ %1$s</string>
+    <string name="pm_catalogue_offered_in_apps">ከምኡ’ውን ኣብዘን ኣፕሊኬሽናት፦ %1$s</string>
+</resources>

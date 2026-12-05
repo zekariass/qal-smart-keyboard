@@ -842,6 +842,20 @@ private fun AddCredentialScreen(
                                 Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                             }
                         }
+                        // A1-19: the admin-managed catalogue decides where autofill offers this login; show it before saving.
+                        Text(
+                            stringResource(R.string.pm_catalogue_offered_on_sites, CatalogueAssociation.domains(site).joinToString(", ")),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = VaultColors.TextSecondary,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                        CatalogueAssociation.apps(site).takeIf { it.isNotEmpty() }?.let { apps ->
+                            Text(
+                                stringResource(R.string.pm_catalogue_offered_in_apps, apps.joinToString(", ")),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VaultColors.TextSecondary,
+                            )
+                        }
                     }
                 }
                 VaultInput(username, { username = it }, stringResource(R.string.pm_username), keyboardOptions = NoLearningKeyboardOptions)
@@ -866,8 +880,8 @@ private fun AddCredentialScreen(
                     websiteCatalogId = if (isNote) null else selected?.id ?: initial?.payload?.websiteCatalogId,
                     websiteName = name,
                     websiteUrl = if (isNote) "" else normalized,
-                    domains = if (isNote) emptyList() else selected?.domains ?: listOfNotNull(CredentialMatcher.normalizeHost(normalized)),
-                    androidPackageNames = if (isNote) emptyList() else selected?.androidPackageNames ?: initial?.payload?.androidPackageNames ?: emptyList(),
+                    domains = if (isNote) emptyList() else selected?.let(CatalogueAssociation::domains) ?: listOfNotNull(CredentialMatcher.normalizeHost(normalized)),
+                    androidPackageNames = if (isNote) emptyList() else selected?.let(CatalogueAssociation::apps) ?: initial?.payload?.androidPackageNames ?: emptyList(),
                     signingCertificates = if (isNote) emptyList() else selected?.signingCertificates ?: initial?.payload?.signingCertificates ?: emptyList(),
                     username = if (isNote) "" else username,
                     email = if (isNote) "" else email,
