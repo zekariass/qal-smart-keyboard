@@ -1,8 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import emptyThemeManifest from "./empty-theme-manifest.json";
 
 const base = (process.env.NEXT_PUBLIC_QAL_API_BASE_URL ?? "http://localhost:8081").replace(/\/$/, "");
+
+// The admin bearer token lives only as long as the browser tab (sessionStorage), never in persistent storage.
+const TOKEN_KEY = "qalAdminToken";
+const tokenListeners = new Set<() => void>();
+function subscribeToken(listener: () => void) {
+  tokenListeners.add(listener);
+  return () => { tokenListeners.delete(listener); };
+}
+function readToken() {
+  return sessionStorage.getItem(TOKEN_KEY) ?? "";
+}
+function saveToken(value: string) {
+  sessionStorage.setItem(TOKEN_KEY, value);
+  localStorage.removeItem(TOKEN_KEY); // left by earlier versions
+  tokenListeners.forEach((listener) => listener());
+}
 
 type JsonValue = string | number | boolean | null | undefined | JsonValue[] | { [key: string]: JsonValue };
 type Row = Record<string, JsonValue>;
@@ -114,7 +131,8 @@ function ThemePreview({ manifestText }: { manifestText: string }) {
 }
 
 export default function Home() {
-  const [token, setToken] = useState(() => typeof window === "undefined" ? "" : localStorage.getItem("qalAdminToken") ?? "");
+  // The server snapshot is empty, so the prerendered page and the first client render agree.
+  const token = useSyncExternalStore(subscribeToken, readToken, () => "");
   const [settings, setSettings] = useState<Row | null>(null);
   const [placements, setPlacements] = useState<Row[]>([]);
   const [rules, setRules] = useState<Row[]>([]);
@@ -129,16 +147,7 @@ export default function Home() {
 
   const emptyTheme: Row = {
     themeId: "", name: "", description: "", displayOrder: 100, accessType: "REWARDED_AD", publicationStatus: "DRAFT",
-    supportedLanguages: "", supportedLayouts: "", manifest: JSON.stringify({
-      schemaVersion: 1,
-      tokens: {
-        isLight: false, bgTop: "FF111827", bgBottom: "FF030712", key: "FF1F2937", special: "FF374151", pressed: "FF4B5563",
-        accent: "FF8B5CF6", onAccent: "FFFFFFFF", accentText: "FFDDD6FE", keyText: "FFFFFFFF", specialText: "FFE5E7EB",
-        hintText: "FF9CA3AF", border: "00000000", shadow: "00000000", stripBg: "FF111827", stripText: "FFE5E7EB",
-        stripDivider: "FF374151", warn: "FFF59E0B", popupBg: "FF1F2937", popupText: "FFFFFFFF", popupBorder: "FF4B5563",
-        cornerRadiusDp: 6,
-      },
-    }, null, 2),
+    supportedLanguages: "", supportedLayouts: "", manifest: JSON.stringify(emptyThemeManifest, null, 2),
   };
   const [themeForm, setThemeForm] = useState<Row>(emptyTheme);
   const [themeMode, setThemeMode] = useState<"new" | "edit">("new");
@@ -176,11 +185,6 @@ export default function Home() {
       setNotice("");
     }
   }
-
-  const saveToken = (value: string) => {
-    setToken(value);
-    localStorage.setItem("qalAdminToken", value);
-  };
 
   const settingKeys: Array<[string, string, string]> = [
     ["ads_enabled", "Advertisements", "adsEnabled"],
@@ -306,7 +310,7 @@ export default function Home() {
       <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><h2 className="text-xl font-semibold">Custom regions</h2><div className="mt-2 max-h-48 overflow-auto">{regions.map((region) => <button className="mb-2 block w-full rounded border border-zinc-800 p-2 text-left text-sm" key={str(region, "region_code")} onClick={() => setRegionForm({ regionCode: str(region, "region_code"), displayName: str(region, "display_name"), priority: num(region, "priority"), active: yes(region, "active"), countries: Array.isArray(region.countries) ? region.countries.join(",") : "" })}><b>{str(region, "region_code")}</b> — {str(region, "display_name")}<div className="text-xs text-zinc-500">{Array.isArray(region.countries) ? region.countries.join(", ") : ""}</div></button>)}</div><div className="grid gap-2 md:grid-cols-2"><Field label="Region code" value={str(regionForm, "regionCode")} onChange={(value) => setRegionForm({ ...regionForm, regionCode: value.toUpperCase() })} /><Field label="Display name" value={str(regionForm, "displayName")} onChange={(value) => setRegionForm({ ...regionForm, displayName: value })} /><Field label="Priority" type="number" value={num(regionForm, "priority")} onChange={(value) => setRegionForm({ ...regionForm, priority: Number(value) })} /><Field label="Countries (comma separated)" value={str(regionForm, "countries")} onChange={(value) => setRegionForm({ ...regionForm, countries: value })} /></div><div className="mt-2"><Check label="Region active" checked={yes(regionForm, "active")} onChange={(value) => setRegionForm({ ...regionForm, active: value })} /></div><div className="mt-3 flex gap-2"><button className={button} onClick={saveRegion}>Save region</button><button className={subtleButton} onClick={() => setRegionForm({ regionCode: "", displayName: "", priority: 0, active: true, countries: "" })}>New</button></div></div>
     </section>
 
-    <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><h2 className="text-xl font-semibold">Theme catalogue and visual editor</h2><div className="mt-4 grid gap-6 lg:grid-cols-[280px,1fr,320px]"><div className="max-h-[620px] overflow-auto pr-2">{themes.map((theme) => <button className={`mb-2 block w-full rounded border p-2 text-left text-sm ${str(themeForm, "themeId") === str(theme, "theme_key") && themeMode === "edit" ? "border-violet-500 bg-violet-950/30" : "border-zinc-800"}`} key={str(theme, "theme_key")} onClick={() => selectTheme(theme)}><b>{str(theme, "display_name")}</b><div className="text-xs text-zinc-500">{str(theme, "theme_key")}</div><div className="mt-1 text-xs"><span className="text-violet-300">{str(theme, "access_type")}</span> · <span className="text-zinc-400">{str(theme, "publication_status")}</span></div></button>)}<button className={subtleButton} onClick={() => { setThemeMode("new"); setThemeForm(emptyTheme); }}>Create new theme</button></div>
+    <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4"><h2 className="text-xl font-semibold">Theme catalogue and visual editor</h2><div className="mt-4 grid gap-6 lg:grid-cols-[280px_1fr_320px]"><div className="max-h-[620px] overflow-auto pr-2">{themes.map((theme) => <button className={`mb-2 block w-full rounded border p-2 text-left text-sm ${str(themeForm, "themeId") === str(theme, "theme_key") && themeMode === "edit" ? "border-violet-500 bg-violet-950/30" : "border-zinc-800"}`} key={str(theme, "theme_key")} onClick={() => selectTheme(theme)}><b>{str(theme, "display_name")}</b><div className="text-xs text-zinc-500">{str(theme, "theme_key")}</div><div className="mt-1 text-xs"><span className="text-violet-300">{str(theme, "access_type")}</span> · <span className="text-zinc-400">{str(theme, "publication_status")}</span></div></button>)}<button className={subtleButton} onClick={() => { setThemeMode("new"); setThemeForm(emptyTheme); }}>Create new theme</button></div>
 
       <div className="space-y-3"><div className="grid gap-2 md:grid-cols-2"><Field label="Stable theme id" value={str(themeForm, "themeId")} onChange={(value) => setThemeForm({ ...themeForm, themeId: value })} /><Field label="Display name" value={str(themeForm, "name")} onChange={(value) => setThemeForm({ ...themeForm, name: value })} /><label className="text-xs text-zinc-400">Access type<select className={`${input} mt-1`} value={str(themeForm, "accessType", "REWARDED_AD")} onChange={(event) => setThemeForm({ ...themeForm, accessType: event.target.value })}><option>FREE</option><option>PREMIUM</option><option>REWARDED_AD</option></select></label><label className="text-xs text-zinc-400">Publication status<select className={`${input} mt-1`} value={str(themeForm, "publicationStatus", "DRAFT")} onChange={(event) => setThemeForm({ ...themeForm, publicationStatus: event.target.value })}><option>DRAFT</option><option>PUBLISHED</option><option>UNPUBLISHED</option><option>ARCHIVED</option></select></label><Field label="Display order" type="number" value={num(themeForm, "displayOrder", 100)} onChange={(value) => setThemeForm({ ...themeForm, displayOrder: Number(value) })} /><Field label="Languages (comma separated)" value={str(themeForm, "supportedLanguages")} onChange={(value) => setThemeForm({ ...themeForm, supportedLanguages: value })} /><Field label="Layouts (comma separated)" value={str(themeForm, "supportedLayouts")} onChange={(value) => setThemeForm({ ...themeForm, supportedLayouts: value })} /><Field label="Description" value={str(themeForm, "description")} onChange={(value) => setThemeForm({ ...themeForm, description: value })} /></div><label className="block text-xs text-zinc-400">Manifest JSON<textarea className={`${input} mt-1 h-72 font-mono`} value={str(themeForm, "manifest")} onChange={(event) => setThemeForm({ ...themeForm, manifest: event.target.value })} /></label><div className="flex gap-2"><button className={button} onClick={() => void saveTheme()}>{themeMode === "new" ? "Create theme" : "Save theme"}</button>{themeMode === "edit" && <button className={subtleButton} onClick={() => void run(api(token, `/admin/v1/themes/${str(themeForm, "themeId")}`, "PATCH", { publicationStatus: str(themeForm, "publicationStatus") === "PUBLISHED" ? "UNPUBLISHED" : "PUBLISHED" }), "Publication state changed")}>{str(themeForm, "publicationStatus") === "PUBLISHED" ? "Unpublish" : "Publish"}</button>}</div>
 
