@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
@@ -17,6 +18,9 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenResolv
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.qalsmartkeyboard.identity.AuthenticatedUser;
 import com.qalsmartkeyboard.identity.account.UserAccountStore;
@@ -38,6 +42,8 @@ import jakarta.servlet.DispatcherType;
  * other request (including unknown paths) needs a valid ES256 access token.</li>
  * <li>401 and 403 are contract Problems with correlation id ({@link ApiAuthenticationEntryPoint}, access-denied
  * handler) written by the platform's {@link ProblemResponseWriter}.</li>
+ * <li>CORS only for the Admin API and only for the configured admin-console origins ({@link AdminCorsProperties});
+ * none by default.</li>
  * </ul>
  * The access token is verified statelessly (signature, claims, expiry); see {@code AuthenticatedUser} for the
  * revocation window this implies. Guest tokens are the exception: see {@link #authenticate}. The app-version gate
@@ -45,14 +51,20 @@ import jakarta.servlet.DispatcherType;
  */
 @Configuration(proxyBeanMethods = false)
 @Import(TokenConfiguration.class)
+@EnableConfigurationProperties(AdminCorsProperties.class)
 public class ApiSecurityConfiguration {
+
+	/** The admin API paths that may be called cross-origin by the admin console. */
+	static final String ADMIN_PATHS = "/admin/v1/**";
 
 	@Bean
 	SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, JwtDecoder accessTokenDecoder,
-			ProblemResponseWriter problems, ObjectProvider<UserAccountStore> accounts) throws Exception {
+			ProblemResponseWriter problems, ObjectProvider<UserAccountStore> accounts, AdminCorsProperties cors)
+			throws Exception {
 		ApiAuthenticationEntryPoint entryPoint = new ApiAuthenticationEntryPoint(problems);
 		AccessDeniedHandler accessDenied = accessDeniedHandler(problems);
-		return http.csrf(csrf -> csrf.disable())
+		return http.cors(c -> c.configurationSource(adminCors(cors)))
+				.csrf(csrf -> csrf.disable())
 				.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.httpBasic(b -> b.disable()).formLogin(f -> f.disable()).logout(l -> l.disable())
 				.requestCache(c -> c.disable())
@@ -96,6 +108,26 @@ public class ApiSecurityConfiguration {
 			throw new InvalidBearerTokenException("The account is closed");
 		}
 		return new AccessTokenAuthentication(principal);
+	}
+
+	/**
+	 * CORS for the admin console (A5-03): exact configured origins only, on {@link #ADMIN_PATHS} only, bearer header
+	 * (no credentials). With no origins nothing is registered, so no request gets CORS headers and a cross-origin
+	 * preflight is refused, as before. Spring Security answers a matching preflight itself, before authentication.
+	 */
+	static CorsConfigurationSource adminCors(AdminCorsProperties properties) {
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+		if (!properties.allowedOrigins().isEmpty()) {
+			CorsConfiguration admin = new CorsConfiguration();
+			admin.setAllowedOrigins(properties.allowedOrigins());
+			admin.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+			admin.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Correlation-Id"));
+			admin.setExposedHeaders(List.of("X-Correlation-Id", "Retry-After"));
+			admin.setAllowCredentials(false);
+			admin.setMaxAge(600L);
+			source.registerCorsConfiguration(ADMIN_PATHS, admin);
+		}
+		return source;
 	}
 
 	/** 403 {@code FORBIDDEN} Problem for an authenticated caller that the chain does not allow. */

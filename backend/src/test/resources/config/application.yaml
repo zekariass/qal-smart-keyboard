@@ -37,8 +37,11 @@ qal:
       provider: log
   # B4.2: the reservation expiry sweeper (a db-scheduler task) is off in tests; UsageSweeperSchedulerIT turns it on and
   # the metering ITs call the sweep directly.
+  # The daily free credit grant (V35) is off too: a run firing inside an IT would fund test guests at random. Guests are
+  # still funded lazily on their first metered request of the day, which is what the ITs exercise.
   usage:
     sweeper-enabled: false
+    daily-grant-enabled: false
   # B6.2: the account deletion executor (a db-scheduler task) is off in tests; DeletionIT calls it directly.
   privacy:
     deletion:

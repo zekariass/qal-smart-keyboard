@@ -236,15 +236,16 @@ class AiEndpointsIT {
 		send(user, "transform", key(), transformBody("REWRITE", IN_EN, "en", "{\"mode\":\"NATURAL\"}"))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.task").value("REWRITE"))
 				.andExpect(jsonPath("$.usage.remaining").value(2)); // FREE: 3 rewrites a day
-		// the FREE plan has no TONE_ADJUST: a plan refusal, nothing reserved
+		// the FREE plan includes no TONE_ADJUST: TIME_BASED_V3 makes it pay-per-use, so without credits it is
+		// QUOTA_EXCEEDED, nothing reserved
 		send(user, "transform", key(), transformBody("TONE_ADJUST", IN_EN, "en", "{\"tone\":\"POLITE\"}"))
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FEATURE_NOT_ENTITLED"));
+				.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 		assertThat(used(user, "GRAMMAR_CORRECTION")).isEqualTo(1);
 		send(user, "transform", key(), transformBody("SCRIPT_CONVERSION", IN_EN, "en", "{}"))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].code").value("NOT_AVAILABLE"));
-		// ADR 0027: SUMMARIZE is served now, but not on the FREE plan
-		send(user, "transform", key(), transformBody("SUMMARIZE", IN_EN, "en", "{}")).andExpect(status().isForbidden())
-				.andExpect(jsonPath("$.code").value("FEATURE_NOT_ENTITLED"));
+		// ADR 0027: SUMMARIZE is served now, but not included in the FREE plan: pay-per-use, unfunded here
+		send(user, "transform", key(), transformBody("SUMMARIZE", IN_EN, "en", "{}"))
+				.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 		send(user, "transform", key(), transformBody("TONE_ADJUST", IN_EN, "en", "{}"))
 				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0].field").value("options.tone"));
 

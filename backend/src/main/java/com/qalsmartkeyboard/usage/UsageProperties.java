@@ -24,6 +24,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param dailyGrantRegisteredCredits credits granted to each registered user without an active paid subscription per
  *                           market day; 0 (the default) disables it — the simplified model grants guests only
  * @param dailyGrantBatchSize users scanned per batch (the run continues while batches are full)
+ * @param dailyGrantActiveWithin the job pre-funds only users with a session created or used this recently; everyone
+ *                           else is funded lazily on first use of the day (so dormant guests cost nothing)
  */
 @ConfigurationProperties("qal.usage")
 record UsageProperties(@DefaultValue("Africa/Addis_Ababa") String defaultTimeZone,
@@ -33,7 +35,7 @@ record UsageProperties(@DefaultValue("Africa/Addis_Ababa") String defaultTimeZon
 		@DefaultValue("100") int creditExpiryBatchSize,
 		@DefaultValue("true") boolean dailyGrantEnabled, @DefaultValue("1h") Duration dailyGrantInterval,
 		@DefaultValue("5") BigDecimal dailyGrantGuestCredits, @DefaultValue("0") BigDecimal dailyGrantRegisteredCredits,
-		@DefaultValue("500") int dailyGrantBatchSize) {
+		@DefaultValue("500") int dailyGrantBatchSize, @DefaultValue("7d") Duration dailyGrantActiveWithin) {
 
 	UsageProperties {
 		try {
@@ -64,6 +66,9 @@ record UsageProperties(@DefaultValue("Africa/Addis_Ababa") String defaultTimeZon
 		}
 		if (dailyGrantBatchSize < 1) {
 			throw new IllegalArgumentException("qal.usage.daily-grant-batch-size must be positive");
+		}
+		if (dailyGrantActiveWithin.isNegative() || dailyGrantActiveWithin.isZero()) {
+			throw new IllegalArgumentException("qal.usage.daily-grant-active-within must be positive");
 		}
 	}
 

@@ -32,6 +32,11 @@ public interface GuestMergeParticipant {
 	/** Runs after {@link #PRIVACY} so it sees the consent decisions that were just merged (ADR 0050). */
 	int PERSONALIZATION = 350;
 	int LANGUAGES = 400;
+	/**
+	 * Runs before {@link #USAGE}: moving the reward sessions waits for an in-flight AdMob callback, so the credits it
+	 * grants to the guest are on the guest's account before usage carries the credits over.
+	 */
+	int MONETIZATION = 450;
 	int USAGE = 500;
 	int GLOSSARIES = 600;
 
