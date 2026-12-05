@@ -49,14 +49,16 @@ final class UsageReadService {
 	private final JdbcClient jdbc;
 	private final EntitlementResolver entitlements;
 	private final Credits credits;
+	private final DailyCreditGrant dailyGrant;
 	private final UserWindows windows;
 	private final Clock clock;
 
-	UsageReadService(JdbcClient jdbc, EntitlementResolver entitlements, Credits credits, UsageProperties properties,
-			Clock clock) {
+	UsageReadService(JdbcClient jdbc, EntitlementResolver entitlements, Credits credits, DailyCreditGrant dailyGrant,
+			UsageProperties properties, Clock clock) {
 		this.jdbc = jdbc;
 		this.entitlements = entitlements;
 		this.credits = credits;
+		this.dailyGrant = dailyGrant;
 		this.windows = new UserWindows(jdbc, properties.zone());
 		this.clock = clock;
 	}
@@ -64,6 +66,7 @@ final class UsageReadService {
 	// ------------------------------------------------------------------ /me/entitlements
 
 	EntitlementsDto entitlements(UUID userId, UUID deviceId, EntitlementTokenService tokens) {
+		dailyGrant.ensureToday(userId); // the balance (and token) include today's free lot (A2-01)
 		Instant now = clock.instant();
 		ResolvedEntitlements resolved = entitlements.resolve(userId);
 		EffectivePlan plan = requirePlan(resolved);

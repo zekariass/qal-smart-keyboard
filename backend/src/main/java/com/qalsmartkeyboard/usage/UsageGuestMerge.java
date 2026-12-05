@@ -82,15 +82,19 @@ class UsageGuestMerge implements GuestMergeParticipant {
 		if (!current.isEmpty()) {
 			carryUsage(guest, target, now, current);
 		}
-		// in-flight reservations belong to the target now: settling one charges the moved credit account
+		boolean accountMoved = carryCredits(guest, target, now);
+		// in-flight reservations belong to the target now. A reservation holding credits keeps settling against the
+		// account its hold was drawn from: when that account moved to the target the reservation moves with it; when
+		// the guest's account stays behind (the target had its own), the reservation stays on the guest so settle finds
+		// its hold (A2-04). Its counter is the guest's either way. Known limit: the unused part of such a hold, returned
+		// when it settles after the merge, stays on the merged guest's account (at most one request's estimate).
 		int reservations = jdbc.sql("""
 				UPDATE usage_reservations SET user_id = :target
-				WHERE user_id = :guest AND reservation_status = 'RESERVED'
-				""").param("target", target).param("guest", guest).update();
+				WHERE user_id = :guest AND reservation_status = 'RESERVED' AND (:moved OR credits_held = 0)
+				""").param("target", target).param("guest", guest).param("moved", accountMoved).update();
 		if (reservations > 0) {
 			log.info("Guest merge {} -> {}: {} in-flight reservation(s) reassigned", guest, target, reservations);
 		}
-		carryCredits(guest, target, now);
 	}
 
 	private void carryUsage(UUID guest, UUID target, Instant now, List<Consumption> current) {
@@ -116,37 +120,58 @@ class UsageGuestMerge implements GuestMergeParticipant {
 	/**
 	 * Rehomes the guest's credits to the target (TIME_BASED_V3). The ledger is append-only and references lots by
 	 * (lot, account), so lots can never move accounts: when the target has no credit account of its own the guest's
-	 * account is reassigned wholesale — audit-perfect, nothing else changes. When both sides have accounts the
-	 * guest's remaining balance is granted to the target as one ADJUSTMENT lot (idempotent by the merge reference)
-	 * and the guest's lots are emptied; the guest account's ledger keeps the audit of its life up to the merge.
+	 * account is reassigned wholesale — audit-perfect, nothing else changes. When both sides have accounts every live
+	 * guest lot (remaining units, not expired) is granted to the target as an ADJUSTMENT lot <b>with the same expiry</b>
+	 * (idempotent by {@code guest-merge:<lot id>}), so a daily grant that ends tonight still ends tonight (A2-03), and
+	 * the guest lot is emptied through an ADJUSTMENT ledger row, so the guest's ledger keeps summing to its lots.
+	 * Expired-but-unswept lots are left for the expiry job and never carried. Lots that would expire within a minute are
+	 * left too, as a grant must expire after the grant time.
+	 *
+	 * @return true when the guest's account was reassigned to the target as a whole
 	 */
-	private void carryCredits(UUID guest, UUID target, Instant now) {
+	private boolean carryCredits(UUID guest, UUID target, Instant now) {
 		List<UUID> accounts = jdbc.sql("""
 				SELECT id, user_id FROM ai_credit_accounts WHERE user_id IN (:guest, :target) ORDER BY id FOR UPDATE
 				""").param("guest", guest).param("target", target)
 				.query((rs, n) -> rs.getObject("user_id", UUID.class)).list();
 		if (!accounts.contains(guest)) {
-			return; // the guest never held credits
+			return false; // the guest never held credits
 		}
 		if (!accounts.contains(target)) {
 			jdbc.sql("UPDATE ai_credit_accounts SET user_id = :target, updated_at = :now WHERE user_id = :guest")
 					.param("target", target).param("now", Timestamp.from(now)).param("guest", guest).update();
 			log.info("Guest merge {} -> {}: credit account reassigned", guest, target);
-			return;
+			return true;
 		}
-		BigDecimal balance = jdbc.sql("SELECT balance_units FROM ai_credit_accounts WHERE user_id = :guest")
-				.param("guest", guest).query(BigDecimal.class).single();
-		if (balance.signum() <= 0) {
-			return;
+		List<LiveLot> lots = jdbc.sql("""
+				SELECT l.id, l.remaining_units, l.expires_at
+				FROM ai_credit_lots l JOIN ai_credit_accounts a ON a.id = l.credit_account_id
+				WHERE a.user_id = :guest AND l.remaining_units > 0
+				  AND (l.expires_at IS NULL OR l.expires_at > :cutoff)
+				ORDER BY l.expires_at NULLS LAST, l.created_at, l.id
+				""").param("guest", guest).param("cutoff", Timestamp.from(now.plus(CARRY_MARGIN)))
+				.query((rs, n) -> {
+					Timestamp expires = rs.getTimestamp("expires_at");
+					return new LiveLot(rs.getObject("id", UUID.class), rs.getBigDecimal("remaining_units"),
+							expires == null ? null : expires.toInstant());
+				}).list();
+		BigDecimal carried = BigDecimal.ZERO;
+		for (LiveLot lot : lots) {
+			String ref = "guest-merge:" + lot.id();
+			credits.grant(target, lot.remaining(), CreditSource.ADJUSTMENT, ref, lot.expiresAt());
+			credits.adjust(guest, lot.id(), lot.remaining().negate(), ref, "carried to " + target + " on guest merge");
+			carried = carried.add(lot.remaining());
 		}
-		credits.grant(target, balance, CreditSource.ADJUSTMENT, "guest-merge:" + guest, null);
-		int emptied = jdbc.sql("""
-				UPDATE ai_credit_lots SET remaining_units = 0, updated_at = :now
-				WHERE credit_account_id = (SELECT id FROM ai_credit_accounts WHERE user_id = :guest) AND remaining_units > 0
-				""").param("now", Timestamp.from(now)).param("guest", guest).update();
-		jdbc.sql("UPDATE ai_credit_accounts SET balance_units = 0, updated_at = :now WHERE user_id = :guest")
-				.param("now", Timestamp.from(now)).param("guest", guest).update();
-		log.info("Guest merge {} -> {}: {} credit unit(s) re-granted to the target, {} lot(s) emptied", guest, target,
-				balance, emptied);
+		if (!lots.isEmpty()) {
+			log.info("Guest merge {} -> {}: {} credit unit(s) in {} lot(s) re-granted to the target", guest, target,
+					carried, lots.size());
+		}
+		return false;
+	}
+
+	/** Margin before a lot's expiry inside which it is not carried (a grant must expire after the grant time). */
+	private static final java.time.Duration CARRY_MARGIN = java.time.Duration.ofMinutes(1);
+
+	private record LiveLot(UUID id, BigDecimal remaining, Instant expiresAt) {
 	}
 }

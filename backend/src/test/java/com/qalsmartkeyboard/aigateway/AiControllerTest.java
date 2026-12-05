@@ -201,6 +201,20 @@ class AiControllerTest {
 	}
 
 	@Test
+	void anOversizedBodyIs400WithoutReachingTheParserOrThePipeline() throws Exception {
+		// A4-14: the body is read with a bound, not buffered whole
+		String text = "a".repeat(AiController.MAX_BODY_BYTES);
+		String body = "{\"text\":\"" + text + "\",\"destinationLanguage\":\"am\"}";
+		for (String path : List.of("/api/v1/ai/translate", "/api/v1/ai/chat", "/api/v1/ai/feedback")) {
+			mvc.perform(post(path).header("Authorization", bearer()).header("Idempotency-Key", key())
+					.contentType(MediaType.APPLICATION_JSON).content(body))
+					.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+					.andExpect(jsonPath("$.errors[0].code").value("REQUEST_BODY_TOO_LARGE"));
+		}
+		verifyNoInteractions(pipeline);
+	}
+
+	@Test
 	void withoutATokenEveryPostIs401() throws Exception {
 		for (String path : List.of("/api/v1/ai/translate", "/api/v1/ai/transform", "/api/v1/ai/detect-language")) {
 			mvc.perform(post(path).header("Idempotency-Key", key()).contentType(MediaType.APPLICATION_JSON)

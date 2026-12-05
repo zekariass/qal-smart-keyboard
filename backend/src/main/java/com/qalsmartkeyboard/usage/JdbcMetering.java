@@ -79,19 +79,21 @@ final class JdbcMetering implements Metering {
 	private final UsageCounters counters;
 	private final UserWindows windows;
 	private final CreditWallet wallet;
+	private final DailyCreditGrant dailyGrant;
 	private final UpgradeOptions upgrades;
 	private final UsageProperties properties;
 	private final Clock clock;
 	private final MeterRegistry meters;
 
 	JdbcMetering(JdbcClient jdbc, TransactionTemplate tx, EntitlementResolver entitlements, CreditWallet wallet,
-			UsageProperties properties, Clock clock, MeterRegistry meters) {
+			DailyCreditGrant dailyGrant, UsageProperties properties, Clock clock, MeterRegistry meters) {
 		this.jdbc = jdbc;
 		this.tx = tx;
 		this.entitlements = entitlements;
 		this.counters = new UsageCounters(jdbc);
 		this.windows = new UserWindows(jdbc, properties.zone());
 		this.wallet = wallet;
+		this.dailyGrant = dailyGrant;
 		this.upgrades = new UpgradeOptions(jdbc);
 		this.properties = properties;
 		this.clock = clock;
@@ -171,6 +173,10 @@ final class JdbcMetering implements Metering {
 		if (inserted == 0) {
 			// a concurrent request with the same key committed first (ON CONFLICT waited for it)
 			return replay(findByKey(userId, key).orElseThrow(), featureCode, estimated);
+		}
+		if (creditUnits > 0) {
+			// fund today's free lot first when it is due (A2-01): a fresh guest must not wait for the grant job
+			dailyGrant.ensureToday(userId);
 		}
 		if (creditUnits > 0 && !wallet.hold(userId, id, held)) {
 			throw quotaExceeded(userId, resolved, feature, window); // rolls the reservation row back

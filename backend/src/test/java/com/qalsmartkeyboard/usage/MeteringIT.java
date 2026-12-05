@@ -100,6 +100,8 @@ class MeteringIT {
 	@Autowired
 	UsageGuestMerge guestMerge;
 	@Autowired
+	DailyCreditGrant dailyGrant;
+	@Autowired
 	JdbcTemplate jdbc;
 	@Autowired
 	PlatformTransactionManager txManager;
@@ -517,8 +519,9 @@ class MeteringIT {
 			assertThat(q.detail()).doesNotContain(user.toString());
 
 			// guests cannot buy: no options — and credit-only means the first unfunded reserve already hits the wall
+			// (beyond the free daily grant of 5 credits, which is funded on the first reserve)
 			UUID guest = guest();
-			assertThat(quota(() -> metering.reserve(guest, "TRANSLATE", 1, key())).upgradeOptions()).isEmpty();
+			assertThat(quota(() -> metering.reserve(guest, "TRANSLATE", 6, key())).upgradeOptions()).isEmpty();
 		} finally {
 			jdbc.update("UPDATE billing_products SET product_status = 'DRAFT' WHERE product_code IN ('PLAN_PREMIUM', 'CREDITS_500')");
 		}
@@ -600,6 +603,98 @@ class MeteringIT {
 		// the moved credits are spendable by the target, and the guest's in-flight reservation still settles
 		assertThat(metering.reserve(target, "TONE_ADJUST", 1, key()).creditUnits()).isEqualTo(1);
 		assertThat(metering.settle(inFlight.id(), 1).status()).isEqualTo(ReservationStatus.SETTLED);
+	}
+
+	@Test
+	void mergingIntoAnAccountWithCreditsCarriesEachLiveLotWithItsExpiryAndKeepsBothLedgersConsistent() {
+		// A2-03: the target already has an account, so the guest's lots are re-granted one by one
+		NOW.set(Instant.parse("2026-11-17T12:00:00Z"));
+		UUID guest = guest();
+		wallet.grant(guest, new BigDecimal("3"), CreditSource.GRANT, "old-" + guest, Instant.parse("2026-11-17T20:00:00Z"));
+		NOW.set(Instant.parse("2026-11-18T12:00:00Z")); // the old lot has expired, unswept
+		metering.settle(metering.reserve(guest, "TRANSLATE", 1, key()).id(), 1); // funds today's 5, spends 1
+		Reservation inFlight = metering.reserve(guest, "TRANSLATE", 1, key()); // holds 1 more: 3 left
+		UUID target = user("REGISTERED", "Africa/Addis_Ababa");
+		fund(target, new BigDecimal("2"));
+
+		new TransactionTemplate(txManager)
+				.executeWithoutResult(s -> guestMerge.mergeGuest(guest, target, NOW.get()));
+
+		Instant tonight = Instant.parse("2026-11-18T21:00:00Z"); // end of the market day in Addis Ababa
+		assertThat(wallet.balance(target, NOW.get()).exact()).isEqualByComparingTo("5"); // 2 + 3, nothing expired
+		assertThat(jdbc.queryForObject("""
+				SELECT l.expires_at FROM ai_credit_lots l JOIN ai_credit_accounts a ON a.id = l.credit_account_id
+				WHERE a.user_id = ? AND l.lot_source = 'ADJUSTMENT'""", Timestamp.class, target).toInstant())
+				.isEqualTo(tonight);
+		assertThat(wallet.balance(target, tonight).exact()).isEqualByComparingTo("2");
+		assertThat(wallet.balance(guest, NOW.get()).exact()).isEqualByComparingTo("0");
+		for (UUID user : List.of(guest, target)) {
+			assertThat(jdbc.queryForObject("""
+					SELECT (SELECT COALESCE(sum(t.delta_units), 0) FROM ai_credit_transactions t
+					        JOIN ai_credit_accounts a ON a.id = t.credit_account_id WHERE a.user_id = ?)
+					     - (SELECT COALESCE(sum(l.remaining_units), 0) FROM ai_credit_lots l
+					        JOIN ai_credit_accounts a ON a.id = l.credit_account_id WHERE a.user_id = ?)""",
+					BigDecimal.class, user, user)).isEqualByComparingTo("0");
+		}
+		// A2-04: the in-flight hold stays with the guest's account and still settles
+		assertThat(jdbc.queryForObject("SELECT user_id FROM usage_reservations WHERE id = ?", UUID.class,
+				inFlight.id())).isEqualTo(guest);
+		assertThat(metering.settle(inFlight.id(), 1).status()).isEqualTo(ReservationStatus.SETTLED);
+	}
+
+	// ================================================================== free daily credit grant (V35)
+
+	@Test
+	void aNewGuestIsFundedOnItsFirstMeteredRequestOncePerMarketDay() {
+		// A2-01: no waiting for the grant job
+		NOW.set(Instant.parse("2026-12-02T09:00:00Z"));
+		UUID guest = guest();
+		Reservation first = metering.reserve(guest, "TRANSLATE", 1, key());
+		assertThat(first.creditUnits()).isEqualTo(1);
+		metering.settle(first.id(), 1);
+		metering.settle(metering.reserve(guest, "TRANSLATE", 1, key()).id(), 1);
+		assertThat(wallet.balance(guest, NOW.get()).exact()).isEqualByComparingTo("3");
+		assertThat(count("""
+				SELECT count(*) FROM ai_credit_lots l JOIN ai_credit_accounts a ON a.id = l.credit_account_id
+				WHERE a.user_id = ? AND l.lot_source = 'GRANT'""", guest)).isOne();
+
+		NOW.set(Instant.parse("2026-12-03T09:00:00Z")); // next market day: yesterday's lot ended at midnight
+		metering.settle(metering.reserve(guest, "TRANSLATE", 1, key()).id(), 1);
+		assertThat(wallet.balance(guest, NOW.get()).exact()).isEqualByComparingTo("4");
+
+		// registered users get no free credits by default
+		UUID registered = user("REGISTERED", "Africa/Addis_Ababa");
+		quota(() -> metering.reserve(registered, "TONE_ADJUST", 1, key()));
+	}
+
+	@Test
+	void theGrantJobPreFundsOnlyRecentlyActiveGuestsAndASecondRunWritesNothing() {
+		// A2-05
+		NOW.set(Instant.parse("2026-12-04T09:00:00Z"));
+		UUID active = guest();
+		session(active, NOW.get().minus(Duration.ofDays(1)));
+		UUID dormant = guest();
+		session(dormant, NOW.get().minus(Duration.ofDays(60)));
+
+		dailyGrant.grantDue();
+		assertThat(wallet.balance(active, NOW.get()).exact()).isEqualByComparingTo("5");
+		assertThat(count("SELECT count(*) FROM ai_credit_accounts WHERE user_id = ?", dormant)).isZero();
+		long ledger = count("SELECT count(*) FROM ai_credit_transactions");
+
+		dailyGrant.grantDue();
+		assertThat(count("SELECT count(*) FROM ai_credit_transactions")).isEqualTo(ledger);
+
+		// the dormant guest is funded lazily when it comes back
+		metering.settle(metering.reserve(dormant, "TRANSLATE", 1, key()).id(), 1);
+		assertThat(wallet.balance(dormant, NOW.get()).exact()).isEqualByComparingTo("4");
+	}
+
+	void session(UUID user, Instant at) {
+		String hash = (UUID.randomUUID().toString() + UUID.randomUUID()).replace("-", "");
+		jdbc.update("""
+				INSERT INTO user_sessions (user_id, token_family_id, refresh_token_hash, created_at, expires_at)
+				VALUES (?, ?, ?, ?, ?)""", user, UUID.randomUUID(), hash, Timestamp.from(at),
+				Timestamp.from(at.plus(Duration.ofDays(30))));
 	}
 
 	// ================================================================== helpers
