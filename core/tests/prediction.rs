@@ -7,13 +7,17 @@ mod common;
 
 use common::{active, engine, fields, pack};
 use qal_keyboard_core::lexicon::Lexicon;
-use qal_keyboard_core::ranker::bigram_payload_from_text;
+use qal_keyboard_core::ranker::{bigram_payload_from_text, MIN_AUTOCORRECT_LEXICON_WORDS};
 use qal_keyboard_core::{
     CandidateKind, EditorUpdate, InputMode, KeyEvent, KeyboardEngine, PackPlatform,
     PredictionOptions, ResourceType,
 };
 use std::sync::Arc;
 
+const EN_SEED_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/en.lexicon.qlx");
+const EN_SEED_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/en.bigrams.qbg");
+const OM_SEED_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/om.lexicon.qlx");
+const OM_SEED_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/om.bigrams.qbg");
 const AM_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/am.lexicon.qlx");
 const AM_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/am.bigrams.qbg");
 const AM_PROFILE: &[u8] = include_bytes!("../../language-data/profiles/am-phonetic-draft.json");
@@ -42,6 +46,19 @@ fn pack_of(lang: &str, rt: ResourceType, artifact: &[u8]) -> Vec<u8> {
     pack(&active(), &f, artifact)
 }
 
+/// `words` plus enough unrelated filler that the dictionary counts as covering the language, so
+/// that corrections may be applied (`MIN_AUTOCORRECT_LEXICON_WORDS`).
+fn covering(words: &str) -> String {
+    let mut out = words.to_string();
+    for i in 0..MIN_AUTOCORRECT_LEXICON_WORDS {
+        let tail: String = (0..4)
+            .map(|d| char::from(b'a' + (i / 26u32.pow(d) % 26) as u8))
+            .collect();
+        out.push_str(&format!("qqzzqq{tail}\t1\n"));
+    }
+    out
+}
+
 const ALL_ON: PredictionOptions = PredictionOptions {
     suggestions: true,
     next_word: true,
@@ -50,7 +67,7 @@ const ALL_ON: PredictionOptions = PredictionOptions {
 
 fn english(options: PredictionOptions) -> Arc<KeyboardEngine> {
     let e = engine();
-    let lex = Lexicon::from_wordlist_text(EN_WORDS.into());
+    let lex = Lexicon::from_wordlist_text(covering(EN_WORDS));
     e.load_pack(pack_of("en", ResourceType::Dictionary, &lex.to_bytes()))
         .unwrap();
     e.load_pack(pack_of(
@@ -326,7 +343,7 @@ fn suggestions_off_shows_only_the_typed_word() {
 #[test]
 fn oromo_autocorrects_only_when_asked() {
     let e = engine();
-    let om = Lexicon::from_wordlist_text("nagaa\t90000\nakkam\t80000\n".into());
+    let om = Lexicon::from_wordlist_text(covering("nagaa\t90000\nakkam\t80000\n"));
     e.load_pack(pack_of("om", ResourceType::Dictionary, &om.to_bytes()))
         .unwrap();
     e.set_input_mode("om".into(), InputMode::Qubee).unwrap();
@@ -472,4 +489,41 @@ fn abc_mode_never_predicts() {
     let u = type_into(&e, &mut ed, "selam ");
     assert!(u.candidates.is_empty());
     assert_eq!(ed.shown(), "selam ");
+}
+
+/// The shipped DRAFT English and Oromo dictionaries are far too small to know that a word they
+/// lack is not a word: nothing typed is ever rewritten with them (A3-01).
+#[test]
+fn the_seed_dictionaries_never_rewrite_a_typed_word() {
+    for (lang, mode, artifact, bigrams, typed) in [
+        (
+            "en",
+            InputMode::English,
+            EN_SEED_LEXICON,
+            EN_SEED_BIGRAMS,
+            "cant thats whats thee dont god dad cat bag bus cell hell teh helo ",
+        ),
+        (
+            "om",
+            InputMode::Qubee,
+            OM_SEED_LEXICON,
+            OM_SEED_BIGRAMS,
+            "nagaq akkan galatoomaa mani ",
+        ),
+    ] {
+        let e = engine();
+        e.load_pack(pack_of(lang, ResourceType::Dictionary, artifact))
+            .unwrap();
+        e.load_pack(pack_of(lang, ResourceType::FrequencyList, bigrams))
+            .unwrap();
+        e.set_input_mode(lang.into(), mode).unwrap();
+        e.set_prediction_options(ALL_ON);
+        let mut ed = Editor::default();
+        for word in typed.split_inclusive(' ') {
+            let u = type_into(&e, &mut ed, word.trim_end());
+            assert_eq!(u.autocorrect_index, None, "{word}");
+            type_into(&e, &mut ed, " ");
+        }
+        assert_eq!(ed.shown(), typed);
+    }
 }

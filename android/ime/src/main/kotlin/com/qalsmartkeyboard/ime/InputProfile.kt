@@ -67,10 +67,11 @@ data class InputProfile(
 
     /**
      * Words committed here may be learned (SD 7.4): plain text fields that did not ask for no
-     * personalised learning (incognito). Password, email, URI, number and phone fields never learn.
+     * personalised learning (incognito). Password, email, URI, number and phone fields never learn,
+     * and neither does a field without a text model (terminals, where password prompts are not flagged).
      */
     val learnsWords: Boolean
-        get() = learningAllowed && kind == FieldKind.TEXT
+        get() = learningAllowed && kind == FieldKind.TEXT && !noTextModel
 
     /**
      * Phonetic transliteration may be used: plain text fields only. Password, email, URI,

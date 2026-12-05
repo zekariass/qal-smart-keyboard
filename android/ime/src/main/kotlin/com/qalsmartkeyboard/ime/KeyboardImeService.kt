@@ -170,6 +170,10 @@ class KeyboardImeService : InputMethodService() {
     private val reloading = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
 
+    /** Hands a loaded engine to the main thread. Not [main]: [onDestroy] drops that queue, and an engine must be closed. */
+    private val engineHandover = Handler(Looper.getMainLooper())
+    private var destroyed = false
+
     private val editorOps = object : EditorOps {
         private val ic: InputConnection? get() = currentInputConnection
         override fun beginBatchEdit() { ic?.beginBatchEdit() }
@@ -188,8 +192,11 @@ class KeyboardImeService : InputMethodService() {
         override fun performEditorAction(actionId: Int) { ic?.performEditorAction(actionId) }
         override fun getSelectedText(): CharSequence? = ic?.getSelectedText(0)
         override fun setSelection(start: Int, end: Int) = ic?.setSelection(start, end) ?: false
-        override fun getAllText(maxChars: Int): CharSequence? =
-            ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = maxChars }, 0)?.text
+        override fun getAllText(maxChars: Int): CharSequence? {
+            val c = ic ?: return null
+            val x = c.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = maxChars }, 0) ?: return null
+            return wholeFieldText(x.text, x.startOffset, x.selectionStart, x.selectionEnd, { c.getTextBeforeCursor(it, 0) }, { c.getTextAfterCursor(it, 0) })
+        }
         override fun selectAll(): Boolean = ic?.performContextMenuAction(android.R.id.selectAll) ?: false
         override fun getCursorCapsMode(reqModes: Int): Int {
             val type = currentInputEditorInfo?.inputType ?: return 0
@@ -241,6 +248,7 @@ class KeyboardImeService : InputMethodService() {
         stickerPanel?.theme = t
         stickerFieldBar?.theme = t
         drawFieldBar?.theme = t
+        qrFieldBar?.theme = t
         aiToolsPanel?.theme = t
         clipPanel?.theme = t
         aiView?.theme = t
@@ -486,7 +494,8 @@ class KeyboardImeService : InputMethodService() {
     // The snapshot is kept in a small private file and refreshed from the backend (at most hourly) in the background when
     // the Currency tab opens; the source comes from the app through FxRateSourceHolder and stays disabled without one.
     private val fxStore by lazy { FileFxSnapshotStore(java.io.File(noBackupFilesDir, "fx-rates.json")) }
-    private val fxThread by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "fx-rates").apply { isDaemon = true } } }
+    private val fxExecutor = lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "fx-rates").apply { isDaemon = true } } }
+    private val fxThread by fxExecutor
     private val fxCache by lazy { FxSnapshotCache(store = fxStore, source = { FxRateSourceHolder.create().fetch() }) }
     private val calculator = CalculatorController(onChanged = { calcPanel?.refresh() })
     private val unitConverter = ConverterController(fx = { fxCache.current() }, onChanged = { })
@@ -527,7 +536,8 @@ class KeyboardImeService : InputMethodService() {
     // client, [PackAccess]). The text is typed into the keyboard's own field; the host field is never read. Bitmap work runs
     // on its own thread, never the key path.
     private val stickerStore by lazy { StickerStore(java.io.File(filesDir, "stickers")) }
-    private val stickerThread by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "sticker-work").apply { isDaemon = true } } }
+    private val stickerExecutor = lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "sticker-work").apply { isDaemon = true } } }
+    private val stickerThread by stickerExecutor
     private var stickersOrNull: StickerController? = null
     private val stickers: StickerController
         get() = stickersOrNull ?: StickerController(
@@ -580,7 +590,7 @@ class KeyboardImeService : InputMethodService() {
         profile = controller.profile,
         voiceOffered = voice.micVisible,
         writingModes = controller.writingModeOptions.isNotEmpty(),
-        layouts = controller.layoutOptions().size >= 2,
+        layouts = controller.hasLayoutChoices,
     )
 
     private val toolHost: ToolHost = object : ToolHost {
@@ -864,7 +874,7 @@ class KeyboardImeService : InputMethodService() {
                             if (tools.panel == ToolPanel.AI) aiToolsPanel?.render() // the notice line and the locks
                             if (tools.panel == ToolPanel.STICKERS && stickersOrNull?.typing == null) stickerPanel?.render() // the packs' locks
                             // A verified purchase (or a spent credit) reaches the strip at once; premium hides it immediately.
-                            if (bar?.visibility == View.VISIBLE) monetisationBanner?.bind(actions.availability)
+                            if (bar?.visibility == View.VISIBLE && monetisationAllowed()) monetisationBanner?.bind(actions.availability)
                             if (aiPanelDirty || translateDirty) refreshViews()
                         }
                     }
@@ -1191,20 +1201,36 @@ class KeyboardImeService : InputMethodService() {
             }
             val fresh = created
             val freshHints = hints
-            if (fresh != null) {
-                main.post {
-                    val old = engine
-                    controller.composer.reset()
-                    engine = fresh
-                    loaded = createdLoad
-                    controller.composer = CoreComposer(fresh, freshHints)
-                    if (old != null) {
-                        userDictionary.detach(old)
-                        old.close()
-                    }
-                }
-            }
+            if (fresh != null) engineHandover.post { installEngine(fresh, createdLoad, freshHints) }
         }, "qal-pack-loader").start()
+    }
+
+    /** Main thread: [fresh] takes over from the current engine; after [onDestroy] it is only closed. */
+    internal fun installEngine(fresh: KeyboardEngine, load: PackRuntime.Loaded?, hints: Map<String, PhoneticHints>) {
+        if (destroyed) {
+            userDictionary.detach(fresh)
+            fresh.close()
+            return
+        }
+        val old = engine
+        engine = fresh
+        loaded = load
+        controller.replaceComposer(CoreComposer(fresh, hints))
+        if (old != null) {
+            userDictionary.detach(old)
+            old.close()
+        }
+        // The engine was built, probed (the key hints) and installed: a swapped-in pack did not crash this load.
+        val rt = runtime
+        if (rt != null && load != null && load.awaitingConfirmation.isNotEmpty()) {
+            Thread({
+                try {
+                    rt.survived(load)
+                } catch (e: java.io.IOException) {
+                    Log.w(TAG, "pack journal not updated: ${e.javaClass.simpleName}")
+                }
+            }, "qal-pack-survived").start()
+        }
     }
 
     /**
@@ -1225,6 +1251,7 @@ class KeyboardImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         AppLanguage.removeListener(onAppLanguageChanged)
         drawThread.shutdownNow()
         voice.cancel()
@@ -1247,6 +1274,10 @@ class KeyboardImeService : InputMethodService() {
         super.onDestroy()
         engine?.close()
         engine = null
+        // After super.onDestroy(): onFinishInputView() may still hand work to these.
+        if (fxExecutor.isInitialized()) fxThread.shutdownNow()
+        if (stickerExecutor.isInitialized()) stickerThread.shutdownNow()
+        main.removeCallbacksAndMessages(null) // nothing queued runs against a destroyed service
     }
 
     // The keyboard is small; never take over the screen with the extract UI.
@@ -1501,6 +1532,7 @@ class KeyboardImeService : InputMethodService() {
         aiFieldBar = null
         stickerFieldBar = null
         drawFieldBar = null
+        qrFieldBar = null
         aiWorkspace?.discard()
         val column = KeyboardColumn(ui, space, (POPUP_HEADROOM_DP * d).toInt()) { k.backgroundFill }.also { this.column = it }.apply {
             addView(space, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (POPUP_HEADROOM_DP * d).toInt()))
@@ -1563,8 +1595,14 @@ class KeyboardImeService : InputMethodService() {
     private fun aiPanelHeightPx(keys: KeyboardSurface): Int {
         val dm = ui.resources.displayMetrics
         val padding = column?.let { it.paddingTop + it.paddingBottom } ?: 0
-        return KeyboardMetrics.aiPanelHeightInWindowPx(keys.preferredHeightPx(), dm.density, dm.widthPixels, dm.heightPixels, padding)
+        return KeyboardMetrics.aiPanelHeightInWindowPx(
+            keys.preferredHeightPx(), dm.density, dm.widthPixels, dm.heightPixels, padding, monetisationStripPx(dm.density),
+        )
     }
+
+    /** The height the monetisation strip above the bar takes now (0 when hidden), for the panels' window caps. */
+    private fun monetisationStripPx(density: Float): Int =
+        if (monetisationBanner?.visibility == View.VISIBLE) (MonetisationBannerView.HEIGHT_DP * density).toInt() else 0
 
     /** The Draw panel's height: the AI height plus half again the canvas it would hold, capped by the draw window share. */
     /**
@@ -1584,6 +1622,7 @@ class KeyboardImeService : InputMethodService() {
         val padding = column?.let { it.paddingTop + it.paddingBottom } ?: 0
         return KeyboardMetrics.drawPanelHeightInWindowPx(
             aiPanelHeightPx(keys), DrawPanelView.CHROME_DP, dm.density, dm.widthPixels, dm.heightPixels, padding,
+            monetisationStripPx(dm.density),
         )
     }
 
@@ -1987,7 +2026,7 @@ class KeyboardImeService : InputMethodService() {
         bar?.visibility = if (barShown) View.VISIBLE else View.GONE
         // Directly above the tools bar, and only while that bar itself is present. No network is started here:
         // this renders the latest backend snapshot (kept fresh by sync, toolbar actions and purchase completion).
-        monetisationBanner?.bind(if (barShown) aiToolbar?.availability else null)
+        monetisationBanner?.bind(if (barShown && monetisationAllowed()) aiToolbar?.availability else null)
         if (drawTyping) ensureDrawFieldBar()
         drawFieldBar?.let {
             it.visibility = if (drawTyping) View.VISIBLE else View.GONE
@@ -2059,6 +2098,12 @@ class KeyboardImeService : InputMethodService() {
         }
         surface?.onLayoutChanged()
     }
+
+    /** The monetisation strip is offered in this field and orientation ([MonetisationBannerView.allowedIn]). */
+    private fun monetisationAllowed(): Boolean = MonetisationBannerView.allowedIn(
+        controller.profile,
+        landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE,
+    )
 
     /** The shortcuts drawn active: their panel is open (emoji, an AI panel or the quick actions' result, translate). */
     private fun syncActiveTools() {

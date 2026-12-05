@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.aiclient
 
 import com.qalsmartkeyboard.api.ApiError
 import com.qalsmartkeyboard.api.ProblemCodes
+import com.qalsmartkeyboard.api.ProblemParser
 import com.qalsmartkeyboard.ime.ai.AiAlternative
 import com.qalsmartkeyboard.ime.ai.AiEmailMode
 import com.qalsmartkeyboard.ime.ai.AiEmailSpec
@@ -294,6 +295,8 @@ internal object AiWire {
         "PROVIDER_UNAVAILABLE", "PROVIDER_TIMEOUT" -> AiFailure.ServiceUnavailable
         else -> when {
             e.status == 401 -> AiFailure.SignInRequired
+            // A gateway gave up before the server answered: the attempt may still be running, so the key is kept.
+            e.status == 504 && e.code == ProblemParser.UNKNOWN_CODE -> AiFailure.Timeout
             e.status >= 500 -> AiFailure.ServiceUnavailable
             else -> AiFailure.Other
         }

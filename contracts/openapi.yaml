@@ -866,6 +866,7 @@ paths:
     get:
       tags: [Monetization]
       operationId: getAdvertisingConfig
+      summary: Get advertising configuration for the client platform
       parameters: [{ $ref: '#/components/parameters/ClientPlatform' },{ $ref: '#/components/parameters/AppVersion' }]
       responses:
         '200': { description: Advertising configuration., content: { application/json: { schema: { $ref: '#/components/schemas/AdvertisingConfig' } } } }
@@ -874,6 +875,7 @@ paths:
     post:
       tags: [Monetization]
       operationId: createRewardedAdSession
+      summary: Start a rewarded ad session
       parameters: [{ $ref: '#/components/parameters/ClientPlatform' },{ $ref: '#/components/parameters/AppVersion' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CreateRewardedAdSessionRequest' } } } }
       responses:
@@ -886,6 +888,7 @@ paths:
     get:
       tags: [Monetization]
       operationId: getRewardedAdSession
+      summary: Get the status of a rewarded ad session
       parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
       responses:
         '200': { description: Session., content: { application/json: { schema: { $ref: '#/components/schemas/RewardedAdSession' } } } }
@@ -895,6 +898,7 @@ paths:
     get:
       tags: [Monetization]
       operationId: listThemes
+      summary: List published themes
       responses:
         '200': { description: Theme catalogue., content: { application/json: { schema: { $ref: '#/components/schemas/ThemeCatalog' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -902,6 +906,7 @@ paths:
     get:
       tags: [Monetization]
       operationId: listMyThemes
+      summary: List themes the current user can activate
       responses:
         '200': { description: Activateable themes., content: { application/json: { schema: { $ref: '#/components/schemas/UserThemes' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -909,6 +914,7 @@ paths:
     get:
       tags: [Monetization]
       operationId: admobServerSideVerification
+      summary: Receive AdMob server-side verification callbacks
       security: []
       responses:
         '200': { description: Acknowledged., content: { application/json: { schema: { $ref: '#/components/schemas/SsvAcknowledgement' } } } }
@@ -4917,6 +4923,7 @@ paths:
     get:
       tags: [Admin]
       operationId: getAdminAdvertisingSettings
+      summary: Get global advertising settings
       responses:
         '200': { description: Advertising settings., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4924,6 +4931,7 @@ paths:
     put:
       tags: [Admin]
       operationId: updateAdminAdvertisingSettings
+      summary: Update global advertising settings
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '200': { description: Settings updated., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -4935,6 +4943,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminAdvertisingPlacements
+      summary: List advertising placements
       responses:
         '200': { description: Placements., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4944,6 +4953,7 @@ paths:
     put:
       tags: [Admin]
       operationId: upsertAdminAdvertisingPlacement
+      summary: Create or update an advertising placement
       parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -4956,6 +4966,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminAdUnitProfiles
+      summary: List AdMob ad-unit profiles
       responses:
         '200': { description: Ad-unit profiles., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4963,6 +4974,7 @@ paths:
     post:
       tags: [Admin]
       operationId: createAdminAdUnitProfile
+      summary: Create an AdMob ad-unit profile
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '201': { description: Profile created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -4975,6 +4987,7 @@ paths:
     patch:
       tags: [Admin]
       operationId: updateAdminAdUnitProfile
+      summary: Update an AdMob ad-unit profile
       parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -4988,6 +5001,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminRewardRules
+      summary: List reward rules
       responses:
         '200': { description: Reward rules., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -4997,6 +5011,7 @@ paths:
     put:
       tags: [Admin]
       operationId: upsertAdminDefaultRewardRule
+      summary: Create or update the default reward rule
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '200': { description: Default rule saved., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -5008,6 +5023,7 @@ paths:
     put:
       tags: [Admin]
       operationId: upsertAdminCountryRewardRule
+      summary: Create or update the reward rule for a country
       parameters: [{ name: country, in: path, required: true, schema: { type: string, minLength: 2, maxLength: 2 } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -5020,6 +5036,7 @@ paths:
     put:
       tags: [Admin]
       operationId: upsertAdminRegionRewardRule
+      summary: Create or update the reward rule for a region
       parameters: [{ name: region, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -5032,6 +5049,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminRewardRegions
+      summary: List reward regions
       responses:
         '200': { description: Reward regions., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5039,6 +5057,7 @@ paths:
     post:
       tags: [Admin]
       operationId: createAdminRewardRegion
+      summary: Create a reward region
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '201': { description: Region created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -5051,6 +5070,7 @@ paths:
     put:
       tags: [Admin]
       operationId: updateAdminRewardRegion
+      summary: Update a reward region
       parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -5061,6 +5081,7 @@ paths:
     delete:
       tags: [Admin]
       operationId: deleteAdminRewardRegion
+      summary: Delete a reward region
       parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
       responses:
         '204': { description: Removed. }
@@ -5073,6 +5094,7 @@ paths:
     get:
       tags: [Admin]
       operationId: getAdminAdvertisingOverview
+      summary: Get advertising overview
       responses:
         '200': { description: Advertising overview., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5082,6 +5104,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminRewardTransactions
+      summary: List reward transactions
       responses:
         '200': { description: Reward transactions., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5091,6 +5114,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminThemes
+      summary: List themes
       responses:
         '200': { description: Themes., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5098,6 +5122,7 @@ paths:
     post:
       tags: [Admin]
       operationId: createAdminTheme
+      summary: Create a theme
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
         '201': { description: Theme created., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -5110,6 +5135,7 @@ paths:
     patch:
       tags: [Admin]
       operationId: updateAdminTheme
+      summary: Update a theme
       parameters: [{ name: themeId, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -5123,6 +5149,7 @@ paths:
     get:
       tags: [Admin]
       operationId: getAdminThemeRewardConfig
+      summary: Get reward configuration for a theme
       parameters: [{ name: themeId, in: path, required: true, schema: { type: string } }]
       responses:
         '200': { description: Theme reward config., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
@@ -5131,6 +5158,7 @@ paths:
     put:
       tags: [Admin]
       operationId: upsertAdminThemeRewardConfig
+      summary: Create or update reward configuration for a theme
       parameters: [{ name: themeId, in: path, required: true, schema: { type: string } }]
       requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
       responses:
@@ -5143,6 +5171,7 @@ paths:
     get:
       tags: [Admin]
       operationId: listAdminMonetizationAuditEvents
+      summary: List monetization audit events
       responses:
         '200': { description: Audit events., content: { application/json: { schema: { type: object, additionalProperties: true } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }

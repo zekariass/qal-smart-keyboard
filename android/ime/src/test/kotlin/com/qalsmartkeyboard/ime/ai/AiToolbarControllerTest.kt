@@ -213,8 +213,30 @@ class AiToolbarControllerTest {
         assertNotEquals(h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
     }
 
-    @Test fun busyAndServiceUnavailableRetrySameKey() {
-        for (f in listOf(AiFailure.Busy, AiFailure.ServiceUnavailable, AiFailure.Offline)) {
+    /** A server-answered failure is replayed for the same key (ADR 0007 D25): a retry is a new attempt. */
+    @Test fun retryAfterServiceUnavailableUsesANewKey() {
+        val h = H("Hello")
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.c.retry()
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+    }
+
+    /** A lost answer, then the server's replayed failure: the next retry rotates the key and can succeed. */
+    @Test fun aReplayedFailureAfterALostAnswerRotatesTheKey() {
+        val h = H("Hello")
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout))
+        h.c.retry()
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.c.retry()
+        val keys = h.actions.submitted.map { it.request.requestId }
+        assertEquals(keys[0], keys[1])
+        assertNotEquals(keys[1], keys[2])
+    }
+
+    @Test fun busyAndUnansweredRequestsRetrySameKey() {
+        for (f in listOf(AiFailure.Busy, AiFailure.Timeout, AiFailure.Unreachable, AiFailure.Offline)) {
             val h = H("Hello")
             h.c.run(AiQuickAction.GRAMMAR)
             h.actions.answer(0, FakeAiActions.fail(f))

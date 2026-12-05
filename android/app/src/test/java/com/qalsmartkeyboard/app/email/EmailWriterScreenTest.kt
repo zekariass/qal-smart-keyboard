@@ -14,6 +14,7 @@ import com.qalsmartkeyboard.ime.ai.AiActions
 import com.qalsmartkeyboard.ime.ai.AiAvailability
 import com.qalsmartkeyboard.ime.ai.AiCall
 import com.qalsmartkeyboard.ime.ai.AiDestination
+import com.qalsmartkeyboard.ime.ai.AiDocumentType
 import com.qalsmartkeyboard.ime.ai.AiEmailHandoff
 import com.qalsmartkeyboard.ime.ai.AiEmailMode
 import com.qalsmartkeyboard.ime.ai.AiEmailSpec
@@ -80,6 +81,16 @@ class EmailWriterScreenTest {
     private fun spec(i: Int = actions.submitted.lastIndex) = (actions.submitted[i].first.task as AiTask.Email).spec
 
     private fun field(label: String) = compose.onAllNodes(hasSetTextAction() and hasText(label, substring = true)).onFirst()
+
+    /** A4-06: the document kind chosen in the keyboard panel survives "Open full editor". */
+    @Test fun theHandedOverDocumentTypeIsKeptShownAndSent() {
+        model.start("", AiEmailSpec(AiEmailMode.NEW, "en", instructions = "apply for the job", documentType = AiDocumentType.COVER_LETTER))
+        assertEquals(AiDocumentType.COVER_LETTER, model.spec().documentType)
+        show()
+        compose.onNodeWithText("Cover letter").assertExists()
+        compose.onNodeWithText("Generate email").performScrollTo().performClick()
+        assertEquals(AiDocumentType.COVER_LETTER, spec().documentType)
+    }
 
     @Test fun newModeNeedsInstructionsThenSendsTheRequest() {
         show()

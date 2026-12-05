@@ -89,6 +89,9 @@ class AiEmailController(
 
     private var selection: String? = null
     private var fieldDraft: String? = null
+
+    /** [fieldDraft] is the host's selection, not the whole field: Insert replaces the selection. */
+    private var draftIsSelection = false
     private var lastRequest: AiRequest? = null
     private var sessionLocked = false
 
@@ -122,6 +125,7 @@ class AiEmailController(
                 mode = AiEmailMode.IMPROVE
                 draft.set(fieldText)
                 fieldDraft = fieldText
+                draftIsSelection = selection != null
             }
         }
         onChanged()
@@ -132,6 +136,8 @@ class AiEmailController(
     private fun reset() {
         runner.cancel()
         listOf(instructions, original, draft, recipient, sender, subject, body).forEach { it.set("") }
+        fieldDraft = null
+        draftIsSelection = false
         mode = AiEmailMode.NEW
         documentType = AiDocumentType.EMAIL
         tone = AiEmailTone.PROFESSIONAL
@@ -243,6 +249,7 @@ class AiEmailController(
         } else {
             draft.set(text)
             fieldDraft = text
+            draftIsSelection = false
             problem = null
             notice = AiNotice.NONE
         }
@@ -405,14 +412,23 @@ class AiEmailController(
 
     // ------------------------------------------------------------------ applying
 
-    /** Inserts the e-mail into the host field (replacing the draft there when it came from the field and is unchanged). */
+    /**
+     * Inserts the e-mail into the host field, replacing the draft there (the whole field, or the selection it came from)
+     * when it came from the field and is unchanged.
+     */
     fun insert(): AiApplied {
         if (step != AiEmailStep.Preview) return AiApplied.FAILED
         val text = AiEmailRules.insertText(subject.text, body.text, insertSubject)
         editor.commitComposition()
         val from = fieldDraft
+        val replaces = mode == AiEmailMode.IMPROVE && from != null && draft.text == from
         val applied = when {
-            mode == AiEmailMode.IMPROVE && from != null && draft.text == from && editor.replaceAll(from, text) -> AiApplied.REPLACED
+            replaces && draftIsSelection -> when {
+                editor.replaceSelection(from!!, text) -> AiApplied.REPLACED
+                editor.insertAtCursor(text) -> AiApplied.INSERTED_ORIGINAL_CHANGED
+                else -> AiApplied.FAILED
+            }
+            replaces && editor.replaceAll(from!!, text) -> AiApplied.REPLACED
             editor.insertAtCursor(text) -> AiApplied.INSERTED
             else -> AiApplied.FAILED
         }

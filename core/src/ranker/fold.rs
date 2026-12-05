@@ -203,13 +203,16 @@ pub(super) const SUB_NEAR_COST: f64 = 0.7;
 pub(super) const SUB_COST: f64 = 1.0;
 pub(super) const INDEL_COST: f64 = 1.0;
 pub(super) const TRANSPOSE_COST: f64 = 0.8;
+/// A left-out apostrophe (`cant` for `can't`): the most common omission on a phone keyboard.
+pub(super) const APOSTROPHE_COST: f64 = 0.5;
 /// Multiplier for a substitution of the word's FIRST letter: users rarely mistype it (and the
 /// autocorrect harm guard refuses first-letter changes anyway), while every vowel/consonant swap
 /// of it is otherwise a cheap "correction" that crowds honest completions off the strip.
 pub(super) const FIRST_POS_SUB_FACTOR: f64 = 2.0;
 
 /// All strings one edit away from `word` with their weighted cost (callers keep the cheapest
-/// per string). Latin: delete, transpose, substitute and insert a-z (adjacent keys are cheaper).
+/// per string). Latin: delete, transpose, substitute and insert a-z (adjacent keys are cheaper),
+/// and insert an apostrophe between two letters.
 /// Ethiopic: delete, transpose, and swap the vowel order within a series (the usual slip).
 /// No insertion of Ethiopic letters (too many to enumerate cheaply).
 pub(super) fn neighbours(word: &str) -> Vec<(String, f64)> {
@@ -258,6 +261,13 @@ pub(super) fn neighbours(word: &str) -> Vec<(String, f64)> {
                     }
                 }
             }
+        }
+    }
+    for i in 1..n {
+        if chars[i - 1].is_ascii_alphabetic() && chars[i].is_ascii_alphabetic() {
+            let mut v = chars.clone();
+            v.insert(i, '\'');
+            out.push((build(&v), APOSTROPHE_COST));
         }
     }
     for i in 0..=n {
@@ -358,6 +368,7 @@ mod tests {
         assert_eq!(find("cst"), SUB_NEAR_COST); // s is next to a
         assert_eq!(find("cot"), SUB_COST);
         assert!(find("cart") <= INDEL_COST);
+        assert_eq!(find("ca't"), APOSTROPHE_COST);
         let g = neighbours("ሰላም");
         assert!(g.iter().any(|(w, _)| w == "ሰለም"));
         assert!(g.iter().any(|(w, _)| w == "ሰም"));

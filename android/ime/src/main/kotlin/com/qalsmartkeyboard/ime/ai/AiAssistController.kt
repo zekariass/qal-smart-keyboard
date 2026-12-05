@@ -164,6 +164,9 @@ class AiAssistController(
     /** The account [sessionLocks] were learned for ([AiAvailability.accountGeneration]); another account forgets them. */
     private var locksGeneration = 0L
     private var selection: String? = null
+
+    /** The whole field text captured on open ([AiSourceKind.FIELD]). */
+    private var fieldText: String? = null
     private var lastRequest: AiRequest? = null
     private var lastAction: AiAssistAction? = null
     private var lastOutput: String? = null
@@ -189,6 +192,7 @@ class AiAssistController(
             val field = editor.allText(MAX_TEXT * 2)?.takeIf { it.isNotBlank() }
             if (field != null) {
                 source.set(field)
+                fieldText = field
                 sourceKind = AiSourceKind.FIELD
             }
         }
@@ -224,6 +228,7 @@ class AiAssistController(
         note.set("")
         sourceKind = AiSourceKind.NONE
         selection = null
+        fieldText = null
         step = AiAssistStep.Compose
         typing = null
         previewExpanded = false
@@ -535,9 +540,13 @@ class AiAssistController(
     val canReplaceSelection: Boolean
         get() = sourceKind == AiSourceKind.SELECTION && selection != null && source.text == selection
 
+    /** The source is the host's whole field text, unchanged in the box, so "Replace" is offered. */
+    val canReplaceField: Boolean
+        get() = sourceKind == AiSourceKind.FIELD && fieldText != null && source.text == fieldText
+
     /**
-     * Commits the shown result: with [replace] it replaces the selection it came from (if it still reads the same), else
-     * it is inserted at the cursor (after the selection, if any).
+     * Commits the shown result: with [replace] it replaces the selection or the field text it came from (if it still reads
+     * the same), else it is inserted at the cursor (after the selection, if any).
      */
     fun insert(replace: Boolean): AiApplied {
         val r = step as? AiAssistStep.Result ?: return AiApplied.FAILED
@@ -546,6 +555,10 @@ class AiAssistController(
         val applied = if (replace && canReplaceSelection) {
             val sel = selection ?: return AiApplied.FAILED
             if (editor.replaceSelection(sel, text)) AiApplied.REPLACED
+            else if (editor.insertAtCursor(text)) AiApplied.INSERTED_ORIGINAL_CHANGED else AiApplied.FAILED
+        } else if (replace && canReplaceField) {
+            val whole = fieldText ?: return AiApplied.FAILED
+            if (editor.replaceAll(whole, text)) AiApplied.REPLACED
             else if (editor.insertAtCursor(text)) AiApplied.INSERTED_ORIGINAL_CHANGED else AiApplied.FAILED
         } else {
             if (editor.insertAtCursor(text)) AiApplied.INSERTED else AiApplied.FAILED

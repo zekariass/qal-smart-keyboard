@@ -202,14 +202,17 @@ class FakeBackend {
         }
     }
 
+    private fun invalid(field: String) = problem(400, "VALIDATION_FAILED", mapOf("errors" to JsonArray(listOf(JsonObject(mapOf("field" to JsonPrimitive(field), "code" to JsonPrimitive("INVALID")))))))
+
     private fun pull(request: RecordedRequest): MockResponse {
         val since = request.requestUrl!!.queryParameter("since")
-        val limit = request.requestUrl!!.queryParameter("limit")?.toIntOrNull() ?: 100
+        val limit = request.requestUrl!!.queryParameter("limit")?.toIntOrNull() ?: 20
+        if (limit !in 1..100) return invalid("limit") // DictionaryController: @Min(1) @Max(100)
         if (resyncOnNextPull && since != null) {
             resyncOnNextPull = false
             return problem(410, "SYNC_RESYNC_REQUIRED")
         }
-        val from = since?.toLongOrNull() ?: if (since == null) 0L else return problem(400, "BAD_REQUEST")
+        val from = since?.toLongOrNull() ?: if (since == null) 0L else return invalid("since")
         val all = entries.entries.filter { it.value.version > from }.sortedBy { it.value.version }
         val page = all.take(limit)
         val token = (page.lastOrNull()?.value?.version ?: from).toString()

@@ -441,7 +441,7 @@ class TranslateControllerTest {
     }
 
     @Test fun retryAfterANetworkErrorReusesTheKeyAndText() {
-        for (f in listOf(AiFailure.Timeout, AiFailure.Offline, AiFailure.Busy, AiFailure.ServiceUnavailable)) {
+        for (f in listOf(AiFailure.Timeout, AiFailure.Offline, AiFailure.Busy)) {
             val h = H()
             h.c.open()
             h.type("Hello")
@@ -458,6 +458,15 @@ class TranslateControllerTest {
     }
 
     @Test fun retryAfterOtherFailuresUsesANewKey() {
+        for (f in listOf(AiFailure.ServiceUnavailable, AiFailure.GuardrailFailed)) {
+            val other = H()
+            other.c.open()
+            other.type("Hello")
+            other.c.translate()
+            other.actions.answer(0, FakeAiActions.fail(f))
+            other.c.retry()
+            assertNotEquals(other.actions.submitted[0].request.requestId, other.actions.submitted[1].request.requestId)
+        }
         val h = H()
         h.c.open()
         h.type("Hello")

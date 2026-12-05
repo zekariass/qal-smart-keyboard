@@ -29,8 +29,9 @@ enum class RawWriteResult {
  * [com.qalsmartkeyboard.ime] must never import the API, AI, sync or pack-sync modules, see `NoNetworkTest`). It exposes the
  * stored drawings as opaque items: their metadata, their raw saved bytes, and a restore write that is validated through
  * [DrawingCodec] before anything touches the disk. Implemented by [DrawingStore]. The raw bytes are the editable
- * `.qdraw` file as it is on the device (the client encrypts them before they leave it); the exported PNGs are derived and
- * are not part of the port.
+ * `.qdraw` file as it is on the device. The backup client sends them as they are over TLS; the server encrypts them at
+ * rest with the account's data key and can decrypt them (ADR 0050 decision 1: not end-to-end). The exported PNGs are
+ * derived and are not part of the port.
  *
  * Threading: every method may be called from a background thread; a listener is called on the thread that made the change.
  * Changes made by another process (the companion app deleting a drawing) are not announced: a backup client reads

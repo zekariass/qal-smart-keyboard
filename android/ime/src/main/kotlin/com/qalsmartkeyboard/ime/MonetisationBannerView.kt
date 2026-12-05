@@ -115,10 +115,13 @@ class MonetisationBannerView(context: Context) : LinearLayout(context) {
         visibility = GONE
     }
 
-    /** Renders the backend entitlement snapshot, or hides when it is unknown or premium. Cheap enough for every refresh. */
+    /** Renders the backend entitlement snapshot, or hides when it is unknown or premium. Called on every key. */
     fun bind(availability: AiAvailability?) = bindState(MonetisationBannerState.of(availability))
 
     internal fun bindState(state: MonetisationBannerState?) {
+        // Unchanged: no text is set again and no layout of the input view is requested. The initial view is GONE,
+        // which is what an initial null state shows.
+        if (state == rendered) return
         rendered = state
         if (state == null) {
             visibility = GONE
@@ -173,6 +176,13 @@ class MonetisationBannerView(context: Context) : LinearLayout(context) {
     }
 
     companion object {
+        /**
+         * The strip is offered above ordinary fields only: never in a sensitive one (password, or no personalised
+         * learning) and never in landscape, where the screen has no room to spare.
+         */
+        fun allowedIn(profile: InputProfile, landscape: Boolean): Boolean =
+            !landscape && profile.kind != FieldKind.PASSWORD && profile.learningAllowed
+
         /** Compact, but with enough room for real card/button padding. */
         const val HEIGHT_DP = 40f
     }

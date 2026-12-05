@@ -121,4 +121,17 @@ class KeyboardInsetsTest {
         val h = KeyboardMetrics.rowHeightDp(50f, 1f, 7, screenWidthDp = 360, screenHeightDp = 560)
         assertTrue(h * 7 <= 560 * KeyboardMetrics.PORTRAIT_SHARE + 0.01f)
     }
+
+    @Test fun theStripAboveTheBarCountsTowardsThePanelCaps() {
+        // A short window where the cap binds: the 40 dp strip comes out of the panel, not on top of the keyboard.
+        val keys = 300
+        val without = KeyboardMetrics.aiPanelHeightInWindowPx(keys, 1f, 411, 700, 8)
+        val with = KeyboardMetrics.aiPanelHeightInWindowPx(keys, 1f, 411, 700, 8, stripPx = 40)
+        val cap = (700 * KeyboardMetrics.AI_PORTRAIT_WINDOW_SHARE).toInt()
+        assertTrue(with + 40 + CandidateStripView.HEIGHT_DP.toInt() + 8 <= cap)
+        assertTrue(with < without)
+        val draw = KeyboardMetrics.drawPanelHeightInWindowPx(300, 100f, 1f, 411, 600, 8)
+        val drawWith = KeyboardMetrics.drawPanelHeightInWindowPx(300, 100f, 1f, 411, 600, 8, stripPx = 40)
+        assertEquals(draw - 40, drawWith)
+    }
 }

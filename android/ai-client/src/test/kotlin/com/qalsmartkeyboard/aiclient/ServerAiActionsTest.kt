@@ -22,6 +22,8 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -160,6 +162,17 @@ class ServerAiActionsTest {
         assertEquals("teh cat", b3["text"]!!.jsonPrimitive.content)
     }
 
+    /** A3-04: availability is read on every key; it is rebuilt only when something changed. */
+    @Test fun availabilityIsReusedUntilSomethingChanges() {
+        val a = actions()
+        val first = a.availability
+        assertSame(first, a.availability)
+        a.changed()
+        assertNotSame(first, a.availability)
+        conn.online = false
+        assertEquals(AiBlock.OFFLINE, a.availability.block)
+    }
+
     @Test fun anAnswerUpdatesThePlanHint() {
         server.enqueue(json(200, """{"requestId":"r","task":"GRAMMAR_CORRECTION","resultText":"Ok","qualityTier":"BETA","replayed":false,"usage":{"featureCode":"GRAMMAR_CORRECTION","unitsCharged":1,"unit":"REQUEST","usageSource":"PLAN_ALLOWANCE","remaining":3}}"""))
         val a = actions()
@@ -182,6 +195,19 @@ class ServerAiActionsTest {
         assertTrue((second as AiOutcome.Success).result.replayed)
         assertEquals("key-A", server.takeRequest().getHeader("Idempotency-Key"))
         assertEquals("key-A", server.takeRequest().getHeader("Idempotency-Key"))
+    }
+
+    /** ADR 0007 D25: the server's own failure answer is final (a new key next time); a bare gateway timeout is not. */
+    @Test fun aServerFailureAnswerRotatesTheKeyButAGatewayTimeoutKeepsIt() {
+        val a = actions()
+        server.enqueue(problem(503, "PROVIDER_UNAVAILABLE"))
+        assertFalse(failure(run(a, tr, key = "key-A")).retrySameKey)
+        server.enqueue(problem(504, "PROVIDER_TIMEOUT"))
+        assertFalse(failure(run(a, tr, key = "key-B")).retrySameKey)
+        server.enqueue(json(504, "<html>gateway timeout</html>"))
+        val gateway = failure(run(a, tr, key = "key-C"))
+        assertEquals(AiFailure.Timeout, gateway)
+        assertTrue(gateway.retrySameKey)
     }
 
     @Test fun cancelAbortsTheCallAndNoOutcomeIsDelivered() {
