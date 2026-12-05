@@ -429,6 +429,7 @@ class PlansModelTest {
         assertTrue(reports.all { it.body.clone().readUtf8().contains("\"purchaseToken\":\"\"") })
         assertFalse(m.state.value.restoring)
         assertEquals(PlansMessage.RESTORE_SUCCESS, m.state.value.message)
+        assertEquals("the keyboard's entitlement token is fetched again (A2-06)", 1, refreshes)
     }
 
     @Test fun restoreWithNoActiveSubscriptionsReportsNothingToRestore() = runBlocking {
@@ -437,6 +438,7 @@ class PlansModelTest {
         m.load()
         m.restorePurchases()
         assertEquals(PlansMessage.NOTHING_TO_RESTORE, m.state.value.message)
+        assertEquals(0, refreshes)
         assertFalse(m.state.value.restoring)
         assertFalse(calls().any { it.endsWith("/billing/store-purchases") })
     }
