@@ -117,6 +117,13 @@ class ServerAiActions(
         .build()
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** Counts [changed]; a cached [availability] of an earlier revision is rebuilt. */
+    private val revision = java.util.concurrent.atomic.AtomicLong()
+
+    private class Cached(val revision: Long, val block: AiBlock, val online: Boolean, val atNanos: Long, val value: AiAvailability)
+
+    @Volatile private var cached: Cached? = null
     @Volatile private var snapshot: Pair<List<DestinationProfile>, List<AppRule>> = emptyList<DestinationProfile>() to emptyList()
     private val connectivityHandle: AutoCloseable = connectivity.addListener { changed() }
 
@@ -142,7 +149,10 @@ class ServerAiActions(
         sessionHandle = session.addListener { background.execute(::onSessionChanged) }
     }
 
-    fun changed() = listeners.forEach { it() }
+    fun changed() {
+        revision.incrementAndGet()
+        listeners.forEach { it() }
+    }
 
     private fun currentAccount(): String? = if (session.signedIn()) "user:" + session.subject() else null
 
@@ -159,8 +169,13 @@ class ServerAiActions(
         changed()
     }
 
+    /**
+     * Read on every key press (the plan strip and the toolbar), so the snapshot is reused: until something [changed], the
+     * block or connectivity differ, or [AVAILABILITY_TTL_NANOS] passed (the token's gates also move with time).
+     */
     override val availability: AiAvailability
         get() {
+            val at = revision.get()
             val online = connectivity.isOnline()
             val block = when {
                 updateRequired() -> AiBlock.UPDATE_REQUIRED
@@ -168,13 +183,17 @@ class ServerAiActions(
                 !online -> AiBlock.OFFLINE
                 else -> AiBlock.NONE
             }
-            return AiAvailability(
+            val now = System.nanoTime()
+            cached?.let { if (it.revision == at && it.block == block && it.online == online && now - it.atNanos < AVAILABILITY_TTL_NANOS) return it.value }
+            val value = AiAvailability(
                 block, entitlements.quota, entitlements.planLabel, entitlements.gates(online).onDeviceModels, entitlements.entitled,
                 accountGeneration,
                 creditBalance = entitlements.creditBalance,
                 platformFeatures = entitlements.platformFeatures(online),
                 planRank = entitlements.planRank,
             )
+            cached = Cached(at, block, online, now, value)
+            return value
         }
 
     override fun destinations(): List<AiDestination> {
@@ -347,6 +366,8 @@ class ServerAiActions(
     private fun plain(language: String) = AiDestination("lang:$language", LanguageCatalog.displayName(language), language)
 
     companion object {
+        private const val AVAILABILITY_TTL_NANOS = 1_000_000_000L
+
         /**
          * Destinations listed first besides the user's profiles: the languages the keyboard types, Arabic included (ADR
          * 0034); the rest of the translation catalogue follows (ADR 0040). A pair the server cannot translate fails as

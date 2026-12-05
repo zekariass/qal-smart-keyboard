@@ -22,6 +22,8 @@ import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -158,6 +160,17 @@ class ServerAiActionsTest {
         assertEquals("TONE_ADJUST", b3["task"]!!.jsonPrimitive.content)
         assertEquals("POLITE", b3["options"]!!.jsonObject["tone"]!!.jsonPrimitive.content)
         assertEquals("teh cat", b3["text"]!!.jsonPrimitive.content)
+    }
+
+    /** A3-04: availability is read on every key; it is rebuilt only when something changed. */
+    @Test fun availabilityIsReusedUntilSomethingChanges() {
+        val a = actions()
+        val first = a.availability
+        assertSame(first, a.availability)
+        a.changed()
+        assertNotSame(first, a.availability)
+        conn.online = false
+        assertEquals(AiBlock.OFFLINE, a.availability.block)
     }
 
     @Test fun anAnswerUpdatesThePlanHint() {
