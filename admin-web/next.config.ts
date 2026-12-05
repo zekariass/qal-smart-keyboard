@@ -3,7 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
-    agentFeedback: true,
+    // Off: when on, `next dev` adds a block to AGENTS.md telling AI agents to send feedback to Next.js.
+    agentFeedback: false,
   },
   cacheComponents: true,
   partialPrefetching: true,
