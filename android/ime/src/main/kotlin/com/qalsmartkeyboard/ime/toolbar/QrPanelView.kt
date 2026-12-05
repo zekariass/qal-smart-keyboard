@@ -137,8 +137,12 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
         refresh()
     }
 
-    /** Re-encodes and shows the code for the controller's source. */
+    /**
+     * Re-encodes and shows the code for the controller's source. Not while the keys type into the source: the panel is
+     * hidden then, and encoding on every key would slow typing; the end of the typing refreshes once.
+     */
     fun refresh() {
+        if (controller.typing) return
         val img = image ?: return
         val state = controller.state()
         shownState = state

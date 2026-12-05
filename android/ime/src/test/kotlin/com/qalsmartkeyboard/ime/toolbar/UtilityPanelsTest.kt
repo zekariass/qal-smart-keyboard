@@ -524,4 +524,15 @@ class UtilityPanelsTest {
         p.render()
         assertEquals(1, opened)
     }
+
+    @Test fun noCodeIsEncodedWhileTheKeysTypeTheSource() {
+        lateinit var p: QrPanelView
+        val qrC = QrController(onChanged = { p.refresh() })
+        p = QrPanelView(ctx).apply { controller = qrC }.opened()
+        qrC.beginTyping()
+        qrC.setSource("hello")
+        assertEquals(QrState.Empty, p.shownState) // hidden panel: nothing was encoded
+        qrC.endTyping()
+        assertEquals("hello", (p.shownState as QrState.Ready).payload)
+    }
 }

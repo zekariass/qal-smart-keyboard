@@ -131,14 +131,19 @@ object KeyboardMetrics {
 
     /**
      * [aiPanelHeightPx] for the input view in a [windowWidthPx] x [windowHeightPx] window: landscape when wider than tall,
-     * the chrome being the bar ([CandidateStripView.HEIGHT_DP]) plus the column's inset padding [insetPaddingPx] (navigation
-     * bar, cutout and the bottom gap, [KeyboardInsets.padding]), so the panel never pushes the keyboard past the cap.
+     * the chrome being the bar ([CandidateStripView.HEIGHT_DP]), the column's inset padding [insetPaddingPx] (navigation
+     * bar, cutout and the bottom gap, [KeyboardInsets.padding]) and the visible strip above the bar [stripPx] (the
+     * monetisation row, 0 when hidden), so the panel never pushes the keyboard past the cap.
      */
-    fun aiPanelHeightInWindowPx(keyAreaPx: Int, density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int): Int =
-        aiPanelHeightPx(
-            keyAreaPx, density, windowHeightPx, landscape = windowWidthPx > windowHeightPx,
-            chromePx = Math.round(CandidateStripView.HEIGHT_DP * density) + insetPaddingPx.coerceAtLeast(0),
-        )
+    fun aiPanelHeightInWindowPx(
+        keyAreaPx: Int, density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int, stripPx: Int = 0,
+    ): Int = aiPanelHeightPx(
+        keyAreaPx, density, windowHeightPx, landscape = windowWidthPx > windowHeightPx,
+        chromePx = chromePx(density, insetPaddingPx, stripPx),
+    )
+
+    private fun chromePx(density: Float, insetPaddingPx: Int, stripPx: Int): Int =
+        Math.round(CandidateStripView.HEIGHT_DP * density) + insetPaddingPx.coerceAtLeast(0) + stripPx.coerceAtLeast(0)
 
     /** The draw canvas grows by this share of what the AI-panel height would hold (1.875 = half again plus a quarter more). */
     const val DRAW_CANVAS_BOOST = 0.875f
@@ -163,12 +168,14 @@ object KeyboardMetrics {
     }
 
     /**
-     * [drawPanelHeightPx] for the input view in a [windowWidthPx] x [windowHeightPx] window; the chrome is the same bar and
-     * inset padding the AI panels account for ([aiPanelHeightInWindowPx]).
+     * [drawPanelHeightPx] for the input view in a [windowWidthPx] x [windowHeightPx] window; the chrome is the same bar,
+     * inset padding and strip the AI panels account for ([aiPanelHeightInWindowPx]).
      */
-    fun drawPanelHeightInWindowPx(aiPanelPx: Int, canvasChromeDp: Float, density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int): Int =
-        drawPanelHeightPx(
-            aiPanelPx, Math.round(canvasChromeDp * density), windowHeightPx, landscape = windowWidthPx > windowHeightPx,
-            chromePx = Math.round(CandidateStripView.HEIGHT_DP * density) + insetPaddingPx.coerceAtLeast(0),
-        )
+    fun drawPanelHeightInWindowPx(
+        aiPanelPx: Int, canvasChromeDp: Float, density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int,
+        stripPx: Int = 0,
+    ): Int = drawPanelHeightPx(
+        aiPanelPx, Math.round(canvasChromeDp * density), windowHeightPx, landscape = windowWidthPx > windowHeightPx,
+        chromePx = chromePx(density, insetPaddingPx, stripPx),
+    )
 }

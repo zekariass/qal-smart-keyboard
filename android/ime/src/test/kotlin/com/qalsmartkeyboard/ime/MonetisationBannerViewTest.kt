@@ -1,11 +1,14 @@
 package com.qalsmartkeyboard.ime
 
+import android.text.InputType
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.qalsmartkeyboard.ime.ai.AiAvailability
 import com.qalsmartkeyboard.ime.ai.AiBlock
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -86,5 +89,33 @@ class MonetisationBannerViewTest {
         assertTrue(v.contentDescription.toString().contains(ctx.getString(R.string.monetisation_no_credits_message)))
         v.bind(AiAvailability(planRank = 10, creditBalance = 0))
         assertEquals(View.GONE, v.visibility)
+    }
+
+    @Test fun anUnchangedStateRequestsNoLayout() {
+        val v = MonetisationBannerView(ctx)
+        v.bind(AiAvailability(planRank = 0, creditBalance = 12))
+        val w = (411 * d).toInt()
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        assertFalse(v.isLayoutRequested)
+        v.bind(AiAvailability(planRank = 0, creditBalance = 12))
+        assertFalse(v.isLayoutRequested)
+        assertEquals(View.VISIBLE, v.visibility)
+        v.bind(AiAvailability(planRank = 0, creditBalance = 11))
+        assertTrue(v.contentDescription.toString().contains("11"))
+    }
+
+    @Test fun noStripInSensitiveFieldsOrInLandscape() {
+        fun p(type: Int, options: Int = 0) = InputProfile.from(type, options, false, 0)
+        val text = p(InputType.TYPE_CLASS_TEXT)
+        assertTrue(MonetisationBannerView.allowedIn(text, landscape = false))
+        assertFalse(MonetisationBannerView.allowedIn(text, landscape = true))
+        for (sensitive in listOf(
+            p(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD),
+            p(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD),
+            p(InputType.TYPE_CLASS_TEXT, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING),
+        )) {
+            assertFalse(MonetisationBannerView.allowedIn(sensitive, landscape = false))
+        }
     }
 }

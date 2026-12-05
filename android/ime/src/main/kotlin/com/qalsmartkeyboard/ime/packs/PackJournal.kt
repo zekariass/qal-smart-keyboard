@@ -45,8 +45,8 @@ data class PendingSwap(
  *
  * Health signal: a swapped-in pack is healthy when (1) it loaded and won its slot ([afterLoad]) and
  * (2) the engine built from it survived to the first time the keyboard was shown ([confirm]).
- * A load that rejects it, or [maxUnconfirmedStarts] loads in a row that never reached (2) (the
- * process died: a native crash), roll it back: the new file is removed, `.prev` is restored, the
+ * A load that rejects it, or [maxUnconfirmedStarts] loads in a row that neither ran to completion
+ * ([loadSurvived]) nor reached (2) (the process died: a native crash), roll it back: the new file is removed, `.prev` is restored, the
  * version floor goes back to its earlier value and the resource id + version is blacklisted. The
  * bundled packs are the final fallback; they are never touched.
  *
@@ -224,6 +224,24 @@ class PackJournal(
             }
         }
         AfterLoad(rolled, awaiting)
+    }
+
+    /**
+     * The load that left [swaps] pending ran to completion: the engine was built, probed and installed without taking
+     * the process down. It no longer counts against them, so an IME process that was started in the background and
+     * reclaimed before the keyboard was ever shown does not roll a healthy update back. They stay pending until [confirm].
+     */
+    fun loadSurvived(swaps: List<PendingSwap>) = synchronized(LOCK) {
+        if (swaps.isEmpty()) return@synchronized
+        writePending(
+            readPending().map { c ->
+                if (!c.staged && swaps.any { it.file == c.file && it.resourceId == c.resourceId && it.version == c.version }) {
+                    c.copy(attempts = 0)
+                } else {
+                    c
+                }
+            },
+        )
     }
 
     /** The swapped-in packs proved healthy: drop their `.prev` files and journal entries. */
