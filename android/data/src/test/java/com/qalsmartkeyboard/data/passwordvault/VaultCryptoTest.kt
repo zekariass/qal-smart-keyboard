@@ -163,4 +163,43 @@ class VaultCryptoTest {
         }
     }
 
+    /**
+     * Interoperability vector for the entry envelope (spec: AAD = ASCII `QPM1|<vault uuid>|<entry uuid>`, lower-case UUIDs,
+     * AES-256-GCM, 96-bit nonce, 128-bit tag). Any client (the future iOS one) must produce and open exactly these bytes.
+     */
+    @Test
+    fun fixedEntryEnvelopeVector() {
+        val key = ByteArray(32) { (it + 1).toByte() }
+        val nonce = ByteArray(12) { (100 + it).toByte() }
+        val ciphertext = "1b7d002ff9e7d118ae32ddeb7143961eceae65df1dd41f5383bfa9cdfb12adef9c3869"
+            .chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val plaintext = VaultCrypto.decryptEntry(key, VaultCrypto.EntryKeys(vaultId, entryId), VaultCrypto.SealedBytes(nonce, ciphertext))
+        assertEquals("{\"schemaVersion\":1}", plaintext.toString(Charsets.UTF_8))
+    }
+
+    @Test
+    fun recoveryRewrapKeepsTheRecoveryKeyAndChangesOnlyTheMasterWrap() {
+        val created = VaultCrypto.createVault("old password 123".toCharArray(), fast)
+        val newPassword = "new password 456".toCharArray()
+        val master = VaultCrypto.rewrapDekMasterOnly(created.dek, newPassword, fast)
+        assertArrayEquals(created.dek, VaultCrypto.unwrapDek(newPassword, master.salt, fast, master.wrappedDek))
+        // The untouched recovery wrap still opens with the original recovery secret.
+        assertArrayEquals(created.dek, VaultCrypto.unwrapDekWithRecovery(created.recoverySecret, created.recoveryWrappedDek))
+        try {
+            VaultCrypto.unwrapDek("old password 123".toCharArray(), master.salt, fast, master.wrappedDek)
+            fail("the old password must not open the new wrap")
+        } catch (_: AEADBadTagException) {
+        }
+    }
+
+    @Test
+    fun kdfParametersAreBoundedOnTheClient() {
+        assertTrue(VaultCrypto.KdfParameters().isWithinClientBounds())
+        assertTrue(fast.isWithinClientBounds())
+        assertFalse(VaultCrypto.KdfParameters(memoryKiB = 1_048_576).isWithinClientBounds())
+        assertFalse(VaultCrypto.KdfParameters(memoryKiB = 1024).isWithinClientBounds())
+        assertFalse(VaultCrypto.KdfParameters(iterations = 0).isWithinClientBounds())
+        assertFalse(VaultCrypto.KdfParameters(iterations = 100).isWithinClientBounds())
+        assertFalse(VaultCrypto.KdfParameters(parallelism = 64).isWithinClientBounds())
+    }
 }

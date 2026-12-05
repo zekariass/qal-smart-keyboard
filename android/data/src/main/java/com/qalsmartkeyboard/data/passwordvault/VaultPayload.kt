@@ -47,12 +47,18 @@ data class EncryptedVaultEntry(
     val updatedAt: Long = 0,
 )
 
+/**
+ * The local encrypted snapshot of one vault. [vaultRevision] is the change-feed cursor: it only moves forward through
+ * revisions actually received from the change feed. [ownerAccountId] is the account (access-token subject) the snapshot
+ * belongs to; files written before it existed have null and are adopted by the next account that unlocks the vault.
+ */
 @Serializable
 data class LocalVaultFile(
     val vaultId: String,
     val vaultRevision: Long = 0,
     val entries: List<EncryptedVaultEntry> = emptyList(),
     val pendingUploads: List<EncryptedVaultEntry> = emptyList(),
+    val ownerAccountId: String? = null,
 )
 
 @Serializable
@@ -91,4 +97,6 @@ data class CachedVaultCrypto(
     val wrappedDekCiphertext: String,
     val recoveryWrappedDekNonce: String,
     val recoveryWrappedDekCiphertext: String,
+    /** The account the cache belongs to (null in caches written before account binding). */
+    val ownerAccountId: String? = null,
 )

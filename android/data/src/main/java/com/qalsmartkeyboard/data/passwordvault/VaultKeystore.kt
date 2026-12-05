@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.data.passwordvault
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -37,15 +38,24 @@ object VaultKeystore {
         generator.generateKey()
     }
 
-    /** Encryption cipher for use as BiometricPrompt CryptoObject. */
+    /**
+     * Encryption cipher for use as BiometricPrompt CryptoObject. A key invalidated by a biometric-enrolment change is
+     * replaced by a fresh one (enabling biometric unlock wraps the DEK again anyway). Throws when the device cannot hold
+     * an authentication-bound key at all (no secure lock screen or no enrolled biometric): callers must handle that.
+     */
     fun encryptCipher(): Cipher {
         createKey()
-        return Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, secretKey())
+        return try {
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            deleteKey()
+            createKey()
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, secretKey()) }
         }
     }
 
-    /** Decryption cipher for use as BiometricPrompt CryptoObject. */
+    /** Decryption cipher for use as BiometricPrompt CryptoObject. Throws [KeyPermanentlyInvalidatedException] after an
+     *  enrolment change: the wrapped DEK can then never be opened again and must be discarded. */
     fun decryptCipher(iv: ByteArray): Cipher {
         require(keyExists()) { "biometric vault key does not exist" }
         return Cipher.getInstance("AES/GCM/NoPadding").apply {
