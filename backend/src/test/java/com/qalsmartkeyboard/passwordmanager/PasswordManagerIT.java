@@ -188,7 +188,7 @@ class PasswordManagerIT {
 			.andExpect(status().isCreated()).andExpect(jsonPath("$.slug").value("example-bank"))
 			.andExpect(jsonPath("$.catalogVersion").value(2));
 		// New administrator data is visible through the ordinary client catalogue without an app release.
-		mvc.perform(get(CATALOG + "?query=Example%20Bank").header("Authorization", bearer(user)))
+		mvc.perform(get(CATALOG).queryParam("query", "Example Bank").header("Authorization", bearer(user)))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.websites[0].slug").value("example-bank"))
 			.andExpect(jsonPath("$.catalogVersion").value(2));
 
@@ -196,10 +196,14 @@ class PasswordManagerIT {
 		mvc.perform(patch(ADMIN + "/" + id + "/status").header("Authorization", bearer(admin))
 			.contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.isActive").value(false));
-		mvc.perform(get(CATALOG + "?query=Example%20Bank").header("Authorization", bearer(user)))
+		mvc.perform(get(CATALOG).queryParam("query", "Example Bank").header("Authorization", bearer(user)))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.websites.length()").value(0));
 		mvc.perform(get(CATALOG + "/changes?sinceVersion=1").header("Authorization", bearer(user)))
-			.andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(2));
+			.andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(1))
+			// One row per website carrying its latest state: created and then deactivated is one inactive row.
+			.andExpect(jsonPath("$.changes[0].website.slug").value("example-bank"))
+			.andExpect(jsonPath("$.changes[0].website.isActive").value(false))
+			.andExpect(jsonPath("$.changes[0].deleted").value(false));
 
 		// Unsafe or unvalidated associations are rejected.
 		String bad = create.replace("https://www.example-bank.com", "javascript:alert(1)");

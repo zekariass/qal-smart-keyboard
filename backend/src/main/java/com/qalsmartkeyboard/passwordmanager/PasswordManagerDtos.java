@@ -71,6 +71,7 @@ final class PasswordManagerDtos {
 	public record PasswordVaultExport(PasswordVaultMetadata vault, List<PasswordVaultEntry> entries, Instant exportedAt) {
 	}
 
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record PasswordWebsite(UUID id, String slug, String name, String canonicalUrl, List<String> domains, String category,
 			String iconUrl, List<String> androidPackageNames, List<String> signingCertificates, String description,
 			Boolean isVerified, Boolean isActive, Integer sortOrder, Long catalogVersion, Instant createdAt,
@@ -85,6 +86,7 @@ final class PasswordManagerDtos {
 	public record PasswordWebsiteStatusUpdate(Boolean active) {
 	}
 
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record PasswordWebsitePage(List<PasswordWebsite> websites, String nextCursor, Long catalogVersion) {
 	}
 
@@ -94,9 +96,11 @@ final class PasswordManagerDtos {
 	public record PasswordWebsiteCategories(List<PasswordWebsiteCategoryCount> categories, Long catalogVersion) {
 	}
 
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record PasswordWebsiteCatalogVersion(Long catalogVersion, Instant updatedAt) {
 	}
 
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record PasswordWebsiteChange(PasswordWebsite website, Boolean deleted) {
 	}
 
