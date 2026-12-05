@@ -226,12 +226,13 @@ class GuestAttestationIT {
 				userId)).isZero();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_subscriptions WHERE user_id = ?", Integer.class,
 				userId)).isZero();
-		// the plan a guest resolves to exists, is active and carries the seeded trial allowances (TRANSLATE 3/day)
+		// the plan a guest resolves to exists and is active; TIME_BASED_V3 (V35) gives guests no allowances (TRANSLATE
+		// 0/day): their free usage is the daily credit grant
 		assertThat(jdbc.queryForMap("SELECT plan_status, plan_rank FROM subscription_plans WHERE plan_code = 'GUEST'"))
 				.containsEntry("plan_status", "ACTIVE").containsEntry("plan_rank", -10);
 		assertThat(jdbc.queryForObject("""
 				SELECT included_units FROM plan_entitlements e JOIN subscription_plans p ON p.id = e.plan_id
-				WHERE p.plan_code = 'GUEST' AND e.feature_code = 'TRANSLATE'""", Long.class)).isEqualTo(3L);
+				WHERE p.plan_code = 'GUEST' AND e.feature_code = 'TRANSLATE'""", Long.class)).isEqualTo(0L);
 
 		// device: attested VALID by Play Integrity, platform and app version captured
 		assertThat(jdbc.queryForMap("SELECT * FROM user_devices WHERE id = ?", deviceId))
