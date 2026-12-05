@@ -86,7 +86,10 @@ class AiGraph private constructor(context: Context) {
     )
 
     /** Backend-confirmed rewarded theme access, cached encrypted for offline keyboard use. */
-    val rewardedThemeStore = RewardedThemeStore(files)
+    val rewardedThemeStore = RewardedThemeStore(files, session::subject).also { store ->
+        // Signed out: nothing of the account stays on the device (the store itself already refuses another account).
+        auth.session.addListener { if (auth.session.tokens() == null) store.clear() }
+    }
 
     /** Premium and rewarded keyboard themes, answered from cached verified/token-backed state only. */
     val themeAccess = ServerThemeAccess(entitlements, session, connectivity, { listener -> actions.addAvailabilityListener(listener) },

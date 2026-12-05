@@ -49,6 +49,8 @@ class ThemeCatalogSync(
                     .put("rewardEnabled", theme.rewardEnabled)
                     .put("premiumAccessEnabled", theme.premiumAccessEnabled))
             }
+            // The user's access first, so the keyboard redraws (on the catalogue change) with both up to date.
+            val mine = runCatching { rewardedThemes?.let { store -> store.currentAccount()?.let { owner -> store.replace(owner, rewardedRows(api.myThemes())) } } }
             RemoteThemeCatalog.replace(parsed)
             val tmp = File(cacheFile.parentFile, "$CACHE_NAME.tmp")
             tmp.writeText(rows.toString())
@@ -56,12 +58,7 @@ class ThemeCatalogSync(
                 cacheFile.delete()
                 tmp.renameTo(cacheFile)
             }
-
-            val mine = api.myThemes()
-            rewardedThemes?.replace(mine.filter { it.accessType == "REWARDED_AD" }.map {
-                it.themeId to it.expiresAt?.let { value -> runCatching { Instant.parse(value).toEpochMilli() }.getOrNull() }
-            })
-            true
+            mine.isSuccess
         } catch (_: Exception) {
             false
         }
@@ -69,6 +66,18 @@ class ThemeCatalogSync(
 
     companion object {
         private const val CACHE_NAME = "remote-themes.json"
+
+        /**
+         * The `/me/themes` rows the offline cache may keep: rewarded themes the user unlocked. A row that exists only
+         * because of a premium plan is not an unlock (it has no expiry of its own and ends with the plan; the premium
+         * token covers it), and a row whose expiry cannot be read is not kept as permanent.
+         */
+        internal fun rewardedRows(mine: List<UserThemeAccess>): List<Pair<String, Long?>> = mine
+            .filter { it.accessType == "REWARDED_AD" && it.source != "PREMIUM_SUBSCRIPTION" }
+            .mapNotNull { row ->
+                val expiresAt = row.expiresAt ?: return@mapNotNull row.themeId to null
+                runCatching { Instant.parse(expiresAt).toEpochMilli() }.getOrNull()?.let { row.themeId to it }
+            }
 
         /** Cold-process cache load. No network and no auth construction. */
         fun preload(context: Context) {

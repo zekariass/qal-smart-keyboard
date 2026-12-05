@@ -6,6 +6,8 @@ import com.qalsmartkeyboard.ime.theme.ThemeResolver
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
@@ -92,6 +94,13 @@ class ServerThemeAccessTest {
         session.signedIn = false
         assertEquals(PremiumThemeAccess.SIGNED_OUT, access.premium)
         assertSame(ThemeCatalog.classicDark, ThemeResolver.resolve("elegant_gold", true, access.premium).theme)
+    }
+
+    @Test fun rewardedThemesNeedASignedInAccount() {
+        val rewarded = ServerThemeAccess(manager, session, connectivity, { listener -> connectivity.addListener(listener) }) { true }
+        assertTrue(rewarded.rewardedThemeAllowed("sunset"))
+        session.signedIn = false
+        assertFalse(rewarded.rewardedThemeAllowed("sunset"))
     }
 
     @Test fun listenersAreForwardedAndRemovable() {

@@ -7,6 +7,8 @@ import androidx.work.WorkerParameters
 import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.auth.AuthGraph
+import com.qalsmartkeyboard.app.monetization.MonetizationApi
+import com.qalsmartkeyboard.app.monetization.ThemeCatalogSync
 import com.qalsmartkeyboard.sync.RunStatus
 import com.qalsmartkeyboard.sync.SyncReport
 import com.qalsmartkeyboard.sync.SyncRequest
@@ -32,7 +34,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         // Plan state and the entitlement token refresh here (and on a toolbar tap), never when the keyboard
         // appears (ADR 0007 D40). Metadata only; the manager throttles and does nothing when signed out.
         try {
-            AiGraph.get(ctx).actions.refreshNow()
+            val ai = AiGraph.get(ctx)
+            ai.actions.refreshNow()
+            // Themes and the rewarded unlocks follow app start, sign-in and the periodic run, not only the theme picker.
+            ThemeCatalogSync(ctx, MonetizationApi(ctx), ai.rewardedThemeStore).refresh()
         } catch (e: Exception) {
             Log.w(TAG, "ai refresh failed: ${e.javaClass.simpleName}")
         }
