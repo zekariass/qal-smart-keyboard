@@ -1,9 +1,15 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +48,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,7 +66,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -80,8 +90,8 @@ import kotlinx.coroutines.withContext
 import java.net.URL
 import java.util.UUID
 
-/** Minimum accepted master-password length. Deliberately short: the strength meter guides, validation only floors. */
-private const val MIN_MASTER_PASSWORD_LENGTH = 4
+/** Screens that show decrypted vault data or act on the open vault: leaving them is forced when the vault locks. */
+private val UNLOCKED_SCREENS = setOf("dashboard", "add", "detail", "security", "devices", "changepw", "recovery")
 
 /**
  * Password Manager flow: account gate, setup/recovery/unlock, dashboard, catalogue-backed add flow, details,
@@ -117,10 +127,28 @@ fun PasswordManagerHost(
     var biometricUnlockOn by remember { mutableStateOf(repository.canUseBiometricUnlock()) }
     var showAutofillPrompt by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    // Only a strong biometric can unlock a Keystore key per use; without one the toggle would have nothing to enrol.
+    val biometricSupported = remember(context) {
+        BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+    }
     val registered = account == AccountStatus.Registered && !needsSignIn
     val networkMsg = stringResource(R.string.pm_err_network)
     val genericMsg = stringResource(R.string.pm_err_generic)
     val wrongPasswordMsg = stringResource(R.string.pm_err_wrong_password)
+    val wrongRecoveryKeyMsg = stringResource(R.string.pm_err_wrong_recovery_key)
+    val biometricUnavailableMsg = stringResource(R.string.pm_biometric_unavailable)
+    val unlocked by repository.unlocked.collectAsState()
+
+    // Vault screens never appear in screenshots, screen recordings, casts or the Recents thumbnail.
+    val activity = remember(context) { context.findActivity() }
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity?.setRecentsScreenshotEnabled(false)
+        onDispose {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity?.setRecentsScreenshotEnabled(true)
+        }
+    }
 
     fun run(action: suspend () -> Unit) {
         scope.launch {
@@ -139,6 +167,13 @@ fun PasswordManagerHost(
     fun refreshEntries() = run { entries = repository.entries() }
 
     LaunchedEffect(account) { if (account == AccountStatus.Registered) needsSignIn = false }
+    // A lock from anywhere (auto-lock, sign-out, the lock button) drops every decrypted value held by this screen.
+    LaunchedEffect(unlocked, screen) {
+        if (!unlocked && screen in UNLOCKED_SCREENS) {
+            entries = emptyList(); editing = null; recoveryKey = null; vaultDevices = emptyList()
+            screen = if (repository.hasLocalVault()) "unlock" else "start"
+        }
+    }
     LaunchedEffect(screen) {
         if (screen == "dashboard" && repository.isUnlocked()) entries = runCatching { repository.entries() }.getOrDefault(emptyList())
         if (screen == "add") websites = runCatching { repository.catalogue() }.getOrDefault(emptyList())
@@ -182,9 +217,10 @@ fun PasswordManagerHost(
 
     fun biometricPrompt(onCipher: (javax.crypto.Cipher) -> Unit, encrypt: Boolean) {
         val activity = context as? FragmentActivity ?: return
-        val cipher = if (encrypt) com.qalsmartkeyboard.data.passwordvault.VaultKeystore.encryptCipher() else repository.biometricDecryptCipher()
+        val cipher = if (encrypt) repository.biometricEncryptCipher() else repository.biometricDecryptCipher()
         if (cipher == null) {
-            if (!encrypt) error = genericMsg
+            error = if (encrypt) biometricUnavailableMsg else genericMsg
+            biometricUnlockOn = repository.canUseBiometricUnlock()
             return
         }
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(context),
@@ -238,6 +274,9 @@ fun PasswordManagerHost(
                                 if (repository.unlockWithBiometricCipher(cipher)) {
                                     refreshEntries(); screen = "dashboard"
                                     maybePromptAutofill()
+                                } else {
+                                    error = genericMsg
+                                    biometricUnlockOn = repository.canUseBiometricUnlock()
                                 }
                             }
                         }, encrypt = false)
@@ -253,10 +292,18 @@ fun PasswordManagerHost(
                     onRecover = { key, password ->
                         run {
                             recoveryKey = null
-                            if (repository.recover(key, password.toCharArray())) {
-                                screen = "dashboard"
-                                maybePromptAutofill()
+                            val recovered = try {
+                                repository.recover(key, password.toCharArray())
+                            } catch (e: javax.crypto.AEADBadTagException) {
+                                error = wrongRecoveryKeyMsg; return@run
+                            } catch (e: IllegalArgumentException) {
+                                error = wrongRecoveryKeyMsg; return@run
                             }
+                            // The recovery key keeps working (only the master-password wrap changed): no new key to show.
+                            if (recovered) {
+                                refreshEntries(); screen = "dashboard"
+                                maybePromptAutofill()
+                            } else screen = "start"
                         }
                     },
                 )
@@ -294,9 +341,10 @@ fun PasswordManagerHost(
                     onOpenDevices = { screen = "devices" },
                     onOpenChangePassword = { screen = "changepw" },
                     biometricEnabled = biometricUnlockOn,
+                    biometricSupported = biometricSupported,
                     onEnableBiometric = {
                         biometricPrompt(onCipher = { cipher ->
-                            repository.enableBiometricUnlock(cipher)
+                            if (runCatching { repository.enableBiometricUnlock(cipher) }.isFailure) error = biometricUnavailableMsg
                             biometricUnlockOn = repository.canUseBiometricUnlock()
                         }, encrypt = true)
                     },
@@ -305,8 +353,9 @@ fun PasswordManagerHost(
                 )
                 screen == "devices" -> DevicesScreen(
                     devices = vaultDevices,
+                    currentDeviceId = remember { repository.currentDeviceId() },
                     onBack = ::navigateBack,
-                    onRevokeDevice = { id -> run { repository.revokeDevice(id); vaultDevices = repository.devices() } },
+                    onRevokeDevice = { deviceId -> run { repository.revokeDevice(deviceId); vaultDevices = repository.devices() } },
                 )
                 screen == "changepw" -> ChangePasswordScreen(
                     busy = busy,
@@ -409,7 +458,7 @@ private fun VaultSetupScreen(busy: Boolean, onBack: () -> Unit, onCreate: (Strin
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
-    val tooShort = password.isNotEmpty() && password.length < MIN_MASTER_PASSWORD_LENGTH
+    val verdict = MasterPasswordPolicy.check(password)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_setup_title), onBack)
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -425,21 +474,43 @@ private fun VaultSetupScreen(busy: Boolean, onBack: () -> Unit, onCreate: (Strin
                         Text(stringResource(R.string.pm_passwords_differ), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
                     }
                 }
-            } else if (tooShort) {
-                Text(stringResource(R.string.pm_passwords_too_short), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
+            } else if (password.isNotEmpty()) {
+                MasterPasswordVerdictText(verdict)
             }
             VaultStrengthMeter(password)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                VaultChecklistItem(stringResource(R.string.pm_check_length), password.length >= MIN_MASTER_PASSWORD_LENGTH)
+                VaultChecklistItem(stringResource(R.string.pm_check_length), password.length >= MasterPasswordPolicy.MIN_LENGTH)
                 VaultChecklistItem(stringResource(R.string.pm_check_case_mix), password.any { it.isLowerCase() } && password.any { it.isUpperCase() })
                 VaultChecklistItem(stringResource(R.string.pm_check_numbers_symbols), password.any { it.isDigit() } || password.any { !it.isLetterOrDigit() })
             }
             Spacer(Modifier.height(4.dp))
             VaultPrimaryButton(
                 stringResource(R.string.pm_continue),
-                enabled = !busy && password.length >= MIN_MASTER_PASSWORD_LENGTH && password == confirm,
+                enabled = !busy && verdict == MasterPasswordPolicy.Verdict.OK && password == confirm,
             ) { onCreate(password) }
         }
+    }
+}
+
+/** Explains why a new master password is not accepted yet (too short, or common/predictable). */
+@Composable
+private fun MasterPasswordVerdictText(verdict: MasterPasswordPolicy.Verdict) {
+    val message = when (verdict) {
+        MasterPasswordPolicy.Verdict.TOO_SHORT -> R.string.pm_passwords_too_short
+        MasterPasswordPolicy.Verdict.TOO_WEAK -> R.string.pm_password_too_weak
+        MasterPasswordPolicy.Verdict.OK -> return
+    }
+    Text(stringResource(message), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
+}
+
+/** A confirmation field's match state, shown once something was typed into it. */
+@Composable
+private fun ConfirmMatchText(password: String, confirm: String) {
+    if (confirm.isEmpty()) return
+    if (password == confirm) {
+        Text(stringResource(R.string.pm_passwords_match), style = MaterialTheme.typography.bodySmall, color = VaultColors.Success)
+    } else {
+        Text(stringResource(R.string.pm_passwords_differ), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
     }
 }
 
@@ -501,6 +572,7 @@ private fun UnlockVaultScreen(
     var visible by remember { mutableStateOf(false) }
     var recovery by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
     var newVisible by remember { mutableStateOf(false) }
     val tabs = buildList {
         add(R.string.pm_tab_password)
@@ -536,11 +608,16 @@ private fun UnlockVaultScreen(
                     VaultPrimaryButton(stringResource(R.string.pm_unlock_biometric), enabled = !busy, onClick = onBiometric)
                 }
                 else -> {
-                    VaultInput(recovery, { recovery = it }, stringResource(R.string.pm_recovery_key))
+                    // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.
+                    VaultInput(recovery, { recovery = it }, stringResource(R.string.pm_recovery_key), keyboardOptions = SecretKeyboardOptions)
                     VaultPasswordInput(stringResource(R.string.pm_new_master_password), newPassword, { newPassword = it }, newVisible) { newVisible = !newVisible }
+                    VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirmPassword, { confirmPassword = it }, newVisible) { newVisible = !newVisible }
+                    if (confirmPassword.isNotEmpty()) ConfirmMatchText(newPassword, confirmPassword)
+                    else if (newPassword.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(newPassword))
+                    Text(stringResource(R.string.pm_recovery_key_stays_valid), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                     VaultPrimaryButton(
                         stringResource(R.string.pm_recover_vault),
-                        enabled = !busy && recovery.isNotBlank() && newPassword.length >= MIN_MASTER_PASSWORD_LENGTH,
+                        enabled = !busy && recovery.isNotBlank() && MasterPasswordPolicy.accepts(newPassword) && newPassword == confirmPassword,
                     ) { onRecover(recovery, newPassword) }
                 }
             }
@@ -768,16 +845,16 @@ private fun AddCredentialScreen(
                         }
                     }
                 }
-                VaultInput(username, { username = it }, stringResource(R.string.pm_username))
-                VaultInput(email, { email = it }, stringResource(R.string.pm_email))
+                VaultInput(username, { username = it }, stringResource(R.string.pm_username), keyboardOptions = NoLearningKeyboardOptions)
+                VaultInput(email, { email = it }, stringResource(R.string.pm_email), keyboardOptions = EmailKeyboardOptions)
                 VaultPasswordInput(stringResource(R.string.pm_password), password, { password = it }, passwordVisible) { passwordVisible = !passwordVisible }
                 if (password.isNotEmpty()) VaultStrengthMeter(password)
                 VaultSecondaryButton(stringResource(R.string.pm_generate_password)) { generatorOpen = true }
                 CategoryRow(category) { categoryPickerOpen = true }
-                VaultInput(note, { note = it }, stringResource(R.string.pm_notes), singleLine = false, minLines = 2)
+                VaultInput(note, { note = it }, stringResource(R.string.pm_notes), singleLine = false, minLines = 2, keyboardOptions = SecretKeyboardOptions)
             } else {
                 VaultInput(name, { name = it }, stringResource(R.string.pm_note_title))
-                VaultInput(secureNote, { secureNote = it }, stringResource(R.string.pm_secure_note), singleLine = false, minLines = 4)
+                VaultInput(secureNote, { secureNote = it }, stringResource(R.string.pm_secure_note), singleLine = false, minLines = 4, keyboardOptions = SecretKeyboardOptions)
             }
 
             VaultSwitchRow(stringResource(R.string.pm_add_to_favourites), favourite, { favourite = it })
@@ -1174,6 +1251,7 @@ private fun SecurityScreen(
     onOpenDevices: () -> Unit,
     onOpenChangePassword: () -> Unit,
     biometricEnabled: Boolean,
+    biometricSupported: Boolean,
     onEnableBiometric: () -> Unit,
     onDisableBiometric: () -> Unit,
     onDeleteVault: () -> Unit,
@@ -1203,13 +1281,16 @@ private fun SecurityScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             VaultSectionCard {
-                VaultSwitchRow(
-                    title = stringResource(R.string.pm_use_biometric_unlock),
-                    subtitle = stringResource(R.string.pm_biometric_unlock_subtitle),
-                    checked = biometricEnabled,
-                    onChecked = { enabled -> if (enabled) onEnableBiometric() else onDisableBiometric() },
-                )
-                HorizontalDivider(color = VaultColors.Border)
+                // Without a strong biometric the toggle is hidden (it could never enrol); an existing enrolment can still be turned off.
+                if (biometricSupported || biometricEnabled) {
+                    VaultSwitchRow(
+                        title = stringResource(R.string.pm_use_biometric_unlock),
+                        subtitle = stringResource(R.string.pm_biometric_unlock_subtitle),
+                        checked = biometricEnabled,
+                        onChecked = { enabled -> if (enabled) onEnableBiometric() else onDisableBiometric() },
+                    )
+                    HorizontalDivider(color = VaultColors.Border)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.pm_autolock), style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium)
                     Text(stringResource(R.string.pm_autolock_subtitle), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
@@ -1274,7 +1355,7 @@ private fun SecurityScreen(
 }
 
 @Composable
-private fun DevicesScreen(devices: List<PasswordVaultDevice>, onBack: () -> Unit, onRevokeDevice: (UUID) -> Unit) {
+private fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: UUID, onBack: () -> Unit, onRevokeDevice: (UUID) -> Unit) {
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_device_access), onBack)
         Column(
@@ -1290,8 +1371,14 @@ private fun DevicesScreen(devices: List<PasswordVaultDevice>, onBack: () -> Unit
                             Text(device.deviceName, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
                             Text(device.platform, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                         }
-                        TextButton(onClick = { onRevokeDevice(device.id) }) {
-                            Text(stringResource(R.string.pm_revoke), color = VaultColors.Error)
+                        // Revocation addresses the client-generated deviceId (not the server row id); this device is
+                        // labelled instead of offering to revoke itself.
+                        if (device.deviceId == currentDeviceId) {
+                            Text(stringResource(R.string.pm_this_device), style = MaterialTheme.typography.labelMedium, color = VaultColors.Primary)
+                        } else {
+                            TextButton(onClick = { onRevokeDevice(device.deviceId) }) {
+                                Text(stringResource(R.string.pm_revoke), color = VaultColors.Error)
+                            }
                         }
                     }
                 }
@@ -1304,6 +1391,7 @@ private fun DevicesScreen(devices: List<PasswordVaultDevice>, onBack: () -> Unit
 private fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePassword: (String, String) -> Unit) {
     var old by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_change_master_password), onBack)
@@ -1313,13 +1401,29 @@ private fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePass
         ) {
             VaultPasswordInput(stringResource(R.string.pm_current_password), old, { old = it }, visible) { visible = !visible }
             VaultPasswordInput(stringResource(R.string.pm_new_master_password), new, { new = it }, visible) { visible = !visible }
+            VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirm, { confirm = it }, visible) { visible = !visible }
+            if (confirm.isNotEmpty()) ConfirmMatchText(new, confirm)
+            else if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
             if (new.isNotEmpty()) VaultStrengthMeter(new)
             Text(stringResource(R.string.pm_strength_guidance), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+            InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_change_pw_recovery_warning))
             Spacer(Modifier.height(4.dp))
             VaultPrimaryButton(
                 stringResource(R.string.pm_change_master_password),
-                enabled = !busy && old.isNotEmpty() && new.length >= MIN_MASTER_PASSWORD_LENGTH,
+                enabled = !busy && old.isNotEmpty() && MasterPasswordPolicy.accepts(new) && new == confirm,
             ) { onChangePassword(old, new) }
         }
     }
+}
+
+/** Secrets typed in clear (recovery key, notes, secure notes): keyboards treat a visible-password field as private
+ *  (no suggestions, autocorrect, personalised learning or cloud sync of typed words). */
+private val SecretKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword, autoCorrectEnabled = false)
+private val NoLearningKeyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
+private val EmailKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

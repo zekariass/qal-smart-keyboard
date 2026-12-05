@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pm_password_too_weak">This password is too common or predictable. Try a longer passphrase.</string>
+    <string name="pm_change_pw_recovery_warning">Your current recovery key stops working after this change. A new recovery key is shown next: store it safely.</string>
+    <string name="pm_recovery_key_stays_valid">Your recovery key keeps working after you set a new master password.</string>
+    <string name="pm_biometric_unavailable">Biometric unlock is not available. Set up a screen lock and a fingerprint or face unlock in system settings first.</string>
+    <string name="pm_this_device">This device</string>
+    <string name="pm_err_wrong_recovery_key">That recovery key is incorrect.</string>
+</resources>

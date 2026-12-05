@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.autofill
 
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,8 @@ import kotlinx.coroutines.launch
 class AutofillUnlockActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The master password and unlock screen never appear in screenshots, recordings, casts or Recents.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val repository = PasswordVaultRepositoryProvider.get(this)
         if (repository.isUnlocked()) {
             finish()

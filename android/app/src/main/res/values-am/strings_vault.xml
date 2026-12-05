@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (A1 vault hardening), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_password_too_weak">ይህ ይለፍ ቃል በጣም የተለመደ ወይም በቀላሉ የሚገመት ነው። ረዘም ያለ የይለፍ ሐረግ ይሞክሩ።</string>
+    <string name="pm_change_pw_recovery_warning">ከዚህ ለውጥ በኋላ የአሁኑ የመመለሻ ቁልፍዎ አይሰራም። አዲስ የመመለሻ ቁልፍ ቀጥሎ ይታያል፤ በጥንቃቄ ያስቀምጡት።</string>
+    <string name="pm_recovery_key_stays_valid">አዲስ ዋና ይለፍ ቃል ካዘጋጁ በኋላም የመመለሻ ቁልፍዎ መስራቱን ይቀጥላል።</string>
+    <string name="pm_biometric_unavailable">የባዮሜትሪክ መክፈቻ አይገኝም። መጀመሪያ በስርዓት ቅንብሮች ውስጥ የማያ ገጽ መቆለፊያ እና የጣት አሻራ ወይም የፊት መክፈቻ ያዘጋጁ።</string>
+    <string name="pm_this_device">ይህ መሣሪያ</string>
+    <string name="pm_err_wrong_recovery_key">ያ የመመለሻ ቁልፍ ትክክል አይደለም።</string>
+</resources>

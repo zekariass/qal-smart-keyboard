@@ -1011,7 +1011,7 @@
     <string name="pm_confirm_password">አረጋግጥ</string>
     <string name="pm_hide_password">ደብቅ</string>
     <string name="pm_show_password">አሳይ</string>
-    <string name="pm_strength_guidance">እንታይ 4 ቁምፊ</string>
+    <string name="pm_strength_guidance">እንታይ 10 ቁምፊ</string>
     <string name="pm_recovery_title">recovery keyካት አካይድ</string>
     <string name="pm_recovery_explain">እዚ ቁልፊ ብሄሀ መንገድ እዩ</string>
     <string name="pm_recovery_confirmed">አካይደኒ</string>
@@ -1104,7 +1104,7 @@
     <string name="pm_delete_vault_subtitle">vaultን ኩሉ ውሂብን ብምሉእ ስረዝ</string>
     <string name="pm_delete_vault_dialog_title">vault ክትሰርዝ?</string>
     <string name="pm_delete_vault_dialog_body">እዚ ንምስጢራዊ vaultኻን ኩሉ ዝተካየዱ መለያታትን ካብ ኩሉ መሳርሒታት ብምሉእ ይስርዝ። እዚ ክምለስ ኣይክእልን።</string>
-    <string name="pm_check_length">ካብ 4 ቁምፊታት ንላይ</string>
+    <string name="pm_check_length">ካብ 10 ቁምፊታት ንላይ</string>
     <string name="pm_check_case_mix">ዓበይቲን ንእሽቶን ፊደላት ምስላጥ</string>
     <string name="pm_check_numbers_symbols">ቁጽርታት ወይ ምልክታት ወስኽ</string>
     <string name="pm_password_strength">ናይ ይለፍ ቃል ሃይሊ</string>
@@ -1117,7 +1117,7 @@
     <string name="pm_incorrect_master_password">master password ትክክል ኣይኮነን</string>
     <string name="pm_unlock_with_biometrics">ብባዮሜትሪክ ክፈት</string>
     <string name="pm_choose_type_later">ኣብ እትቕጽል ደረጃ ካብ login ናብ secure note ክትቅይር ትኽእል።</string>
-    <string name="pm_passwords_too_short">ካብ 4 ቁምፊታት ንላይ ተበቅም</string>
+    <string name="pm_passwords_too_short">ካብ 10 ቁምፊታት ንላይ ተበቅም</string>
     <string name="pm_no_websites_found">መርበባት ኣይተረኽቡን</string>
 
     <!-- Password vault strings backfill -->

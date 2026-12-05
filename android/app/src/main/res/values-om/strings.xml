@@ -1011,7 +1011,7 @@
     <string name="pm_confirm_password">Mirkaneessaa</string>
     <string name="pm_hide_password">Jecha dhoksuu</string>
     <string name="pm_show_password">Jecha agarsiisuu</string>
-    <string name="pm_strength_guidance">Alphabetti 4 ol fayyadamaa.</string>
+    <string name="pm_strength_guidance">Alphabetti 10 ol fayyadamaa.</string>
     <string name="pm_recovery_title">Furee deebisee kuusaa</string>
     <string name="pm_recovery_explain">Furee kun vault banuuf fayyada.</string>
     <string name="pm_recovery_confirmed">Nagaan kuuseera</string>
@@ -1104,7 +1104,7 @@
     <string name="pm_delete_vault_subtitle">Vault fi daataa hunda gosumaa haquu</string>
     <string name="pm_delete_vault_dialog_title">Vault haquu?</string>
     <string name="pm_delete_vault_dialog_body">Kun vault icitii fi credentials kuufaman meeshaalee hunda irraa gosumaa haqa. Kuni deebi’ee hin ta’u.</string>
-    <string name="pm_check_length">Yoo xiqqaate qubee 4</string>
+    <string name="pm_check_length">Yoo xiqqaate qubee 10</string>
     <string name="pm_check_case_mix">Qubee guddaa fi xiqqaa wal maki</string>
     <string name="pm_check_numbers_symbols">Lakkoofsa ykn mallattoo dabali</string>
     <string name="pm_password_strength">Cimina password</string>
@@ -1117,7 +1117,7 @@
     <string name="pm_incorrect_master_password">Master password sirrii miti</string>
     <string name="pm_unlock_with_biometrics">Baayomeetriin banaa</string>
     <string name="pm_choose_type_later">Tarkaanfii itti aanuutti login fi secure note gidduu filachuu ni dandeessa.</string>
-    <string name="pm_passwords_too_short">Yoo xiqqaate qubee 4 fayyadami</string>
+    <string name="pm_passwords_too_short">Yoo xiqqaate qubee 10 fayyadami</string>
     <string name="pm_no_websites_found">Marsariitiin hin argamne</string>
 
     <!-- Password vault strings backfill -->

@@ -1,6 +1,11 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PersistableBundle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +66,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
+import java.util.UUID
 
 /**
  * Dark, branded design system for the password vault. The vault is a fixed dark surface on every keyboard theme, the
@@ -100,16 +106,65 @@ fun VaultBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     }
 }
 
-/** Copies text through the platform clipboard; sensitive values are flagged so the system hides the preview. */
-fun copyToClipboard(context: Context, label: String, value: String, sensitive: Boolean = false) {
-    val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-    val clip = android.content.ClipData.newPlainText(label, value)
-    if (sensitive) {
-        val extras = PersistableBundle()
-        extras.putBoolean("android.content.extra.IS_SENSITIVE", true)
-        clip.description.extras = extras
+/**
+ * Copies text through the platform clipboard. Sensitive values (passwords, secure notes, the recovery key) are flagged
+ * so the system hides the preview and are removed again after [VaultClipboard.CLEAR_AFTER_MS] if they are still on the
+ * clipboard, so a later app or a clipboard-history keyboard cannot read them hours afterwards.
+ */
+fun copyToClipboard(context: Context, label: String, value: String, sensitive: Boolean = false) =
+    VaultClipboard.copy(context, label, value, sensitive)
+
+internal object VaultClipboard {
+    const val CLEAR_AFTER_MS = 45_000L
+    private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+    private const val EXTRA_TOKEN = "com.qalsmartkeyboard.app.passwordmanager.CLIP_TOKEN"
+    private val handler by lazy { Handler(Looper.getMainLooper()) }
+
+    /** The token of the sensitive clip this process put on the clipboard and still expects to be there. */
+    @Volatile
+    private var pending: String? = null
+    private var listeningTo: ClipboardManager? = null
+
+    fun copy(context: Context, label: String, value: String, sensitive: Boolean) {
+        val manager = context.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = ClipData.newPlainText(label, value)
+        val token = if (sensitive) UUID.randomUUID().toString() else null
+        if (token != null) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(EXTRA_IS_SENSITIVE, true)
+                putString(EXTRA_TOKEN, token)
+            }
+        }
+        listen(manager)
+        pending = null
+        manager.setPrimaryClip(clip)
+        if (token != null) {
+            pending = token
+            handler.postDelayed({ clearIfStillOurs(manager, token) }, CLEAR_AFTER_MS)
+        }
     }
-    manager.setPrimaryClip(clip)
+
+    private fun listen(manager: ClipboardManager) {
+        if (listeningTo === manager) return
+        listeningTo = manager
+        manager.addPrimaryClipChangedListener {
+            val token = pending ?: return@addPrimaryClipChangedListener
+            // Unreadable (another app is in front): decided at the deadline instead.
+            val description = manager.primaryClipDescription ?: return@addPrimaryClipChangedListener
+            if (description.extras?.getString(EXTRA_TOKEN) != token) pending = null // the user copied something else
+        }
+    }
+
+    private fun clearIfStillOurs(manager: ClipboardManager, token: String) {
+        if (pending != token) return
+        pending = null
+        val description = runCatching { manager.primaryClipDescription }.getOrNull()
+        // Android 10+ hides the clipboard from background apps (unless Zekey is the active keyboard): with no change
+        // observed since the copy, the clip is assumed to still be ours.
+        if (description != null && description.extras?.getString(EXTRA_TOKEN) != token) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.clearPrimaryClip()
+        else manager.setPrimaryClip(ClipData.newPlainText("", ""))
+    }
 }
 
 @Composable

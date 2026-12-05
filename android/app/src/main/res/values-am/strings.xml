@@ -1009,7 +1009,7 @@
     <string name="pm_confirm_password">ዋና ይለፍ ቃልን አረጋግጥ</string>
     <string name="pm_hide_password">ይለፍ ቃል ደብቅ</string>
     <string name="pm_show_password">ይለፍ ቃል አሳይ</string>
-    <string name="pm_strength_guidance">ቢያንስ 4 ቁምፊዎችን ይጠቀሙ። ረዘም ያለ ልየ መለያ ሀላዊ ብርቱ ነው።</string>
+    <string name="pm_strength_guidance">ቢያንስ 10 ቁምፊዎችን ይጠቀሙ። ረዘም ያለ ልየ መለያ ሀላዊ ብርቱ ነው።</string>
     <string name="pm_recovery_title">የማስተዋወቂያ ቁልፍዎን ያስቀምጡ</string>
     <string name="pm_recovery_explain">ይህ ቁልፍ ዋና ይለፍ ቃልን ከረሱት vault ለመክፈት ብቸኛው መንገድ ነው። ከመስመር ውጪ ያስቀምጡት።</string>
     <string name="pm_recovery_confirmed">ቁልፉን በደህና አስቀምጬዋለሁ</string>
@@ -1111,7 +1111,7 @@
     <string name="pm_delete_vault_subtitle">vaultዎን እና ሁሉንም ውሂብ ለዘላቂ ይሰርዙ</string>
     <string name="pm_delete_vault_dialog_title">vault ይሰርዙ?</string>
     <string name="pm_delete_vault_dialog_body">ይህ ምስጢራዊ vaultዎን እና ሁሉንም የተቀመጡ መለያዎች በሁሉም መሣሪያዎች ላይ ለዘላቂ ይሰርዛል። ይህ እርምጃ ሊተመለስ አይችልም።</string>
-    <string name="pm_check_length">ቢያንስ 4 ቁምፊዎች</string>
+    <string name="pm_check_length">ቢያንስ 10 ቁምፊዎች</string>
     <string name="pm_check_case_mix">አቢይ እና ንዑስ ቁምፊዎች ይቀላቀሉ</string>
     <string name="pm_check_numbers_symbols">ቁጥሮችን ወይም ምልክቶችን ያካትቱ</string>
     <string name="pm_password_strength">የይለፍ ቃል ጥንካሬ</string>
@@ -1124,7 +1124,7 @@
     <string name="pm_incorrect_master_password">ዋና ይለፍ ቃሉ ትክክል አይደለም</string>
     <string name="pm_unlock_with_biometrics">በባዮሜትሪክ ክፈት</string>
     <string name="pm_choose_type_later">በሚቀጥለው ደረጃ በመለያ እና በማስታወሻ መካከል መምረጥ ይችላሉ።</string>
-    <string name="pm_passwords_too_short">ቢያንስ 4 ቁምፊዎችን ይጠቀሙ</string>
+    <string name="pm_passwords_too_short">ቢያንስ 10 ቁምፊዎችን ይጠቀሙ</string>
     <string name="pm_no_websites_found">ምንም ድረ ገጾች አልተገኙም</string>
 
     <!-- Password vault strings backfill -->
