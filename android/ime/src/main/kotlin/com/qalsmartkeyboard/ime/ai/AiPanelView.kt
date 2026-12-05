@@ -391,8 +391,9 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         }
         s.result.notes.take(3).forEach { body.addView(ui.label(it, 12f, secondary = true).apply { setPadding(0, (4f * d).toInt(), 0, 0) }) }
         notice(ui, a.notice)
-        if (a.canReplaceSelection) {
-            buttons += ui.button(context.getString(R.string.ai_replace_selection), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = true)) }
+        if (a.canReplaceSelection || a.canReplaceField) {
+            val replaceLabel = if (a.canReplaceField) R.string.ai_replace else R.string.ai_replace_selection
+            buttons += ui.button(context.getString(replaceLabel), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = true)) }
             buttons += ui.button(context.getString(R.string.ai_insert_after)) { onApplied(a.insert(replace = false)) }
         } else {
             buttons += ui.button(context.getString(R.string.ai_insert), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = false)) }

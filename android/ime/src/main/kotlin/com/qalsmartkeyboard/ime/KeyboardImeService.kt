@@ -192,8 +192,11 @@ class KeyboardImeService : InputMethodService() {
         override fun performEditorAction(actionId: Int) { ic?.performEditorAction(actionId) }
         override fun getSelectedText(): CharSequence? = ic?.getSelectedText(0)
         override fun setSelection(start: Int, end: Int) = ic?.setSelection(start, end) ?: false
-        override fun getAllText(maxChars: Int): CharSequence? =
-            ic?.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = maxChars }, 0)?.text
+        override fun getAllText(maxChars: Int): CharSequence? {
+            val c = ic ?: return null
+            val x = c.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = maxChars }, 0) ?: return null
+            return wholeFieldText(x.text, x.startOffset, x.selectionStart, x.selectionEnd, { c.getTextBeforeCursor(it, 0) }, { c.getTextAfterCursor(it, 0) })
+        }
         override fun selectAll(): Boolean = ic?.performContextMenuAction(android.R.id.selectAll) ?: false
         override fun getCursorCapsMode(reqModes: Int): Int {
             val type = currentInputEditorInfo?.inputType ?: return 0

@@ -47,7 +47,26 @@ class AiAssistControllerTest {
         assertEquals(AiSourceKind.FIELD, h.c.sourceKind)
         assertEquals("The whole draft the user wrote in the app", h.c.source.text)
         assertEquals("read once, on the open tap", 1, h.editor.allTextReads)
-        assertFalse("a field source is inserted, never swapped in", h.c.canReplaceSelection)
+        assertFalse("there is no selection to replace", h.c.canReplaceSelection)
+        assertTrue(h.c.canReplaceField)
+    }
+
+    /** A4-05: a processed field draft replaces the draft instead of being appended to it. */
+    @Test fun aFieldResultReplacesTheFieldUnlessItChangedMeanwhile() {
+        val h = H(field = "teh draft")
+        h.c.openPinned(AiAssistAction.EXPLAIN)
+        h.actions.answer(0, FakeAiActions.ok("The draft."))
+        assertEquals(AiApplied.REPLACED, h.c.insert(replace = true))
+        assertEquals("The draft.", h.editor.fieldText)
+        assertTrue(h.editor.inserted.isEmpty())
+
+        val changed = H(field = "teh draft")
+        changed.c.openPinned(AiAssistAction.EXPLAIN)
+        changed.actions.answer(0, FakeAiActions.ok("The draft."))
+        changed.editor.fieldText = "teh draft and more"
+        assertEquals(AiApplied.INSERTED_ORIGINAL_CHANGED, changed.c.insert(replace = true))
+        assertEquals("teh draft and more", changed.editor.fieldText)
+        assertEquals(listOf("The draft."), changed.editor.inserted)
     }
 
     @Test fun theSelectionWinsOverTheFieldText() {

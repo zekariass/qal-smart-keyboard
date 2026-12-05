@@ -34,13 +34,36 @@ interface EditorOps {
     fun setSelection(start: Int, end: Int): Boolean = false
 
     /**
-     * The field's whole text (`getExtractedText`, at most [maxChars]), or null when the editor does not report it. Read
-     * only on an explicit tap in an AI panel ("Use text from this field", ADR 0031).
+     * The field's whole text (`getExtractedText`, at most [maxChars]), or null when the editor does not report all of it
+     * ([wholeFieldText]). Read only on an explicit tap in an AI panel ("Use text from this field", ADR 0031).
      */
     fun getAllText(maxChars: Int): CharSequence? = null
 
     /** Selects the whole field (`performContextMenuAction(selectAll)`); false when not supported. */
     fun selectAll(): Boolean = false
+}
+
+/**
+ * An editor's extracted [text] when it is provably the whole field, else null. An editor may answer with a window of a
+ * long document; replacing "the whole field" with a processed window would delete the rest. The text must start at the
+ * document's start ([startOffset] 0) and nothing may exist before or after it: what [before] and [after] the selection
+ * report (asked for one unit more than the window holds) must be exactly the window's two sides.
+ */
+internal fun wholeFieldText(
+    text: CharSequence?,
+    startOffset: Int,
+    selectionStart: Int,
+    selectionEnd: Int,
+    before: (Int) -> CharSequence?,
+    after: (Int) -> CharSequence?,
+): CharSequence? {
+    if (text == null || startOffset != 0) return null
+    val from = minOf(selectionStart, selectionEnd)
+    val to = maxOf(selectionStart, selectionEnd)
+    if (from < 0 || to > text.length) return null
+    if (before(from + 1)?.toString() != text.substring(0, from)) return null
+    if (after(text.length - to + 1)?.toString() != text.substring(to)) return null
+    return text
 }
 
 /** Editor-side operations the [KeyboardController] needs. */
