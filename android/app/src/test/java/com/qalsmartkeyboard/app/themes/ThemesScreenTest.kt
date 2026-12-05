@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import com.qalsmartkeyboard.app.monetization.RewardedThemeState
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.theme.RemoteThemeCatalog
 import com.qalsmartkeyboard.ime.theme.RemoteThemeParser
@@ -175,6 +176,36 @@ class ThemesScreenTest {
         compose.onAllNodesWithText("Watch ad to unlock").assertCountEquals(0)
         compose.onNodeWithText("Apply theme").performClick()
         assertEquals(listOf("rewarded_test"), applied)
+    }
+
+    @Test fun rewardCodesAreShownAsWordsNotAsCodes() {
+        installRewardedTestTheme(rewardEnabled = true, premiumAccessEnabled = false)
+        compose.setContent {
+            ThemesScreen(
+                appliedId = "system", previewId = "rewarded_test", access = PremiumThemeAccess.NOT_ON_PLAN, systemDark = false,
+                onPreview = {}, onClosePreview = {}, onApply = {}, onUnlock = {}, onBack = {},
+                rewardedState = RewardedThemeState(message = "REWARDED", error = "REWARD_SESSION_UNAVAILABLE"),
+            )
+        }
+        compose.onNodeWithText("Theme unlocked.").assertExists()
+        compose.onNodeWithText("Rewards are temporarily unavailable.").assertExists()
+        compose.onAllNodesWithText("REWARD_SESSION_UNAVAILABLE").assertCountEquals(0)
+    }
+
+    @Test fun aChosenRewardedThemeThatIsLockedExplainsWhyAndOpensItsPreview() {
+        installRewardedTestTheme(rewardEnabled = true, premiumAccessEnabled = false)
+        show(appliedId = "rewarded_test")
+        compose.onNodeWithText("Rewarded Test is locked").assertExists()
+        compose.onNodeWithText("Watch ad to unlock").performClick()
+        assertEquals(listOf("rewarded_test"), previewed)
+    }
+
+    @Test fun theSettingsStripMarksALockedRewardedTheme() {
+        installRewardedTestTheme(rewardEnabled = true, premiumAccessEnabled = false)
+        compose.setContent {
+            ThemeStrip("rewarded_test", PremiumThemeAccess.NOT_ON_PLAN, systemDark = false, onSelect = {}, onMore = {}, rewardedAccess = { false })
+        }
+        compose.onNodeWithContentDescription("Rewarded Test, Watch ad to unlock, Selected", ignoreCase = true).assertExists()
     }
 
     private fun installRewardedTestTheme(rewardEnabled: Boolean, premiumAccessEnabled: Boolean) {

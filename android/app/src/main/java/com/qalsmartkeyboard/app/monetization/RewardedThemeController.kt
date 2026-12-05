@@ -13,8 +13,6 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
-import com.google.android.ump.ConsentRequestParameters
-import com.google.android.ump.UserMessagingPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -68,15 +66,10 @@ class RewardedThemeController(
     }
 
     private fun prepareConsent(activity: Activity, done: (Boolean) -> Unit) {
-        val consent = UserMessagingPlatform.getConsentInformation(activity)
-        consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
-            UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
-                if (consent.canRequestAds()) MobileAds.initialize(context) {}
-                done(consent.canRequestAds())
-            }
-        }, {
-            done(false)
-        })
+        AdConsent.gather(UmpConsentPort(activity), { AdConsentMarker.mark(context) }) { allowed ->
+            if (allowed) MobileAds.initialize(context) {}
+            done(allowed)
+        }
     }
 
     private fun loadAndShow(activity: Activity, adUnit: String, token: String, sessionId: UUID, themeId: String) {

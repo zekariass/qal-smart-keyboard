@@ -32,8 +32,8 @@ class ThemeCatalogSync(
     /** Fetches the backend catalogue and authoritative `/me/themes`, then atomically replaces both device caches. */
     suspend fun refresh(): Boolean = withContext(Dispatchers.IO) {
         try {
+            // An empty list is the server's answer too (everything unpublished); a response without a list throws.
             val themes = api.themes()
-            if (themes.isEmpty()) return@withContext false
             val rows = JSONArray()
             val parsed = ArrayList<KeyboardTheme>()
             for (theme in themes) {

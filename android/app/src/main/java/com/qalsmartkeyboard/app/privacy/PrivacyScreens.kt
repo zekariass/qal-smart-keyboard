@@ -1,5 +1,7 @@
 package com.qalsmartkeyboard.app.privacy
 
+import com.qalsmartkeyboard.app.monetization.AdConsent
+import com.qalsmartkeyboard.app.monetization.ConsentPort
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -129,6 +131,8 @@ fun PrivacyDashboardScreen(
     /** ADR 0024: the local crash-report switch (on by default; works signed out too). */
     crashReportsOn: Boolean = true,
     onCrashReports: (Boolean) -> Unit = {},
+    /** The ad-consent entry point ([AdPrivacySection]); it draws nothing unless the consent SDK requires one. */
+    adPrivacy: @Composable () -> Unit = {},
 ) {
     val uri = LocalUriHandler.current
     val privacyUrl = stringResource(R.string.privacy_notice_url)
@@ -183,6 +187,7 @@ fun PrivacyDashboardScreen(
             }
             Small(stringResource(R.string.pv_crash_body))
         }
+        adPrivacy()
         Section(stringResource(R.string.pv_data_title)) {
             Text(stringResource(R.string.pv_data_body))
             if (account == AccountStatus.Guest) Small(stringResource(R.string.pv_guest_note))
@@ -191,6 +196,26 @@ fun PrivacyDashboardScreen(
         }
         OutlinedButton(onClick = { uri.openUri(privacyUrl) }) { Text(stringResource(R.string.onb_privacy_link)) }
         BackButton(onBack)
+    }
+}
+
+/** "Ad privacy choices": reopens Google's consent form so an answer can be changed or withdrawn. */
+@Composable
+fun AdPrivacySection(port: ConsentPort, asked: Boolean) {
+    var required by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(asked) { AdConsent.privacyOptions(port, asked) { required = it } }
+    if (!required) return
+    Section(stringResource(R.string.ad_privacy_title)) {
+        Text(stringResource(R.string.ad_privacy_body))
+        OutlinedButton(onClick = {
+            failed = false
+            port.showPrivacyOptionsForm { shown ->
+                failed = !shown
+                AdConsent.privacyOptions(port, asked) { required = it }
+            }
+        }) { Text(stringResource(R.string.ad_privacy_button)) }
+        if (failed) ErrorText(stringResource(R.string.ad_privacy_failed))
     }
 }
 
