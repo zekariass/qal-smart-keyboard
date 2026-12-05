@@ -176,6 +176,13 @@ class SignInPaneTest {
         compose.onNodeWithText("I confirm that I am old enough to create an account where I live.").assertDoesNotExist()
     }
 
+    @Test fun aRefusedGoogleSignUpOnTheEmailSignInFormShowsTheAgeConfirmation() {
+        var confirmed: Boolean? = null
+        show(SignInState(method = SignInMethod.EMAIL, message = SignInMessage.AgeRequired), SignInActions(onAgeConfirmed = { confirmed = it }))
+        compose.onNodeWithText("I confirm that I am old enough to create an account where I live.").performScrollTo().performClick()
+        assertEquals(true, confirmed)
+    }
+
     @Test fun createModeAsksForTheAgeConfirmationAndShowsTheRules() {
         show(SignInState(method = SignInMethod.EMAIL, emailMode = EmailMode.CREATE, password = "visible words", passwordVisible = true))
         compose.onNodeWithText("Create account").assertExists()

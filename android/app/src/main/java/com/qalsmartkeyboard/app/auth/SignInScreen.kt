@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.app.auth
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,6 +138,14 @@ private fun noticeText(n: SignInNotice): String = when (n) {
     SignInNotice.PASSWORD_CHANGED -> stringResource(R.string.si_reset_done)
 }
 
+/** System Back on a code or reset step goes one step back inside the pane, so the flow and what was typed stay. */
+@Composable
+internal fun SignInStepBackHandler(step: SignInStep, actions: SignInActions) {
+    BackHandler(enabled = step == SignInStep.CODE || step == SignInStep.EMAIL_CODE || step == SignInStep.RESET_REQUEST || step == SignInStep.RESET_CODE) {
+        if (step == SignInStep.RESET_CODE) actions.onForgot() else actions.onChangeNumber()
+    }
+}
+
 /**
  * The sign-in content (phone or e-mail, code, password reset, done) in the branded Zekey style
  * (images/auth-screen.png). The caller provides scrolling and a dark backdrop ([AuthBackground] or
@@ -176,9 +185,13 @@ fun SignInPane(
     }
 }
 
-/** The age attestation: a row-sized tap target; the checkbox itself is passive (the row toggles it). */
+/**
+ * The age attestation: a row-sized tap target; the checkbox itself is passive (the row toggles it). Wherever there is a
+ * Google button it must be reachable on the same screen: Google can create an account, and the server refuses one
+ * without the attestation.
+ */
 @Composable
-private fun AgeConfirmation(state: SignInState, actions: SignInActions) {
+internal fun AgeConfirmation(state: SignInState, actions: SignInActions) {
     Row(
         Modifier.fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
@@ -257,6 +270,10 @@ private fun OptionsStep(
         AuthDivider()
     }
     if (!compactOptions && googleAvailable) {
+        // The phone form and the create-account form already show it above; the e-mail sign-in form (returning users)
+        // shows it once Google turns out to be creating an account.
+        val signInOnly = state.method == SignInMethod.EMAIL && state.emailMode != EmailMode.CREATE
+        if (signInOnly && (state.message == SignInMessage.AgeRequired || state.ageConfirmed)) AgeConfirmation(state, actions)
         GoogleSignInButton(enabled = idle, busy = state.busy == Busy.GOOGLE, onClick = actions.onGoogle)
     }
     if (!compactOptions && !guestFirst && guestAvailable) {

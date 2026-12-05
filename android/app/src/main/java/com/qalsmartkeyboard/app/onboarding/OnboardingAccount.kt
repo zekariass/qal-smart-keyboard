@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,10 +32,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.auth.AccountStatus
+import com.qalsmartkeyboard.app.auth.AgeConfirmation
 import com.qalsmartkeyboard.app.auth.SignInActions
 import com.qalsmartkeyboard.app.auth.SignInMethod
 import com.qalsmartkeyboard.app.auth.SignInPane
 import com.qalsmartkeyboard.app.auth.SignInState
+import com.qalsmartkeyboard.app.auth.SignInStepBackHandler
 import com.qalsmartkeyboard.app.auth.SignInStep
 import com.qalsmartkeyboard.app.auth.messageText
 
@@ -54,6 +57,11 @@ fun OnboardingAccountContent(
 ) {
     var selectedMethod by rememberSaveable { mutableStateOf<String?>(null) }
     val showForm = selectedMethod != null || state.step != SignInStep.OPTIONS
+    // System Back on an open form returns to the previous step of this account step, not to the previous onboarding step.
+    BackHandler(enabled = accountStatus != AccountStatus.Registered && selectedMethod != null && state.step == SignInStep.OPTIONS) {
+        selectedMethod = null
+    }
+    SignInStepBackHandler(state.step, actions)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             accountStatus == AccountStatus.Registered -> {
@@ -88,6 +96,7 @@ fun OnboardingAccountContent(
                         keepIconColors = true,
                         onClick = actions.onGoogle,
                     )
+                    AgeConfirmation(state, actions)
                 }
                 OnboardingAuthChoiceButton(
                     icon = R.drawable.ic_settings_mail,
