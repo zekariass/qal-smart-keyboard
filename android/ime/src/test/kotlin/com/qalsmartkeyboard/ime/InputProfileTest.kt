@@ -58,4 +58,11 @@ class InputProfileTest {
         assertTrue(p(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_MULTI_LINE).multiline)
         assertFalse(p(T.TYPE_CLASS_TEXT).multiline)
     }
+
+    @Test fun aFieldWithoutATextModelNeverLearns() {
+        val x = p(T.TYPE_NULL)
+        assertTrue(x.noTextModel)
+        assertFalse(x.learnsWords)
+        assertTrue(p(T.TYPE_CLASS_TEXT).learnsWords)
+    }
 }
