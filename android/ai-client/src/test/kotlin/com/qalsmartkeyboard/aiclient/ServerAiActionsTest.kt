@@ -184,6 +184,19 @@ class ServerAiActionsTest {
         assertEquals("key-A", server.takeRequest().getHeader("Idempotency-Key"))
     }
 
+    /** ADR 0007 D25: the server's own failure answer is final (a new key next time); a bare gateway timeout is not. */
+    @Test fun aServerFailureAnswerRotatesTheKeyButAGatewayTimeoutKeepsIt() {
+        val a = actions()
+        server.enqueue(problem(503, "PROVIDER_UNAVAILABLE"))
+        assertFalse(failure(run(a, tr, key = "key-A")).retrySameKey)
+        server.enqueue(problem(504, "PROVIDER_TIMEOUT"))
+        assertFalse(failure(run(a, tr, key = "key-B")).retrySameKey)
+        server.enqueue(json(504, "<html>gateway timeout</html>"))
+        val gateway = failure(run(a, tr, key = "key-C"))
+        assertEquals(AiFailure.Timeout, gateway)
+        assertTrue(gateway.retrySameKey)
+    }
+
     @Test fun cancelAbortsTheCallAndNoOutcomeIsDelivered() {
         server.enqueue(json(200, "{}").setHeadersDelay(3, TimeUnit.SECONDS))
         val a = actions()
