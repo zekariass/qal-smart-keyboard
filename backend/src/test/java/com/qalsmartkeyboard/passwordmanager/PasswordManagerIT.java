@@ -140,6 +140,22 @@ class PasswordManagerIT {
 			.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
 		mvc.perform(get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0").header("Authorization", bearer(user)))
 			.andExpect(status().isForbidden());
+		// Registering the revoked device id again does not re-activate it (the client syncs before every unlock).
+		mvc.perform(post(VAULT + "/devices").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"deviceId\":\"" + device + "\",\"deviceName\":\"Pixel\",\"platform\":\"ANDROID\"}"))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+		mvc.perform(get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0").header("Authorization", bearer(user)))
+			.andExpect(status().isForbidden());
+		mvc.perform(post(VAULT + "/entries/batch").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"deviceId\":\"" + device + "\",\"mutations\":[{\"entryId\":\"" + UUID.randomUUID()
+				+ "\",\"baseRevision\":0,\"nonce\":\"" + b64(12, 9) + "\",\"ciphertext\":\"" + b64(48, 70) + "\",\"cryptoVersion\":1}]}"))
+			.andExpect(status().isForbidden());
+		// An active device re-registering (every sync does) stays active; a new device id enrols normally.
+		UUID fresh = registerDevice(user);
+		mvc.perform(post(VAULT + "/devices").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"deviceId\":\"" + fresh + "\",\"deviceName\":\"Pixel 9\",\"platform\":\"ANDROID\"}"))
+			.andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE"))
+			.andExpect(jsonPath("$.deviceName").value("Pixel 9"));
 
 		String dbCipher = jdbc.queryForObject("SELECT encode(ciphertext, 'escape') FROM password_vault_entries WHERE vault_id=?", String.class, vault);
 		assertThat(dbCipher).isNull(); // deletion tombstoned the ciphertext

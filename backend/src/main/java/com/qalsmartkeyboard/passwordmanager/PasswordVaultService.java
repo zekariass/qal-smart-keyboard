@@ -161,9 +161,15 @@ class PasswordVaultService {
 			Instant now = now();
 			PasswordVaultDevice existing = deviceByDeviceId(head.vaultId(), in.deviceId());
 			if (existing != null) {
+				// Revocation is final for that device id: registering again must not silently re-activate a revoked
+				// (possibly stolen) device. A client that proves the master password enrols under a new device id.
+				if (!"ACTIVE".equals(existing.status())) {
+					throw new ApiException(ApiErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN,
+							"This device has been revoked for vault synchronisation.");
+				}
 				jdbc.sql("""
-						UPDATE password_vault_devices SET device_name = :name, platform = :platform, status = 'ACTIVE',
-						       revoked_at = NULL WHERE vault_id = :vault AND device_id = :device
+						UPDATE password_vault_devices SET device_name = :name, platform = :platform
+						WHERE vault_id = :vault AND device_id = :device
 						""").param("name", in.deviceName().trim()).param("platform", in.platform())
 						.param("vault", head.vaultId()).param("device", in.deviceId()).update();
 			}
