@@ -153,8 +153,8 @@ class MonetizationApi(context: Context) {
     }
 
     suspend fun themes(): List<BackendTheme> {
-        val doc = http.get("/themes") as? JsonObject ?: return emptyList()
-        val items = doc["items"] as? JsonArray ?: return emptyList()
+        val doc = http.get("/themes") as? JsonObject
+        val items = checkNotNull(doc?.get("items") as? JsonArray) { "theme catalogue without items" }
         return items.mapNotNull { row ->
             val o = row as? JsonObject ?: return@mapNotNull null
             val id = (o["themeId"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null

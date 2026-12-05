@@ -65,6 +65,7 @@ fun ThemeStrip(
     onSelect: (String) -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
+    rewardedAccess: (String) -> Boolean = rememberRewardedThemeAccess(),
 ) {
     val palette = settingsPalette()
     val shape = RoundedCornerShape(22.dp)
@@ -94,22 +95,25 @@ fun ThemeStrip(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 3.dp, bottom = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(ids, key = { it }) { id -> ThemeTile(id, appliedId, access, systemDark, onSelect) }
+            items(ids, key = { it }) { id -> ThemeTile(id, appliedId, access, systemDark, onSelect, rewardedAccess) }
         }
     }
 }
 
 @Composable
-private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess, systemDark: Boolean, onSelect: (String) -> Unit) {
+private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess, systemDark: Boolean, onSelect: (String) -> Unit, rewardedAccess: (String) -> Boolean) {
     val theme = ThemePickerModel.previewTheme(id, systemDark)
     val system = id == ThemeCatalog.SYSTEM_ID
     val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
     val premium = !system && theme.isPremium
-    val locked = premium && access != PremiumThemeAccess.ALLOWED
+    val rewarded = !system && theme.isRewardedAd
+    val rewardLocked = !system && isRewardLocked(theme, access, rewardedAccess)
+    val locked = (premium && access != PremiumThemeAccess.ALLOWED) || rewardLocked
     val selected = id == normalizedApplied(appliedId)
     val description = buildString {
         append(name)
         if (premium) append(", ").append(stringResource(if (locked) R.string.themes_premium_locked else R.string.themes_premium))
+        if (rewarded) append(", ").append(stringResource(if (rewardLocked) R.string.themes_rewarded_locked else R.string.themes_rewarded_unlocked))
         if (selected) append(", ").append(stringResource(R.string.settings_theme_selected))
     }
     val shape = RoundedCornerShape(10.dp)

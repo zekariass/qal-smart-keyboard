@@ -22,10 +22,19 @@ class StringResourcesTest {
     private val argRe = Regex("""%(\d+\$)?[-#+ 0,(]*\d*(\.\d+)?[sdfxXc]|%%|%n""")
     private val cdataRe = Regex("""<!\[CDATA\[.*?]]>""", RegexOption.DOT_MATCHES_ALL)
 
-    private fun parse(f: File): Map<String, Entry> {
+    /** Every `strings*.xml` of one values folder, as one table. */
+    private fun parse(dir: File): Map<String, Entry> {
+        val out = LinkedHashMap<String, Entry>()
+        for (f in stringFiles(dir)) parseInto(f, out)
+        return out
+    }
+
+    private fun stringFiles(dir: File) =
+        dir.listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") }.orEmpty().sortedBy { it.name }
+
+    private fun parseInto(f: File, out: LinkedHashMap<String, Entry>) {
         val text = f.readText()
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(f) // well-formed XML
-        val out = LinkedHashMap<String, Entry>()
         stringRe.findAll(text).forEach { m ->
             out[m.groupValues[1]] = Entry(m.groupValues[3], "translatable=\"false\"" !in m.groupValues[2], null)
         }
@@ -33,7 +42,6 @@ class StringResourcesTest {
             val items = itemRe.findAll(m.groupValues[3]).associate { it.groupValues[1] to it.groupValues[2] }
             out[m.groupValues[1]] = Entry("", "translatable=\"false\"" !in m.groupValues[2], items)
         }
-        return out
     }
 
     private fun args(raw: String) = argRe.findAll(raw.replace(cdataRe, "")).map { it.value }.filter { it != "%%" && it != "%n" }.sorted().toList()
@@ -58,11 +66,11 @@ class StringResourcesTest {
     }
 
     private fun translations(res: File) = res.listFiles { f -> f.isDirectory && f.name.startsWith("values-") }!!
-        .map { File(it, "strings.xml") }.filter { it.isFile }.sortedBy { it.path }
+        .filter { stringFiles(it).isNotEmpty() }.sortedBy { it.path }
 
     @Test fun theLaunchLanguagesAreTranslatedInBothModules() {
         for (res in modules) {
-            val names = translations(res).map { it.parentFile!!.name }
+            val names = translations(res).map { it.name }
             assertTrue("$res: $names", names.containsAll(listOf("values-am", "values-ti", "values-om")))
         }
     }
@@ -70,11 +78,11 @@ class StringResourcesTest {
     @Test fun translationsMatchTheDefaultStrings() {
         val errors = ArrayList<String>()
         for (res in modules) {
-            val base = parse(File(res, "values/strings.xml"))
+            val base = parse(File(res, "values"))
             base.forEach { (k, e) -> problems(e.raw).forEach { errors += "$res values/$k: $it" } }
             val wanted = base.filterValues { it.translatable }
             for (f in translations(res)) {
-                val dir = "$res ${f.parentFile!!.name}"
+                val dir = "$res ${f.name}"
                 val tr = parse(f)
                 (wanted.keys - tr.keys).forEach { errors += "$dir: missing $it" }
                 (tr.keys - wanted.keys).forEach { errors += "$dir: extra or not translatable: $it" }
@@ -100,6 +108,25 @@ class StringResourcesTest {
             }
         }
         assertEquals(errors.joinToString("\n"), 0, errors.size)
+    }
+
+    /** A sentence or phrase left as the English default is an untranslated copy; the exceptions are names. */
+    @Test fun translationsAreNotEnglishCopies() {
+        val names = setOf("app_name", "ime_name", "si_brand", "pw_title", "pm_title", "lang_om", "wordart_app_lang_om", "language_name_om")
+        val phrase = Regex("""[A-Za-z]{2,} +[A-Za-z]{2,}""")
+        val copies = ArrayList<String>()
+        for (res in modules) {
+            val base = parse(File(res, "values"))
+            for (dir in translations(res)) {
+                for ((k, t) in parse(dir)) {
+                    val b = base[k] ?: continue
+                    if (b.translatable && k !in names && t.plurals == null && t.raw == b.raw && phrase.containsMatchIn(t.raw)) {
+                        copies += "$res ${dir.name}: $k"
+                    }
+                }
+            }
+        }
+        assertEquals(copies.joinToString("\n"), 0, copies.size)
     }
 
     @Test fun theCheckerCatchesTheUsualMistakes() {

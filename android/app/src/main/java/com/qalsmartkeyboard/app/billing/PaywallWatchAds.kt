@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.billing
 
+import com.qalsmartkeyboard.app.monetization.rewardStateTextRes
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -151,16 +152,4 @@ private fun unavailableText(reason: String?): String = when (reason) {
 }
 
 @Composable
-private fun rewardStateText(code: String?): String = when (code) {
-    "AD_LOADING" -> stringResource(R.string.rewarded_state_loading_ad)
-    "VERIFYING" -> stringResource(R.string.rewarded_state_verifying)
-    "VERIFICATION_PENDING" -> stringResource(R.string.rewarded_state_pending)
-    "REWARDED" -> stringResource(R.string.rewarded_state_success)
-    "CONSENT_REQUIRED" -> stringResource(R.string.rewarded_state_consent)
-    "AD_UNAVAILABLE" -> stringResource(R.string.rewarded_state_unavailable)
-    "AD_FAILED", "REWARD_FAILED" -> stringResource(R.string.rewarded_state_failed)
-    "REWARD_EXPIRED" -> stringResource(R.string.rewarded_state_expired)
-    "DAILY_LIMIT_REACHED" -> stringResource(R.string.pw_ads_daily_limit)
-    "COOLDOWN_ACTIVE" -> stringResource(R.string.pw_ads_cooldown)
-    else -> stringResource(R.string.pw_ads_unavailable)
-}
+private fun rewardStateText(code: String?): String = stringResource(rewardStateTextRes(code))
