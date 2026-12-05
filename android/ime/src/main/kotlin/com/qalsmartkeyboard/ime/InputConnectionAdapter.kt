@@ -126,6 +126,9 @@ class InputConnectionAdapter(private val editor: () -> EditorOps?) : TextSink {
 
     /** Starts an editor session (`onStartInput`). Selection values are `EditorInfo.initialSel*`. */
     fun startSession(isTypeNull: Boolean, initialSelStart: Int, initialSelEnd: Int) {
+        // A restart without a finish (a configuration change) can leave the editor's composing span active: end it, or
+        // the next key's composing text would replace it. Harmless on a new editor.
+        finishComposition()
         typeNull = isTypeNull
         mode = if (isTypeNull) CompositionMode.DIRECT_COMMIT else CompositionMode.COMPOSING
         fallbackReason = if (isTypeNull) FallbackReason.TYPE_NULL else null

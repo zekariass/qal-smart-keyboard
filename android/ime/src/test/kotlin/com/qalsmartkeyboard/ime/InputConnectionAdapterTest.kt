@@ -300,4 +300,16 @@ class InputConnectionAdapterTest {
         a.apply(comp("ሰ"))
         assertNull(a.fallbackReason)
     }
+
+    @Test fun aRestartWithoutAFinishKeepsTheComposingWord() {
+        val s = Setup("x ")
+        s.apply(comp("hel"))
+        // A configuration change restarts input on the same editor, its composing span still active.
+        s.a.startSession(false, s.ed.selStart, s.ed.selEnd)
+        s.ed.deliver(s.a)
+        s.apply(comp("l"))
+        assertEquals("x hell", s.ed.text.toString())
+        assertEquals("l", s.ed.composing)
+        assertEquals(0, s.abandoned)
+    }
 }
