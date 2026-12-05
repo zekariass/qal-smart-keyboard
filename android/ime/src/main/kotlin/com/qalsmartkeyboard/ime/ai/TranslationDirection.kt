@@ -37,7 +37,7 @@ object AiLanguages {
         code != null && (TranslationLanguages.current.find(code)?.rtl ?: LanguageCatalog.isRtl(code))
 
     /** [name] wrapped in Unicode isolates when it is right to left, so "Detect · العربية" keeps its order (ADR 0040). */
-    fun isolated(name: String, rtl: Boolean): String = if (rtl) "⁧$name⁩" else name
+    fun isolated(name: String, rtl: Boolean): String = if (rtl) "\u2067$name\u2069" else name
 }
 
 /**

@@ -242,6 +242,7 @@ class WebpStickerExporter(
 
     companion object {
         /** Lossless WebP on API 30+, else the legacy WebP codec (alpha kept); the format never depends on the sticker. */
+        @android.annotation.SuppressLint("NewApi") // codecFor(sdk) picks LOSSLESS only from API 30
         fun compress(bmp: Bitmap, sdk: Int, out: java.io.OutputStream): Boolean = when (StickerFormat.codecFor(sdk)) {
             StickerFormat.Codec.LOSSLESS -> bmp.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, out)
             StickerFormat.Codec.LEGACY -> @Suppress("DEPRECATION") bmp.compress(Bitmap.CompressFormat.WEBP, StickerFormat.LEGACY_QUALITY, out)

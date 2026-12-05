@@ -72,8 +72,11 @@ class ScriptInfo(
         private val JOINING = setOf(
             Character.UnicodeScript.ARABIC, Character.UnicodeScript.SYRIAC, Character.UnicodeScript.MONGOLIAN,
             Character.UnicodeScript.NKO, Character.UnicodeScript.MANDAIC, Character.UnicodeScript.PHAGS_PA,
-            Character.UnicodeScript.ADLAM, Character.UnicodeScript.HANIFI_ROHINGYA,
-        )
+        ) + listOfNotNull(scriptNamed("ADLAM"), scriptNamed("HANIFI_ROHINGYA"))
+
+        /** Looked up by name: these constants only exist from Android 14, and naming them directly fails below it. */
+        private fun scriptNamed(name: String): Character.UnicodeScript? =
+            try { Character.UnicodeScript.valueOf(name) } catch (e: IllegalArgumentException) { null }
         private val COMPLEX = setOf(
             Character.UnicodeScript.DEVANAGARI, Character.UnicodeScript.BENGALI, Character.UnicodeScript.GURMUKHI,
             Character.UnicodeScript.GUJARATI, Character.UnicodeScript.ORIYA, Character.UnicodeScript.TAMIL,

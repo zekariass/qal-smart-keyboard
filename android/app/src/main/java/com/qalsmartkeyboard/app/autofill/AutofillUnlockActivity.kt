@@ -102,6 +102,7 @@ class AutofillUnlockActivity : FragmentActivity() {
         }
     }
 
+    @android.annotation.SuppressLint("NewApi", "InlinedApi") // only compile-time constants of CredentialRequests are read before the version check
     private suspend fun resultFor(repository: PasswordVaultRepository): Intent? {
         val mode = intent.getStringExtra(CredentialRequests.EXTRA_MODE)
         if (mode != null) {

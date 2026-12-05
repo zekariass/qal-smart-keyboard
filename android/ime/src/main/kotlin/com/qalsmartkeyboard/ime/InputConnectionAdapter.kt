@@ -459,9 +459,11 @@ class InputConnectionAdapter(private val editor: () -> EditorOps?) : TextSink {
         /** A combining mark of the Arabic blocks (most harakat have the Inherited script, so the block decides). */
         private fun isArabicMark(cp: Int): Boolean {
             if (Character.getType(cp) != Character.NON_SPACING_MARK.toInt()) return false
+            // Arabic Extended-A by range: its UnicodeBlock constant does not exist before Android 8 (API 26).
+            if (cp in 0x08A0..0x08FF) return true
             return when (Character.UnicodeBlock.of(cp)) {
                 Character.UnicodeBlock.ARABIC, Character.UnicodeBlock.ARABIC_SUPPLEMENT,
-                Character.UnicodeBlock.ARABIC_EXTENDED_A, Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A,
+                Character.UnicodeBlock.ARABIC_PRESENTATION_FORMS_A,
                 -> true
                 else -> false
             }

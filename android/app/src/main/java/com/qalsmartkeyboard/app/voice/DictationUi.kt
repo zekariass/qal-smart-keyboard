@@ -240,7 +240,8 @@ fun DictationStatus(model: DictationModel) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
                 TextButton(onClick = model::openLanguages) {
-                    Text(VoiceLanguages.displayName(tag) + "  ▾", modifier = Modifier.semantics { contentDescription = context.getString(ImeR.string.voice_language_chip, VoiceLanguages.displayName(tag)) })
+                    val chipDescription = stringResource(ImeR.string.voice_language_chip, VoiceLanguages.displayName(tag))
+                    Text(VoiceLanguages.displayName(tag) + "  ▾", modifier = Modifier.semantics { contentDescription = chipDescription })
                 }
                 DropdownMenu(expanded = model.pickerOpen, onDismissRequest = model::closeLanguages) {
                     if (model.voice.pickerLoading) {

@@ -123,6 +123,7 @@
 
         <service
             android:name=".autofill.ZekeyCredentialProviderService"
+            tools:targetApi="34"
             android:exported="true"
             android:label="@string/pm_title"
             android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">

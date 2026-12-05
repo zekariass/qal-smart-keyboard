@@ -126,6 +126,9 @@ jobs:
       - name: Assemble and unit test
         run: ./gradlew --no-daemon --continue :app:assemblePlayDebug :app:assembleDirectDebug testDebugUnitTest :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle.log"; exit "${PIPESTATUS[0]}"
         shell: bash
+      # Lint errors catch calls to APIs newer than minSdk that unit tests on a recent JVM cannot.
+      - name: Android lint
+        run: ./gradlew --no-daemon --continue :app:lintPlayDebug :ime:lintDebug :data:lintDebug
       # Job logs need a GitHub login; annotations do not. On failure, surface failing tests and compile
       # errors as annotations (test names and assertion messages only; tests never carry user data).
       - name: Report failures as annotations

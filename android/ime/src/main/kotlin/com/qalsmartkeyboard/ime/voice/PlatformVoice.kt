@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.ime.voice
 
+import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -74,6 +75,7 @@ class PlatformVoiceProvider(
             done(null) // checkRecognitionSupport is Android 13+: the language has to be tried
             return
         }
+        @SuppressLint("NewApi") // guarded above: sdkInt is Build.VERSION.SDK_INT outside tests
         checkSupport(recognizer, done)
     }
 

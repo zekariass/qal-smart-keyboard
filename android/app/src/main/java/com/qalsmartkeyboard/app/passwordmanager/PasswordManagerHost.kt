@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
+import androidx.compose.ui.platform.LocalResources
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -127,6 +128,7 @@ fun PasswordManagerHost(
     var biometricUnlockOn by remember { mutableStateOf(repository.canUseBiometricUnlock()) }
     var showAutofillPrompt by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     // Only a strong biometric can unlock a Keystore key per use; without one the toggle would have nothing to enrol.
     val biometricSupported = remember(context) {
         BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -231,9 +233,9 @@ fun PasswordManagerHost(
             })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle(context.getString(R.string.pm_biometric_title))
-                .setSubtitle(context.getString(R.string.pm_biometric_subtitle))
-                .setNegativeButtonText(context.getString(R.string.pm_cancel)).build(),
+                .setTitle(resources.getString(R.string.pm_biometric_title))
+                .setSubtitle(resources.getString(R.string.pm_biometric_subtitle))
+                .setNegativeButtonText(resources.getString(R.string.pm_cancel)).build(),
             BiometricPrompt.CryptoObject(cipher),
         )
     }
@@ -333,7 +335,7 @@ fun PasswordManagerHost(
                                 putExtra(Intent.EXTRA_SUBJECT, "zekey-vault-export.json")
                                 putExtra(Intent.EXTRA_TEXT, json)
                             }
-                            context.startActivity(Intent.createChooser(send, context.getString(R.string.pm_export_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            context.startActivity(Intent.createChooser(send, resources.getString(R.string.pm_export_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }
                     },
                     autoLockSeconds = autoLockSeconds,
