@@ -474,9 +474,8 @@ private fun VaultSetupScreen(busy: Boolean, onBack: () -> Unit, onCreate: (Strin
                         Text(stringResource(R.string.pm_passwords_differ), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
                     }
                 }
-            } else if (password.isNotEmpty()) {
-                MasterPasswordVerdictText(verdict)
             }
+            if (password.isNotEmpty()) MasterPasswordVerdictText(verdict)
             VaultStrengthMeter(password)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 VaultChecklistItem(stringResource(R.string.pm_check_length), password.length >= MasterPasswordPolicy.MIN_LENGTH)
@@ -612,8 +611,8 @@ private fun UnlockVaultScreen(
                     VaultInput(recovery, { recovery = it }, stringResource(R.string.pm_recovery_key), keyboardOptions = SecretKeyboardOptions)
                     VaultPasswordInput(stringResource(R.string.pm_new_master_password), newPassword, { newPassword = it }, newVisible) { newVisible = !newVisible }
                     VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirmPassword, { confirmPassword = it }, newVisible) { newVisible = !newVisible }
-                    if (confirmPassword.isNotEmpty()) ConfirmMatchText(newPassword, confirmPassword)
-                    else if (newPassword.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(newPassword))
+                    if (newPassword.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(newPassword))
+                    ConfirmMatchText(newPassword, confirmPassword)
                     Text(stringResource(R.string.pm_recovery_key_stays_valid), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                     VaultPrimaryButton(
                         stringResource(R.string.pm_recover_vault),
@@ -1402,8 +1401,8 @@ private fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePass
             VaultPasswordInput(stringResource(R.string.pm_current_password), old, { old = it }, visible) { visible = !visible }
             VaultPasswordInput(stringResource(R.string.pm_new_master_password), new, { new = it }, visible) { visible = !visible }
             VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirm, { confirm = it }, visible) { visible = !visible }
-            if (confirm.isNotEmpty()) ConfirmMatchText(new, confirm)
-            else if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
+            if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
+            ConfirmMatchText(new, confirm)
             if (new.isNotEmpty()) VaultStrengthMeter(new)
             Text(stringResource(R.string.pm_strength_guidance), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
             InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_change_pw_recovery_warning))
@@ -1416,9 +1415,9 @@ private fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePass
     }
 }
 
-/** Secrets typed in clear (recovery key, notes, secure notes): keyboards treat a visible-password field as private
+/** Secrets typed in clear (recovery key, notes, secure notes; no visual masking): keyboards treat a password field as private
  *  (no suggestions, autocorrect, personalised learning or cloud sync of typed words). */
-private val SecretKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.VisiblePassword, autoCorrectEnabled = false)
+private val SecretKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
 private val NoLearningKeyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
 private val EmailKeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false)
 

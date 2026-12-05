@@ -62,12 +62,18 @@ class PasswordVaultRepositoryTest {
 
     private fun repo(device: String = "phone-1") = PasswordVaultRepository(
         deviceContext(device),
-        rig.clients.api(::PasswordVaultApi),
+        rig.clients.api { base, client -> PasswordVaultApi(base, offlineAware(client)) },
         rig.clients.api(::PasswordWebsiteCatalogApi),
         "Test $device",
         accountId = { account },
         clock = { now },
     )
+
+    /** While [FakeVaultServer.offline], calls go to a closed local port: a real connection failure (ApiError.Unreachable). */
+    private fun offlineAware(client: okhttp3.Call.Factory) = okhttp3.Call.Factory { request ->
+        if (!server.offline) client.newCall(request)
+        else client.newCall(request.newBuilder().url(request.url.newBuilder().host("127.0.0.1").port(1).build()).build())
+    }
 
     private fun wipe(device: String) = File(app.filesDir, "devices/$device").deleteRecursively()
 
@@ -76,26 +82,26 @@ class PasswordVaultRepositoryTest {
         createdAt = now, updatedAt = now,
     )
 
-    private fun <T> run(block: suspend () -> T): T = runBlocking { block() }
+    private fun <T> blocking(block: suspend () -> T): T = runBlocking { block() }
 
     private fun PasswordVaultRepository.passwords(): Map<String, String> =
-        run { entries() }.associate { it.payload.websiteName to it.payload.password }
+        blocking { entries() }.associate { it.payload.websiteName to it.payload.password }
 
     // ------------------------------------------------------------------ A1-01: new device / reinstall
 
     @Test fun aSecondDeviceAndAReinstallUnlockAndSeeTheEntries() {
         val a = repo("phone-1")
-        run { a.createVault(password) }
-        run { a.saveEntry(login("Gmail", "g-1")) }
+        blocking { a.createVault(password) }
+        blocking { a.saveEntry(login("Gmail", "g-1")) }
 
         val b = repo("phone-2")
         assertFalse(b.hasLocalVault())
-        assertTrue(run { b.unlock(password) })
+        assertTrue(blocking { b.unlock(password) })
         assertEquals(mapOf("Gmail" to "g-1"), b.passwords())
 
         wipe("phone-1") // reinstall / clear data
         val reinstalled = repo("phone-1")
-        assertTrue(run { reinstalled.unlock(password) })
+        assertTrue(blocking { reinstalled.unlock(password) })
         assertEquals(mapOf("Gmail" to "g-1"), reinstalled.passwords())
         assertTrue(reinstalled.hasLocalVault())
     }
@@ -104,13 +110,13 @@ class PasswordVaultRepositoryTest {
 
     @Test fun recoveryOnANewDeviceKeepsTheRecoveryKeyValidAndSetsTheNewPassword() {
         val a = repo("phone-1")
-        val key = run { a.createVault(password) }.recoveryKey
-        run { a.saveEntry(login("Bank", "b-1")) }
+        val key = blocking { a.createVault(password) }.recoveryKey
+        blocking { a.saveEntry(login("Bank", "b-1")) }
         val recoveryWrapBefore = server.vault().crypto["recoveryWrappedDekCiphertext"]
 
         val b = repo("phone-2")
         val newPassword = "a brand new passphrase".toCharArray()
-        assertTrue(run { b.recover(key, newPassword) })
+        assertTrue(blocking { b.recover(key, newPassword) })
         assertEquals(mapOf("Bank" to "b-1"), b.passwords())
         assertEquals(recoveryWrapBefore, server.vault().crypto["recoveryWrappedDekCiphertext"])
 
@@ -128,14 +134,14 @@ class PasswordVaultRepositoryTest {
 
         // ... so the same key recovers a second time.
         wipe("phone-2")
-        assertTrue(run { repo("phone-2").recover(key, "yet another passphrase".toCharArray()) })
+        assertTrue(blocking { repo("phone-2").recover(key, "yet another passphrase".toCharArray()) })
     }
 
     // ------------------------------------------------------------------ A1-03 / A1-10: auto-lock in the background
 
     @Test fun theTimedAutoLockHoldsInTheBackgroundWithoutTheAppReturning() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         a.autoLockSeconds = 60
         a.onBackground()
         now += 59_000
@@ -145,7 +151,7 @@ class PasswordVaultRepositoryTest {
         assertFalse(a.isUnlocked())
         assertFalse(a.unlocked.value)
         try {
-            run { a.entries() }
+            blocking { a.entries() }
             fail("entries must not be readable after the deadline")
         } catch (e: Exception) {
             assertTrue(e is com.qalsmartkeyboard.data.passwordvault.VaultSession.VaultLockedException)
@@ -154,7 +160,7 @@ class PasswordVaultRepositoryTest {
 
     @Test fun theMainThreadTimerLocksAtTheDeadline() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         a.autoLockSeconds = 300
         a.onBackground()
         now += 300_000
@@ -164,7 +170,7 @@ class PasswordVaultRepositoryTest {
 
     @Test fun immediateModeLocksWhenTheAppLeavesAndReturningInTimeKeepsTheVaultOpen() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         a.autoLockSeconds = 60
         a.onBackground()
         now += 30_000
@@ -179,7 +185,7 @@ class PasswordVaultRepositoryTest {
 
     @Test fun theForegroundTrackerFollowsTheLastVisibleActivity() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         a.autoLockSeconds = 0
         val tracker = VaultForegroundTracker(a)
         val first = Robolectric.buildActivity(android.app.Activity::class.java).get()
@@ -196,68 +202,68 @@ class PasswordVaultRepositoryTest {
 
     @Test fun uploadsDoNotSkipOtherDevicesChangesAndAConflictKeepsBothVersions() {
         val a = repo("phone-1")
-        run { a.createVault(password) }
-        val gmail = run { a.saveEntry(login("Gmail", "g-1")) }
+        blocking { a.createVault(password) }
+        val gmail = blocking { a.saveEntry(login("Gmail", "g-1")) }
         val b = repo("phone-2")
-        run { b.unlock(password) }
+        blocking { b.unlock(password) }
 
         // A edits Gmail; B then uploads something else. B must still receive A's edit.
-        run { a.saveEntry(login("Gmail", "g-2"), gmail) }
-        run { b.saveEntry(login("Netflix", "n-1")) }
-        run { b.synchronise() }
+        blocking { a.saveEntry(login("Gmail", "g-2"), gmail) }
+        blocking { b.saveEntry(login("Netflix", "n-1")) }
+        blocking { b.synchronise() }
         assertEquals(mapOf("Gmail" to "g-2", "Netflix" to "n-1"), b.passwords())
 
         // Both edit Gmail; B's upload conflicts. Neither edit is lost and sync keeps working.
-        run { a.saveEntry(login("Gmail", "from-a"), gmail) }
-        run { b.saveEntry(login("Gmail", "from-b"), gmail) }
-        run { b.synchronise() }
-        val onB = run { b.entries() }.filter { it.payload.websiteName == "Gmail" }.map { it.payload.password }.sorted()
+        blocking { a.saveEntry(login("Gmail", "from-a"), gmail) }
+        blocking { b.saveEntry(login("Gmail", "from-b"), gmail) }
+        blocking { b.synchronise() }
+        val onB = blocking { b.entries() }.filter { it.payload.websiteName == "Gmail" }.map { it.payload.password }.sorted()
         assertEquals(listOf("from-a", "from-b"), onB)
-        run { a.synchronise() }
-        val onA = run { a.entries() }.filter { it.payload.websiteName == "Gmail" }.map { it.payload.password }.sorted()
+        blocking { a.synchronise() }
+        val onA = blocking { a.entries() }.filter { it.payload.websiteName == "Gmail" }.map { it.payload.password }.sorted()
         assertEquals(listOf("from-a", "from-b"), onA)
 
         // A later edit on B uploads normally (the queue is not poisoned).
-        run { b.saveEntry(login("Spotify", "s-1")) }
-        run { a.synchronise() }
+        blocking { b.saveEntry(login("Spotify", "s-1")) }
+        blocking { a.synchronise() }
         assertEquals("s-1", a.passwords()["Spotify"])
     }
 
     @Test fun aStaleDeleteYieldsToTheOtherDevicesEdit() {
         val a = repo("phone-1")
-        run { a.createVault(password) }
-        val id = run { a.saveEntry(login("Shop", "s-1")) }
+        blocking { a.createVault(password) }
+        val id = blocking { a.saveEntry(login("Shop", "s-1")) }
         val b = repo("phone-2")
-        run { b.unlock(password) }
-        run { a.saveEntry(login("Shop", "s-2"), id) }
-        run { b.deleteEntry(id) }
-        run { b.synchronise() }
+        blocking { b.unlock(password) }
+        blocking { a.saveEntry(login("Shop", "s-2"), id) }
+        blocking { b.deleteEntry(id) }
+        blocking { b.synchronise() }
         assertEquals(mapOf("Shop" to "s-2"), b.passwords())
     }
 
     @Test fun anOfflineUnlockUsesTheCacheAndTheLocalSnapshot() {
         val a = repo("phone-1")
-        run { a.createVault(password) }
-        run { a.saveEntry(login("Gmail", "g-1")) }
+        blocking { a.createVault(password) }
+        blocking { a.saveEntry(login("Gmail", "g-1")) }
         a.lock()
         server.offline = true
-        assertTrue(run { a.unlock(password) }) // offline: the cached crypto and the local snapshot
+        assertTrue(blocking { a.unlock(password) }) // offline: the cached crypto and the local snapshot
         assertEquals(mapOf("Gmail" to "g-1"), a.passwords())
     }
 
     @Test fun aRevisionConflictDuringUnlockDoesNotFailTheUnlock() {
         val a = repo("phone-1")
-        run { a.createVault(password) }
-        val id = run { a.saveEntry(login("Gmail", "g-1")) }
+        blocking { a.createVault(password) }
+        val id = blocking { a.saveEntry(login("Gmail", "g-1")) }
         val b = repo("phone-2")
-        run { b.unlock(password) }
+        blocking { b.unlock(password) }
         server.offline = true
-        run { b.saveEntry(login("Gmail", "offline-b"), id) } // queued with base revision 1
+        blocking { b.saveEntry(login("Gmail", "offline-b"), id) } // queued with base revision 1
         server.offline = false
-        run { a.saveEntry(login("Gmail", "g-2"), id) }
+        blocking { a.saveEntry(login("Gmail", "g-2"), id) }
         b.lock()
-        assertTrue(run { b.unlock(password) })
-        val gmail = run { b.entries() }.filter { it.payload.websiteName == "Gmail" }.map { it.payload.password }.sorted()
+        assertTrue(blocking { b.unlock(password) })
+        val gmail = blocking { b.entries() }.filter { it.payload.websiteName == "Gmail" }.map { it.payload.password }.sorted()
         assertEquals(listOf("g-2", "offline-b"), gmail)
     }
 
@@ -265,53 +271,53 @@ class PasswordVaultRepositoryTest {
 
     @Test fun signingOutLocksAndForgetsAndAnotherAccountNeverReceivesTheQueue() {
         val phone = repo("phone-1")
-        run { phone.createVault(password) }
-        run { phone.saveEntry(login("A-site", "a-1")) }
+        blocking { phone.createVault(password) }
+        blocking { phone.saveEntry(login("A-site", "a-1")) }
         server.offline = true
-        val queued = run { phone.saveEntry(login("A-offline", "a-2")) } // stays in the local queue
+        val queued = blocking { phone.saveEntry(login("A-offline", "a-2")) } // stays in the local queue
         server.offline = false
 
         // Account B (own vault created elsewhere) signs in on the same phone.
         server.user = "user-b"
         account = "user-b"
-        run { repo("tablet").createVault("b passphrase 123".toCharArray()) }
-        run { phone.onAccountChanged().join() }
+        blocking { repo("tablet").createVault("b passphrase 123".toCharArray()) }
+        blocking { phone.onAccountChanged().join() }
         assertFalse(phone.isUnlocked())
         assertFalse(phone.hasLocalVault()) // A's snapshot is not offered to B
 
-        assertTrue(run { phone.unlock("b passphrase 123".toCharArray()) })
-        assertTrue(run { phone.entries() }.isEmpty())
+        assertTrue(blocking { phone.unlock("b passphrase 123".toCharArray()) })
+        assertTrue(blocking { phone.entries() }.isEmpty())
         assertFalse(server.accepted["user-b"].orEmpty().contains(queued.toString()))
         assertTrue(server.vault().entries.isEmpty())
     }
 
     @Test fun aSignOutWithoutQueuedEditsRemovesTheLocalCiphertext() {
         val phone = repo("phone-1")
-        run { phone.createVault(password) }
-        run { phone.saveEntry(login("A-site", "a-1")) }
+        blocking { phone.createVault(password) }
+        blocking { phone.saveEntry(login("A-site", "a-1")) }
         account = null
-        run { phone.onAccountChanged().join() }
+        blocking { phone.onAccountChanged().join() }
         assertFalse(phone.isUnlocked())
         assertFalse(File(app.filesDir, "devices/phone-1/password-vault/vault.json").exists())
         assertFalse(File(app.filesDir, "devices/phone-1/password-vault/vault-crypto.json").exists())
 
         account = "user-a" // signs back in: the master password restores everything from the server
-        assertTrue(run { phone.unlock(password) })
+        assertTrue(blocking { phone.unlock(password) })
         assertEquals(mapOf("A-site" to "a-1"), phone.passwords())
     }
 
     @Test fun aTokenRefreshForTheSameAccountKeepsTheVaultOpen() {
         val phone = repo()
-        run { phone.createVault(password) }
-        run { phone.onAccountChanged().join() }
+        blocking { phone.createVault(password) }
+        blocking { phone.onAccountChanged().join() }
         assertTrue(phone.isUnlocked())
         assertTrue(phone.hasLocalVault())
     }
 
     @Test fun legacyFilesWithoutAnOwnerStillUnlockOffline() {
         val phone = repo()
-        run { phone.createVault(password) }
-        run { phone.saveEntry(login("Gmail", "g-1")) }
+        blocking { phone.createVault(password) }
+        blocking { phone.saveEntry(login("Gmail", "g-1")) }
         phone.lock()
         // Files written before account binding carry no owner.
         val dir = File(app.filesDir, "devices/phone-1/password-vault")
@@ -320,22 +326,22 @@ class PasswordVaultRepositoryTest {
             f.writeText(f.readText().replace(Regex(""","ownerAccountId":"[^"]*""""), ""))
         }
         server.offline = true
-        assertTrue(run { repo().unlock(password) })
+        assertTrue(blocking { repo().unlock(password) })
     }
 
     // ------------------------------------------------------------------ A1-08: revoked devices
 
     @Test fun aRevokedDeviceCannotSyncUntilItProvesTheMasterPassword() {
         val a = repo("phone-1")
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         val stolen = repo("phone-2")
-        run { stolen.unlock(password) }
+        blocking { stolen.unlock(password) }
         val stolenId = stolen.currentDeviceId()
-        run { a.revokeDevice(stolenId) }
+        blocking { a.revokeDevice(stolenId) }
 
-        run { a.saveEntry(login("New", "n-1")) }
+        blocking { a.saveEntry(login("New", "n-1")) }
         try {
-            run { stolen.synchronise() }
+            blocking { stolen.synchronise() }
             fail("a revoked device must not sync")
         } catch (e: com.qalsmartkeyboard.api.ApiError.Http) {
             assertEquals(403, e.status)
@@ -344,7 +350,7 @@ class PasswordVaultRepositoryTest {
 
         // The owner using the old phone again with the master password re-enrols it under a new device id.
         stolen.lock()
-        assertTrue(run { stolen.unlock(password) })
+        assertTrue(blocking { stolen.unlock(password) })
         assertNotEquals(stolenId, stolen.currentDeviceId())
         assertEquals("n-1", stolen.passwords()["New"])
     }
@@ -353,7 +359,7 @@ class PasswordVaultRepositoryTest {
 
     @Test fun corruptedServerWrapsDoNotReplaceTheKnownGoodCache() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         a.lock()
         val cache = File(app.filesDir, "devices/phone-1/password-vault/vault-crypto.json")
         val before = cache.readText()
@@ -363,19 +369,19 @@ class PasswordVaultRepositoryTest {
             put("wrappedDekCiphertext", Base64.getEncoder().encodeToString(ByteArray(48) { 7 }))
         }
         try {
-            run { a.unlock(password) }
+            blocking { a.unlock(password) }
             fail("garbage wraps cannot unlock")
         } catch (e: AEADBadTagException) {
             // expected
         }
         assertEquals(before, cache.readText())
         server.offline = true
-        assertTrue(run { a.unlock(password) }) // offline unlock still works from the preserved cache
+        assertTrue(blocking { a.unlock(password) }) // offline unlock still works from the preserved cache
     }
 
     @Test fun absurdKdfParametersAreRefusedBeforeArgon2Runs() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         a.lock()
         val v = server.vault()
         v.crypto = buildJsonObject {
@@ -383,7 +389,7 @@ class PasswordVaultRepositoryTest {
             put("kdfParameters", Json.parseToJsonElement("""{"memoryKiB":1048576,"iterations":3,"parallelism":1}"""))
         }
         try {
-            run { a.unlock(password) }
+            blocking { a.unlock(password) }
             fail("1 GiB Argon2 must be refused")
         } catch (e: PasswordVaultRepository.UnsupportedVaultParametersException) {
             // expected
@@ -394,7 +400,7 @@ class PasswordVaultRepositoryTest {
 
     @Test fun biometricEnrolmentWithoutAUsableKeystoreReturnsNoCipherInsteadOfCrashing() {
         val a = repo()
-        run { a.createVault(password) }
+        blocking { a.createVault(password) }
         assertEquals(null, a.biometricEncryptCipher())
         assertFalse(a.canUseBiometricUnlock())
         assertEquals(null, a.biometricDecryptCipher())
