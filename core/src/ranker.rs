@@ -29,7 +29,10 @@
 //! symbols and no unexpected capitals; the best candidate is within one edit
 //! ([`MAX_AUTOCORRECT_EDIT_COST`]), keeps the first letter and the script; and its posterior
 //! probability against every rival *and against "the typed word is intended"* (a fixed prior,
-//! [`UNKNOWN_WORD_PRIOR`]) is at least [`AUTOCORRECT_MIN_CONFIDENCE`].
+//! [`UNKNOWN_WORD_PRIOR`]) is at least [`AUTOCORRECT_MIN_CONFIDENCE`]; the dictionary is large
+//! enough to tell a typo from a word it merely lacks ([`MIN_AUTOCORRECT_LEXICON_WORDS`]); and
+//! when the typed word is a contraction without its apostrophe (`thats`), only the contraction
+//! itself may replace it.
 //!
 //! Privacy (N1, N2): all in-process and offline; nothing is logged and errors carry no text.
 
@@ -69,6 +72,11 @@ pub const AUTOCORRECT_MIN_CONFIDENCE: f64 = 0.85;
 pub const MAX_AUTOCORRECT_EDIT_COST: f64 = 1.0;
 /// Shortest typed word (in characters) that may be auto-corrected.
 pub const MIN_AUTOCORRECT_CHARS: usize = 3;
+/// Fewest base-dictionary words before a correction is ever applied automatically. "Not in the
+/// dictionary" is evidence of a typo only when the dictionary covers the language: against a
+/// small one (the DRAFT seed packs, about 1,000 words) it rewrites valid words it merely lacks
+/// into frequent ones (`cant` into `can`). Below this, corrections are suggestions only.
+pub const MIN_AUTOCORRECT_LEXICON_WORDS: u32 = 20_000;
 /// Shortest typed word (in characters) one-edit corrections are offered for. Below it the
 /// edit neighbourhood is mostly noise (every vowel is one substitution from every other),
 /// which would crowd completions and the typed word off the strip.
@@ -185,6 +193,11 @@ fn adapt_case(typed: &str, word: &str) -> String {
 
 fn ln1p(v: u32) -> f64 {
     f64::from(v).ln_1p()
+}
+
+/// True if `word` is `typed` with an apostrophe added (case ignored): `that's` for `Thats`.
+fn is_contraction_of(word: &str, typed: &str) -> bool {
+    word.contains('\'') && fold_key(&word.replace('\'', "")) == fold_key(typed)
 }
 
 /// Bigram evidence after one previous word: (next-word key, next word, count).
@@ -366,7 +379,7 @@ impl Ranker {
                 });
             }
         }
-        if !have_known && typed.chars().count() >= MIN_CORRECTION_CHARS as usize {
+        if !have_known && typed.chars().count() >= MIN_CORRECTION_CHARS {
             for (w, score, cost) in self.corrections(typed) {
                 cands.push(Cand {
                     text: adapt_case(typed, &w),
@@ -590,7 +603,14 @@ impl Ranker {
         let (word, _, cost) = &corrections[bi];
         let first_ok = fold_key(word).chars().next() == fold_key(&typed).chars().next();
         let same_script = typed.chars().all(is_ethiopic) == word.chars().all(is_ethiopic);
-        let safe = confidence >= AUTOCORRECT_MIN_CONFIDENCE
+        // `thats` is one apostrophe from `that's`: never turn it into `that` instead.
+        let lost_contraction = !is_contraction_of(word, &typed)
+            && corrections
+                .iter()
+                .any(|(w, _, _)| is_contraction_of(w, &typed));
+        let safe = self.lexicon.base_word_count() >= MIN_AUTOCORRECT_LEXICON_WORDS
+            && !lost_contraction
+            && confidence >= AUTOCORRECT_MIN_CONFIDENCE
             && *cost <= MAX_AUTOCORRECT_EDIT_COST
             && first_ok
             && same_script;

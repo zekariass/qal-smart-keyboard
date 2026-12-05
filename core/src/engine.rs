@@ -938,7 +938,6 @@ impl KeyboardEngine {
     }
 }
 
-
 /// `key` re-spelled with every vowel order of its last Ethiopic letter's series, for pending
 /// Fidel completions. Only the standard 8-per-series range is expanded; nonstandard endings
 /// (labiovelars, numerals, punctuation) yield just the key itself.

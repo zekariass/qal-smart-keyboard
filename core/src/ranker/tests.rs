@@ -31,8 +31,27 @@ const EN: &[(&str, u32)] = &[
     ("café", 3_000),
 ];
 
+/// `words` plus enough unrelated filler that the dictionary counts as covering the language, so
+/// that corrections may be applied (`MIN_AUTOCORRECT_LEXICON_WORDS`).
+fn covering(words: &[(&str, u32)]) -> Arc<Lexicon> {
+    let filler = (0..MIN_AUTOCORRECT_LEXICON_WORDS).map(|i| {
+        let tail: String = (0..4)
+            .map(|d| char::from(b'a' + (i / 26u32.pow(d) % 26) as u8))
+            .collect();
+        WordEntry {
+            word: format!("qqzzqq{tail}"),
+            frequency: 1,
+        }
+    });
+    let real = words.iter().map(|(w, f)| WordEntry {
+        word: (*w).into(),
+        frequency: *f,
+    });
+    Lexicon::from_entries(real.chain(filler).collect())
+}
+
 fn en() -> Arc<Ranker> {
-    Ranker::new(lex(EN))
+    Ranker::new(covering(EN))
 }
 
 fn texts(v: &[RankedCandidate]) -> Vec<&str> {
@@ -144,6 +163,52 @@ fn words_valid_in_another_enabled_language_are_left_alone() {
     let d = decide(&r, "hallo");
     assert_eq!(d.action, AutocorrectAction::None);
     assert_eq!(d.reason, AutocorrectReason::OtherLanguageWord);
+}
+
+/// A small dictionary cannot know that a word it lacks is not a word: suggestions only.
+#[test]
+fn a_small_dictionary_never_rewrites_a_typed_word() {
+    let words: &[(&str, u32)] = &[
+        ("the", 1_000_000),
+        ("that", 125_893),
+        ("can", 40_000),
+        ("what", 30_000),
+    ];
+    let small = Ranker::new(lex(words));
+    for t in ["cant", "thats", "whats", "thee", "teh"] {
+        let d = decide(&small, t);
+        assert_eq!(d.action, AutocorrectAction::SuggestOnly, "{t}");
+        assert_eq!(d.reason, AutocorrectReason::LowConfidence, "{t}");
+        assert!(d.replacement.is_some(), "{t}");
+    }
+    // The same words with a covering dictionary: the evidence is enough.
+    let full = Ranker::new(covering(words));
+    assert_eq!(decide(&full, "teh").action, AutocorrectAction::Apply);
+}
+
+#[test]
+fn a_contraction_without_its_apostrophe_is_never_turned_into_another_word() {
+    let r = Ranker::new(covering(&[
+        ("that", 900_000),
+        ("that's", 7_000),
+        ("can", 900_000),
+        ("can't", 3_000),
+        ("don't", 800_000),
+        ("done", 2_000),
+    ]));
+    for (typed, contraction, other) in [("thats", "that's", "that"), ("cant", "can't", "can")] {
+        let out = r.rank(typed.into(), None, 5);
+        assert!(texts(&out).contains(&contraction), "{typed}");
+        let d = decide(&r, typed);
+        assert!(
+            d.action != AutocorrectAction::Apply || d.replacement.as_deref() != Some(other),
+            "{typed}: {d:?}"
+        );
+    }
+    // The contraction itself may be applied.
+    let d = decide(&r, "dont");
+    assert_eq!(d.action, AutocorrectAction::Apply);
+    assert_eq!(d.replacement.as_deref(), Some("don't"));
 }
 
 /// Optimal-string-alignment distance (one transposition counts as one edit).
@@ -260,7 +325,7 @@ fn both_spellings_valid_keeps_the_typed_one_available() {
 
 #[test]
 fn fidel_typo_is_corrected_without_touching_valid_words() {
-    let r = Ranker::new(lex(&[("ሰላም", 100_000), ("ሰማይ", 60_000)]));
+    let r = Ranker::new(covering(&[("ሰላም", 100_000), ("ሰማይ", 60_000)]));
     // Wrong vowel order on one letter (ሰለም for ሰላም) is a confident single edit.
     let d = decide(&r, "ሰለም");
     assert_eq!(d.action, AutocorrectAction::Apply);
