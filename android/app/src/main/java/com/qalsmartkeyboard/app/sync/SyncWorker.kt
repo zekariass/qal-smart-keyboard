@@ -8,6 +8,7 @@ import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.auth.AuthGraph
 import com.qalsmartkeyboard.sync.RunStatus
+import com.qalsmartkeyboard.sync.SyncReport
 import com.qalsmartkeyboard.sync.SyncRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,6 +25,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         graph.dictionary.load()
         val guest = AuthGraph.get(ctx).repository.currentStatus() == AccountStatus.Guest
         val report = graph.engine.runOnce(SyncRequest(isGuest = guest))
+        // Words received from the server are on disk before this process may be stopped: the sync snapshot already
+        // counts them as local, and a word missing next time would be sent as a deletion.
+        graph.dictionary.flush()
         Log.i(TAG, "sync ${report.status}")
         // Plan state and the entitlement token refresh here (and on a toolbar tap), never when the keyboard
         // appears (ADR 0007 D40). Metadata only; the manager throttles and does nothing when signed out.
@@ -32,11 +36,18 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         } catch (e: Exception) {
             Log.w(TAG, "ai refresh failed: ${e.javaClass.simpleName}")
         }
-        if (report.status == RunStatus.DONE && report.retryable && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
+        if (shouldRetry(report, runAttemptCount)) Result.retry() else Result.success()
     }
 
-    private companion object {
-        const val TAG = "QalSync"
+    internal companion object {
+        private const val TAG = "QalSync"
         const val MAX_ATTEMPTS = 3
+
+        /**
+         * Transient failures are tried again, and so is a request that met a run already going ([RunStatus.BUSY]): the
+         * running one may have passed the step of the change that asked for this one.
+         */
+        fun shouldRetry(report: SyncReport, attempt: Int): Boolean =
+            attempt < MAX_ATTEMPTS && (report.status == RunStatus.BUSY || (report.status == RunStatus.DONE && report.retryable))
     }
 }

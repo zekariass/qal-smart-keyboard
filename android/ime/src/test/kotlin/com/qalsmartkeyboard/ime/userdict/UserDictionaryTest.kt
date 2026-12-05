@@ -256,6 +256,28 @@ class UserDictionaryTest {
         assertTrue(log.none { it.contains("container") })
     }
 
+    /** A4-03: sync must learn that the words were lost, also after the damaged file was replaced and after a restart. */
+    @Test fun aLostDictionaryIsReportedUntilAcknowledged() {
+        assertTrue(open().lostLanguages().isEmpty()) // a first run lost nothing
+        open().apply { add("am", newWord); add("en", "synthetic"); flush() }
+        file().writeBytes(ByteArray(37) { it.toByte() })
+        val d = open()
+        assertEquals(setOf("am"), d.lostLanguages())
+        d.flush() // the damaged file is replaced by the empty state
+        val again = open()
+        assertTrue(again.words("am").isEmpty())
+        assertEquals(setOf("am"), again.lostLanguages())
+        again.acknowledgeLoss("am")
+        assertTrue(again.lostLanguages().isEmpty())
+        assertTrue(open().lostLanguages().isEmpty())
+    }
+
+    @Test fun withoutEncryptedStorageEveryLanguageCountsAsLost() {
+        val pool = Executors.newSingleThreadScheduledExecutor().also { pools += it }
+        val d = UserDictionary(null, pool).also { it.load() }
+        assertEquals(UserDictionary.LANGUAGES.toSet(), d.lostLanguages())
+    }
+
     // ------------------------------------------------------------------ saving
 
     @Test fun savesInTheBackgroundAfterTheDebounce() {
