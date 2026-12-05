@@ -71,7 +71,6 @@ import com.qalsmartkeyboard.api.SessionState
 import com.qalsmartkeyboard.api.generated.apis.PasswordVaultApi
 import com.qalsmartkeyboard.api.generated.apis.PasswordWebsiteCatalogApi
 import com.qalsmartkeyboard.app.passwordmanager.PasswordManagerHost
-import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.onboarding.OnboardingScreen
 import com.qalsmartkeyboard.app.onboarding.OnboardingStep
@@ -231,6 +230,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The vault repository installs its process-wide auto-lock (foreground tracking) and sign-out hooks on first use;
+        // creating it before onStart lets the tracker see this activity start.
+        PasswordVaultRepositoryProvider.get(applicationContext)
         KeyboardLabels.load(this) // language names shared with the keyboard (AI panels, settings) in the UI language
         firstLaunchOfInstall = markFirstLaunchOfInstall() && !isUpgradeInstall()
         observeImeSettings()
@@ -318,7 +320,6 @@ class MainActivity : FragmentActivity() {
             var emailOpen by rememberSaveable { mutableStateOf(false) }
             var emailFromKeyboard by rememberSaveable { mutableStateOf(false) }
             val passwordVaultRepository = remember { PasswordVaultRepositoryProvider.get(applicationContext) }
-            passwordVaultRepositoryForLifecycle = passwordVaultRepository
             val link = pendingLink
             LaunchedEffect(link, completed) {
                 if (link == null || completed == null) return@LaunchedEffect // wait until the stored flag is read
@@ -606,9 +607,6 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    @Volatile
-    private var passwordVaultRepositoryForLifecycle: PasswordVaultRepository? = null
-
     private companion object {
         const val SETTINGS_DEBOUNCE_MS = 2_000L
         const val IME_SETUP_POLL_MS = 500L
@@ -625,18 +623,6 @@ class MainActivity : FragmentActivity() {
         imeSettingsObserver?.let { contentResolver.unregisterContentObserver(it) }
         imeSettingsObserver = null
         super.onDestroy()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        // Defence in depth: leaving the companion app arms the vault auto-lock (or locks at once in immediate mode).
-        // The repository reference exists only after setContent composes; the nullable holder is set there.
-        passwordVaultRepositoryForLifecycle?.onBackground()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        passwordVaultRepositoryForLifecycle?.onForeground()
     }
 
     override fun onResume() {
