@@ -132,9 +132,11 @@ class PasswordManagerIT {
 		mvc.perform(delete(VAULT + "/entries/" + entry + "?deviceId=" + device + "&baseRevision=1")
 			.header("Authorization", bearer(user))).andExpect(status().isNoContent());
 		mvc.perform(get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0").header("Authorization", bearer(user)))
-			.andExpect(status().isOk()).andExpect(jsonPath("$.entries.length()").value(2))
-			.andExpect(jsonPath("$.entries[1].deleted").value(true))
-			.andExpect(jsonPath("$.entries[1].ciphertext").doesNotExist());
+			// One row per entry at its latest revision: the tombstone (revision 2) replaces the earlier write.
+			.andExpect(status().isOk()).andExpect(jsonPath("$.entries.length()").value(1))
+			.andExpect(jsonPath("$.entries[0].revision").value(2))
+			.andExpect(jsonPath("$.entries[0].deleted").value(true))
+			.andExpect(jsonPath("$.entries[0].ciphertext").doesNotExist());
 
 		mvc.perform(post(VAULT + "/devices/" + device + "/revoke").header("Authorization", bearer(user)))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
