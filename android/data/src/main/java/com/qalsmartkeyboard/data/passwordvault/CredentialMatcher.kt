@@ -51,8 +51,8 @@ object CredentialMatcher {
 
     /**
      * Browsers whose reported web domain may be trusted, with the SHA-256 digests of their release signing certificates
-     * where they are pinned here. Any other app can call `ViewStructure.setWebDomain()` (or load a page in its own
-     * WebView) and claim to be any website, so a web domain from any other package is ignored.
+     * where they are pinned here. Any other app can call `ViewStructure.setWebDomain()` (or show a page in an embedded
+     * web view) and claim to be any website, so a web domain from any other package is ignored.
      */
     val TRUSTED_BROWSERS: Map<String, Set<String>> = mapOf(
         "com.android.chrome" to setOf("F0FD6C5B410F25CB25C3B53346C8972FAE30F8EE7411DF910480AD6B2D60DB83"),
