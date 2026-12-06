@@ -151,7 +151,6 @@
     <string name="translate_use_sentence">Use last sentence</string>
     <string name="translate_source_sentence">Last sentence</string>
     <string name="translate_settings">Translation settings</string>
-    <string name="translate_close">Close translation</string>
     <string name="translate_from_title">Translate from</string>
     <string name="translate_into_title">Translate into</string>
     <string name="translate_input_spoken">Text to translate: %1$s</string>

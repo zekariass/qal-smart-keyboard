@@ -227,4 +227,77 @@ class AiWorkspaceTest {
         assertEquals("ሰላምነ", f.text)
         assertFalse(f.toString().contains("ሰ"))
     }
+
+    // ------------------------------------------------------------ ADR 0052: switching never loses the task
+
+    @Test fun assistKeepsItsActionTextAndResultAcrossTheKeysAndBack() {
+        val h = H()
+        h.ws.openAssist(AiAssistAction.REPLY)
+        h.ws.assist.source.set("Are you coming tonight?")
+        h.ws.assist.run()
+        h.actions.answer(0, FakeAiActions.ok("Yes, see you."))
+        h.ws.park() // to the keys
+        assertFalse(h.ws.isOpen)
+        assertTrue(h.ws.hasSession(AiScreen.ASSIST))
+        h.ws.openAssist(AiAssistAction.REPLY)
+        assertEquals("Are you coming tonight?", h.ws.assist.source.text)
+        assertTrue(h.ws.assist.step is AiAssistStep.Result)
+        // A different action starts that action instead of showing the wrong result.
+        h.ws.park()
+        h.ws.openAssist(AiAssistAction.EXPLAIN)
+        assertEquals(AiAssistAction.EXPLAIN, h.ws.assist.action)
+    }
+
+    @Test fun emailKeepsItsDraftToneAndRecipientWhileAnotherTaskIsOpen() {
+        val h = H()
+        h.ws.openEmail()
+        h.ws.email.chooseTone(AiEmailTone.FRIENDLY)
+        h.ws.email.instructions.set("Thank the team")
+        h.ws.email.recipient.set("Dawit")
+        h.ws.openChat()
+        h.ws.chat.input.set("hello there")
+        h.ws.openEmail()
+        assertEquals(AiEmailTone.FRIENDLY, h.ws.email.tone)
+        assertEquals("Thank the team", h.ws.email.instructions.text)
+        assertEquals("Dawit", h.ws.email.recipient.text)
+        h.ws.openChat()
+        assertEquals("the chat message survived too", "hello there", h.ws.chat.input.text)
+    }
+
+    @Test fun anUntouchedTaskHasNothingToResume() {
+        val h = H()
+        h.ws.openEmail()
+        h.ws.park()
+        assertFalse(h.ws.hasSession(AiScreen.EMAIL))
+        assertFalse(h.ws.hasParkedSession)
+    }
+
+    @Test fun parkingWhileTypingEndsTypingAndKeepsTheFieldsText() {
+        val h = H()
+        h.ws.openAssist()
+        h.ws.assist.startTyping(AiAssistField.SOURCE)
+        h.tap("q")
+        assertTrue(h.ws.typing)
+        h.ws.park()
+        assertFalse(h.ws.typing)
+        assertNull(h.ws.fieldTyping())
+        h.tap("z")
+        assertEquals("the keys type into the host again, the box is untouched", "z", h.host.out.toString())
+        h.ws.openAssist()
+        assertEquals("q", h.ws.assist.source.text)
+    }
+
+    @Test fun discardForgetsEveryParkedTask() {
+        val h = H()
+        h.ws.openEmail()
+        h.ws.email.instructions.set("private")
+        h.ws.openChat()
+        h.ws.chat.input.set("secret")
+        h.ws.park()
+        h.ws.discard()
+        assertFalse(h.ws.hasSession(AiScreen.EMAIL))
+        assertFalse(h.ws.hasSession(AiScreen.CHAT))
+        assertEquals("", h.ws.email.instructions.text)
+        assertEquals("", h.ws.chat.input.text)
+    }
 }

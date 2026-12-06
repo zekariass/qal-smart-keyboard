@@ -754,4 +754,75 @@ class TranslateControllerTest {
         assertEquals(ClipAvailability.TEXT, h.c.clip)
         assertEquals(0, h.clip.contentReads)
     }
+
+    // ------------------------------------------------------------ ADR 0052: park and resume
+
+    @Test fun parkingKeepsTheTextTheDirectionAndTheResultForTheReturn() {
+        val h = H("Field")
+        h.c.open()
+        h.c.startTyping()
+        h.type("Thanks")
+        h.c.chooseDestination(AiDestination("lang:am", "Amharic", "am"))
+        assertTrue(h.c.hasSession)
+        h.c.park()
+        assertFalse(h.c.isOpen)
+        assertFalse("typing ends when the panel leaves", h.c.typing)
+        assertNull("the keys type into the host again", h.c.fieldTyping())
+        h.c.open()
+        assertTrue(h.c.isOpen)
+        assertEquals("Thanks", h.c.input.text)
+        assertEquals("am", h.c.destination.language)
+        h.c.translate()
+        h.actions.answer(0, FakeAiActions.ok("አመሰግናለሁ"))
+        h.c.park()
+        h.c.open()
+        assertEquals("the result is still there", "አመሰግናለሁ", h.result().result.text)
+    }
+
+    @Test fun anEmptyPanelHasNothingToKeepAndOpensFresh() {
+        val h = H("Field")
+        h.c.open()
+        assertFalse(h.c.hasSession)
+        h.c.park()
+        h.c.open()
+        assertTrue(h.c.isOpen)
+    }
+
+    @Test fun aRunningTranslationKeepsRunningWhileParkedAndShowsOnReturn() {
+        val h = H("Field")
+        h.c.open()
+        h.c.startTyping()
+        h.type("Good morning")
+        h.c.translate()
+        h.c.park()
+        assertTrue("a pending request is not dropped by leaving", h.c.hasSession)
+        assertFalse(h.actions.submitted[0].cancelled)
+        h.actions.answer(0, FakeAiActions.ok("እንደምን አደርክ"))
+        h.c.open()
+        assertEquals("እንደምን አደርክ", h.result().result.text)
+    }
+
+    @Test fun hidingTheKeyboardCancelsTheCallButKeepsTheText() {
+        val h = H("Field")
+        h.c.open()
+        h.c.startTyping()
+        h.type("Good morning")
+        h.c.translate()
+        h.c.onKeyboardHidden()
+        assertTrue(h.actions.submitted[0].cancelled)
+        assertEquals("Good morning", h.c.input.text)
+        assertTrue(h.c.step is TranslateStep.Idle)
+        h.c.discard()
+        assertEquals("", h.c.input.text)
+        assertFalse(h.c.hasSession)
+    }
+
+    @Test fun backStepsFromTypingToThePanelThenLeaves() {
+        val h = H("Field")
+        h.c.open()
+        h.c.startTyping()
+        assertTrue(h.c.back())
+        assertFalse(h.c.typing)
+        assertFalse("the panel's own back is the service's (it parks the task)", h.c.back())
+    }
 }

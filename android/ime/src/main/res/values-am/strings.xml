@@ -149,7 +149,6 @@
     <string name="translate_use_sentence">የመጨረሻ ዓረፍተ ነገር</string>
     <string name="translate_source_sentence">የመጨረሻ ዓረፍተ ነገር</string>
     <string name="translate_settings">የትርጉም ቅንብሮች</string>
-    <string name="translate_close">ትርጉሙን ይዝጉ</string>
     <string name="translate_from_title">መነሻ ቋንቋ</string>
     <string name="translate_into_title">መድረሻ ቋንቋ</string>
     <string name="translate_input_spoken">የሚተረጎም ጽሑፍ፦ %1$s</string>

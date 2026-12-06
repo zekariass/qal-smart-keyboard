@@ -417,4 +417,56 @@ class AiToolbarControllerTest {
         assertEquals(AiLink.UPGRADE, h.failed().link)
         assertTrue(h.actions.submitted.isEmpty())
     }
+
+    // ------------------------------------------------------------ ADR 0052: park and resume
+
+    @Test fun parkingKeepsTheRequestAndTheReviewForTheReturn() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        assertTrue(h.c.showing)
+        h.c.park()
+        assertFalse("not shown while parked", h.c.showing)
+        assertTrue("a running request is kept", h.panel is AiPanel.Working)
+        assertFalse(h.actions.submitted[0].cancelled)
+        assertEquals(AiQuickAction.REWRITE, h.c.activeAction)
+        h.actions.answer(0, FakeAiActions.ok("እንዴት ነህ"))
+        h.c.unpark()
+        assertTrue(h.c.showing)
+        assertEquals("እንዴት ነህ", h.review().shownText)
+    }
+
+    @Test fun tappingAnActionWhileItsRequestRunsShowsItAgainInsteadOfSendingTwice() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.c.park()
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals("no second call while one runs", 1, h.actions.submitted.size)
+        assertTrue(h.c.showing)
+    }
+
+    @Test fun hidingTheKeyboardCancelsARunningRequestButParksAnAnswer() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.c.onKeyboardHidden()
+        assertTrue(h.actions.submitted[0].cancelled)
+        assertTrue(h.panel is AiPanel.Closed)
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(1, FakeAiActions.ok("Hello. How are you?"))
+        h.c.onKeyboardHidden()
+        assertFalse("an answer waiting for review is parked, not shown over the keys", h.c.showing)
+        assertTrue(h.panel is AiPanel.Review)
+        h.c.unpark()
+        assertTrue(h.c.showing)
+    }
+
+    @Test fun aNewFieldDropsTheParkedRequestAndRendersTheDrop() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("x"))
+        val before = h.changes
+        h.c.onFieldStarted(InputProfile.DEFAULT, "other.app")
+        assertTrue(h.panel is AiPanel.Closed)
+        assertFalse(h.c.parked)
+        assertTrue("the dropped card is cleared from the screen (it used to stay)", h.changes > before)
+    }
 }

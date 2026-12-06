@@ -45,6 +45,8 @@ import com.qalsmartkeyboard.ime.ai.AiToolSet
 import com.qalsmartkeyboard.ime.ai.AiToolbarController
 import com.qalsmartkeyboard.ime.ai.AiToolbarView
 import com.qalsmartkeyboard.ime.ai.AiToolsPanelView
+import com.qalsmartkeyboard.ime.ai.ChatPanelView
+import com.qalsmartkeyboard.ime.ai.TranslateFieldBar
 import com.qalsmartkeyboard.ime.ai.AiPeriod
 import com.qalsmartkeyboard.ime.ai.AiQuotaHint
 import com.qalsmartkeyboard.ime.ai.EditorAiAccess
@@ -67,7 +69,7 @@ import java.io.File
 import java.util.Locale
 
 /**
- * A developer aid, not a check: renders the bar in its states (the "AI" mark idle, active and locked, ADR 0041), the tools,
+ * A developer aid, not a check (ADR 0052: every AI surface is drawn in the key area, at the keys' height): renders the bar in its states (the "AI" mark idle, active and locked, ADR 0041), the tools,
  * AI tools and clipboard panels, the translate panel and its language list (ADR 0037), the text field's action row at
  * 360 dp in Oromo, and the keys to PNG files for a visual review (ADR 0035). Runs only when `QAL_RENDER_DIR` names an
  * output directory.
@@ -124,7 +126,7 @@ class ToolbarRenderTest {
         val actions = FakeAiActions()
         val ed = FakeEditor(initial)
         val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, initial.length, initial.length) }
-        val view = TranslatePanelView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE }
+        val view = TranslatePanelView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keyAreaPx } } // ADR 0052: in place of the keys
         val c = TranslateController(actions, EditorAiAccess(adapter) {}, { it() }, {}, { "am" }, onChanged = { view.render() }, onInputChanged = { view.renderInput() })
         view.controller = c
         c.onFieldStarted(InputProfile.DEFAULT, "x")
@@ -134,13 +136,21 @@ class ToolbarRenderTest {
         return view
     }
 
+    /** The key area's height (ADR 0052: every AI surface is exactly this tall). */
+    private val keyAreaPx: Int by lazy {
+        val c = KeyboardController(Sink()) {}
+        c.startField(InputProfile.DEFAULT)
+        KeyboardSurface(ctx).also { it.controller = c }.preferredHeightPx()
+    }
+
     private fun type(c: TranslateController, t: String) = c.input.sink.apply(ComposerUpdate(commit = t))
 
     private fun renderTranslate(theme: KeyboardTheme, keys: KeyboardSurface, out: File) {
         val active = { s: CandidateStripView, _: KeyboardBar -> s.setActiveTools(setOf(Tool.TRANSLATE)) }
-        shoot(listOf(translate(theme) { _, _ -> }, bar(theme, setup = active), keys), File(out, "translate-empty-${theme.id}.png"))
+        shoot(listOf(bar(theme, setup = active), translate(theme) { _, _ -> }), File(out, "translate-empty-${theme.id}.png"))
         shoot(
             listOf(
+                bar(theme, setup = active),
                 translate(theme) { c, _ -> type(c, "ሰላም ነህ? ነገ እንገናኝ") },
                 translate(theme) { c, _ -> type(c, "ሰላም ነህ?"); c.translate() },
                 translate(theme) { c, a ->
@@ -148,12 +158,12 @@ class ToolbarRenderTest {
                     c.translate()
                     a.answer(0, AiOutcome.Success(AiResult("Hi, how are you? See you tomorrow.", listOf(AiAlternative("formal", "Hello, how are you? I will see you tomorrow.")), sourceLanguage = "am")))
                 },
-                bar(theme, setup = active),
             ),
             File(out, "translate-states-${theme.id}.png"),
         )
         shoot(
             listOf(
+                bar(theme, setup = active),
                 translate(theme, initial = "") { c, a ->
                     c.chooseDestination(AiLanguages.plain("ar"))
                     type(c, "Good morning, my friend")
@@ -162,7 +172,6 @@ class ToolbarRenderTest {
                 },
                 translate(theme) { c, a -> type(c, "Hello"); c.translate(); a.answer(0, AiOutcome.Failure(AiFailure.Timeout)) },
                 translate(theme) { _, a -> a.availability = AiAvailability(block = AiBlock.SIGNED_OUT) },
-                bar(theme, setup = active),
             ),
             File(out, "translate-more-${theme.id}.png"),
         )
@@ -197,6 +206,12 @@ class ToolbarRenderTest {
             ),
             File(out, "translate-editing-${theme.id}.png"),
         )
+        // ADR 0052: typing into the box: the bar, a one-line strip at the bar's height, the keys; then back to the panel.
+        val fieldBar = TranslateFieldBar(ctx).also { it.theme = theme; it.micShown = true }
+        val typing = translate(theme) { c, _ -> type(c, "ሰላም ነህ? ነገ እንገናኝ"); c.startTyping() }
+        fieldBar.controller = typing.controller
+        fieldBar.render()
+        shoot(listOf(bar(theme, setup = active), fieldBar, keys), File(out, "translate-typing-${theme.id}.png"))
         val list = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keys.preferredHeightPx() } }
         translate(theme) { c, _ -> list.controller = c; c.openPicker(TranslatePicker.SOURCE) }
         list.render()
@@ -341,7 +356,7 @@ class ToolbarRenderTest {
 
             val sizer = keys(plain)
             val inset = KeyboardInsets.padding(intArrayOf(0, 0, 0, (24 * d).toInt()), intArrayOf(0, 0, 0, 0), density = d).bottom
-            val ai = KeyboardMetrics.aiPanelHeightInWindowPx(sizer.preferredHeightPx(), d, width, (hdp * d).toInt(), inset)
+            val ai = sizer.preferredHeightPx() // ADR 0052: the AI panels are exactly the key area
             val grid = AiToolsPanelView(ctx).also {
                 it.theme = theme
                 it.heightProvider = { ai }
@@ -369,8 +384,34 @@ class ToolbarRenderTest {
             }
             val title = { t: String -> { st: CandidateStripView, _: KeyboardBar -> st.panelTitle = t } }
             shoot(listOf(bar(theme, setup = title("AI tools")), grid), File(out, "r3-ai-grid-$wdp-${theme.id}.png"), width)
-            shoot(listOf(bar(theme, setup = title("AI Assist")), assist(false)), File(out, "r3-ai-assist-$wdp-${theme.id}.png"), width)
-            shoot(listOf(bar(theme, setup = title("AI Assist")), assist(true)), File(out, "r3-ai-result-$wdp-${theme.id}.png"), width)
+            shoot(listOf(bar(theme) { _, _ -> }, assist(false)), File(out, "r3-ai-assist-$wdp-${theme.id}.png"), width)
+            shoot(listOf(bar(theme) { _, _ -> }, assist(true)), File(out, "r3-ai-result-$wdp-${theme.id}.png"), width)
+            // ADR 0052: Write Email and the Ask AI chat are key-area panels too.
+            val emailActions = FakeAiActions()
+            val emailPanel = AiPanelView(ctx).also { it.theme = theme; it.heightProvider = { ai } }
+            val emailWs = AiWorkspace(
+                emailActions, FakeAiEditor("", ""), FakeClipboard(ClipAvailability.NONE, null), AiLanguagePrefs.InMemory(),
+                post = { it() }, keyboardLanguage = { "en" }, translateDefault = { "en" }, onChanged = { emailPanel.render() },
+            )
+            emailPanel.workspace = emailWs
+            emailPanel.visibility = View.VISIBLE
+            emailWs.openEmail()
+            emailWs.email.instructions.set("Ask the landlord to fix the heater before the weekend")
+            emailPanel.render()
+            shoot(listOf(bar(theme) { _, _ -> }, emailPanel), File(out, "r3-ai-email-$wdp-${theme.id}.png"), width)
+            val chatActions = FakeAiActions()
+            val chatPanel = ChatPanelView(ctx).also { it.theme = theme; it.heightProvider = { ai } }
+            val chatWs = AiWorkspace(
+                chatActions, FakeAiEditor("", ""), FakeClipboard(ClipAvailability.NONE, null), AiLanguagePrefs.InMemory(),
+                post = { it() }, keyboardLanguage = { "en" }, translateDefault = { "en" }, onChanged = { chatPanel.render() },
+            )
+            chatPanel.controller = chatWs.chat
+            chatPanel.visibility = View.VISIBLE
+            chatWs.openChat()
+            chatWs.chat.input.set("Suggest a polite way to decline an invitation")
+            chatWs.chat.send()
+            chatActions.answer(0, AiOutcome.Success(AiResult("Thank you so much for inviting me. I am sorry, but I will not be able to come. I hope it goes well!")))
+            shoot(listOf(bar(theme) { _, _ -> }, chatPanel), File(out, "r3-ai-chat-$wdp-${theme.id}.png"), width)
             shoot(listOf(bar(theme) { _, _ -> }, keys(plain)), File(out, "r3-keys-height-$wdp-${theme.id}.png"), width)
             for (lang in listOf("en", "am", "om")) {
                 val ui = localized(lang)
@@ -384,9 +425,10 @@ class ToolbarRenderTest {
                 c.onFieldStarted(InputProfile.DEFAULT, "x")
                 c.run(AiQuickAction.REWRITE)
                 actions.answer(0, AiOutcome.Success(AiResult("እንዴት ነህ? ዛሬ ምን ታደርጋለህ?", listOf(AiAlternative("formal", "እንዴት ነዎት?")))))
-                // As in the input view: the quick actions' panel above the bar, the keys below.
+                // ADR 0052: the review replaces the keys, under the bar.
+                quick.heightProvider = { keys(plain).preferredHeightPx() }
                 val bar = KeyboardBar(ui, strip, quick)
-                shoot(listOf(quick, bar, keys(plain)), File(out, "r3-quick-result-$lang-$wdp-${theme.id}.png"), width)
+                shoot(listOf(bar, quick), File(out, "r3-quick-result-$lang-$wdp-${theme.id}.png"), width)
             }
         }
     }
