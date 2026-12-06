@@ -1918,6 +1918,46 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/ai/requests/{idempotencyKey}/cancel:
+    post:
+      tags: [AI]
+      operationId: cancelAiRequest
+      summary: Cancel an AI request the user abandoned
+      description: |
+        The user tapped Cancel (or left the screen) while an AI request was running. Closing the
+        connection alone does not stop the server, which would finish, charge and cache the result.
+        Send the `Idempotency-Key` of the abandoned request here (best effort, right after aborting
+        the call). Safe to repeat.
+
+        `outcome`:
+        - `CANCELLED`: the request had not completed (or had already failed). Nothing is charged for
+          it, ever; its result is not delivered or cached, even if the provider still answers. The
+          key is spent: a replay answers an error (503 `PROVIDER_UNAVAILABLE` for a cancelled one);
+          send a new request with a **new key**.
+        - `COMPLETED`: it had already been charged. Replaying the same key and body within 10 minutes
+          returns the result (`replayed: true`) without a second charge, so show that instead of
+          sending a new request.
+        - `NOT_FOUND`: no request of this user with this key reached metering (it never arrived, it
+          was refused before anything was reserved, or it is older than the retention); nothing was
+          charged for it. A request still on its way can reserve after this answer: when the call
+          was aborted only a moment ago, cancel once more after a second.
+      parameters:
+        - name: idempotencyKey
+          in: path
+          required: true
+          description: The `Idempotency-Key` header value of the request to cancel.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: What became of the request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiCancelResponse' }
+              example:
+                outcome: CANCELLED
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
 
   # ---------------------------------------------------------------- History
   /api/v1/me/history:
@@ -5485,8 +5525,9 @@ components:
           Use a new key for anything older.
         - A replay served from the cache keeps the **original `requestId` and `usage`** (`replayed: true`);
           it never reports a second charge.
-        - Replaying a key whose original request was **cancelled** (the client went away before the
-          result) returns 503 `PROVIDER_UNAVAILABLE`, like any other released original; use a new key.
+        - Replaying a key whose original request was **cancelled** (`cancelAiRequest`, or the client
+          went away before the result) returns 503 `PROVIDER_UNAVAILABLE`, like any other released
+          original; use a new key. A dropped connection alone does not cancel: call `cancelAiRequest`.
       schema: { type: string, format: uuid }
     ClientPlatform:
       name: X-Client-Platform
@@ -8062,6 +8103,14 @@ components:
         includeContent: { type: boolean, default: false, description: "Attach the input/output text (client-supplied) with FEEDBACK_TEXT consent; without it inputText and outputText are ignored." }
         inputText: { type: string, maxLength: 5000 }
         outputText: { type: string, maxLength: 10000 }
+    AiCancelResponse:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [CANCELLED, COMPLETED, NOT_FOUND]
+          description: See `cancelAiRequest`.
 
     # ------------------------------------------------------------ history
     HistoryItem:

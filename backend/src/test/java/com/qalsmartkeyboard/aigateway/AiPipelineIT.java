@@ -55,6 +55,7 @@ import com.qalsmartkeyboard.testsupport.contract.OpenApiContract;
 import com.qalsmartkeyboard.testsupport.logging.CapturedLogs;
 import com.qalsmartkeyboard.usage.Metering;
 import com.qalsmartkeyboard.usage.QuotaExceededException;
+import com.qalsmartkeyboard.usage.ReleaseReason;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -673,6 +674,101 @@ class AiPipelineIT {
 		assertThat(res.get("release_reason")).isEqualTo("CANCELLED");
 		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
 		assertThat(request((UUID) res.get("id")).get("request_status")).isEqualTo("CANCELLED");
+	}
+
+	/** A translation on its own thread (the mock is slowed by the test); what it threw lands in {@code thrown}. */
+	Thread translateInBackground(UUID user, String k, AtomicReference<Object> outcome) {
+		Thread worker = new Thread(() -> {
+			try {
+				outcome.set(pipeline.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om")));
+			} catch (Throwable t) {
+				outcome.set(t);
+			}
+			if (Thread.currentThread().isInterrupted()) {
+				outcome.set(new AssertionError("interrupt flag left set"));
+			}
+		});
+		worker.start();
+		return worker;
+	}
+
+	void awaitProviderCall(int before) throws InterruptedException {
+		for (int i = 0; i < 500 && mock.callCount() == before; i++) {
+			Thread.sleep(10);
+		}
+		Thread.sleep(100);
+	}
+
+	void assertCancelledAndUncharged(UUID user, String k) {
+		Map<String, Object> res = reservation(user, k);
+		assertThat(res.get("reservation_status")).isEqualTo("RELEASED");
+		assertThat(res.get("release_reason")).isEqualTo("CANCELLED");
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+		assertThat(request((UUID) res.get("id")).get("request_status")).isEqualTo("CANCELLED");
+		// the key is spent: no result was kept, a replay answers like any released original
+		assertThatThrownBy(() -> pipeline.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om")))
+				.isInstanceOfSatisfying(ApiException.class,
+						e -> assertThat(e.code()).isEqualTo(ApiErrorCode.PROVIDER_UNAVAILABLE));
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+	}
+
+	/** AI-01: cancelAiRequest stops the provider call on this instance, releases, and never charges. */
+	@Test
+	void cancellingARunningRequestInterruptsItsProviderCallAndChargesNothing() throws Exception {
+		UUID user = user("ACTIVE");
+		mock.setBehavior(Behavior.slow(Duration.ofSeconds(5)));
+		int before = mock.callCount();
+		String k = key();
+		AtomicReference<Object> outcome = new AtomicReference<>();
+		Thread worker = translateInBackground(user, k, outcome);
+		awaitProviderCall(before);
+		long cancelled = System.nanoTime();
+		assertThat(pipeline.cancel(user, k)).isEqualTo(AiPipeline.CancelOutcome.CANCELLED);
+		worker.join(10_000);
+
+		assertThat(outcome.get()).isInstanceOf(AiRequestCancelledException.class); // flag cleared, nothing returned
+		assertThat(Duration.ofNanos(System.nanoTime() - cancelled)).isLessThan(Duration.ofSeconds(4)); // interrupted
+		assertCancelledAndUncharged(user, k);
+		assertThat(pipeline.cancel(user, k)).isEqualTo(AiPipeline.CancelOutcome.CANCELLED); // idempotent
+	}
+
+	/**
+	 * AI-01: a cancel served by another instance only releases the reservation (no interrupt reaches this worker): the
+	 * provider still answers, but the result is not settled, delivered or cached.
+	 */
+	@Test
+	void aRequestReleasedAsCancelledElsewhereIsNeitherChargedNorDelivered() throws Exception {
+		UUID user = user("ACTIVE");
+		mock.setBehavior(Behavior.slow(Duration.ofMillis(900)));
+		int before = mock.callCount();
+		String k = key();
+		AtomicReference<Object> outcome = new AtomicReference<>();
+		Thread worker = translateInBackground(user, k, outcome);
+		awaitProviderCall(before);
+		metering.release((UUID) reservation(user, k).get("id"), ReleaseReason.CANCELLED);
+		worker.join(10_000);
+
+		assertThat(outcome.get()).isInstanceOf(AiRequestCancelledException.class);
+		mock.setBehavior(Behavior.ok());
+		assertCancelledAndUncharged(user, k);
+	}
+
+	@Test
+	void cancellingAFinishedRequestReportsItCompletedAndItsResultStaysReplayable() {
+		UUID user = user("ACTIVE");
+		String k = key();
+		AiResult.TranslateResponse first = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om"));
+		assertThat(pipeline.cancel(user, k)).isEqualTo(AiPipeline.CancelOutcome.COMPLETED);
+		assertThat(reservation(user, k).get("reservation_status")).isEqualTo("SETTLED");
+		AiResult.TranslateResponse again = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om"));
+		assertThat(again.replayed()).isTrue();
+		assertThat(again.requestId()).isEqualTo(first.requestId());
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+
+		assertThat(pipeline.cancel(user, key())).isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND);
+		assertThat(pipeline.cancel(user("ACTIVE"), k)).isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND); // own keys only
 	}
 
 	/** AI-14: the user's preference defaults are read once per request, not again by every validation step. */

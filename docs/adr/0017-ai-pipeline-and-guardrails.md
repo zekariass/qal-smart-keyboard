@@ -87,7 +87,9 @@ destination), released as FAILED, never charged: at most two provider calls inst
 Success: `settle(reservation, usage.units(unit))` with the **serving** provider's usage. Provider failure, guardrail
 failure, unexpected exception: `release(FAILED)`. Cancellation: `release(CANCELLED)`, `AiRequestCancelledException`
 (no body), interrupt flag cleared for the database work and restored. Quota or entitlement refusal: nothing reserved.
-Settle finding the reservation already closed by the sweep: answered, not charged (`UNMETERED`).
+Settle finding the reservation already closed by the sweep: answered, not charged (`UNMETERED`). Settle finding it
+released as CANCELLED (by `cancelAiRequest`, on any instance): not charged, recorded CANCELLED, nothing delivered, cached
+or offered to history (`AiRequestCancelledException`).
 
 ### `ai_requests`
 id = reservation id (ADR 0011: credit ledger rows already reference it), else UUIDv7; subject USER, device, feature,
@@ -232,8 +234,14 @@ endpoints"). Decisions:
    already refuses real DELETED accounts) is let through for that feature only. It is unmetered and stores nothing but the
    metadata row.
 5. **Cancellation:** `AiRequestCancelledException` -> empty 499 (not a contract status), interrupt flag cleared. A servlet
-   container does not interrupt the request thread when the client disconnects, so real abort detection needs an async
-   wrapper that cancels the worker on `onError`/disconnect; open below.
+   container does not interrupt the request thread when the client disconnects (and a blocking servlet cannot see the
+   disconnect while it waits on the provider), so cancellation is explicit (AI-01, 2026-12): `POST
+   /api/v1/ai/requests/{idempotencyKey}/cancel` (`cancelAiRequest`, 60/min per user). `AiPipeline.cancel` finds the
+   caller's reservation by key and releases it as CANCELLED (`COMPLETED` when it had already settled, `NOT_FOUND` when
+   there is none). The release is the decision and holds across instances: the worker's settle then finds the
+   reservation closed and drops the result. On the instance running the request the worker is also interrupted, only
+   while it is inside its provider calls (an in-memory registry by reservation id; the pipeline clears that interrupt
+   before its own database work).
 6. **Rate limits** per user (translate/transform 30/min, detect 60/min, capabilities 120/min per user or address) because
    the contract declares 429 on all four; quota is metering's.
 7. **`AiNote.type CONVERSION`** is not added: calendar/clock/numeral conversions are reported as `CULTURAL` (the pipeline
@@ -242,7 +250,8 @@ endpoints"). Decisions:
    entitlements when signed in; `execution` is always `SERVER` until on-device model capabilities exist.
 
 ### Open
-- Client-abort detection (decision 5): an async execution with cancellation on disconnect.
+- Disconnect detection without a client cancel (decision 5): an async execution that cancels on disconnect. The explicit
+  cancel covers the client's Cancel button; a client that dies silently is still charged when the provider answers.
 - `saveToHistory` / `applyStyleProfile` are ignored until history (B5.7) and PERSONAL_STYLE exist; the contract says they
   are honoured "only when enabled", so ignoring is within it.
 - Rate limits are in-memory per instance (platform limiter); revisit with a shared store.

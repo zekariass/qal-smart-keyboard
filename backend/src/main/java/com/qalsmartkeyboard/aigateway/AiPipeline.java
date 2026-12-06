@@ -16,8 +16,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -65,6 +67,7 @@ import com.qalsmartkeyboard.usage.QuotaExceededException;
 import com.qalsmartkeyboard.usage.ReleaseReason;
 import com.qalsmartkeyboard.usage.Reservation;
 import com.qalsmartkeyboard.usage.ReservationClosedException;
+import com.qalsmartkeyboard.usage.ReservationStatus;
 import com.qalsmartkeyboard.usage.Settlement;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -298,7 +301,8 @@ public class AiPipeline {
 	 * Runs one AI action end to end.
 	 *
 	 * @throws ApiException                 a contract Problem (refusal, validation, quota, provider or guardrail failure)
-	 * @throws AiRequestCancelledException  the calling thread was interrupted (client gone): released, no body
+	 * @throws AiRequestCancelledException  the calling thread was interrupted, or the caller cancelled the request with
+	 *                                      {@link #cancel}: released, no body
 	 * @throws IllegalStateException        called inside a transaction
 	 */
 	public AiResult execute(AiCommand command) {
@@ -402,6 +406,102 @@ public class AiPipeline {
 			};
 		}
 		return run(p, reservation, entitlement.unit(), started);
+	}
+
+	// ============================================================================================ cancellation
+
+	/** {@link #cancel}: what became of the request (contract {@code AiCancelResponse.outcome}). */
+	public enum CancelOutcome {
+		/** It had not completed: released, never charged, its result never delivered or cached. */
+		CANCELLED,
+		/** It had already settled (charged); a replay of its key returns the result. */
+		COMPLETED,
+		/** No reservation of this user carries the key. */
+		NOT_FOUND
+	}
+
+	/**
+	 * AI-01: requests of this instance that are inside their provider calls, by reservation id, so {@link #cancel} can
+	 * interrupt the worker. The release is what makes a cancellation hold on any instance: a request whose reservation
+	 * was released is never settled ({@link #succeed} sees the reservation closed with reason CANCELLED).
+	 */
+	private final Map<UUID, InFlight> inFlight = new ConcurrentHashMap<>();
+
+	/** The worker of one reserved request while it routes; interrupted at most while {@link #finish} was not called. */
+	private static final class InFlight {
+		private final Thread worker = Thread.currentThread();
+		private boolean done;
+		private boolean cancelled;
+
+		synchronized void cancel() {
+			cancelled = true;
+			if (!done) {
+				worker.interrupt();
+			}
+		}
+
+		/** @return whether {@link #cancel} was called (its interrupt must then be cleared by the worker) */
+		synchronized boolean finish() {
+			done = true;
+			return cancelled;
+		}
+	}
+
+	/**
+	 * AI-01 {@code cancelAiRequest}: the user abandoned the request with this key. Releases its reservation with reason
+	 * CANCELLED (unless it already settled) and interrupts its provider call when it runs on this instance. Idempotent.
+	 */
+	public CancelOutcome cancel(UUID user, String idempotencyKey) {
+		Objects.requireNonNull(user, "user");
+		Optional<Reservation> found = idempotencyKey == null ? Optional.empty()
+				: metering.findByKey(user, idempotencyKey).filter(r -> AiFeature.fromCode(r.featureCode()) != null);
+		if (found.isEmpty()) {
+			return CancelOutcome.NOT_FOUND;
+		}
+		Reservation reservation = found.get();
+		AiFeature feature = AiFeature.fromCode(reservation.featureCode());
+		if (metering.release(reservation.id(), ReleaseReason.CANCELLED).status() == ReservationStatus.SETTLED) {
+			increment("qal.ai.cancel.completed", feature);
+			return CancelOutcome.COMPLETED;
+		}
+		InFlight running = inFlight.get(reservation.id());
+		if (running != null) {
+			running.cancel();
+		}
+		increment("qal.ai.cancel.cancelled", feature);
+		return CancelOutcome.CANCELLED;
+	}
+
+	private InFlight enter(Reservation reservation) {
+		if (reservation == null) {
+			return null;
+		}
+		InFlight ticket = new InFlight();
+		inFlight.put(reservation.id(), ticket);
+		return ticket;
+	}
+
+	/** Ends the interruptible part; clears an interrupt {@link #cancel} sent, so the database work that follows runs. */
+	private void leave(Reservation reservation, InFlight ticket) {
+		if (ticket == null) {
+			return;
+		}
+		inFlight.remove(reservation.id(), ticket);
+		if (ticket.finish()) {
+			Thread.interrupted();
+		}
+	}
+
+	/** The reservation was closed under a finished request: by {@link #cancel} (true), or by the expiry sweep. */
+	private boolean cancelledMeanwhile(Reservation reservation, ReservationClosedException e) {
+		if (e.status() != ReservationStatus.RELEASED) {
+			return false;
+		}
+		try {
+			return metering.release(reservation.id(), ReleaseReason.CANCELLED).reason() == ReleaseReason.CANCELLED;
+		} catch (RuntimeException failure) {
+			return false; // answered uncharged as before: still never charged
+		}
 	}
 
 	// ============================================================================================ validation
@@ -926,15 +1026,21 @@ public class AiPipeline {
 	private AiResult run(Prepared p, Reservation reservation, MeteringUnit unit, Instant started) {
 		Routed<?> routed;
 		try {
-			routed = switch (p.command()) {
-				case AiCommand.Translate t -> routeWithGuardrails(p, translateRoute(p), r -> r.translatedText().value());
-				case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
-				case AiCommand.Reply r -> routeWithGuardrails(p, transformRoute(p),
-						res -> String.join("\n\n", replies(p, res)));
-				case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res));
-				case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
-				case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null);
-			};
+			InFlight ticket = enter(reservation); // AI-01: cancel may interrupt only while the providers work
+			try {
+				routed = switch (p.command()) {
+					case AiCommand.Translate t -> routeWithGuardrails(p, translateRoute(p),
+							r -> r.translatedText().value());
+					case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
+					case AiCommand.Reply r -> routeWithGuardrails(p, transformRoute(p),
+							res -> String.join("\n\n", replies(p, res)));
+					case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res));
+					case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
+					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null);
+				};
+			} finally {
+				leave(reservation, ticket);
+			}
 		} catch (RuntimeException e) {
 			log.error("AI {} pipeline failed: {}", p.feature(), e.getClass().getSimpleName());
 			closeFailed(p, reservation, unit, started, null, ApiErrorCode.INTERNAL_ERROR.name(), ReleaseReason.FAILED,
@@ -1214,6 +1320,14 @@ public class AiPipeline {
 				units = s.chargedUnits();
 				credits = s.creditsCharged();
 			} catch (ReservationClosedException e) {
+				if (cancelledMeanwhile(reservation, e)) {
+					// AI-01: the user cancelled it (cancelAiRequest, maybe on another instance): not charged, and the
+					// result is neither delivered nor cached nor offered to history
+					record(p, reservation, started, routed, AiRequestLog.Status.CANCELLED, null, "UNMETERED", 0,
+							BigDecimal.ZERO);
+					count(p.feature(), "CANCELLED");
+					throw new AiRequestCancelledException();
+				}
 				// released meanwhile (expiry sweep): the user is not charged; answer anyway
 				log.warn("AI {} reservation was closed ({}) before settling; not charged", p.feature(), e.status());
 				summary = unmetered(p, unit);

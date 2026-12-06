@@ -23,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -55,7 +56,8 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code getAiCapabilities}. Each maps the body to an {@link AiCommand}, runs {@link AiPipeline#execute} and returns
  * the contract-shaped {@link AiResult}; every refusal and failure is already an {@code ApiException} with its contract
  * code (the global handler writes the Problem). {@code AiRequestCancelledException} (the calling thread was
- * interrupted: a client abort, ADR 0007 D29) is answered with an empty 499 nobody reads.
+ * interrupted, ADR 0007 D29, or the user cancelled the request with {@code cancelAiRequest}, AI-01) is answered with an
+ * empty 499 nobody reads.
  *
  * <p>No user text is logged, counted, tagged or kept here; metadata lives in the pipeline's {@code ai_requests} row.
  * {@code /transliterate} exists only in the partner API and is not built here.
@@ -75,6 +77,8 @@ class AiController {
 	static final RateLimitPolicy CHAT_PER_USER = new RateLimitPolicy("ai.chat.user", 20, Duration.ofMinutes(1));
 	static final RateLimitPolicy DETECT_PER_USER = new RateLimitPolicy("ai.detect.user", 60, Duration.ofMinutes(1));
 	static final RateLimitPolicy FEEDBACK_PER_USER = new RateLimitPolicy("ai.feedback.user", 60, Duration.ofMinutes(1));
+	/** One per abandoned request; generous, a cancel only ever gives allowance back. */
+	static final RateLimitPolicy CANCEL_PER_USER = new RateLimitPolicy("ai.cancel.user", 60, Duration.ofMinutes(1));
 	static final RateLimitPolicy CAPABILITIES_PER_CLIENT = new RateLimitPolicy("ai.capabilities.client", 120,
 			Duration.ofMinutes(1));
 
@@ -212,6 +216,19 @@ class AiController {
 		limiter.tryConsume(FEEDBACK_PER_USER, caller.userId().toString()).orThrow();
 		feedback.submit(caller.userId(), body(request));
 		return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
+	}
+
+	/**
+	 * AI-01 {@code cancelAiRequest}: the user abandoned the request sent with this {@code Idempotency-Key}. Tomcat does
+	 * not stop a request whose client went away, so without this the request would finish and be charged.
+	 */
+	@PostMapping("/api/v1/ai/requests/{idempotencyKey}/cancel")
+	ResponseEntity<AiDtos.CancelResponse> cancelAiRequest(@AuthenticationPrincipal AuthenticatedUser caller,
+			@PathVariable("idempotencyKey") String idempotencyKey) {
+		limiter.tryConsume(CANCEL_PER_USER, caller.userId().toString()).orThrow();
+		String key = key(idempotencyKey, "idempotencyKey", "The idempotencyKey must be a UUID.");
+		return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+				.body(new AiDtos.CancelResponse(pipeline.cancel(caller.userId(), key)));
 	}
 
 	/** The contract's {@code TransformTask}; null for anything else. */
@@ -397,10 +414,14 @@ class AiController {
 
 	/** The contract says the key is a UUID. */
 	private static String key(String header) {
+		return key(header, "Idempotency-Key", "The Idempotency-Key header must be a UUID.");
+	}
+
+	private static String key(String value, String field, String message) {
 		try {
-			return UUID.fromString(header.trim()).toString();
+			return UUID.fromString(value.trim()).toString();
 		} catch (IllegalArgumentException e) {
-			throw validation("Idempotency-Key", "INVALID_FORMAT", "The Idempotency-Key header must be a UUID.");
+			throw validation(field, "INVALID_FORMAT", message);
 		}
 	}
 
