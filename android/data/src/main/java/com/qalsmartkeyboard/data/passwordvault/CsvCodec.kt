@@ -38,8 +38,11 @@ object CsvCodec {
         } catch (e: CharacterCodingException) {
             String(bytes, offset, bytes.size - offset, WINDOWS_1252)
         }
-        return text.removePrefix("﻿")
+        return text.removePrefix(BYTE_ORDER_MARK)
     }
+
+    /** U+FEFF, spelled by code so the source file holds no byte-order mark. */
+    private val BYTE_ORDER_MARK = 0xFEFF.toChar().toString()
 
     private val WINDOWS_1252: Charset = Charset.forName("windows-1252")
 
