@@ -1,92 +1,24 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
-import android.app.Application
-import android.content.Context
-import android.content.ContextWrapper
-import org.robolectric.RuntimeEnvironment
-import com.qalsmartkeyboard.api.generated.apis.PasswordVaultApi
-import com.qalsmartkeyboard.api.generated.apis.PasswordWebsiteCatalogApi
-import com.qalsmartkeyboard.app.privacy.PrivacyRig
 import com.qalsmartkeyboard.data.passwordvault.VaultCrypto
-import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
-import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
 import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
 import java.io.File
 import java.util.Base64
-import java.util.UUID
-import javax.crypto.AEADBadTagException
 
-/**
- * The repository against [FakeVaultServer] through the real generated client. Each "device" is a repository with its own
- * no-backup directory, so multi-device sync, a reinstall and account switches can be played out in one JVM.
- */
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
-class PasswordVaultRepositoryTest {
-    private val rig = PrivacyRig()
-    private val server = FakeVaultServer()
-    private val app: Context get() = RuntimeEnvironment.getApplication()
-    private var now = 1_000_000L
-    private var account: String? = "user-a"
-    private val password = "correct horse battery".toCharArray()
-
-    @Before fun setUp() {
-        rig.start()
-        rig.route = server::dispatch
-    }
-
-    @After fun tearDown() {
-        rig.stop()
-    }
-
-    private fun deviceContext(name: String): Context = object : ContextWrapper(app) {
-        override fun getNoBackupFilesDir(): File = File(app.filesDir, "devices/$name").also { it.mkdirs() }
-    }
-
-    private fun repo(device: String = "phone-1") = PasswordVaultRepository(
-        deviceContext(device),
-        rig.clients.api { base, client -> PasswordVaultApi(base, offlineAware(client)) },
-        rig.clients.api(::PasswordWebsiteCatalogApi),
-        "Test $device",
-        accountId = { account },
-        clock = { now },
-    )
-
-    /** While [FakeVaultServer.offline], calls go to a closed local port: a real connection failure (ApiError.Unreachable). */
-    private fun offlineAware(client: okhttp3.Call.Factory) = okhttp3.Call.Factory { request ->
-        if (!server.offline) client.newCall(request)
-        else client.newCall(request.newBuilder().url(request.url.newBuilder().host("127.0.0.1").port(1).build()).build())
-    }
-
-    private fun wipe(device: String) = File(app.filesDir, "devices/$device").deleteRecursively()
-
-    private fun login(site: String, pw: String) = VaultEntryPayload(
-        kind = VaultEntryPayload.Kind.LOGIN, websiteName = site, username = "alice", password = pw,
-        createdAt = now, updatedAt = now,
-    )
-
-    private fun <T> blocking(block: suspend () -> T): T = runBlocking { block() }
-
-    private fun PasswordVaultRepository.passwords(): Map<String, String> =
-        blocking { entries() }.associate { it.payload.websiteName to it.payload.password }
-
+/** The earlier A1 fixes, still holding after the 2026-12 rework (see [PasswordVaultReviewFixesTest] for the new ones). */
+class PasswordVaultRepositoryTest : VaultRepositoryTestBase() {
     // ------------------------------------------------------------------ A1-01: new device / reinstall
 
     @Test fun aSecondDeviceAndAReinstallUnlockAndSeeTheEntries() {
@@ -116,7 +48,7 @@ class PasswordVaultRepositoryTest {
 
         val b = repo("phone-2")
         val newPassword = "a brand new passphrase".toCharArray()
-        assertTrue(blocking { b.recover(key, newPassword) })
+        assertTrue(blocking { b.recover(key, newPassword.copyOf()) })
         assertEquals(mapOf("Bank" to "b-1"), b.passwords())
         assertEquals(recoveryWrapBefore, server.vault().crypto["recoveryWrappedDekCiphertext"])
 
@@ -144,9 +76,9 @@ class PasswordVaultRepositoryTest {
         blocking { a.createVault(password) }
         a.autoLockSeconds = 60
         a.onBackground()
-        now += 59_000
+        advance(59_000)
         assertTrue(a.isUnlocked())
-        now += 2_000
+        advance(2_000)
         // No onForeground: the keyboard or the autofill service asking is enough to enforce the deadline.
         assertFalse(a.isUnlocked())
         assertFalse(a.unlocked.value)
@@ -163,7 +95,7 @@ class PasswordVaultRepositoryTest {
         blocking { a.createVault(password) }
         a.autoLockSeconds = 300
         a.onBackground()
-        now += 300_000
+        advance(300_000)
         org.robolectric.shadows.ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.SECONDS)
         assertFalse(a.unlocked.value)
     }
@@ -173,9 +105,9 @@ class PasswordVaultRepositoryTest {
         blocking { a.createVault(password) }
         a.autoLockSeconds = 60
         a.onBackground()
-        now += 30_000
+        advance(30_000)
         a.onForeground()
-        now += 3_600_000 // in the foreground no background deadline runs
+        advance(3_600_000) // in the foreground no background deadline runs
         assertTrue(a.isUnlocked())
 
         a.autoLockSeconds = 0
@@ -320,7 +252,7 @@ class PasswordVaultRepositoryTest {
         blocking { phone.saveEntry(login("Gmail", "g-1")) }
         phone.lock()
         // Files written before account binding carry no owner.
-        val dir = File(app.filesDir, "devices/phone-1/password-vault")
+        val dir = vaultDir("phone-1")
         for (name in listOf("vault.json", "vault-crypto.json")) {
             val f = File(dir, name)
             f.writeText(f.readText().replace(Regex(""","ownerAccountId":"[^"]*""""), ""))
@@ -357,32 +289,31 @@ class PasswordVaultRepositoryTest {
 
     // ------------------------------------------------------------------ A1-18: unverified server metadata
 
-    @Test fun corruptedServerWrapsDoNotReplaceTheKnownGoodCache() {
+    @Test fun corruptedServerWrapsDoNotReplaceTheKnownGoodCacheAndDoNotLockTheUserOut() {
         val a = repo()
         blocking { a.createVault(password) }
         a.lock()
-        val cache = File(app.filesDir, "devices/phone-1/password-vault/vault-crypto.json")
+        val cache = File(vaultDir("phone-1"), "vault-crypto.json")
         val before = cache.readText()
+        val good = server.vault().crypto
         val v = server.vault()
         v.crypto = buildJsonObject {
             v.crypto.forEach { (k, value) -> put(k, value) }
             put("wrappedDekCiphertext", Base64.getEncoder().encodeToString(ByteArray(48) { 7 }))
         }
-        try {
-            blocking { a.unlock(password) }
-            fail("garbage wraps cannot unlock")
-        } catch (e: AEADBadTagException) {
-            // expected
-        }
+        // R1-06 part 1: the known-good cache opens the vault although the server's wrap is garbage...
+        assertEquals(UnlockResult.Success, blocking { a.unlockVault(password) })
         assertEquals(before, cache.readText())
-        server.offline = true
-        assertTrue(blocking { a.unlock(password) }) // offline unlock still works from the preserved cache
+        // ... the background sync notices the difference and the cached copy can be put back.
+        assertTrue(a.syncState.value.serverKeyMaterialChanged)
+        blocking { a.reuploadCachedKeyMaterial() }
+        assertEquals(good["wrappedDekCiphertext"], server.vault().crypto["wrappedDekCiphertext"])
+        assertFalse(blocking { a.syncNow() }.serverKeyMaterialChanged)
     }
 
     @Test fun absurdKdfParametersAreRefusedBeforeArgon2Runs() {
-        val a = repo()
-        blocking { a.createVault(password) }
-        a.lock()
+        blocking { repo("phone-2").createVault(password) }
+        val a = repo() // a new device: no cache, so the server's parameters are the only ones
         val v = server.vault()
         v.crypto = buildJsonObject {
             v.crypto.forEach { (k, value) -> put(k, value) }
@@ -394,6 +325,7 @@ class PasswordVaultRepositoryTest {
         } catch (e: PasswordVaultRepository.UnsupportedVaultParametersException) {
             // expected
         }
+        assertEquals(UnlockResult.UnsupportedParameters, blocking { a.unlockVault(password) })
     }
 
     // ------------------------------------------------------------------ A1-12: no biometric hardware

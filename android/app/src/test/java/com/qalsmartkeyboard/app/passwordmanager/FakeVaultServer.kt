@@ -9,63 +9,137 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.long
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
+import java.util.Base64
 import java.util.UUID
 
 /**
- * An in-memory stand-in for the backend's zero-knowledge vault endpoints with the same rules as PasswordVaultService:
- * per-user vaults ([user] is the caller), compare-and-set entry revisions with an all-or-nothing batch (409
- * REVISION_CONFLICT), a change feed by revision, device registration that refuses revoked devices (403), and
- * [offline] to make every call fail at the transport level.
+ * An in-memory stand-in for the backend's zero-knowledge vault endpoints with the same rules as PasswordVaultService
+ * (after the 2026-12 server package):
+ * - per-user vaults ([user] is the caller); a vault id of another account is refused (409);
+ * - envelope validation answering 400 VALIDATION_FAILED with a field error: salt exactly 16 bytes, Argon2id memory
+ *   8192..262144 KiB, iterations 1..20, parallelism 1..8, 12-byte nonces, 48-byte DEK wraps, entry ciphertext
+ *   17..[maxEntryBytes] bytes, cryptoVersion 1, 1..100 mutations per batch;
+ * - compare-and-set entry revisions with an all-or-nothing batch (409 REVISION_CONFLICT with `currentRevision`),
+ *   UNCHANGED idempotency, a change feed by revision (page size at most 200);
+ * - key-material compare-and-set: `expectedCryptoRevision` against the crypto revision when sent, otherwise the old rule
+ *   (`expectedRevision` against the entry revision); every crypto update bumps the crypto revision;
+ * - soft delete (404 afterwards); creating the same id again reactivates it with no entries, the revision continuing,
+ *   a new `createdAt` and the device rows kept (a revocation stays final); [purge] removes it for good;
+ * - device registration that refuses revoked devices (403);
+ * - [offline] makes every call fail at the transport level; [failure] makes every vault call answer like an unwell or
+ *   switched-off server.
  */
 class FakeVaultServer {
-    class Entry(val id: String, var nonce: String?, var ciphertext: String?, var revision: Long, var deleted: Boolean)
+    class Entry(val id: String, var nonce: String?, var ciphertext: String?, var revision: Long, var deleted: Boolean) {
+        fun copy() = Entry(id, nonce, ciphertext, revision, deleted)
+    }
     class Device(val rowId: String, val deviceId: String, var status: String)
     class Vault(val id: String, var crypto: JsonObject) {
         var revision = 0L
+        var cryptoRevision = 0L
+        var deleted = false
+        var createdAt = "2026-12-01T10:00:00Z"
         val entries = LinkedHashMap<String, Entry>()
         val devices = LinkedHashMap<String, Device>()
     }
 
-    val vaults = HashMap<String, Vault>()
+    /** How every vault call fails while set. */
+    enum class Failure {
+        /** The product switch: 503 PASSWORD_MANAGER_DISABLED (the server since package C). */
+        DISABLED,
+        /** The product switch as the server answered it before package C: 404 NOT_FOUND, like "no vault". */
+        DISABLED_AS_404,
+        SERVER_ERROR,
+        RATE_LIMITED,
+        /** A captive portal: 200 with an HTML page. */
+        CAPTIVE_PORTAL,
+    }
+
+    /** Every vault row of every user, including soft-deleted ones. */
+    val allVaults = ArrayList<Pair<String, Vault>>()
     @Volatile var user = "user-a"
     @Volatile var offline = false
+    @Volatile var failure: Failure? = null
+    @Volatile var maxEntryBytes = 65536
     /** Entry ids of every mutation the server accepted, per user. */
     val accepted = HashMap<String, MutableList<String>>()
+    /** Count of requests per "METHOD path" (query stripped). */
+    val calls = HashMap<String, Int>()
 
     private val parser = Json { ignoreUnknownKeys = true; isLenient = true }
     private val ts = "2026-12-01T10:00:00Z"
+    private var created = 0
 
-    fun vault(): Vault = vaults.getValue(user)
+    fun vault(): Vault = activeVault(user)!!
+    fun activeVault(user: String): Vault? = allVaults.firstOrNull { it.first == user && !it.second.deleted }?.second
+
+    /** The retention job: soft-deleted vaults of [user] disappear completely. */
+    fun purge(user: String = this.user) {
+        allVaults.removeAll { it.first == user && it.second.deleted }
+    }
+
+    /** A copy of the active vault's entries and revision, for [restoreBackup]. */
+    fun backup(): Pair<Long, List<Entry>> = vault().let { v -> v.revision to v.entries.values.map { it.copy() } }
+
+    /** Restores the active vault's entries and revision from a [backup] (a database restore). */
+    fun restoreBackup(b: Pair<Long, List<Entry>>) {
+        val v = vault()
+        v.revision = b.first
+        v.entries.clear()
+        b.second.forEach { v.entries[it.id] = it.copy() }
+    }
+
+    /** The next this many requests are processed (their effect is kept) but the connection drops before the answer. */
+    @Volatile var dropResponses = 0
 
     @Synchronized
     fun dispatch(r: RecordedRequest): MockResponse {
         if (offline) return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START)
+        val response = handle(r)
+        if (dropResponses > 0) {
+            dropResponses--
+            return MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+        }
+        return response
+    }
+
+    private fun handle(r: RecordedRequest): MockResponse {
         val path = r.path!!.removePrefix("/api/v1").substringBefore('?')
+        calls.merge("${r.method} $path", 1, Int::plus)
+        when (failure) {
+            Failure.DISABLED -> return problem(503, "PASSWORD_MANAGER_DISABLED")
+            Failure.DISABLED_AS_404 -> return problem(404, "NOT_FOUND")
+            Failure.SERVER_ERROR -> return problem(500, "INTERNAL_ERROR")
+            Failure.RATE_LIMITED -> return problem(429, "RATE_LIMITED", "", "Retry-After" to "30")
+            Failure.CAPTIVE_PORTAL -> return MockResponse().setResponseCode(200).setHeader("Content-Type", "text/html")
+                .setBody("<html><body>Sign in to the hotel Wi-Fi</body></html>")
+            null -> Unit
+        }
         val url = r.requestUrl!!
         val body = r.body.clone().readUtf8().takeIf { it.isNotBlank() }?.let { parser.parseToJsonElement(it).jsonObject }
-        val vault = vaults[user]
+        val vault = activeVault(user)
         return when {
-            r.method == "POST" && path == "/me/password-vault" -> {
-                if (vault != null) return problem(409, "REVISION_CONFLICT")
-                val created = Vault(body!!.str("vaultId")!!, crypto(body))
-                vaults[user] = created
-                json(201, metadata(created))
-            }
+            r.method == "POST" && path == "/me/password-vault" -> create(body!!)
             vault == null -> problem(404, "NOT_FOUND")
             r.method == "GET" && path == "/me/password-vault" -> json(200, metadata(vault))
-            r.method == "DELETE" && path == "/me/password-vault" -> { vaults.remove(user); MockResponse().setResponseCode(204) }
+            r.method == "DELETE" && path == "/me/password-vault" -> { vault.deleted = true; MockResponse().setResponseCode(204) }
             r.method == "PUT" && path == "/me/password-vault/crypto" -> {
-                val expected = body!!["expectedRevision"]?.jsonPrimitive?.long
-                if (expected != null && expected != vault.revision) return problem(409, "REVISION_CONFLICT")
+                validateCrypto(body!!)?.let { return it }
+                val expectedCrypto = body["expectedCryptoRevision"]?.jsonPrimitive?.longOrNull
+                val expected = body["expectedRevision"]?.jsonPrimitive?.longOrNull
+                val unchanged = if (expectedCrypto != null) expectedCrypto == vault.cryptoRevision else expected == null || expected == vault.revision
+                if (!unchanged) return conflict(vault.revision, ""","currentCryptoRevision":${vault.cryptoRevision}""")
                 vault.crypto = crypto(body)
+                vault.cryptoRevision++
                 json(200, metadata(vault))
             }
             r.method == "POST" && path == "/me/password-vault/devices" -> {
@@ -84,35 +158,65 @@ class FakeVaultServer {
                 json(200, device(device))
             }
             r.method == "POST" && path == "/me/password-vault/entries/batch" -> {
-                if (!active(vault, body!!.str("deviceId"))) return problem(403, "FORBIDDEN")
-                mutate(vault, body)
+                val mutations = body!!["mutations"]?.jsonArray
+                if (mutations == null || mutations.isEmpty() || mutations.size > 100) return invalid("mutations", "SIZE")
+                if (!active(vault, body.str("deviceId"))) return problem(403, "FORBIDDEN")
+                mutate(vault, mutations.map { it.jsonObject })
             }
             r.method == "GET" && path == "/me/password-vault/changes" -> {
                 if (!active(vault, url.queryParameter("deviceId"))) return problem(403, "FORBIDDEN")
                 val since = url.queryParameter("sinceRevision")?.toLong() ?: 0
-                val limit = url.queryParameter("limit")?.toInt() ?: 200
+                val limit = minOf(url.queryParameter("limit")?.toInt() ?: 200, 200)
                 val rows = vault.entries.values.filter { it.revision > since }.sortedBy { it.revision }
                 val page = rows.take(limit)
                 json(200, """{"entries":[${page.joinToString(",") { entry(it) }}],"vaultRevision":${vault.revision},"hasMore":${rows.size > limit}}""")
             }
+            r.method == "GET" && path == "/me/password-vault/export" ->
+                json(200, """{"vault":${metadata(vault)},"entries":[${vault.entries.values.filter { !it.deleted }.joinToString(",") { entry(it) }}],"exportedAt":"$ts"}""")
             else -> MockResponse().setResponseCode(404)
         }
     }
 
-    private fun mutate(vault: Vault, body: JsonObject): MockResponse {
-        val mutations = body["mutations"]!!.jsonArray.map { it.jsonObject }
-        // Validate everything first: one conflict rejects the whole batch (the service runs it in one transaction).
+    private fun create(body: JsonObject): MockResponse {
+        validateCrypto(body)?.let { return it }
+        val id = body.str("vaultId") ?: return invalid("vaultId", "REQUIRED")
+        if (activeVault(user) != null) return conflict(0)
+        val existing = allVaults.firstOrNull { it.second.id == id }
+        val v = when {
+            existing == null -> Vault(id, crypto(body)).also { allVaults += user to it }
+            existing.first != user || !existing.second.deleted -> return conflict(0)
+            else -> existing.second.apply {
+                // Reactivation: no entries, the revision carries on, the crypto revision moves on, devices stay.
+                entries.clear()
+                crypto = crypto(body)
+                cryptoRevision++
+                deleted = false
+            }
+        }
+        v.createdAt = "2026-12-01T10:%02d:%02dZ".format((++created / 60) % 60, created % 60)
+        return json(201, metadata(v))
+    }
+
+    private fun mutate(vault: Vault, mutations: List<JsonObject>): MockResponse {
+        // Validate everything first: one invalid row or conflict rejects the whole batch (one transaction).
         for (m in mutations) {
-            val existing = vault.entries[m.str("entryId")]
-            val base = m["baseRevision"]!!.jsonPrimitive.long
             val delete = m["deleted"]?.jsonPrimitive?.booleanOrNull == true
+            val base = m["baseRevision"]?.jsonPrimitive?.longOrNull
+            if (m.str("entryId") == null || base == null || base < 0) return invalid("entryId", "INVALID")
+            if (!delete) {
+                if (bytes(m.str("nonce"))?.size != 12) return invalid("nonce", "INVALID")
+                val size = bytes(m.str("ciphertext"))?.size ?: return invalid("ciphertext", "INVALID")
+                if (size < 17 || size > maxEntryBytes) return invalid("ciphertext", "INVALID")
+                if (m["cryptoVersion"]?.jsonPrimitive?.intOrNull != 1) return invalid("cryptoVersion", "UNSUPPORTED")
+            }
+            val existing = vault.entries[m.str("entryId")]
             if (existing == null) {
-                if (base != 0L) return problem(409, "REVISION_CONFLICT")
+                if (base != 0L) return conflict(0)
                 continue
             }
             val unchanged = (!delete && !existing.deleted && existing.nonce == m.str("nonce") && existing.ciphertext == m.str("ciphertext")) ||
                 (delete && existing.deleted)
-            if (!unchanged && base != existing.revision) return problem(409, "REVISION_CONFLICT")
+            if (!unchanged && base != existing.revision) return conflict(existing.revision)
         }
         val results = ArrayList<String>()
         for (m in mutations) {
@@ -140,6 +244,30 @@ class FakeVaultServer {
         return json(200, """{"vaultRevision":${vault.revision},"results":[${results.joinToString(",")}]}""")
     }
 
+    private fun validateCrypto(b: JsonObject): MockResponse? {
+        if (b.str("kdfAlgorithm") != "ARGON2ID" || b["kdfVersion"]?.jsonPrimitive?.intOrNull != 1 ||
+            b["cryptoVersion"]?.jsonPrimitive?.intOrNull != 1) return invalid("kdfAlgorithm", "UNSUPPORTED")
+        val p = b["kdfParameters"] as? JsonObject ?: return invalid("kdfParameters", "INVALID")
+        val memory = p["memoryKiB"]?.jsonPrimitive?.intOrNull ?: 0
+        val iterations = p["iterations"]?.jsonPrimitive?.intOrNull ?: 0
+        val parallelism = p["parallelism"]?.jsonPrimitive?.intOrNull ?: 0
+        if (memory !in 8192..262144 || iterations !in 1..20 || parallelism !in 1..8) return invalid("kdfParameters", "INVALID")
+        if (bytes(b.str("kdfSalt"))?.size != 16) return invalid("kdfSalt", "INVALID")
+        for (k in listOf("wrappedDekNonce", "recoveryWrappedDekNonce")) if (bytes(b.str(k))?.size != 12) return invalid(k, "INVALID")
+        for (k in listOf("wrappedDekCiphertext", "recoveryWrappedDekCiphertext")) if (bytes(b.str(k))?.size != 48) return invalid(k, "INVALID")
+        return null
+    }
+
+    /** Canonical standard base64 only, like the service. */
+    private fun bytes(value: String?): ByteArray? = value?.let {
+        runCatching { Base64.getDecoder().decode(it) }.getOrNull()?.takeIf { d -> Base64.getEncoder().encodeToString(d) == it }
+    }
+
+    private fun invalid(field: String, code: String) = problem(400, "VALIDATION_FAILED",
+        ""","errors":[{"field":"$field","code":"$code","message":"m"}]""")
+
+    private fun conflict(current: Long, extra: String = "") = problem(409, "REVISION_CONFLICT", ""","currentRevision":$current$extra""")
+
     private fun active(vault: Vault, deviceId: String?) = vault.devices[deviceId]?.status == "ACTIVE"
 
     private fun crypto(b: JsonObject) = buildJsonObject {
@@ -151,7 +279,8 @@ class FakeVaultServer {
 
     fun metadata(v: Vault): String {
         val c = v.crypto
-        return """{"vaultId":"${v.id}","status":"ACTIVE","revision":${v.revision},"createdAt":"$ts","updatedAt":"$ts",""" +
+        return """{"vaultId":"${v.id}","status":"ACTIVE","revision":${v.revision},"cryptoRevision":${v.cryptoRevision},""" +
+            """"createdAt":"${v.createdAt}","updatedAt":"$ts",""" +
             """"kdfAlgorithm":"ARGON2ID","kdfVersion":1,"kdfSalt":"${c.str("kdfSalt")}","kdfParameters":${c["kdfParameters"]},""" +
             """"wrappedDekNonce":"${c.str("wrappedDekNonce")}","wrappedDekCiphertext":"${c.str("wrappedDekCiphertext")}",""" +
             """"recoveryWrappedDekNonce":"${c.str("recoveryWrappedDekNonce")}","recoveryWrappedDekCiphertext":"${c.str("recoveryWrappedDekCiphertext")}","cryptoVersion":1}"""
