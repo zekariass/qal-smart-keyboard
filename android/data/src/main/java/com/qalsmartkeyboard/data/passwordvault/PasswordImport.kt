@@ -85,16 +85,16 @@ object PasswordImport {
     /** CSV files above this size are refused (about 5 MB). */
     const val MAX_CSV_BYTES = 5 * 1024 * 1024
 
-    /** Records (header included) above this number refuse the whole file, so nothing is cut off silently. */
+    /** Records after the header above this number refuse the whole file, so nothing is cut off silently. */
     const val MAX_ROWS = 5_000
 
     /** Reads a CSV export. Throws [ImportException] for a file that is empty, too large, or has no recognisable header. */
     fun parseCsv(bytes: ByteArray): ParsedImport {
         if (bytes.isEmpty()) throw ImportException(ImportException.Reason.EMPTY)
         if (bytes.size > MAX_CSV_BYTES) throw ImportException(ImportException.Reason.TOO_LARGE)
-        val table = CsvCodec.parse(CsvCodec.decode(bytes), maxRows = MAX_ROWS + 1)
+        val table = CsvCodec.parse(CsvCodec.decode(bytes), maxRows = MAX_ROWS + 1) // the header and MAX_ROWS records
         if (table.rows.isEmpty()) throw ImportException(ImportException.Reason.EMPTY)
-        if (table.truncated || table.rows.size > MAX_ROWS) throw ImportException(ImportException.Reason.TOO_MANY_ROWS)
+        if (table.truncated) throw ImportException(ImportException.Reason.TOO_MANY_ROWS)
         return parseTable(table.rows, table.unterminatedQuote)
     }
 
@@ -334,14 +334,18 @@ class ImportPlan private constructor(
     }
 
     companion object {
-        /** Same site and same user name (case-insensitive); a secure note is the same when name and text match. */
+        /**
+         * Same site, same user name (case-insensitive) and the same password; a secure note is the same when name and
+         * text match. A login whose password differs is not a duplicate (V1 L10): skipping it would silently drop the
+         * newer password, so it is imported next to the one already in the vault.
+         */
         fun keyOf(p: VaultEntryPayload): String {
             if (p.kind == VaultEntryPayload.Kind.SECURE_NOTE) return "note|${p.websiteName.trim().lowercase(Locale.ROOT)}|${p.secureNote}"
             val site = CredentialMatcher.normalizeHost(p.websiteUrl)
                 ?: p.androidPackageNames.firstOrNull()?.lowercase(Locale.ROOT)
                 ?: p.websiteUrl.trim().lowercase(Locale.ROOT).ifEmpty { p.websiteName.trim().lowercase(Locale.ROOT) }
             val account = p.username.ifBlank { p.email }.trim().lowercase(Locale.ROOT)
-            return "login|$site|$account"
+            return "login|$site|$account|${p.password}"
         }
 
         fun build(parsed: ParsedImport, existing: List<VaultEntryPayload>): ImportPlan {

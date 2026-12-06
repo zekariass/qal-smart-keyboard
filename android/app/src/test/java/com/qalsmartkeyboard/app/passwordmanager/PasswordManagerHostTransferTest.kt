@@ -155,7 +155,7 @@ class PasswordManagerHostTransferTest {
 
     private val chrome = """
         name,url,username,password,note
-        Shop,https://shop.example.com/,alice,shop-secret-2,Billing
+        Shop,https://shop.example.com/,alice,secret-1,Billing
         Fresh,https://fresh.example.com/,bob,fresh-secret,
         Broken,https://broken.example.com/,carl,,
     """.trimIndent() + "\n"
@@ -175,7 +175,7 @@ class PasswordManagerHostTransferTest {
         assertTrue(shown(str(R.string.pm_import_count_duplicates)))
         assertTrue(shown(str(R.string.pm_import_count_invalid)))
         assertEquals("nothing is stored before the button", 1, runBlocking { repository.entries() }.size)
-        // The duplicate (same site and user name) is skipped by default: one new entry.
+        // The duplicate (same site, user name and password) is skipped by default: one new entry.
         waitText(plural(R.plurals.pm_import_action, 1))
 
         click(str(R.string.pm_import_dup_keep))
@@ -185,8 +185,8 @@ class PasswordManagerHostTransferTest {
         assertTrue("the reminder", shown(str(R.string.pm_import_done_plain)))
         assertTrue(shown(compose.activity.resources.getQuantityString(R.plurals.pm_orphan_imported, 2, 2)))
 
-        val stored = runBlocking { repository.entries() }.map { it.payload.websiteName to it.payload.password }.toSet()
-        assertEquals(setOf("Shop" to "secret-1", "Shop" to "shop-secret-2", "Fresh" to "fresh-secret"), stored)
+        val stored = runBlocking { repository.entries() }.map { "${it.payload.websiteName}:${it.payload.password}" }.sorted()
+        assertEquals(listOf("Fresh:fresh-secret", "Shop:secret-1", "Shop:secret-1"), stored)
         assertTrue("stored encrypted, never as plain text", plainTextOnDisk("fresh-secret").isEmpty())
 
         click(str(R.string.pm_import_done_action))

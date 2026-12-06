@@ -57,7 +57,14 @@ object VaultLimits {
     const val RECENTLY_DELETED_RETENTION_MILLIS = 30L * 24 * 60 * 60 * 1000
 }
 
-/** The encrypted form persisted locally and synchronised. No plaintext credential fields are present. */
+/**
+ * The encrypted form persisted locally and synchronised. No plaintext credential fields are present.
+ *
+ * [baseNonce] is set on a queued local change: the nonce of the server version the change was made on (null for a new
+ * entry, and in rows written before it existed). Every encryption uses a fresh random nonce, so it names that exact
+ * version. After a server rollback revision numbers can be reused; only a server row with this nonce is known to be
+ * the version the change replaces.
+ */
 @Serializable
 data class EncryptedVaultEntry(
     val entryId: String,
@@ -68,6 +75,7 @@ data class EncryptedVaultEntry(
     val deleted: Boolean = false,
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
+    val baseNonce: String? = null,
 )
 
 /**
@@ -95,6 +103,11 @@ data class LocalVaultFile(
      * server without tombstones, so the client pulls from 0 and queues again what the server no longer has.
      */
     val serverCreatedAt: Long? = null,
+    /**
+     * The last synchronisation found that the server no longer holds this vault (404, or the account now has another
+     * vault). Its entries then exist only on this device, so an explicit sign-out keeps the file.
+     */
+    val serverVaultLost: Boolean = false,
 )
 
 /** A queued row the server refused permanently; [reason] is the problem/field code only (never a value). */
@@ -115,7 +128,19 @@ data class SealedDraft(val vaultId: String, val nonce: String, val ciphertext: S
  * whose key the user never saw, or the user with a key the server never got.
  */
 @Serializable
-data class PendingRecoveryWrap(val vaultId: String, val nonce: String, val ciphertext: String, val createdAt: Long)
+data class PendingRecoveryWrap(
+    val vaultId: String,
+    val nonce: String,
+    val ciphertext: String,
+    val createdAt: Long,
+    /**
+     * The server's recovery wrap this one replaces, as known when the user confirmed the new key. The upload goes ahead
+     * only while the server still holds it, so a newer recovery key made on another device is never overwritten. Null
+     * in files written before it existed.
+     */
+    val baseNonce: String? = null,
+    val baseCiphertext: String? = null,
+)
 
 @Serializable
 data class CachedCatalogue(

@@ -32,8 +32,8 @@ import java.util.UUID
  *   UNCHANGED idempotency, a change feed by revision (page size at most 200);
  * - key-material compare-and-set: `expectedCryptoRevision` against the crypto revision when sent, otherwise the old rule
  *   (`expectedRevision` against the entry revision); every crypto update bumps the crypto revision;
- * - soft delete (404 afterwards); creating the same id again reactivates it with no entries, the revision continuing,
- *   a new `createdAt` and the device rows kept (a revocation stays final); [purge] removes it for good;
+ * - soft delete (404 afterwards); creating the same id again reactivates it with the entry rows it held, the revision
+ *   continuing, a new `createdAt` and the device rows kept (a revocation stays final); [purge] removes it for good;
  * - device registration that refuses revoked devices (403);
  * - [offline] makes every call fail at the transport level; [failure] makes every vault call answer like an unwell or
  *   switched-off server.
@@ -188,8 +188,7 @@ class FakeVaultServer {
             existing == null -> Vault(id, crypto(body)).also { allVaults += user to it }
             existing.first != user || !existing.second.deleted -> return conflict(0)
             else -> existing.second.apply {
-                // Reactivation: no entries, the revision carries on, the crypto revision moves on, devices stay.
-                entries.clear()
+                // Reactivation: the entry rows stay, the revision carries on, the crypto revision moves on, devices stay.
                 crypto = crypto(body)
                 cryptoRevision++
                 deleted = false

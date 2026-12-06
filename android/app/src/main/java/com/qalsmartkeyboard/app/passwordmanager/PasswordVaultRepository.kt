@@ -167,7 +167,8 @@ class PasswordVaultRepository(
      *  decrypted entries; auto-lock deadlines that passed are applied lazily by [isUnlocked]. */
     val unlocked: StateFlow<Boolean> = unlockedState.asStateFlow()
 
-    private val syncStateFlow = MutableStateFlow(VaultSyncState(lastSyncedAt = prefs.getLong(KEY_LAST_SYNC, 0L).takeIf { it > 0 }))
+    private val syncStateFlow = MutableStateFlow(VaultSyncState(lastSyncedAt = prefs.getLong(KEY_LAST_SYNC, 0L).takeIf { it > 0 },
+        recoveryKeyReplaced = prefs.contains(KEY_RECOVERY_REPLACED)))
 
     /** Queue size, refused rows, last sync and last error; updated on every local write and every sync (R1-08). */
     val syncState: StateFlow<VaultSyncState> = syncStateFlow.asStateFlow()
@@ -327,14 +328,17 @@ class PasswordVaultRepository(
 
     /**
      * Opens [dek] for [vaultId] unless the signed-in account changed while the unlock ran (R1-12): a session must never
-     * belong to an account that already signed out or was replaced. Then synchronises in the background.
+     * belong to an account that already signed out or was replaced. Conflicts a locked sync pulled are settled at once
+     * (local work, V1 M2), so the list shows the local edit as a copy instead of hiding it. Then synchronises in the
+     * background.
      */
-    private fun openUnlocked(vaultId: UUID, dek: ByteArray, ownerAtStart: String?, provedSecret: Boolean): UnlockResult {
+    private suspend fun openUnlocked(vaultId: UUID, dek: ByteArray, ownerAtStart: String?, provedSecret: Boolean): UnlockResult {
         if (accountId() != ownerAtStart) {
             Arrays.fill(dek, 0)
             return UnlockResult.SignedOut
         }
         open(vaultId, dek, ownerAtStart)
+        session?.takeIf { it.isUnlocked && it.vaultId == vaultId }?.let { resolveConflicts(it, vaultId.toString()) }
         requestSync(allowReEnrol = provedSecret)
         return UnlockResult.Success
     }
@@ -351,8 +355,10 @@ class PasswordVaultRepository(
      * An involuntary end ([reason] REFRESH_REJECTED, ACCESS_TOKEN_REJECTED, REFRESH_TOKEN_REUSED: a server key rotation,
      * a password reset elsewhere, a revoked token family) only locks: the owner-tagged files and the biometric wrap stay,
      * so the same account keeps offline and biometric access (R1-10, decision 8). An explicit sign-out, a blocked
-     * account or another account also forgets that account's biometric wrap and, unless it still holds unsynchronised
-     * edits, its local ciphertext. Safe to call from any thread; the file work runs in the background. Returns that job.
+     * account or another account also forgets that account's biometric wrap and, unless it holds data that exists only
+     * on this device (queued or refused rows, a vault the server no longer has), its local ciphertext. Set-aside
+     * snapshots are never removed here. Safe to call from any thread; the file work runs in the background. Returns that
+     * job.
      */
     fun onAccountChanged(reason: SignedOutReason? = null): Job {
         val owner = accountId()
@@ -376,9 +382,9 @@ class PasswordVaultRepository(
         if (owner != null && (localOwner == null || localOwner == owner)) return
         // The biometric wrap opens a vault without the master password: it never survives its account.
         store.clearBiometricWrappedDek()
-        // Ciphertext with queued offline edits is kept (owner-tagged, unusable by another account) so the owner's next
-        // unlock can still upload it; everything else is dropped.
-        if (local == null || local.pendingUploads.isEmpty()) clearLocalFiles()
+        // Ciphertext that exists only here is kept (owner-tagged; another account's unlock sets it aside for its owner,
+        // see adoptLocalVault) so the owner's next unlock can still upload or restore it; everything else is dropped.
+        if (local == null || !local.holdsLocalOnlyData()) clearLocalFiles()
         syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.UNKNOWN, serverKeyMaterialChanged = false, lastError = null) }
         publish(readLocal())
     }
@@ -474,8 +480,9 @@ class PasswordVaultRepository(
         }
         mutex.withLock {
             withContext(Dispatchers.IO) {
-                // A new vault never inherits another vault's rows, queue, crypto cache, biometric wrap or drafts.
-                clearLocalFiles()
+                // A new vault never inherits another vault's rows, queue, crypto cache, biometric wrap or drafts. Another
+                // account's rows that never reached its server are set aside for that account, not deleted (V1 H3).
+                clearLocalFilesKeepingOtherAccounts(owner)
                 store.writeVaultCrypto(CachedVaultCrypto(pending.vaultId.toString(), body.kdfSalt, s.kdfParameters.memoryKiB,
                     s.kdfParameters.iterations, s.kdfParameters.parallelism, body.wrappedDekNonce, body.wrappedDekCiphertext,
                     body.recoveryWrappedDekNonce, body.recoveryWrappedDekCiphertext, owner))
@@ -510,6 +517,7 @@ class PasswordVaultRepository(
         if (cached != null) {
             val params = VaultCrypto.KdfParameters(cached.memoryKiB, cached.iterations, cached.parallelism)
             if (!params.isWithinClientBounds()) return UnlockResult.UnsupportedParameters
+            var damaged = false
             val dek = try {
                 withContext(Dispatchers.Default) {
                     VaultCrypto.unwrapDek(masterPassword, cached.kdfSalt.unb64(), params,
@@ -517,19 +525,23 @@ class PasswordVaultRepository(
                 }
             } catch (e: AEADBadTagException) {
                 null
+            } catch (e: IllegalArgumentException) {
+                damaged = true // broken base64 or a wrong salt size in the cache file (V1 L9): ask the server instead
+                null
             }
             if (dek != null) {
                 mutex.withLock { withContext(Dispatchers.IO) { adoptLocalVault(UUID.fromString(cached.vaultId), owner) } }
                 return openUnlocked(UUID.fromString(cached.vaultId), dek, owner, provedSecret = true)
             }
             // The cache did not open. If the server holds other key material (a password changed on another device),
-            // try that; otherwise the password is wrong. A server that cannot be asked leaves it at "wrong password".
+            // try that; otherwise the password is wrong. A server that cannot be asked leaves it at "wrong password"
+            // (for a damaged cache, at the reason the server could not be asked).
             val metadata = try {
                 apiCall { vaultApi.getPasswordVault() }
             } catch (e: ApiError) {
-                return UnlockResult.WrongPassword
+                return if (damaged) fetchFailure(e) else UnlockResult.WrongPassword
             }
-            if (metadata.vaultId.toString() == cached.vaultId && sameMasterWrap(metadata, cached)) return UnlockResult.WrongPassword
+            if (!damaged && metadata.vaultId.toString() == cached.vaultId && sameMasterWrap(metadata, cached)) return UnlockResult.WrongPassword
             return unlockWithMetadata(metadata, masterPassword, owner)
         }
         if (owner == null) return UnlockResult.SignedOut
@@ -786,25 +798,46 @@ class PasswordVaultRepository(
 
     /**
      * Commits the key from [createRecoveryKey] after the user typed back its last group. The new wrap is stored on this
-     * device first and kept until the server acknowledges it, so the upload is retry-safe: a failure here can be retried
-     * by calling again, and every sync retries it too. The previous recovery key stops working once this succeeds.
+     * device first, together with the server's recovery wrap it replaces, and kept until the server acknowledges it, so
+     * the upload is retry-safe: a failure here can be retried by calling again (no typed group is needed then), and every
+     * sync retries it too. From that point the key itself is no longer kept in memory (V1 L8). The previous recovery key
+     * stops working once this succeeds. If another device makes a newer recovery key before the upload succeeds, that
+     * key is kept and this one is dropped (V1 H2; [VaultSyncState.recoveryKeyReplaced]).
      *
      * @throws RecoveryKeyMismatchException the typed group is wrong (nothing changed)
+     * @throws RecoveryKeyReplacedException another device made a newer recovery key first; this one was dropped
      * @throws ApiError the upload failed; the pending wrap stays and is retried
      */
     suspend fun commitRecoveryKey(typedLastGroup: String) {
         opMutex.withLock {
             val active = activeSession()
-            val pending = pendingRecovery?.takeIf { it.vaultId == active.vaultId } ?: throw IllegalStateException("no new recovery key")
+            val pending = pendingRecovery?.takeIf { it.vaultId == active.vaultId }
+            if (pending == null) {
+                // A commit that was confirmed earlier and could not be uploaded: retry it.
+                if (withContext(Dispatchers.IO) { store.readPendingRecoveryWrap() }?.vaultId != active.vaultId.toString()) {
+                    throw IllegalStateException("no new recovery key")
+                }
+                if (uploadPendingRecoveryWrap(active.vaultId) is RecoveryUpload.Replaced) throw RecoveryKeyReplacedException()
+                return@withLock
+            }
             if (!RecoveryKeys.matchesLastGroup(pending.recoveryKey, typedLastGroup)) throw RecoveryKeyMismatchException()
+            // The wrap this one replaces: the server's as of now, or the copy the last sync saw when offline.
+            val fresh = try {
+                apiCall { vaultApi.getPasswordVault() }.takeIf { it.vaultId == active.vaultId }
+            } catch (e: ApiError) {
+                null
+            }
+            val cached = withContext(Dispatchers.IO) { store.readVaultCrypto() }?.takeIf { it.vaultId == active.vaultId.toString() }
             mutex.withLock {
                 withContext(Dispatchers.IO) {
                     store.writePendingRecoveryWrap(PendingRecoveryWrap(active.vaultId.toString(), pending.wrap.nonce.b64(),
-                        pending.wrap.ciphertext.b64(), clock()))
+                        pending.wrap.ciphertext.b64(), clock(),
+                        baseNonce = fresh?.recoveryWrappedDekNonce ?: cached?.recoveryWrappedDekNonce,
+                        baseCiphertext = fresh?.recoveryWrappedDekCiphertext ?: cached?.recoveryWrappedDekCiphertext))
                 }
             }
-            uploadPendingRecoveryWrap(active.vaultId)
             pendingRecovery = null
+            if (uploadPendingRecoveryWrap(active.vaultId, fresh) is RecoveryUpload.Replaced) throw RecoveryKeyReplacedException()
         }
     }
 
@@ -833,34 +866,76 @@ class PasswordVaultRepository(
 
     private fun clearRecoveryUnconfirmed() = prefs.edit().remove(KEY_RECOVERY_UNCONFIRMED).apply()
 
-    /** Uploads a stored pending recovery wrap with the server's current master wrap. Needs no unlocked session. */
-    private suspend fun uploadPendingRecoveryWrap(vaultId: UUID) = cryptoMutex.withLock {
-        val pending = withContext(Dispatchers.IO) { store.readPendingRecoveryWrap() } ?: return@withLock
+    /** What became of a stored pending recovery wrap; [metadata] is the server's latest known state, when read. */
+    private sealed interface RecoveryUpload {
+        val metadata: PasswordVaultMetadata?
+        data class Nothing(override val metadata: PasswordVaultMetadata?) : RecoveryUpload
+        data class Uploaded(override val metadata: PasswordVaultMetadata) : RecoveryUpload
+        data class Replaced(override val metadata: PasswordVaultMetadata) : RecoveryUpload
+    }
+
+    /**
+     * Uploads a stored pending recovery wrap with the server's current master wrap. Needs no unlocked session. The
+     * upload goes ahead only while the server still holds the recovery wrap the pending one replaces (V1 H2): if
+     * another device has made a newer recovery key since, the pending wrap is dropped, the newer key is kept, and the
+     * user is told ([VaultSyncState.recoveryKeyReplaced]). [first] is metadata the caller has just read.
+     */
+    private suspend fun uploadPendingRecoveryWrap(vaultId: UUID, first: PasswordVaultMetadata? = null): RecoveryUpload = cryptoMutex.withLock {
+        val pending = withContext(Dispatchers.IO) { store.readPendingRecoveryWrap() } ?: return@withLock RecoveryUpload.Nothing(first)
         if (pending.vaultId != vaultId.toString()) {
             withContext(Dispatchers.IO) { store.clearPendingRecoveryWrap() }
-            return@withLock
+            return@withLock RecoveryUpload.Nothing(first)
         }
-        var attempts = 0
-        while (true) {
-            val metadata = apiCall { vaultApi.getPasswordVault() }
+        var known = first
+        var conflict: CryptoRevisionConflictException? = null
+        repeat(2) {
+            val metadata = known?.takeIf { it.vaultId == vaultId } ?: apiCall { vaultApi.getPasswordVault() }
+            known = null
             if (metadata.vaultId != vaultId) throw IllegalStateException("the account holds another vault")
             if (metadata.recoveryWrappedDekNonce == pending.nonce && metadata.recoveryWrappedDekCiphertext == pending.ciphertext) {
                 // An earlier attempt committed and its answer was lost.
-                updateCachedRecoveryWrap(vaultId, pending.nonce, pending.ciphertext)
-                break
+                withContext(Dispatchers.IO) { updateCachedRecoveryWrap(vaultId, pending.nonce, pending.ciphertext) }
+                finishPendingRecovery()
+                return@withLock RecoveryUpload.Uploaded(metadata)
+            }
+            // Files from before the base was stored: the crypto cache then still held the wrap being replaced.
+            val base = if (pending.baseNonce != null && pending.baseCiphertext != null) pending.baseNonce to pending.baseCiphertext
+            else withContext(Dispatchers.IO) { store.readVaultCrypto() }?.takeIf { it.vaultId == vaultId.toString() }
+                ?.let { it.recoveryWrappedDekNonce to it.recoveryWrappedDekCiphertext }
+            if (base == null || metadata.recoveryWrappedDekNonce != base.first || metadata.recoveryWrappedDekCiphertext != base.second) {
+                // Another device made a newer recovery key after this one was confirmed here: never overwrite it.
+                withContext(Dispatchers.IO) {
+                    updateCachedRecoveryWrap(vaultId, metadata.recoveryWrappedDekNonce, metadata.recoveryWrappedDekCiphertext)
+                }
+                finishPendingRecovery()
+                prefs.edit().putString(KEY_RECOVERY_REPLACED, vaultId.toString()).apply()
+                syncStateFlow.update { it.copy(recoveryKeyReplaced = true) }
+                return@withLock RecoveryUpload.Replaced(metadata)
             }
             try {
-                updateCrypto(metadata, metadata.kdfSalt, metadata.kdfParameters.toLocal(), metadata.wrappedDekNonce,
+                val updated = updateCrypto(metadata, metadata.kdfSalt, metadata.kdfParameters.toLocal(), metadata.wrappedDekNonce,
                     metadata.wrappedDekCiphertext, pending.nonce, pending.ciphertext, vaultId, sessionOwner ?: accountId(),
                     masterProven = false)
-                break
+                finishPendingRecovery()
+                return@withLock RecoveryUpload.Uploaded(updated)
             } catch (e: CryptoRevisionConflictException) {
                 // Another write moved the compare-and-set revision between the read and the write: read again once.
-                if (++attempts >= 2) throw e
+                conflict = e
             }
         }
+        throw conflict ?: IllegalStateException("recovery wrap upload did not finish")
+    }
+
+    private suspend fun finishPendingRecovery() {
         withContext(Dispatchers.IO) { store.clearPendingRecoveryWrap() }
+        pendingRecovery = null
         clearRecoveryUnconfirmed()
+    }
+
+    /** Hides the "new recovery key was not saved" notice ([VaultSyncState.recoveryKeyReplaced]) after the user saw it. */
+    fun acknowledgeRecoveryKeyReplaced() {
+        prefs.edit().remove(KEY_RECOVERY_REPLACED).apply()
+        syncStateFlow.update { it.copy(recoveryKeyReplaced = false) }
     }
 
     private fun cacheCrypto(m: PasswordVaultMetadata, owner: String?) {
@@ -890,8 +965,8 @@ class PasswordVaultRepository(
         vaultId: UUID,
         owner: String?,
         masterProven: Boolean,
-    ) {
-        try {
+    ): PasswordVaultMetadata {
+        val updated = try {
             apiCall {
                 vaultApi.updatePasswordVaultCrypto(PasswordVaultCryptoUpdate(
                     kdfAlgorithm = PasswordVaultCryptoUpdate.KdfAlgorithm.ARGON2ID,
@@ -925,9 +1000,10 @@ class PasswordVaultRepository(
             }
         }
         syncStateFlow.update { it.copy(serverKeyMaterialChanged = false) }
+        return updated
     }
 
-    /** After a refused key-material write: re-reads the server's copy and publishes whether it differs from ours. */
+    /** After a refused key-material write: re-reads the server's copy and reconciles it with ours. */
     private suspend fun refreshKeyMaterialFlag(vaultId: UUID) {
         val fresh = try {
             apiCall { vaultApi.getPasswordVault() }
@@ -935,14 +1011,33 @@ class PasswordVaultRepository(
             return
         }
         if (fresh.vaultId != vaultId) return
-        val differs = withContext(Dispatchers.IO) { keyMaterialDiffers(fresh) }
-        syncStateFlow.update { it.copy(serverKeyMaterialChanged = differs) }
+        reconcileKeyMaterial(fresh)
     }
 
     /**
-     * Puts this device's proven key material (the crypto cache) back on the server, for when [VaultSyncState
+     * Compares the server's key material with the crypto cache (V1 H1). The recovery wrap is never used to unlock, so
+     * a recovery key made on another device is simply taken over into the cache (a later restore or re-upload then
+     * keeps it). Only a different master-password wrap raises [VaultSyncState.serverKeyMaterialChanged]: the password
+     * was changed on another device, or the server copy was damaged or replaced. This device's cache, which still opens
+     * with the old password, is kept (V1 M6: a server wrap this device has not opened never replaces a cache that opens).
+     */
+    private suspend fun reconcileKeyMaterial(m: PasswordVaultMetadata) {
+        val masterDiffers = withContext(Dispatchers.IO) {
+            val cached = store.readVaultCrypto()?.takeIf { it.vaultId == m.vaultId.toString() } ?: return@withContext false
+            if (!sameMasterWrap(m, cached)) return@withContext true
+            if (m.recoveryWrappedDekNonce != cached.recoveryWrappedDekNonce || m.recoveryWrappedDekCiphertext != cached.recoveryWrappedDekCiphertext) {
+                updateCachedRecoveryWrap(m.vaultId, m.recoveryWrappedDekNonce, m.recoveryWrappedDekCiphertext)
+            }
+            false
+        }
+        syncStateFlow.update { it.copy(serverKeyMaterialChanged = masterDiffers) }
+    }
+
+    /**
+     * Puts this device's proven master-password wrap (from the crypto cache) back on the server, for when [VaultSyncState
      * .serverKeyMaterialChanged] is true and the user did not change the password elsewhere (R1-06 part 1). Needs the
-     * vault unlocked. If the password was in fact changed on another device, this reverts that change.
+     * vault unlocked. If the password was in fact changed on another device, this reverts that change. The server's
+     * recovery wrap is kept as it is (V1 H1): a recovery key made on another device keeps working.
      */
     suspend fun reuploadCachedKeyMaterial() {
         opMutex.withLock {
@@ -953,8 +1048,8 @@ class PasswordVaultRepository(
             if (metadata.vaultId != active.vaultId) throw IllegalStateException("the account holds another vault")
             cryptoMutex.withLock {
                 updateCrypto(metadata, cached.kdfSalt, VaultCrypto.KdfParameters(cached.memoryKiB, cached.iterations,
-                    cached.parallelism), cached.wrappedDekNonce, cached.wrappedDekCiphertext, cached.recoveryWrappedDekNonce,
-                    cached.recoveryWrappedDekCiphertext, active.vaultId, cached.ownerAccountId, masterProven = true)
+                    cached.parallelism), cached.wrappedDekNonce, cached.wrappedDekCiphertext, metadata.recoveryWrappedDekNonce,
+                    metadata.recoveryWrappedDekCiphertext, active.vaultId, cached.ownerAccountId, masterProven = true)
             }
         }
     }
@@ -964,28 +1059,52 @@ class PasswordVaultRepository(
     /**
      * Makes the local snapshot the one of [vaultId] for [owner]. A first unlock on a new device or after a reinstall has
      * no snapshot yet; a snapshot of another vault or account (its rows, cursor and queue) must never be synchronised
-     * into this vault, so it is replaced. A replaced snapshot of the same account that still holds entries is preserved
-     * first ([hasOrphanedVault], [importOrphanedVault]): its unsynchronised entries are never silently lost.
+     * into this vault, so it is replaced. What would be lost by that is set aside first ([LocalVaultStore.setAside]):
+     * another vault of the same account that still holds entries ([hasOrphanedVault], [importOrphanedVault]), and
+     * another account's data that exists only here (V1 H3). A copy of [vaultId] set aside earlier (another account used
+     * the phone in between) becomes the snapshot again, so its queued rows upload now.
      */
     private fun adoptLocalVault(vaultId: UUID, owner: String?) {
         val id = vaultId.toString()
         val local = readLocal()
-        when {
-            local == null -> writeLocal(LocalVaultFile(id, ownerAccountId = owner))
-            local.vaultId != id || !ownedBy(local.ownerAccountId, owner) -> {
-                if (local.vaultId != id && ownedBy(local.ownerAccountId, owner) && local.holdsData()) store.preserveOrphan()
-                writeLocal(LocalVaultFile(id, ownerAccountId = owner))
-                if (store.readBiometricWrappedDek()?.entryId != id) store.clearBiometricWrappedDek()
-                store.readVaultCrypto()?.takeIf { it.vaultId != id }?.let { store.writeVaultCrypto(it.copy(vaultId = "")) }
-                syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.UNKNOWN) }
-            }
-            local.ownerAccountId == null && owner != null -> writeLocal(local.copy(ownerAccountId = owner))
+        if (local != null && local.vaultId == id && ownedBy(local.ownerAccountId, owner)) {
+            if (local.ownerAccountId == null && owner != null) writeLocal(local.copy(ownerAccountId = owner))
+            return
+        }
+        if (local != null) {
+            val keep = if (ownedBy(local.ownerAccountId, owner)) local.holdsData() else local.holdsLocalOnlyData()
+            if (keep) store.setAside()
+        }
+        val parked = store.setAsideVaults().firstOrNull { it.vault.vaultId == id && ownedBy(it.vault.ownerAccountId, owner) }
+        val restored = parked?.let { store.restoreSetAside(id) }
+        if (restored != null) {
+            if (restored.ownerAccountId == null && owner != null) writeLocal(restored.copy(ownerAccountId = owner)) else adoptCache(restored)
+        } else {
+            writeLocal(LocalVaultFile(id, ownerAccountId = owner))
+        }
+        // A crypto cache of another vault never opens this one.
+        store.readVaultCrypto()?.takeIf { it.vaultId != id }?.let { store.writeVaultCrypto(it.copy(vaultId = "")) }
+        if (local != null) {
+            if (store.readBiometricWrappedDek()?.entryId != id) store.clearBiometricWrappedDek()
+            syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.UNKNOWN) }
         }
     }
 
     /**
+     * Before the current snapshot is cleared (a new vault, a reset): another account's data that exists only here is set
+     * aside for that account instead of being deleted. Then clears.
+     */
+    private fun clearLocalFilesKeepingOtherAccounts(owner: String?) {
+        readLocal()?.let { if (!ownedBy(it.ownerAccountId, owner) && it.holdsLocalOnlyData()) store.setAside() }
+        clearLocalFiles()
+    }
+
+    /**
      * Puts the open vault back on the account after the server lost it (404, decision 7): re-creates it with the cached
-     * key material and the same vault id (the server reactivates a soft-deleted vault), then uploads every local entry.
+     * key material and the same vault id. The server reactivates a soft-deleted vault with the entry rows it held (V1 M4),
+     * so the next sync pulls everything and compares: rows the server lacks go up again, a queued edit of the version the
+     * server holds goes up, and any other difference is kept as a copy. Nothing is overwritten either way. The cached
+     * recovery wrap is the server's latest the last sync saw, so a recovery key made on another device keeps working.
      * @throws ApiError 409 when the account meanwhile has another vault ([ServerVaultStatus.OTHER_VAULT])
      */
     suspend fun restoreVaultToAccount() {
@@ -1005,19 +1124,25 @@ class PasswordVaultRepository(
                 recoveryWrappedDekCiphertext = cached.recoveryWrappedDekCiphertext,
                 cryptoVersion = PasswordVaultCreate.CryptoVersion._1,
             )
-            val created = try {
+            try {
                 apiCall { vaultApi.createPasswordVault(body) }
             } catch (e: ApiError.Http) {
-                if (e.status == 409) syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OTHER_VAULT) }
-                throw e
+                if (e.status != 409) throw e
+                // Another device may have restored this same vault a moment ago (V1 L3): then it is back, as wanted.
+                val current = try {
+                    apiCall { vaultApi.getPasswordVault() }
+                } catch (_: ApiError) {
+                    null
+                }
+                if (current?.vaultId != active.vaultId) {
+                    syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OTHER_VAULT) }
+                    throw e
+                }
             }
             mutex.withLock {
                 withContext(Dispatchers.IO) {
                     val local = requireLocal(active)
-                    // The restored server vault holds no entries: every live row goes up again as a new row.
-                    val live = local.entries.filter { !it.deleted }.map { it.copy(revision = 0) }
-                    writeLocal(local.copy(vaultRevision = 0, entries = live, pendingUploads = live, rejectedUploads = emptyList(),
-                        serverCreatedAt = created.createdAt.toInstant().toEpochMilli()))
+                    writeLocal(local.copy(serverCreatedAt = FORCE_FULL_PULL, serverVaultLost = false))
                 }
             }
             syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OK, lastError = null) }
@@ -1045,7 +1170,7 @@ class PasswordVaultRepository(
             if (result == UnlockResult.Success && carried.isNotEmpty()) {
                 syncOnce(rethrow = false) // pull the account vault first, so identical entries are recognised
                 importInternal(carried, skipIdentical = true)
-                withContext(Dispatchers.IO) { store.clearOrphan() }
+                old?.let { o -> withContext(Dispatchers.IO) { store.clearSetAside(o.vaultId.toString()) } }
             }
             result
         }
@@ -1053,37 +1178,50 @@ class PasswordVaultRepository(
         Arrays.fill(masterPassword, '\u0000')
     }
 
+    /** Set-aside snapshots of this account's other vaults that still hold entries (see [adoptLocalVault]). */
+    private fun orphansOf(owner: String?): List<com.qalsmartkeyboard.data.passwordvault.SetAsideVault> {
+        val current = readLocal()?.vaultId
+        return store.setAsideVaults().filter { it.vault.vaultId != current && ownedBy(it.vault.ownerAccountId, owner) && it.vault.holdsData() }
+    }
+
     /** True when a replaced snapshot of this account with entries is kept on this device (see [adoptLocalVault]). */
-    fun hasOrphanedVault(): Boolean = store.readOrphanVault()?.let { ownedBy(it.ownerAccountId, accountId()) && it.holdsData() } == true
+    fun hasOrphanedVault(): Boolean = orphansOf(accountId()).isNotEmpty()
 
     /**
-     * Imports the entries of the preserved snapshot ([hasOrphanedVault]) into the open vault, skipping identical ones,
-     * then removes it. [oldMasterPassword] is that vault's master password. Zeroes it.
-     * @throws AEADBadTagException the password does not open the preserved vault
+     * Imports the entries of every preserved snapshot ([hasOrphanedVault]) that [oldMasterPassword] opens into the open
+     * vault, skipping identical ones, then removes those snapshots; others (another password) stay for a later import.
+     * Zeroes [oldMasterPassword].
+     * @throws AEADBadTagException the password opens none of them
      */
     suspend fun importOrphanedVault(oldMasterPassword: CharArray): ImportResult = try {
         opMutex.withLock {
             activeSession()
-            val orphan = withContext(Dispatchers.IO) { store.readOrphanVault() } ?: throw IllegalStateException("no preserved vault")
-            val crypto = withContext(Dispatchers.IO) { store.readOrphanCrypto() }?.takeIf { it.vaultId == orphan.vaultId }
-                ?: throw IllegalStateException("the preserved vault has no key material")
-            val params = VaultCrypto.KdfParameters(crypto.memoryKiB, crypto.iterations, crypto.parallelism)
-            if (!params.isWithinClientBounds()) throw UnsupportedVaultParametersException()
-            val dek = withContext(Dispatchers.Default) {
-                VaultCrypto.unwrapDek(oldMasterPassword, crypto.kdfSalt.unb64(), params,
-                    VaultCrypto.SealedBytes(crypto.wrappedDekNonce.unb64(), crypto.wrappedDekCiphertext.unb64()))
+            val orphans = withContext(Dispatchers.IO) { orphansOf(sessionOwner ?: accountId()) }
+            if (orphans.isEmpty()) throw IllegalStateException("no preserved vault")
+            val payloads = ArrayList<VaultEntryPayload>()
+            val opened = ArrayList<String>()
+            for (orphan in orphans) {
+                val crypto = orphan.crypto ?: continue
+                val params = VaultCrypto.KdfParameters(crypto.memoryKiB, crypto.iterations, crypto.parallelism)
+                if (!params.isWithinClientBounds()) continue
+                val dek = tryUnwrap(oldMasterPassword, crypto.kdfSalt, params, crypto.wrappedDekNonce, crypto.wrappedDekCiphertext) ?: continue
+                val orphanSession = VaultSession(UUID.fromString(orphan.vault.vaultId), dek)
+                try { payloads += decryptLive(orphanSession, orphan.vault) } finally { orphanSession.lock() }
+                opened += orphan.vault.vaultId
             }
-            val orphanSession = VaultSession(UUID.fromString(orphan.vaultId), dek)
-            val payloads = try { decryptLive(orphanSession, orphan) } finally { orphanSession.lock() }
+            if (opened.isEmpty()) throw AEADBadTagException("the password opens no preserved vault")
             val result = importInternal(payloads, skipIdentical = true)
-            withContext(Dispatchers.IO) { store.clearOrphan() }
+            withContext(Dispatchers.IO) { opened.forEach(store::clearSetAside) }
             result
         }
     } finally {
         Arrays.fill(oldMasterPassword, '\u0000')
     }
 
-    fun discardOrphanedVault() = store.clearOrphan()
+    /** Removes the most recently preserved snapshot of this account ([hasOrphanedVault]); any older one stays. */
+    fun discardOrphanedVault() {
+        orphansOf(accountId()).firstOrNull()?.let { store.clearSetAside(it.vault.vaultId) }
+    }
 
     // ------------------------------------------------------------------------------------------ biometric unlock
 
@@ -1185,7 +1323,12 @@ class PasswordVaultRepository(
                 }.getOrNull()
             }.sortedByDescending { it.payload.updatedAt }
         }
-        if (session === active && active.isUnlocked) decrypted = DecryptedEntries(local, active, list)
+        if (session === active && active.isUnlocked) {
+            decrypted = DecryptedEntries(local, active, list)
+            // A lock between the check and the write must not leave plaintext behind (V1 L2): lock() marks the session
+            // locked before it clears this field, so one of the two clears always sees the other.
+            if (!active.isUnlocked || session !== active) decrypted = null
+        }
         return list
     }
 
@@ -1208,7 +1351,8 @@ class PasswordVaultRepository(
 
     private suspend fun saveLocked(active: VaultSession, payload: VaultEntryPayload, id: UUID) = withContext(Dispatchers.Default) {
         val now = clock()
-        val local = requireLocal(active)
+        // A conflict pulled while locked is settled first, so the edit queued earlier survives as a copy (V1 M2).
+        val local = withConflictsResolved(active, requireLocal(active), now)
         val old = local.entries.firstOrNull { it.entryId == id.toString() }
         val oldPayload = old?.takeIf { !it.deleted && it.ciphertext.isNotEmpty() }?.let { row ->
             runCatching { active.decryptPayload(id, VaultCrypto.SealedBytes(row.nonce.unb64(), row.ciphertext.unb64())) }.getOrNull()
@@ -1222,13 +1366,20 @@ class PasswordVaultRepository(
         if (size > VaultLimits.MAX_PLAINTEXT_BYTES) throw VaultEntryTooLargeException(size)
         val sealed = active.encryptPayload(id, final)
         val encrypted = EncryptedVaultEntry(id.toString(), sealed.nonce.b64(), sealed.ciphertext.b64(), 1,
-            old?.revision ?: 0, false, old?.createdAt ?: now, now)
+            old?.revision ?: 0, false, old?.createdAt ?: now, now, baseNonce = baseNonceFor(local, old))
         val merged = upsert(local, encrypted)
         writeLocal(merged.copy(
             pendingUploads = merged.pendingUploads.filter { it.entryId != encrypted.entryId } + encrypted,
             rejectedUploads = merged.rejectedUploads.filter { it.entry.entryId != encrypted.entryId },
             recentlyDeleted = merged.recentlyDeleted.filter { it.entryId != encrypted.entryId },
         ))
+    }
+
+    /** The server version a new local change of [old] is made on: that of a change already queued, else [old]'s own. */
+    private fun baseNonceFor(local: LocalVaultFile, old: EncryptedVaultEntry?): String? {
+        if (old == null) return null
+        val queued = local.pendingUploads.firstOrNull { it.entryId == old.entryId }
+        return if (queued != null) queued.baseNonce else old.nonce.ifEmpty { null }
     }
 
     /**
@@ -1239,11 +1390,11 @@ class PasswordVaultRepository(
         val active = activeSession()
         requireWritable()
         val changed = mutex.withLock {
-            withContext(Dispatchers.IO) {
-                val local = requireLocal(active)
-                val old = local.entries.firstOrNull { it.entryId == id.toString() }?.takeIf { !it.deleted } ?: return@withContext false
+            withContext(Dispatchers.Default) {
                 val now = clock()
-                val tombstone = old.copy(nonce = "", ciphertext = "", deleted = true, updatedAt = now)
+                val local = withConflictsResolved(active, requireLocal(active), now)
+                val old = local.entries.firstOrNull { it.entryId == id.toString() }?.takeIf { !it.deleted } ?: return@withContext false
+                val tombstone = old.copy(nonce = "", ciphertext = "", deleted = true, updatedAt = now, baseNonce = baseNonceFor(local, old))
                 val merged = upsert(local, tombstone)
                 writeLocal(merged.copy(
                     pendingUploads = merged.pendingUploads.filter { it.entryId != tombstone.entryId } + tombstone,
@@ -1481,32 +1632,38 @@ class PasswordVaultRepository(
     }
 
     private suspend fun runSync(vaultId: String) {
-        val metadata = try {
+        val first = try {
             apiCall { vaultApi.getPasswordVault() }
         } catch (e: ApiError.Http) {
             if (e.status == 404) {
                 syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.MISSING) }
+                markServerVaultLost(vaultId, true)
                 throw ServerVaultProblem(VaultSyncError.VAULT_MISSING)
             }
             throw e
         }
-        if (metadata.vaultId.toString() != vaultId) {
+        if (first.vaultId.toString() != vaultId) {
             syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OTHER_VAULT) }
+            markServerVaultLost(vaultId, true)
             throw ServerVaultProblem(VaultSyncError.OTHER_VAULT)
         }
-        syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OK, serverKeyMaterialChanged = keyMaterialDiffers(metadata)) }
-        // A different createdAt for the same id: the vault was deleted and re-created (reactivated). The server lost every
-        // row that was not uploaded again, without tombstones: pull everything and queue again what it does not return.
-        val createdAt = metadata.createdAt.toInstant().toEpochMilli()
-        val known = readLocalIo()?.takeIf { it.vaultId == vaultId }?.serverCreatedAt
+        syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OK) }
+        markServerVaultLost(vaultId, false)
         var deferred: Exception? = null
-        try {
-            uploadPendingRecoveryWrap(metadata.vaultId)
+        // A recovery wrap confirmed here goes up first (or is dropped for a newer one); then the key material is compared.
+        val metadata = try {
+            uploadPendingRecoveryWrap(first.vaultId, first).metadata ?: first
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             deferred = e // the entries still synchronise; the wrap is retried next time
+            first
         }
+        reconcileKeyMaterial(metadata)
+        // A different createdAt for the same id: the vault was deleted and re-created (reactivated). Pull everything and
+        // compare: rows the server lacks go up again, and differences are kept as copies (see upsertRemote).
+        val createdAt = metadata.createdAt.toInstant().toEpochMilli()
+        val known = readLocalIo()?.takeIf { it.vaultId == vaultId }?.serverCreatedAt
         val active = session?.takeIf { it.isUnlocked && it.vaultId == metadata.vaultId }
         registerDevice(allowReEnrol = active != null && reEnrolAllowed.also { reEnrolAllowed = false })
         if (known != createdAt) {
@@ -1522,10 +1679,13 @@ class PasswordVaultRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            deferred = e
+            deferred = deferred ?: e
         }
         // Downloads never depend on the upload succeeding (R1-01).
-        if (pullAll(vaultId) && deferred == null) {
+        val repaired = pullAll(vaultId)
+        // A conflict pulled now is settled at once while unlocked, so the list never hides a local edit (V1 M2).
+        if (active != null) resolveConflicts(active, vaultId)
+        if (repaired && deferred == null) {
             // The pull found a rolled-back server and queued what it lost: upload that now rather than on the next sync.
             try {
                 uploadAll(active, vaultId)
@@ -1538,26 +1698,28 @@ class PasswordVaultRepository(
         deferred?.let { throw it }
     }
 
-    private fun keyMaterialDiffers(m: PasswordVaultMetadata): Boolean {
-        val cached = store.readVaultCrypto()?.takeIf { it.vaultId == m.vaultId.toString() } ?: return false
-        val pending = store.readPendingRecoveryWrap()?.takeIf { it.vaultId == m.vaultId.toString() }
-        val recoveryKnown = (m.recoveryWrappedDekNonce == cached.recoveryWrappedDekNonce && m.recoveryWrappedDekCiphertext == cached.recoveryWrappedDekCiphertext) ||
-            (pending != null && m.recoveryWrappedDekNonce == pending.nonce && m.recoveryWrappedDekCiphertext == pending.ciphertext)
-        return !sameMasterWrap(m, cached) || !recoveryKnown
+    /** Records whether the server still holds the vault of this snapshot (V1 M1: a lost vault's copy survives sign-out). */
+    private suspend fun markServerVaultLost(vaultId: String, lost: Boolean) {
+        if (readLocalIo()?.takeIf { it.vaultId == vaultId }?.serverVaultLost == lost) return
+        mutex.withLock {
+            withContext(Dispatchers.IO) { readLocal()?.takeIf { it.vaultId == vaultId }?.let { writeLocal(it.copy(serverVaultLost = lost)) } }
+        }
     }
 
     /**
      * Uploads the queue in batches of [UPLOAD_BATCH]. A revision conflict (another device changed an entry this device
      * edited offline) rejects the whole batch: the other device's changes are pulled, each conflicting local edit is
      * kept as a separate copy (a stale local delete yields to the newer edit), and the queue is uploaded again. While
-     * locked, conflicting rows wait for the next unlocked sync and the others go up. A batch refused as invalid (400) is
-     * re-sent row by row and every row the server refuses is set aside ([LocalVaultFile.rejectedUploads]).
+     * locked, conflicting rows wait for the next unlocked sync and the others go up; a conflicting row is never sent. A
+     * batch refused as invalid (400) is re-sent row by row and every row the server refuses is set aside
+     * ([LocalVaultFile.rejectedUploads]).
      */
     private suspend fun uploadAll(active: VaultSession?, vaultId: String) {
+        if (active != null) resolveConflicts(active, vaultId)
         var resolved = false
         while (true) {
             val local = readLocalIo()?.takeIf { it.vaultId == vaultId } ?: return
-            val blocked = if (active == null) conflictingIds(local) else emptySet()
+            val blocked = conflictingIds(local)
             val rows = local.pendingUploads.filter { it.entryId !in blocked }.take(UPLOAD_BATCH)
             if (rows.isEmpty()) return
             val result = try {
@@ -1658,7 +1820,7 @@ class PasswordVaultRepository(
                     val pending = local.pendingUploads.map { p ->
                         if (p.entryId != row.entryId) p
                         else if (p.sameContent(row)) null
-                        else if (p.revision == row.revision) p.copy(revision = revision)
+                        else if (p.revision == row.revision) p.copy(revision = revision, baseNonce = row.nonce.ifEmpty { null })
                         else p
                     }
                     val entries = local.entries.map { e ->
@@ -1747,23 +1909,45 @@ class PasswordVaultRepository(
      * A server row replaces the local one, except where a queued local edit was made on exactly that revision: the
      * edit is newer and stays visible until it is uploaded. A server deletion of a row this device can read keeps that
      * row's ciphertext in "Recently deleted" (R1-06 part 2).
+     *
+     * A queued edit made on another revision stays queued next to the stored server row; the differing revisions mark
+     * the conflict, which [resolveConflicts] settles by keeping the edit as a copy (at once while unlocked, otherwise at
+     * the next unlock, before any save: V1 M2).
+     *
+     * In [repair] (a rolled-back or re-created server vault) revision numbers may have been reused, so they prove
+     * nothing (V1 M3). A queued edit goes up over the server row only when that row is exactly the version the edit was
+     * made on ([EncryptedVaultEntry.baseNonce]); a synchronised local row that differs from the server's is not
+     * re-uploaded over it unless the server row is clearly newer. Every other difference is kept as a copy.
      */
-    private fun upsertRemote(local: LocalVaultFile, row: EncryptedVaultEntry, rollback: Boolean, now: Long): LocalVaultFile {
+    private fun upsertRemote(local: LocalVaultFile, row: EncryptedVaultEntry, repair: Boolean, now: Long): LocalVaultFile {
         val pending = local.pendingUploads.firstOrNull { it.entryId == row.entryId }
         val current = local.entries.firstOrNull { it.entryId == row.entryId }
         if (pending != null) {
-            if (pending.revision == row.revision) return local
-            // After a rollback the queued edit is newer than the restored row: rebase it instead of conflicting.
-            if (rollback) return rebase(local, row.entryId, row.revision)
-        } else if (rollback && current != null && current.revision > row.revision && !current.sameContent(row)) {
-            // The server lost a newer version of this entry: upload this device's version again.
-            return rebase(local, row.entryId, row.revision).let { it.copy(pendingUploads = it.pendingUploads + it.entries.first { e -> e.entryId == row.entryId }) }
+            // The server already holds exactly this change (an upload whose answer was lost): nothing is pending any more.
+            if (pending.sameContent(row)) return upsert(local, row).let { it.copy(pendingUploads = it.pendingUploads.filter { p -> p.entryId != row.entryId }) }
+            if (!repair) {
+                if (pending.revision == row.revision) return local
+            } else {
+                if (pending.baseNonce != null && pending.baseNonce == row.nonce && !row.deleted) return rebase(local, row.entryId, row.revision)
+                return markConflict(upsert(local, row), pending)
+            }
+        } else if (repair && current != null && !current.deleted && current.ciphertext.isNotEmpty() && !current.sameContent(row) &&
+            current.revision >= row.revision
+        ) {
+            // The server lost this device's newer version, or another device wrote a newer one at a reused revision:
+            // keep both (the local version becomes a copy) rather than overwrite either.
+            return markConflict(upsert(local, row), current)
         }
         val withTrash = if (row.deleted && pending == null && current != null && !current.deleted && current.ciphertext.isNotEmpty()) {
             local.copy(recentlyDeleted = trash(local.recentlyDeleted, current, now))
         } else local
         return upsert(withTrash, row)
     }
+
+    /** Queues [mine] as a conflict with the stored server row: it is never uploaded as is, only kept as a copy. */
+    private fun markConflict(local: LocalVaultFile, mine: EncryptedVaultEntry): LocalVaultFile = local.copy(
+        pendingUploads = local.pendingUploads.filter { it.entryId != mine.entryId } + mine.copy(revision = CONFLICT_REVISION),
+    )
 
     private fun rebase(local: LocalVaultFile, entryId: String, revision: Long) = local.copy(
         entries = local.entries.map { if (it.entryId == entryId) it.copy(revision = revision) else it },
@@ -1787,26 +1971,38 @@ class PasswordVaultRepository(
         return local.pendingUploads.filter { p -> byId[p.entryId]?.let { it.revision != p.revision } == true }.mapTo(HashSet()) { it.entryId }
     }
 
+    /** Settles every conflict of the snapshot (see [withConflictsResolved]) and writes it when anything changed. */
     private suspend fun resolveConflicts(active: VaultSession, vaultId: String) = mutex.withLock {
         withContext(Dispatchers.Default) {
-            var local = readLocal()?.takeIf { it.vaultId == vaultId } ?: return@withContext
-            val server = local.entries.associateBy { it.entryId }
-            val now = clock()
-            for (p in local.pendingUploads) {
-                val current = server[p.entryId] ?: continue
-                if (current.revision == p.revision) continue
-                local = local.copy(pendingUploads = local.pendingUploads.filter { it.entryId != p.entryId })
-                if (p.deleted) continue // the other device's newer change wins over a stale delete
-                val payload = runCatching {
-                    active.decryptPayload(UUID.fromString(p.entryId), VaultCrypto.SealedBytes(p.nonce.unb64(), p.ciphertext.unb64()))
-                }.getOrNull() ?: continue
-                val copyId = UUID.randomUUID()
-                val sealed = active.encryptPayload(copyId, payload.copy(updatedAt = now))
-                val copy = EncryptedVaultEntry(copyId.toString(), sealed.nonce.b64(), sealed.ciphertext.b64(), 1, 0, false, now, now)
-                local = upsert(local, copy).let { it.copy(pendingUploads = it.pendingUploads + copy) }
-            }
-            writeLocal(local)
+            val local = readLocal()?.takeIf { it.vaultId == vaultId } ?: return@withContext
+            val resolved = withConflictsResolved(active, local, clock())
+            if (resolved !== local) writeLocal(resolved)
         }
+    }
+
+    /**
+     * Each queued change whose entry the server changed meanwhile (its revision differs from the stored server row's)
+     * leaves the queue; an edit is kept as a separate entry with a new id, queued as new; a stale delete yields to the
+     * newer change. Local only (no network); needs the open session to re-encrypt the copy. Returns [local] itself when
+     * there is nothing to settle.
+     */
+    private fun withConflictsResolved(active: VaultSession, local: LocalVaultFile, now: Long): LocalVaultFile {
+        val server = local.entries.associateBy { it.entryId }
+        val conflicts = local.pendingUploads.filter { p -> server[p.entryId]?.let { it.revision != p.revision } == true }
+        if (conflicts.isEmpty()) return local
+        var result = local
+        for (p in conflicts) {
+            result = result.copy(pendingUploads = result.pendingUploads.filter { it.entryId != p.entryId })
+            if (p.deleted) continue // the other device's newer change wins over a stale delete
+            val payload = runCatching {
+                active.decryptPayload(UUID.fromString(p.entryId), VaultCrypto.SealedBytes(p.nonce.unb64(), p.ciphertext.unb64()))
+            }.getOrNull() ?: continue
+            val copyId = UUID.randomUUID()
+            val sealed = active.encryptPayload(copyId, payload.copy(updatedAt = now))
+            val copy = EncryptedVaultEntry(copyId.toString(), sealed.nonce.b64(), sealed.ciphertext.b64(), 1, 0, false, now, now)
+            result = upsert(result, copy).let { it.copy(pendingUploads = it.pendingUploads + copy) }
+        }
+        return result
     }
 
     // ------------------------------------------------------------------------------------------ catalogue, devices
@@ -1874,20 +2070,41 @@ class PasswordVaultRepository(
      * confirmation, and for deleting an open vault the master password or biometric, decision 12). A vault the server
      * no longer has (404) still wipes the local copy. Needs the server otherwise: nothing local is deleted when the
      * call fails, so the server vault and this copy never go separate ways.
+     *
+     * Only the vault this device holds is deleted on the server (V1 M5): when the account has meanwhile switched to
+     * another vault (created on another device), that one stays and only this device's copy is removed. With no local
+     * vault the account's vault is the one meant. Another account's data that exists only here is set aside, and
+     * set-aside snapshots of other vaults stay.
      */
     suspend fun resetVault() {
         opMutex.withLock {
-            try {
-                apiCall { vaultApi.deletePasswordVault() }
+            val owner = accountId()
+            val local = readLocalIo()?.takeIf { ownedBy(it.ownerAccountId, owner) }
+            val onServer = try {
+                apiCall { vaultApi.getPasswordVault() }.vaultId.toString()
             } catch (e: ApiError.Http) {
                 if (e.status != 404) throw e
+                null
+            }
+            if (onServer != null && (local == null || onServer == local.vaultId)) {
+                try {
+                    apiCall { vaultApi.deletePasswordVault() }
+                } catch (e: ApiError.Http) {
+                    if (e.status != 404) throw e
+                }
             }
             lock()
             session = null
             sessionOwner = null
             pendingRecovery = null
-            mutex.withLock { withContext(Dispatchers.IO) { clearLocalFiles() } }
+            mutex.withLock {
+                withContext(Dispatchers.IO) {
+                    clearLocalFilesKeepingOtherAccounts(owner)
+                    local?.let { store.clearSetAside(it.vaultId) }
+                }
+            }
             clearRecoveryUnconfirmed()
+            prefs.edit().remove(KEY_RECOVERY_REPLACED).apply()
             syncStateFlow.update { VaultSyncState() }
             prefs.edit().remove(KEY_LAST_SYNC).apply()
         }
@@ -1938,6 +2155,16 @@ class PasswordVaultRepository(
             localLoaded = true
         }
         publish(pruned)
+    }
+
+    /** Takes a snapshot the store has just written (a restored set-aside copy) as the in-memory copy. */
+    private fun adoptCache(file: LocalVaultFile) {
+        synchronized(localLoadLock) {
+            localCache = file
+            localLoaded = true
+        }
+        decrypted = null
+        publish(file)
     }
 
     private fun clearLocalFiles() {
@@ -2002,12 +2229,17 @@ class PasswordVaultRepository(
 
     private companion object {
         const val UPLOAD_BATCH = 50
+        /** The base revision of a queued row that conflicts with the stored server row; such a row is never sent. */
+        const val CONFLICT_REVISION = -1L
+        /** A `serverCreatedAt` no server sends: the next sync pulls everything and compares (after a restore). */
+        const val FORCE_FULL_PULL = 0L
         const val PAGE_SIZE = 200
         const val DEFAULT_GRACE_MILLIS = 60_000L
         const val MAX_GRACE_MILLIS = 5 * 60_000L
         const val MAX_DRAFT_BYTES = 64 * 1024
         const val KEY_LAST_SYNC = "lastSyncedAt"
         const val KEY_RECOVERY_UNCONFIRMED = "recoveryKeyUnconfirmedVault"
+        const val KEY_RECOVERY_REPLACED = "recoveryKeyReplacedVault"
         const val GUEST_NOT_ALLOWED = "GUEST_NOT_ALLOWED"
         const val REVISION_CONFLICT = "REVISION_CONFLICT"
         val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").let { r -> Regex("(?=.{1,255}$)${r.pattern}") }
@@ -2025,6 +2257,10 @@ class PasswordVaultRepository(
             this is ApiError.RateLimited || this is ApiError.Unexpected || (status ?: 0) >= 500
 
         fun LocalVaultFile.holdsData(): Boolean = entries.any { !it.deleted } || pendingUploads.isNotEmpty()
+
+        /** Data that exists only on this device: queued or refused uploads, or entries of a vault the server lost. */
+        fun LocalVaultFile.holdsLocalOnlyData(): Boolean =
+            pendingUploads.isNotEmpty() || rejectedUploads.isNotEmpty() || (serverVaultLost && entries.any { !it.deleted })
 
         fun EncryptedVaultEntry.sameContent(other: EncryptedVaultEntry): Boolean =
             nonce == other.nonce && ciphertext == other.ciphertext && deleted == other.deleted

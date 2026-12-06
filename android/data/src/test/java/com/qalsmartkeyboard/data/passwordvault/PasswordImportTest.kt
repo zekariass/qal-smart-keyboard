@@ -166,11 +166,12 @@ class PasswordImportTest {
     @Test fun moreRowsThanTheLimitRefuseTheWholeFileInsteadOfCuttingIt() {
         val csv = buildString {
             append("name,url,username,password\n")
-            repeat(PasswordImport.MAX_ROWS) { append("s$it,https://s$it.example.com,u,p$it\n") }
+            repeat(PasswordImport.MAX_ROWS + 1) { append("s$it,https://s$it.example.com,u,p$it\n") }
         }
         assertEquals(ImportException.Reason.TOO_MANY_ROWS, refusal(csv.toByteArray()))
-        val exactly = csv.lines().take(PasswordImport.MAX_ROWS).joinToString("\n") // header + 4999 data rows
+        val exactly = csv.lines().take(PasswordImport.MAX_ROWS + 1).joinToString("\n") // the header and 5,000 data rows
         assertNull(refusal(exactly.toByteArray()))
+        assertEquals(PasswordImport.MAX_ROWS, PasswordImport.parseCsv(exactly.toByteArray()).candidates.size)
     }
 
     @Test fun passwordsAreNeverTrimmedButNamesAre() {
@@ -198,13 +199,13 @@ class PasswordImportTest {
         password = password, createdAt = 1, updatedAt = 1,
     )
 
-    @Test fun duplicatesAreCountedBySiteAndUserNameAgainstTheVaultAndWithinTheFile() {
+    @Test fun duplicatesAreCountedBySiteUserNameAndPasswordAgainstTheVaultAndWithinTheFile() {
         val csv = """
             name,url,username,password
-            A,https://a.example.com/login,Ann,1
+            A,https://a.example.com/login,Ann,p
             A again,https://www.a.example.com/other,ann,2
             B,https://b.example.com,bob,3
-            B same file,https://b.example.com,BOB,4
+            B same file,https://b.example.com,BOB,3
             C,https://c.example.com,cat,5
             broken,,,
         """.trimIndent()
@@ -217,6 +218,14 @@ class PasswordImportTest {
         assertEquals(preview.newCount, plan.payloads(DuplicatePolicy.SKIP).size)
         assertEquals(preview.newCount + preview.duplicateCount, plan.payloads(DuplicatePolicy.KEEP_BOTH).size)
         assertEquals(preview.importCount(DuplicatePolicy.KEEP_BOTH), plan.payloads(DuplicatePolicy.KEEP_BOTH).size)
+    }
+
+    @Test fun aKnownLoginWithAChangedPasswordIsImportedNotSkipped() {
+        val csv = "name,url,username,password\nA,https://a.example.com,ann,the-new-one\n"
+        val plan = ImportPlan.build(PasswordImport.parseCsv(csv.toByteArray()), listOf(login("a.example.com", "ann", "the-old-one")))
+        assertEquals(1, plan.preview.newCount)
+        assertEquals(0, plan.preview.duplicateCount)
+        assertEquals(listOf("the-new-one"), plan.payloads(DuplicatePolicy.SKIP).map { it.password })
     }
 
     @Test fun everyRecordIsAccountedForInThePreview() {

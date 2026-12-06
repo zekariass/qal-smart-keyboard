@@ -92,14 +92,20 @@ data class VaultSyncState(
     val running: Boolean = false,
     val serverVault: ServerVaultStatus = ServerVaultStatus.UNKNOWN,
     /**
-     * The key material on the server differs from the copy this device last proved with the master password: either
-     * the master password or recovery key was changed on another device, or the server's copy was damaged or replaced.
-     * The next master-password unlock that opens the server copy clears it; [PasswordVaultRepository.reuploadCachedKeyMaterial]
-     * puts this device's copy back.
+     * The master-password wrap on the server differs from the one this device last proved: the master password was
+     * changed on another device, or the server's copy was damaged or replaced. This device keeps opening with the
+     * password it knows until it is unlocked once with the server's (that unlock clears this flag);
+     * [PasswordVaultRepository.reuploadCachedKeyMaterial] puts this device's master wrap back. A recovery key made on
+     * another device does not raise it: it is taken over silently.
      */
     val serverKeyMaterialChanged: Boolean = false,
     /** The entries whose latest change is not on the server yet (the list says "Not yet backed up" for them, R3-08). */
     val pendingIds: Set<UUID> = emptySet(),
+    /**
+     * A new recovery key confirmed on this device was not uploaded because another device made a newer one first; that
+     * newer key is the one that works (V1 H2). Shown until [PasswordVaultRepository.acknowledgeRecoveryKeyReplaced].
+     */
+    val recoveryKeyReplaced: Boolean = false,
 ) {
     /** Saving, deleting, importing and linking are refused while the server does not hold this vault. */
     val readOnly: Boolean get() = serverVault == ServerVaultStatus.MISSING || serverVault == ServerVaultStatus.OTHER_VAULT
@@ -143,5 +149,11 @@ class LinkLimitException : IllegalStateException("too many linked apps or sites 
  * or recovery key; decision 10). Nothing was written. [VaultSyncState.serverKeyMaterialChanged] is refreshed; the screen
  * asks the user to try again. [currentCryptoRevision] is the server's counter when it said so (older servers do not).
  */
-class CryptoRevisionConflictException(val currentCryptoRevision: Long?) :
+open class CryptoRevisionConflictException(val currentCryptoRevision: Long?) :
     IllegalStateException("the vault's key material changed on the server; try again")
+
+/**
+ * The recovery key being committed was dropped: another device made a newer one first, and that one is kept (V1 H2).
+ * [VaultSyncState.recoveryKeyReplaced] is set.
+ */
+class RecoveryKeyReplacedException : CryptoRevisionConflictException(null)
