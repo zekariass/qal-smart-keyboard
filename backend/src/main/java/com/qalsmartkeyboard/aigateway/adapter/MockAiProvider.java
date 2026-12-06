@@ -69,7 +69,7 @@ public final class MockAiProvider implements AiProvider {
 	/** What goes wrong. */
 	public enum FailureMode {
 		NONE, UNAVAILABLE, TIMEOUT, CONTENT_REJECTED, UNSUPPORTED_LANGUAGE_PAIR, QUOTA_EXHAUSTED, AUTHENTICATION_FAILED,
-		INVALID_RESPONSE
+		INVALID_RESPONSE, OUTPUT_TRUNCATED
 	}
 
 	/**
@@ -388,6 +388,7 @@ public final class MockAiProvider implements AiProvider {
 			case QUOTA_EXHAUSTED -> new ProviderException.QuotaExhaustedAtProvider(code, Duration.ofSeconds(60));
 			case AUTHENTICATION_FAILED -> new ProviderException.AuthenticationFailed(code);
 			case INVALID_RESPONSE -> new ProviderException.InvalidResponse(code, null);
+			case OUTPUT_TRUNCATED -> new ProviderException.OutputTruncated(code);
 			case NONE -> throw new IllegalStateException();
 		};
 	}

@@ -143,6 +143,12 @@ class VoiceController(
     /** AI callbacks arrive on any thread; this runs a block on the main thread. */
     private val runOnMain: (() -> Unit) -> Unit = { it() },
     private val newRequestId: () -> String = { UUID.randomUUID().toString() },
+    /**
+     * AI may read and send text in the focused field ([InputProfile.allowsAi]). False in e-mail address, URL, phone, number,
+     * password and incognito fields: a dictation there is inserted as spoken, never sent for translation, and the
+     * follow-up strip is not offered (AI-07).
+     */
+    private val aiAllowed: () -> Boolean = { true },
     private val onChanged: () -> Unit,
 ) {
     var state: VoiceState = VoiceState.Idle
@@ -252,7 +258,7 @@ class VoiceController(
     /** The host: the editor changed for a reason other than this controller's own commit (typing, cursor move, field change). */
     fun onEditorChanged() = dismissFollowUp()
 
-    private fun usableAi(): AiActions? = ai()?.takeIf { it.availability.block == AiBlock.NONE }
+    private fun usableAi(): AiActions? = ai()?.takeIf { aiAllowed() && it.availability.block == AiBlock.NONE }
 
     private fun blockFailure(block: AiBlock?): AiFailure = when (block) {
         AiBlock.OFFLINE -> AiFailure.Offline
@@ -292,7 +298,7 @@ class VoiceController(
     /** After a dictation was committed to the app's field: offers the strip when the conditions of ADR 0049 D2 hold. */
     private fun offerFollowUp(committed: String, spoken: String) {
         clearFollowUp()
-        if (!host.insertsIntoAppField || !prefs.followUps) return
+        if (!host.insertsIntoAppField || !prefs.followUps || !aiAllowed()) return
         val a = usableAi() ?: return
         val text = committed.trim()
         if (text.isEmpty() || text.length > AiTextTarget.MAX_CHARS) return
@@ -364,7 +370,7 @@ class VoiceController(
 
     /** A dictation result [heard] in [tag]: inserted as it is, or translated first in "Insert in" mode (ADR 0049 D4). */
     private fun finish(heard: String, tag: String) {
-        val a = ai()
+        val a = ai()?.takeIf { aiAllowed() } // no AI in a field where it is not allowed: the transcript goes in as spoken
         val lang = prefs.insertLanguage?.let { VoiceLanguages.languageOf(it) }
             ?.takeIf { a != null && a.translationCatalog().isDestination(it) && it != VoiceLanguages.languageOf(tag) }
         if (a == null || lang == null) {

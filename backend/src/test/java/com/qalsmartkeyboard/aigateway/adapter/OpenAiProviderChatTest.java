@@ -145,13 +145,19 @@ class OpenAiProviderChatTest {
 		TransformResult cut = provider().llmTransform(request(null, null, List.of(), ChatTurn.user("Tell a story")), T);
 		assertThat(cut.truncated()).isTrue();
 		assertThat(cut.resultText().value()).isEqualTo("half an ans");
-		// every other task keeps treating it as an invalid response
+		// every other task cannot use a partial result: a truncation (AI-04: not a provider fault)
 		assertThatThrownBy(() -> provider().llmTransform(TransformRequest.of(AiFeature.REWRITE, "text", "en"), T))
 				.isInstanceOfSatisfying(ProviderException.class,
-						e -> assertThat(e.kind()).isEqualTo(ProviderException.Kind.INVALID_RESPONSE));
-		// empty content (a reasoning model that used all its tokens) is a failure even for chat
-		for (String body : List.of(completion("null", "length"), completion("\"   \"", "length"),
-				completion("\"x\"", "tool_calls"), completion("null", "stop"))) {
+						e -> assertThat(e.kind()).isEqualTo(ProviderException.Kind.OUTPUT_TRUNCATED));
+		// empty content (a reasoning model that used all its tokens) is a failure even for chat, but no health signal
+		for (String body : List.of(completion("null", "length"), completion("\"   \"", "length"))) {
+			server.resetAll();
+			answer(body);
+			assertThatThrownBy(() -> provider().llmTransform(request(null, null, List.of(), ChatTurn.user("Hi")), T))
+					.isInstanceOfSatisfying(ProviderException.class,
+							e -> assertThat(e.kind()).isEqualTo(ProviderException.Kind.OUTPUT_TRUNCATED));
+		}
+		for (String body : List.of(completion("\"x\"", "tool_calls"), completion("null", "stop"))) {
 			server.resetAll();
 			answer(body);
 			assertThatThrownBy(() -> provider().llmTransform(request(null, null, List.of(), ChatTurn.user("Hi")), T))

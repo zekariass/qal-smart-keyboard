@@ -102,7 +102,7 @@ enum class AiTool(val icon: ToolIcon, val quick: AiQuickAction? = null, val assi
 }
 
 /** One tile: [locked] = the cached plan state excludes it (it still opens and says why, ADR 0031). */
-data class AiToolEntry(val tool: AiTool, val locked: Boolean = false)
+data class AiToolEntry(val tool: AiTool, val locked: Boolean = false, val live: Boolean = false)
 
 /** What the AI tools do (implemented by the service; faked in tests). */
 interface AiToolHost {
@@ -124,10 +124,11 @@ object AiToolSet {
     /**
      * The grid's tiles in order (4 columns): translate and the quick fixes; reply, e-mail, understanding and the chat;
      * then the tones. [emailFirst]: the field looks like an e-mail body, so Write Email comes first. Only the cached plan
-     * state is read (no call); signed out, offline or an update needed are one line above the grid, not locks.
+     * state is read (no call); signed out, offline or an update needed are one line above the grid, not locks. [live]:
+     * the tools whose task holds a kept session (ADR 0052), marked so a tap is known to resume it.
      */
-    fun tiles(availability: AiAvailability, emailFirst: Boolean = false): List<AiToolEntry> {
+    fun tiles(availability: AiAvailability, emailFirst: Boolean = false, live: Set<AiTool> = emptySet()): List<AiToolEntry> {
         val order = if (emailFirst) listOf(AiTool.EMAIL) + AiTool.entries.filter { it != AiTool.EMAIL } else AiTool.entries
-        return order.map { AiToolEntry(it, it.lockedBy(availability)) }
+        return order.map { AiToolEntry(it, it.lockedBy(availability), it in live) }
     }
 }

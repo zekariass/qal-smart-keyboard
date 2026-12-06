@@ -72,7 +72,7 @@ class TranslateLanguagesViewTest {
         assertEquals(View.GONE, list.searchClearView.visibility)
         list.searchView.performClick()
         assertTrue(c.searching)
-        assertTrue("the list makes room for the keys", measure() <= (TranslateLanguagesView.SEARCH_HEIGHT_DP * d).toInt())
+        assertEquals("the list keeps the key area's height while typing (the keys come up under a strip, ADR 0052)", (240 * d).toInt(), measure())
         c.search.sink.apply(ComposerUpdate(commit = "deu"))
         assertEquals(listOf("Deutsch" to false), list.rows)
         assertEquals(View.VISIBLE, list.searchClearView.visibility)

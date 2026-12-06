@@ -61,6 +61,10 @@ first load anyway. So Amharic kept opening in Fidel / English with no way back f
   restarts; the latest deliberate choice wins wherever it was made. ti, om, en, ar defaults are unchanged.
 
 ## 4. AI panels a little taller than the keyboard; quick-action buttons always fit
+
+> **Amended by ADR 0052 (2026-12-06):** the extra AI height is gone. Every AI surface (grid, Assist, Email, Chat,
+> Translate, quick-action card) is exactly the key area's height, so AI never makes the keyboard taller;
+> `aiPanelHeightPx` remains for the QR, sticker and draw panels only. The wrapping button rows below are kept.
 **Cause.** The AI tools grid and the AI Assist / Write Email panels measured exactly `KeyboardSurface.preferredHeightPx()`
 (the key area). The quick actions' review put its five buttons (Replace, Insert, Copy, Retry, Cancel) in a sideways
 `HorizontalScrollView` with no scroll hint, so at 360 dp the last one ("Cancel") was cut at the right edge.

@@ -54,7 +54,7 @@ class ServerAiActionsTest {
         callTimeouts: (AiTaskKind) -> Long = AiTimeouts::callTimeoutSeconds,
     ): ServerAiActions {
         val entitlements = EntitlementManager(client, rig.baseUrl, session, EntitlementTokenVerifier(PinnedKeys.NONE), EntitlementTokenStore(rig.files))
-        return ServerAiActions(client, rig.baseUrl, session, conn, { profiles to rules }, entitlements, { updateRequired }, direct, saveToHistory = { saveToHistory }, callTimeouts = callTimeouts)
+        return ServerAiActions(client, rig.baseUrl, session, conn, { profiles to rules }, entitlements, { updateRequired }, direct, saveToHistory = { saveToHistory }, callTimeouts = callTimeouts, cancelRunner = direct, cancelRetryDelayMs = 0)
     }
 
     private fun json(code: Int, body: String, vararg headers: Pair<String, String>) =
@@ -327,7 +327,12 @@ class ServerAiActionsTest {
             problem(422, "OUTPUT_GUARDRAIL_FAILED") to AiFailure.GuardrailFailed,
             problem(422, "CONTENT_REJECTED") to AiFailure.ContentRejected,
             problem(422, "LANGUAGE_PAIR_UNAVAILABLE") to AiFailure.LanguageUnsupported,
-            problem(409, "REQUEST_IN_PROGRESS") to AiFailure.Busy,
+            problem(409, "REQUEST_IN_PROGRESS") to AiFailure.Busy(),
+            problem(409, "REQUEST_IN_PROGRESS").setHeader("Retry-After", "7") to AiFailure.Busy(7),
+            problem(409, "IDEMPOTENCY_KEY_REUSED") to AiFailure.ResultExpired,
+            problem(409, "PROFILE_NOT_ACTIVE") to AiFailure.DestinationGone,
+            problem(400, "VALIDATION_FAILED", ""","errors":[{"field":"destinationLanguage","code":"SAME_LANGUAGE","message":"m"}]""") to AiFailure.SameLanguage,
+            problem(400, "VALIDATION_FAILED", ""","errors":[{"field":"destinationProfileId","code":"NOT_FOUND","message":"m"}]""") to AiFailure.DestinationGone,
             problem(403, "GUEST_NOT_ALLOWED") to AiFailure.SignInRequired,
             problem(403, "ATTESTATION_REQUIRED") to AiFailure.SignInRequired,
             problem(403, "ACCOUNT_SUSPENDED") to AiFailure.AccountBlocked,
@@ -398,5 +403,83 @@ class ServerAiActionsTest {
         profiles = emptyList()
         rules = emptyList()
         assertEquals("en", actions().defaultDestination("com.chat").language)
+    }
+
+    // ------------------------------------------------------------ cancel (AI-01)
+
+    private val translated = """{"requestId":"r","destinationLanguage":"en","translatedText":"Hi","qualityTier":"BETA","replayed":false}"""
+    private val plain = AiTask.Translate(AiDestination("lang:en", "English", "en"))
+
+    /**
+     * Starts a request the server never answers, waits until it has arrived, then aborts it like the user's Cancel; the
+     * server's answers to the cancel ([cancelAnswers]) are queued only after the request arrived (the queue is in order).
+     */
+    private fun startAndAbort(a: ServerAiActions, key: String, vararg cancelAnswers: MockResponse, text: String = "ሰላም"): okhttp3.mockwebserver.RecordedRequest {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        val call = a.submit(AiRequest(key, plain, text)) { }
+        val sent = server.takeRequest(5, TimeUnit.SECONDS)!!
+        cancelAnswers.forEach { server.enqueue(it) }
+        call.cancel()
+        return sent
+    }
+
+    @Test fun cancellingARunningRequestTellsTheServerToReleaseIt() {
+        val a = actions()
+        val sent = startAndAbort(a, "7d0a3c7e-1b1a-4c55-8a0e-1d2a3b4c5d6e", json(200, """{"outcome":"CANCELLED"}"""))
+        assertEquals("/api/v1/ai/translate", sent.path)
+        val cancel = server.takeRequest(5, TimeUnit.SECONDS)!!
+        assertEquals("POST", cancel.method)
+        assertEquals("/api/v1/ai/requests/7d0a3c7e-1b1a-4c55-8a0e-1d2a3b4c5d6e/cancel", cancel.path)
+        assertEquals("Bearer access-token", cancel.getHeader("Authorization"))
+        assertEquals(0L, cancel.bodySize) // no text goes with a cancel
+    }
+
+    @Test fun aFinishedRequestIsNotCancelledOnTheServer() {
+        server.enqueue(json(200, translated))
+        val a = actions()
+        val w = Waiter()
+        val call = a.submit(AiRequest("7d0a3c7e-1b1a-4c55-8a0e-1d2a3b4c5d6e", plain, "ሰላም"), w.callback)
+        w.await()
+        call.cancel()
+        assertEquals(1, server.requestCount)
+    }
+
+    /** The cancelled request had finished and was charged: the same request asked again replays it, no second charge. */
+    @Test fun anIdenticalRunAfterACancelThatFoundTheRequestCompletedReusesItsKey() {
+        val a = actions()
+        startAndAbort(a, "11111111-aaaa-4bbb-8ccc-111111111111", json(200, """{"outcome":"COMPLETED"}"""))
+        server.takeRequest() // the cancel
+        server.enqueue(json(200, translated))
+        run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222")
+        assertEquals("11111111-aaaa-4bbb-8ccc-111111111111", server.takeRequest().getHeader("Idempotency-Key"))
+    }
+
+    @Test fun aCancelledRequestsKeyIsNeverReusedAndADifferentTextGetsItsOwnKey() {
+        val a = actions()
+        startAndAbort(a, "11111111-aaaa-4bbb-8ccc-111111111111", json(200, """{"outcome":"CANCELLED"}"""))
+        server.takeRequest() // the cancel
+        server.enqueue(json(200, translated))
+        run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222")
+        assertEquals("22222222-aaaa-4bbb-8ccc-222222222222", server.takeRequest().getHeader("Idempotency-Key"))
+        startAndAbort(a, "33333333-aaaa-4bbb-8ccc-333333333333", json(200, """{"outcome":"COMPLETED"}"""), text = "first text")
+        server.takeRequest() // the cancel: completed
+        server.enqueue(json(200, translated))
+        run(a, plain, "another text", key = "44444444-aaaa-4bbb-8ccc-444444444444")
+        assertEquals("a changed text is another request", "44444444-aaaa-4bbb-8ccc-444444444444", server.takeRequest().getHeader("Idempotency-Key"))
+    }
+
+    @Test fun aCancelThatFindsNothingIsAskedOnceMore() {
+        val a = actions()
+        startAndAbort(a, "11111111-aaaa-4bbb-8ccc-111111111111", json(200, """{"outcome":"NOT_FOUND"}"""), json(200, """{"outcome":"CANCELLED"}"""))
+        assertTrue(server.takeRequest(5, TimeUnit.SECONDS)!!.path!!.endsWith("/cancel"))
+        assertTrue(server.takeRequest(5, TimeUnit.SECONDS)!!.path!!.endsWith("/cancel"))
+    }
+
+    @Test fun aFailingCancelNeverBreaksTheNextRun() {
+        val a = actions()
+        startAndAbort(a, "11111111-aaaa-4bbb-8ccc-111111111111", MockResponse().setResponseCode(500))
+        server.takeRequest()
+        server.enqueue(json(200, translated))
+        assertTrue(run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222") is AiOutcome.Success)
     }
 }

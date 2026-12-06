@@ -1509,6 +1509,11 @@ paths:
         403 codes: `ACCOUNT_SUSPENDED`, `DELETION_PENDING`, `FEATURE_NOT_ENTITLED`, `CONSENT_REQUIRED`
         and `ON_DEVICE_ONLY_PREFERRED` (the account's `aiProcessingPreference` is `ON_DEVICE_ONLY`:
         server AI is never called, nothing is charged).
+
+        Text that is already in the destination language (the translation comes back unchanged) is
+        400 `VALIDATION_FAILED` with the field error `destinationLanguage` / `SAME_LANGUAGE`, the same
+        answer as an explicit source equal to the destination; nothing is charged and retrying will
+        not help.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/ClientPlatform'
@@ -1912,6 +1917,46 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/v1/ai/requests/{idempotencyKey}/cancel:
+    post:
+      tags: [AI]
+      operationId: cancelAiRequest
+      summary: Cancel an AI request the user abandoned
+      description: |
+        The user tapped Cancel (or left the screen) while an AI request was running. Closing the
+        connection alone does not stop the server, which would finish, charge and cache the result.
+        Send the `Idempotency-Key` of the abandoned request here (best effort, right after aborting
+        the call). Safe to repeat.
+
+        `outcome`:
+        - `CANCELLED`: the request had not completed (or had already failed). Nothing is charged for
+          it, ever; its result is not delivered or cached, even if the provider still answers. The
+          key is spent: a replay answers an error (503 `PROVIDER_UNAVAILABLE` for a cancelled one);
+          send a new request with a **new key**.
+        - `COMPLETED`: it had already been charged. Replaying the same key and body within 10 minutes
+          returns the result (`replayed: true`) without a second charge, so show that instead of
+          sending a new request.
+        - `NOT_FOUND`: no request of this user with this key reached metering (it never arrived, it
+          was refused before anything was reserved, or it is older than the retention); nothing was
+          charged for it. A request still on its way can reserve after this answer: when the call
+          was aborted only a moment ago, cancel once more after a second.
+      parameters:
+        - name: idempotencyKey
+          in: path
+          required: true
+          description: The `Idempotency-Key` header value of the request to cancel.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: What became of the request.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiCancelResponse' }
+              example:
+                outcome: CANCELLED
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
   # ---------------------------------------------------------------- History
@@ -5469,8 +5514,10 @@ components:
         - **At-most-once charging:** usage, credits, orders, attempts, mandates and store fulfilment
           are applied at most once per key.
         - **AI results:** a retry with the same key and body returns the original result from an
-          encrypted ephemeral cache (≤ 10 min, `replayed: true`). After cache expiry the request is
-          recomputed **without a second charge**. PostgreSQL never stores AI text.
+          encrypted ephemeral cache (≤ 10 min, `replayed: true`). If that entry is lost within those
+          10 minutes the request is recomputed **without a second charge**; after them the key is spent
+          and answers 409 `IDEMPOTENCY_KEY_REUSED` (no provider call, no charge): use a new key for a new
+          request. PostgreSQL never stores AI text.
         - Reusing a key with a different body returns 409 `IDEMPOTENCY_KEY_REUSED`; an in-flight
           duplicate returns 409 `REQUEST_IN_PROGRESS` with `Retry-After`.
         - **Keys older than 24 h** may be refused with 409 `IDEMPOTENCY_KEY_REUSED`: the server keeps the
@@ -5478,8 +5525,9 @@ components:
           Use a new key for anything older.
         - A replay served from the cache keeps the **original `requestId` and `usage`** (`replayed: true`);
           it never reports a second charge.
-        - Replaying a key whose original request was **cancelled** (the client went away before the
-          result) returns 503 `PROVIDER_UNAVAILABLE`, like any other released original; use a new key.
+        - Replaying a key whose original request was **cancelled** (`cancelAiRequest`, or the client
+          went away before the result) returns 503 `PROVIDER_UNAVAILABLE`, like any other released
+          original; use a new key. A dropped connection alone does not cancel: call `cancelAiRequest`.
       schema: { type: string, format: uuid }
     ClientPlatform:
       name: X-Client-Platform
@@ -8055,6 +8103,14 @@ components:
         includeContent: { type: boolean, default: false, description: "Attach the input/output text (client-supplied) with FEEDBACK_TEXT consent; without it inputText and outputText are ignored." }
         inputText: { type: string, maxLength: 5000 }
         outputText: { type: string, maxLength: 10000 }
+    AiCancelResponse:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [CANCELLED, COMPLETED, NOT_FOUND]
+          description: See `cancelAiRequest`.
 
     # ------------------------------------------------------------ history
     HistoryItem:

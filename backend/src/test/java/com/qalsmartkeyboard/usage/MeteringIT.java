@@ -420,6 +420,41 @@ class MeteringIT {
 		assertThat(metering.settle(young.id(), 1).status()).isEqualTo(ReservationStatus.SETTLED);
 	}
 
+	/**
+	 * AI-15: a caller that knows its deadline passes a shorter lifetime, so a reservation whose request died with its
+	 * instance frees the allowance and the key soon after, not after the 15-minute default.
+	 */
+	@Test
+	void aReservationWithItsOwnLifetimeIsSweptOnceThatLifetimeIsOver() {
+		UUID user = user("REGISTERED", "Africa/Addis_Ababa");
+		Instant t0 = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+		NOW.set(t0);
+		String k = key();
+		Reservation r = metering.reserve(user, "TRANSLATE", 1, k, Duration.ofSeconds(42));
+		assertThat(r.expiresAt()).isEqualTo(t0.plusSeconds(42));
+		assertThat(jdbc.queryForObject("SELECT expires_at FROM usage_reservations WHERE id = ?", Timestamp.class,
+				r.id()).toInstant()).isEqualTo(t0.plusSeconds(42));
+		Reservation standard = metering.reserve(user, "TRANSLATE", 1, key());
+		assertThat(standard.expiresAt()).isEqualTo(t0.plus(Duration.ofMinutes(15)));
+		assertThatThrownBy(() -> metering.reserve(user, "TRANSLATE", 1, key(), Duration.ZERO))
+				.isInstanceOf(IllegalArgumentException.class);
+
+		NOW.set(t0.plusSeconds(43));
+		engine.releaseExpired();
+		assertThat(status(r.id())).isEqualTo("RELEASED");
+		assertThat(reason(r.id())).isEqualTo("EXPIRED");
+		assertThat(status(standard.id())).isEqualTo("RESERVED");
+		assertCounter(counterOf(r.id()), 0, 1); // only the standard one still holds a unit
+		// the key now replays as released (the client gets the original's failure and uses a new key)
+		assertThat(metering.findByKey(user, k)).hasValueSatisfying(found -> {
+			assertThat(found.id()).isEqualTo(r.id());
+			assertThat(found.status()).isEqualTo(ReservationStatus.RELEASED);
+		});
+		assertThat(metering.reserve(user, "TRANSLATE", 1, k).status()).isEqualTo(ReservationStatus.RELEASED);
+		assertThat(metering.findByKey(user, key())).isEmpty();
+		metering.release(standard.id(), ReleaseReason.FAILED);
+	}
+
 	// ================================================================== windows in the user's time zone
 
 	@Test

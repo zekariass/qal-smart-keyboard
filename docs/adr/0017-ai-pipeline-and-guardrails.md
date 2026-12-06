@@ -30,7 +30,11 @@ takes, so B5.4 (replay cache) and B5.5 (endpoints) only add a cache and HTTP map
 | 10 | `ai_requests` insert | own, short | logged, never changes the outcome |
 
 Validation runs before the entitlement check and before reserving, so a malformed request never holds allowance.
-`release` failures are logged; the expiry sweep releases within 15 min, so a failure is still never charged.
+`release` failures are logged; the expiry sweep releases them, so a failure is still never charged. An AI reservation
+lives the feature's deadline plus `AiPipeline.RESERVATION_MARGIN` (30 s), not the general `qal.usage.reservation-ttl`
+(15 min): a request whose instance died is swept, and its key stops answering `REQUEST_IN_PROGRESS`, about a minute
+after its deadline (AI-15, 2026-12). Preference defaults are read once per request and shared by the consent check and
+step 2 (AI-14).
 
 ### Consent
 SD 19.3 lists `AI_PROCESSING`, but no SD section requires it for an explicit server action; SD 17 makes server fallback
@@ -73,11 +77,19 @@ providers not yet tried (`RouteRequest.excluding`) → `OUTPUT_GUARDRAIL_FAILED`
 CANCELLED (abort) and CONTENT_REJECTED (final). Guardrail failures never touch the circuit breaker (they are successes
 for it); each successful provider call is still booked for cost control.
 
+Text already in the destination language (AI-08, 2026-12): a TRANSLATE with a detected source whose only failed check is
+NO_OP skips the same-provider retry (the same model echoes again). When that provider reported the destination as the
+detected source, nothing more is tried; otherwise one other provider decides. If every answer was NO_OP only, the answer
+is 400 `VALIDATION_FAILED` with field error `destinationLanguage` / `SAME_LANGUAGE` (like an explicit source equal to the
+destination), released as FAILED, never charged: at most two provider calls instead of three, and no "unsafe result".
+
 ### Metering on each path
 Success: `settle(reservation, usage.units(unit))` with the **serving** provider's usage. Provider failure, guardrail
 failure, unexpected exception: `release(FAILED)`. Cancellation: `release(CANCELLED)`, `AiRequestCancelledException`
 (no body), interrupt flag cleared for the database work and restored. Quota or entitlement refusal: nothing reserved.
-Settle finding the reservation already closed by the sweep: answered, not charged (`UNMETERED`).
+Settle finding the reservation already closed by the sweep: answered, not charged (`UNMETERED`). Settle finding it
+released as CANCELLED (by `cancelAiRequest`, on any instance): not charged, recorded CANCELLED, nothing delivered, cached
+or offered to history (`AiRequestCancelledException`).
 
 ### `ai_requests`
 id = reservation id (ADR 0011: credit ledger rows already reference it), else UUIDv7; subject USER, device, feature,
@@ -167,7 +179,8 @@ provider call each time, and any body could be sent under an old key to get an u
    |---|---|---|---|
    | RESERVED | any | — | 409 `REQUEST_IN_PROGRESS`, `Retry-After: 2` |
    | SETTLED | matches | live entry | the original response, `replayed: true`, same `requestId` and `usage`; no provider call, no charge, no `ai_requests` row |
-   | SETTLED | matches | none / expired / unreadable | recompute, `usageSource UNMETERED`; never cached (only `onCompleted` of a reserving request writes the cache) |
+   | SETTLED | matches | none / unreadable, within the cache lifetime (counted from the fingerprint) | recompute, `usageSource UNMETERED`; never cached (only `onCompleted` of a reserving request writes the cache) |
+   | SETTLED | matches | expired (past the cache lifetime) | 409 `IDEMPOTENCY_KEY_REUSED` ("no longer kept; use a new key"): the key is spent (AI-03, 2026-12: recomputing here gave uncharged provider calls for 24 h) |
    | SETTLED | absent (older than 24 h, or never written) | — | 409 `IDEMPOTENCY_KEY_REUSED` ("no longer recognised; use a new key") |
    | RELEASED | matches / absent | live entry | the cached response (the original succeeded uncharged after the sweep released it) |
    | RELEASED | matches / absent | none | the original failure (D25, `ReplayWithoutCache`) |
@@ -221,8 +234,14 @@ endpoints"). Decisions:
    already refuses real DELETED accounts) is let through for that feature only. It is unmetered and stores nothing but the
    metadata row.
 5. **Cancellation:** `AiRequestCancelledException` -> empty 499 (not a contract status), interrupt flag cleared. A servlet
-   container does not interrupt the request thread when the client disconnects, so real abort detection needs an async
-   wrapper that cancels the worker on `onError`/disconnect; open below.
+   container does not interrupt the request thread when the client disconnects (and a blocking servlet cannot see the
+   disconnect while it waits on the provider), so cancellation is explicit (AI-01, 2026-12): `POST
+   /api/v1/ai/requests/{idempotencyKey}/cancel` (`cancelAiRequest`, 60/min per user). `AiPipeline.cancel` finds the
+   caller's reservation by key and releases it as CANCELLED (`COMPLETED` when it had already settled, `NOT_FOUND` when
+   there is none). The release is the decision and holds across instances: the worker's settle then finds the
+   reservation closed and drops the result. On the instance running the request the worker is also interrupted, only
+   while it is inside its provider calls (an in-memory registry by reservation id; the pipeline clears that interrupt
+   before its own database work).
 6. **Rate limits** per user (translate/transform 30/min, detect 60/min, capabilities 120/min per user or address) because
    the contract declares 429 on all four; quota is metering's.
 7. **`AiNote.type CONVERSION`** is not added: calendar/clock/numeral conversions are reported as `CULTURAL` (the pipeline
@@ -231,7 +250,8 @@ endpoints"). Decisions:
    entitlements when signed in; `execution` is always `SERVER` until on-device model capabilities exist.
 
 ### Open
-- Client-abort detection (decision 5): an async execution with cancellation on disconnect.
+- Disconnect detection without a client cancel (decision 5): an async execution that cancels on disconnect. The explicit
+  cancel covers the client's Cancel button; a client that dies silently is still charged when the provider answers.
 - `saveToHistory` / `applyStyleProfile` are ignored until history (B5.7) and PERSONAL_STYLE exist; the contract says they
   are honoured "only when enabled", so ignoring is within it.
 - Rate limits are in-memory per instance (platform limiter); revisit with a shared store.

@@ -44,10 +44,18 @@ class SystemAiClipboard(context: Context) : AiClipboard {
         null
     }
 
-    override fun copy(text: String): Boolean = try {
+    override fun copy(text: String): Boolean = put(text, sensitive = false)
+
+    override fun copyResult(text: String): Boolean = put(text, sensitive = true)
+
+    private fun put(text: String, sensitive: Boolean): Boolean = try {
         val m = cm
         if (m == null) false else {
-            m.setPrimaryClip(ClipData.newPlainText("Qal AI", text))
+            val clip = ClipData.newPlainText("Qal AI", text)
+            if (sensitive && Build.VERSION.SDK_INT >= 33) {
+                clip.description.extras = android.os.PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+            }
+            m.setPrimaryClip(clip)
             true
         }
     } catch (e: RuntimeException) {

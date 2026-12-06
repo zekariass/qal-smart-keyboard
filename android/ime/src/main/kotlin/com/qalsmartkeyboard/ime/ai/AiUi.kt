@@ -169,7 +169,7 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         }
         setTextColor(fg)
         gravity = Gravity.CENTER
-        isSingleLine = true
+        maxLines = 1
         minHeight = dp(40f)
         minimumHeight = dp(40f)
         setPadding(dp(12f), 0, dp(14f), 0)
@@ -215,7 +215,7 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         }
         setTextColor(fg)
         gravity = Gravity.CENTER
-        isSingleLine = true
+        maxLines = 1
         minHeight = dp(48f)
         minimumHeight = dp(48f)
         setPadding(dp(16f), 0, dp(16f), 0)

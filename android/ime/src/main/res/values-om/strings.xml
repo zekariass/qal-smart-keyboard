@@ -123,7 +123,7 @@
     <string name="ai_err_not_entitled">Amalli kun paakeejii keessan keessa hin jiru.</string>
     <string name="ai_err_on_device_only">AI meeshaa irratti qofa filattaniittu, kanaaf homtuu hin ergamne. Kana qindaa\'ina AI keessatti jijjiiraa.</string>
     <string name="ai_err_consent">AI dura eeyyama keessan barbaada. Qindaa\'ina keessatti ilaalaa.</string>
-    <string name="ai_err_guardrail">Barreeffama kanaaf bu\'aa nageenya qabu argachuun hin danda\'amne.</string>
+    <string name="ai_err_guardrail">Barreeffama kanaaf bu\'aa fayyadu argachuun hin danda\'amne. Barreeffama gabaabaa ykn jechoota biroo yaalaa.</string>
     <string name="ai_err_content_rejected">Barreeffamni kun hojjetamuu hin danda\'u.</string>
     <string name="ai_err_language">Afaan kun hojii kanaaf ammaaf hin deeggaramu.</string>
     <string name="ai_err_sign_in">Amaloota AI bilisaan yaalaa: herrega hin barbaachisu.</string>
@@ -132,7 +132,7 @@
     <string name="ai_err_unavailable">Tajaajilli AI amma hin argamu. Dhiyootti irra deebi\'aa yaalaa.</string>
     <string name="ai_err_other">Rakkoon uumameera. Irra deebi\'aa yaalaa.</string>
     <string name="ai_err_nothing">Barreeffama filadhaa, ykn kursarii hima tokko booda kaa\'aa.</string>
-    <string name="ai_err_too_long">Filannoon sun baay\'ee dheeraa dha. Qubee 5000 gadi filadhaa.</string>
+    <string name="ai_err_too_long">Filannoon sun baay\'ee dheeraa dha. Qubee %1$s gadi filadhaa.</string>
     <string name="ai_link_sign_in">Yaalii</string>
     <string name="ai_link_settings">Qindaa\'ina banaa</string>
     <string name="ai_link_upgrade">Paakeejiiwwan ilaalaa</string>
@@ -150,7 +150,6 @@
     <string name="translate_use_sentence">Hima dhumaa</string>
     <string name="translate_source_sentence">Hima dhumaa</string>
     <string name="translate_settings">Qindaa\'ina hiikkaa</string>
-    <string name="translate_close">Hiikkaa cufaa</string>
     <string name="translate_from_title">Afaan madda</string>
     <string name="translate_into_title">Afaan galmaa</string>
     <string name="translate_input_spoken">Barreeffama hiikamu: %1$s</string>
@@ -980,4 +979,17 @@
     <string name="ai_email_options">Filannoolee</string>
     <string name="ai_email_pick_document_type">Maal barreessuu filadhu</string>
     <string name="ai_email_pick_tone">Akkataa filadhu</string>
+    <!-- ADR 0052: AI tasks in the key area. DRAFT (N9). -->
+    <string name="ai_tile_in_progress">%1$s, adeemsa irra jira</string>
+    <string name="ai_err_rate_limited_wait">Gaaffiin baay\'ateera. Sekondii %1$d booda irra deebi\'aa yaalaa.</string>
+    <string name="ai_err_busy_wait">Gaaffiin kun ammallee hojjetamaa jira. Sekondii %1$d booda irra deebi\'aa yaalaa.</string>
+    <string name="ai_err_same_language">Barreeffamni kun duraanuu afaan filattee keessa jira.</string>
+    <string name="ai_err_destination_gone">Iddoon dhaqqabu kun hin jiru. Isa biraa filadhaa.</string>
+    <string name="ai_err_result_expired">Bu\'aan duraanii hin argamu. Haaraa argachuuf irra deebi\'aa yaalaa.</string>
+    <string name="ai_err_invalid_field">Gaaffiin kun hin danda\'amu. %1$s mirkaneessaa.</string>
+    <string name="ai_field_name_language">Afaan</string>
+    <string name="ai_link_pick_destination">Iddoo dhaqqabu filadhaa</string>
+    <string name="ai_replace_refused">Barreeffamni asii waan jijjiirameef homtuu bakka hin buufamne. Galchaa ykn waraabaa.</string>
+    <string name="ai_source_before_cursor">Barreeffama kursariin dura jiru</string>
+    <string name="ai_using_cue">Fayyadamaa jira: %1$s</string>
 </resources>

@@ -293,7 +293,7 @@ class AiPanelViewTest {
 
     @Test fun everyFailureHasAMessageAndLinkedOnesALabel() {
         val failures = listOf(
-            AiFailure.Offline, AiFailure.Timeout, AiFailure.Busy, AiFailure.QuotaExceeded(null, true), AiFailure.RateLimited(5),
+            AiFailure.Offline, AiFailure.Timeout, AiFailure.Busy(), AiFailure.QuotaExceeded(null, true), AiFailure.RateLimited(5),
             AiFailure.NotEntitled, AiFailure.OnDeviceOnly, AiFailure.ConsentRequired(null), AiFailure.GuardrailFailed,
             AiFailure.ContentRejected, AiFailure.LanguageUnsupported, AiFailure.SignInRequired, AiFailure.AccountBlocked,
             AiFailure.UpdateRequired, AiFailure.ServiceUnavailable, AiFailure.InputTooLong("originalEmail"), AiFailure.Invalid("outputLanguage"),

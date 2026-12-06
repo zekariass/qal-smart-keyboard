@@ -48,10 +48,12 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>{@link #onReplay}, after the fingerprint check:
  * <ul>
  * <li>RESERVED (in flight): 409 {@code REQUEST_IN_PROGRESS} with {@code Retry-After}.</li>
- * <li>SETTLED: the cached response with {@code replayed = true} (no provider call, no charge); after the cache expired,
- * {@link Decision.Recompute} (uncharged, and the pipeline never caches an uncharged recompute); a key whose fingerprint
- * is gone (older than the retention) is {@code IDEMPOTENCY_KEY_REUSED}: an unverifiable body must not buy an uncharged
- * result.</li>
+ * <li>SETTLED: the cached response with {@code replayed = true} (no provider call, no charge). A missing entry within
+ * the cache lifetime (counted from the fingerprint, i.e. the reservation: a failed write, an unlogged table emptied by a
+ * crash, an unreadable row) is {@link Decision.Recompute} (uncharged, never cached); after the cache lifetime the key is
+ * spent, {@code IDEMPOTENCY_KEY_REUSED} (AI-03: recomputing until the fingerprint expired gave uncharged provider calls
+ * for 24 h). A key whose fingerprint is gone (older than the retention) is {@code IDEMPOTENCY_KEY_REUSED} too: an
+ * unverifiable body must not buy an uncharged result.</li>
  * <li>RELEASED: the cached response if the original nevertheless succeeded (its reservation was swept before it
  * settled, so it was answered uncharged), else the original failure (ADR 0007 D25), as {@link ReplayWithoutCache}.</li>
  * </ul>
@@ -69,6 +71,9 @@ public final class EncryptedReplayCache implements AiIdempotency {
 
 	private static final Logger log = LoggerFactory.getLogger(EncryptedReplayCache.class);
 
+	/** The cache lifetime ceiling (also a CHECK on {@code ai_replay_cache}). */
+	static final Duration MAX_CACHE_TTL = Duration.ofMinutes(10);
+
 	/** A private mapper, so the stored format does not follow application-wide JSON settings. */
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -80,7 +85,7 @@ public final class EncryptedReplayCache implements AiIdempotency {
 	public record Settings(Duration cacheTtl, Duration fingerprintRetention, int sweepBatchSize) {
 
 		public Settings {
-			if (cacheTtl == null || cacheTtl.isNegative() || cacheTtl.compareTo(Duration.ofMinutes(10)) > 0
+			if (cacheTtl == null || cacheTtl.isNegative() || cacheTtl.compareTo(MAX_CACHE_TTL) > 0
 					|| fingerprintRetention == null || !fingerprintRetention.isPositive() || sweepBatchSize < 1) {
 				throw new IllegalArgumentException("invalid replay cache settings");
 			}
@@ -130,12 +135,12 @@ public final class EncryptedReplayCache implements AiIdempotency {
 	public Decision onReplay(AiCommand command, Reservation reservation) {
 		UUID user = command.caller().userId();
 		Instant now = clock.instant();
-		Optional<byte[]> stored = storedFingerprint(user, reservation.id(), now);
+		Optional<Fingerprint> stored = storedFingerprint(user, reservation.id(), now);
 		if (stored.isPresent()) {
 			byte[] digest = RequestFingerprint.of(command);
-			boolean same = RequestFingerprint.matches(stored.get(), digest);
+			boolean same = RequestFingerprint.matches(stored.get().digest(), digest);
 			Arrays.fill(digest, (byte) 0);
-			Arrays.fill(stored.get(), (byte) 0);
+			Arrays.fill(stored.get().digest(), (byte) 0);
 			if (!same) {
 				count("key_reused");
 				return new Decision.Fail(new ApiException(ApiErrorCode.IDEMPOTENCY_KEY_REUSED,
@@ -157,8 +162,22 @@ public final class EncryptedReplayCache implements AiIdempotency {
 							"This Idempotency-Key is no longer recognised; use a new key for a new request."));
 				}
 				Optional<AiResult> cached = cached(command, reservation.id(), now);
-				count(cached.isPresent() ? "hit" : "miss");
-				yield cached.<Decision>map(Decision.Respond::new).orElseGet(Decision.Recompute::new);
+				if (cached.isPresent()) {
+					count("hit");
+					yield new Decision.Respond(cached.get());
+				}
+				if (now.isBefore(stored.get().createdAt().plus(recomputeWindow()))) {
+					// the entry should still be live but is gone (failed write, crash of the unlogged table, unreadable):
+					// the charged original may be recomputed uncharged, only within its own cache lifetime
+					count("miss");
+					yield new Decision.Recompute();
+				}
+				// AI-03: past the cache lifetime a settled key buys nothing more; recomputing here gave uncharged
+				// provider calls for 24 h
+				count("result_expired");
+				yield new Decision.Fail(new ApiException(ApiErrorCode.IDEMPOTENCY_KEY_REUSED,
+						ApiErrorCode.IDEMPOTENCY_KEY_REUSED.defaultStatus(),
+						"The result of this request is no longer kept; use a new key for a new request."));
 			}
 			case RELEASED -> {
 				Optional<AiResult> cached = stored.isEmpty() ? Optional.empty() : cached(command, reservation.id(), now);
@@ -194,17 +213,32 @@ public final class EncryptedReplayCache implements AiIdempotency {
 
 	// ============================================================================================ reads
 
-	private Optional<byte[]> storedFingerprint(UUID user, UUID requestId, Instant now) {
-		Optional<byte[]> sealed = jdbc.sql("""
-				SELECT fingerprint_ciphertext FROM ai_request_fingerprints
+	/** A stored request fingerprint, opened, and when it was written (= when the original reserved its key). */
+	private record Fingerprint(byte[] digest, Instant createdAt) {
+	}
+
+	/**
+	 * How long after the original reserved its key a SETTLED key whose cache entry is missing may still be recomputed
+	 * uncharged: the cache lifetime, or the 10-minute ceiling when the cache is off.
+	 */
+	private Duration recomputeWindow() {
+		return settings.cacheTtl().isZero() ? MAX_CACHE_TTL : settings.cacheTtl();
+	}
+
+	private Optional<Fingerprint> storedFingerprint(UUID user, UUID requestId, Instant now) {
+		record Row(byte[] sealed, Instant createdAt) {
+		}
+		Optional<Row> row = jdbc.sql("""
+				SELECT fingerprint_ciphertext, created_at FROM ai_request_fingerprints
 				 WHERE request_id = :id AND user_id = :user AND expires_at > :now
-				""").param("id", requestId).param("user", user).param("now", Timestamp.from(now)).query(byte[].class)
-				.optional();
-		if (sealed.isEmpty()) {
+				""").param("id", requestId).param("user", user).param("now", Timestamp.from(now))
+				.query((rs, n) -> new Row(rs.getBytes(1), rs.getTimestamp(2).toInstant())).optional();
+		if (row.isEmpty()) {
 			return Optional.empty();
 		}
 		try {
-			return Optional.of(encryption.decrypt(user, fingerprintContext(requestId), sealed.get()));
+			return Optional.of(new Fingerprint(encryption.decrypt(user, fingerprintContext(requestId), row.get().sealed()),
+					row.get().createdAt()));
 		} catch (KeyManagementException e) {
 			throw e; // KMS trouble: fail this replay (500, nothing charged) rather than guess
 		} catch (UserDataCryptoException e) {

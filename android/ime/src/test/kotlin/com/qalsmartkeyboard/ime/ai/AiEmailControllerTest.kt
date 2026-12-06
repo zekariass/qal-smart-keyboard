@@ -220,8 +220,9 @@ class AiEmailControllerTest {
         moved.c.generate()
         moved.actions.answer(0, draftAnswer(null, "Better."))
         moved.editor.selection = "something else"
-        assertEquals(AiApplied.INSERTED_ORIGINAL_CHANGED, moved.c.insert())
-        assertEquals(listOf("Better."), moved.editor.inserted)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, moved.c.insert())
+        assertTrue("never inserted next to the original on its own", moved.editor.inserted.isEmpty())
+        assertEquals(AiNotice.REPLACE_REFUSED, moved.c.notice)
     }
 
     @Test fun insertPutsOnlyTheBodyUnlessTheSubjectIsTurnedOn() {
@@ -291,6 +292,23 @@ class AiEmailControllerTest {
         assertEquals("body", AiEmailRules.insertText("S", "body", false))
         assertEquals(listOf(0..5), AiEmailRules.placeholderRanges("[date] and [link](https://x) and [] and [ ]").take(1))
         assertEquals(listOf("[ቀን]"), AiEmailRules.placeholders(null, "በ[ቀን] እንገናኝ"))
-        assertEquals(20, AiEmailRules.nextVariation(20))
+        assertEquals(20, AiEmailRules.nextVariation(19))
+        assertEquals("past the last variation it starts again, never repeating the first prompt (AI-06)", 1, AiEmailRules.nextVariation(20))
+    }
+
+    /** AI-02: a field the editor cannot prove whole is a plain draft; Insert adds, nothing is replaced on a guess. */
+    @Test fun anUnprovenFieldDraftIsInsertedNotReplaced() {
+        val h = H(field = "i want leave")
+        h.editor.wholeFieldKnown = false
+        h.c.open()
+        h.c.setMode(AiEmailMode.IMPROVE)
+        h.c.useFieldTextAsDraft()
+        assertEquals("i want leave", h.c.draft.text)
+        h.c.generate()
+        h.actions.answer(0, draftAnswer(null, "I would like leave."))
+        assertEquals(AiApplied.INSERTED, h.c.insert())
+        assertTrue(h.editor.replaced.isEmpty())
+        h.c.copyBody()
+        assertEquals(listOf("I would like leave."), h.clipboard.resultCopies)
     }
 }

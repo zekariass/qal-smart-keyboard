@@ -52,10 +52,12 @@ class VoiceFollowUpTest {
         var aiNow: AiActions? = if (withAi) ai else null
         val ids = ArrayList<String>()
         var changes = 0
+        var aiAllowed = true
         val c = VoiceController(
             host, provider, prefs, deviceLocale = { Locale.US },
             ai = { aiNow }, packageName = { "com.example.app" },
             newRequestId = { "req${ids.size + 1}".also { ids += it } },
+            aiAllowed = { aiAllowed },
         ) { changes++ }
         val listener get() = provider.last.listener!!
 
@@ -651,5 +653,18 @@ class VoiceFollowUpTest {
         assertNull(h.c.followUp)
         h.c.undoFollowUp() // the original is forgotten too: nothing to put back
         assertEquals(1, h.host.replaced.size)
+    }
+
+    /** AI-07: in a field where AI is not allowed (e-mail address, URL, phone, number, password, incognito) nothing is sent. */
+    @Test fun noTranslationAndNoStripWhereAiIsNotAllowed() {
+        val h = H()
+        h.insertIn("en")
+        h.aiAllowed = false
+        h.dictate("ሰላም")
+        assertTrue("nothing was sent for translation", h.ai.submitted.isEmpty())
+        assertEquals("the transcript went in as spoken", listOf("ሰላም"), h.host.committed)
+        assertNull("no follow-up strip", h.c.followUp)
+        assertNull("the Insert in chip is hidden", h.c.insertLanguage)
+        assertTrue(h.c.insertLanguageChoices().isEmpty())
     }
 }

@@ -31,8 +31,9 @@ import com.qalsmartkeyboard.ime.toolbar.ToolIcon
  * panel.
  *
  * ADR 0040: the list is long (the server's translation catalogue), so a search field sits above it. A tap on it lets the
- * keys type into it: the list shrinks to [SEARCH_HEIGHT_DP] and the keys come back under it (the service shows them
- * while [TranslateController.searching]); Enter or the emoji key hides the keys again and keeps the filtered list.
+ * keys type into it (ADR 0052: the list is hidden and the keys come back under a compact field strip in the bar's place,
+ * so the keyboard keeps its height; the service shows them while [TranslateController.searching]); Enter, Done or the
+ * emoji key hides the keys again and shows the filtered list.
  */
 class TranslateLanguagesView(context: Context) : FrameLayout(context) {
     var controller: TranslateController? = null
@@ -129,9 +130,7 @@ class TranslateLanguagesView(context: Context) : FrameLayout(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val full = heightProvider().takeIf { it > 0 } ?: dp(DEFAULT_HEIGHT_DP)
-        // While the keys type into the search they are shown under the list: the list takes a short band only.
-        val h = if (controller?.searching == true) minOf(full, dp(SEARCH_HEIGHT_DP)) else full
+        val h = heightProvider().takeIf { it > 0 } ?: dp(DEFAULT_HEIGHT_DP)
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
     }
 
@@ -314,8 +313,5 @@ class TranslateLanguagesView(context: Context) : FrameLayout(context) {
 
     internal companion object {
         const val DEFAULT_HEIGHT_DP = 260f
-
-        /** The list's height while the keys type into its search: the field and about two rows. */
-        const val SEARCH_HEIGHT_DP = 150f
     }
 }

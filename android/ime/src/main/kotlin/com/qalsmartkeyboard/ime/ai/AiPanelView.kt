@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.ime.ai
 import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableString
+import android.text.TextUtils
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.StyleSpan
@@ -18,9 +19,9 @@ import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
 /**
- * The AI panels (ADR 0031): AI Assist and Write Email, shown in place of the keys, a little taller than them (ADR 0044:
- * [heightProvider] gives `KeyboardMetrics.aiPanelHeightPx`, the same height as the AI tools grid, so moving between them
- * never changes the keyboard's height). A fixed header (back, title, open full editor, back to keyboard), a scrolling body and a
+ * The AI panels (ADR 0031): AI Assist and Write Email, shown in place of the keys at exactly the key area's height (ADR
+ * 0052: [heightProvider] gives `KeyboardSurface.preferredHeightPx`, the same height as the AI tools grid, so moving between
+ * them or to the keys never changes the keyboard's height). A fixed header (back, title, open full editor, back to keyboard), a scrolling body and a
  * fixed footer with the step's buttons, so small phones and landscape scroll instead of cramming. Plain Views, built
  * only when a panel is first opened (nothing on the keyboard's start-up path), re-rendered on state changes (taps,
  * results), never per key. State changes are announced to accessibility services.
@@ -30,7 +31,7 @@ import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 class AiPanelView(context: Context) : LinearLayout(context) {
     var workspace: AiWorkspace? = null
 
-    /** The panel's height: the key area plus the AI extra (ADR 0044); 0 = as measured. */
+    /** The panel's height: exactly the key area's (ADR 0052); 0 = as measured. */
     var heightProvider: () -> Int = { 0 }
 
     /** Open the companion app at [AiLink] (plans, sign-in, settings, the full e-mail editor). */
@@ -39,7 +40,10 @@ class AiPanelView(context: Context) : LinearLayout(context) {
     /** The result was put in the host field: the service closes the panel and confirms. */
     var onApplied: (AiApplied) -> Unit = {}
 
-    /** "Back to keyboard". */
+    /** The back arrow (ADR 0052): the service steps back inside the panel, else parks it and shows the AI tools. */
+    var onBack: () -> Unit = { workspace?.back() }
+
+    /** "Back to keyboard": the panel is parked with its state kept. */
     var onClose: () -> Unit = {}
 
     var theme: KeyboardTheme = ThemeCatalog.classic(
@@ -177,7 +181,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         return box
     }
 
-    private fun working(ui: AiUi, line: String, hint: String?, onCancel: () -> Unit, buttons: MutableList<View>) {
+    private fun working(ui: AiUi, line: String, hint: String?, onCancel: () -> Unit, buttons: MutableList<View>, cue: String? = null) {
         val box = ui.column(0f, 24f).apply { gravity = Gravity.CENTER_HORIZONTAL }
         box.addView(ProgressBar(context).apply { isIndeterminate = true; contentDescription = line }, LayoutParams((36f * d).toInt(), (36f * d).toInt()))
         box.addView(
@@ -188,6 +192,17 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             },
         )
         if (hint != null) box.addView(ui.label(hint, 13f, secondary = true).apply { gravity = Gravity.CENTER })
+        // The text taken from the field without a selection: its first words, and Cancel below is the way out (AI-16).
+        if (cue != null) {
+            box.addView(
+                ui.label(context.getString(R.string.ai_using_cue, cue), 13f, secondary = true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, (6f * d).toInt(), 0, 0)
+                },
+            )
+        }
         body.addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         buttons += ui.button(context.getString(R.string.ai_cancel), AiIcons.CLOSE) { onCancel() }
     }
@@ -221,7 +236,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
     private fun renderAssist(ui: AiUi, a: AiAssistController, buttons: MutableList<View>): Pair<String, String?> {
         // A pinned action (the grid's Reply / Explain / Summarise / Format tiles) names the panel after it.
         val title = if (a.actionPinned) AiMessages.action(context, a.action) else context.getString(R.string.ai_assist_title)
-        header(ui, title, onBack = { workspace?.back() })
+        header(ui, title, onBack = { onBack() })
         return when (val s = a.step) {
             AiAssistStep.Compose -> {
                 assistCompose(ui, a, buttons)
@@ -229,7 +244,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             }
             is AiAssistStep.Working -> {
                 val line = AiMessages.working(context, s.action, s.output)
-                working(ui, line, AiMessages.waitHint(context, s.action.kind), { a.cancel() }, buttons)
+                working(ui, line, AiMessages.waitHint(context, s.action.kind), { a.cancel() }, buttons, a.sourceCue)
                 "working" to line
             }
             is AiAssistStep.Result -> {
@@ -251,6 +266,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 when (a.sourceKind) {
                     AiSourceKind.SELECTION -> R.string.ai_source_selection
                     AiSourceKind.FIELD -> R.string.ai_source_field
+                    AiSourceKind.BEFORE_CURSOR -> R.string.ai_source_before_cursor
                     AiSourceKind.CLIPBOARD -> R.string.ai_source_clipboard
                     else -> R.string.ai_source_typed
                 },
@@ -391,8 +407,8 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         }
         s.result.notes.take(3).forEach { body.addView(ui.label(it, 12f, secondary = true).apply { setPadding(0, (4f * d).toInt(), 0, 0) }) }
         notice(ui, a.notice)
-        if (a.canReplaceSelection || a.canReplaceField) {
-            val replaceLabel = if (a.canReplaceField) R.string.ai_replace else R.string.ai_replace_selection
+        if (a.canReplaceSelection || a.canReplaceField || a.canReplaceBeforeCursor) {
+            val replaceLabel = if (a.canReplaceSelection) R.string.ai_replace_selection else R.string.ai_replace
             buttons += ui.button(context.getString(replaceLabel), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = true)) }
             buttons += ui.button(context.getString(R.string.ai_insert_after)) { onApplied(a.insert(replace = false)) }
         } else {
@@ -410,7 +426,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             e.handoff()
             onLink(AiLink.EMAIL_WRITER)
         }
-        header(ui, context.getString(R.string.ai_email_title), onBack = { workspace?.back() }, extra = full)
+        header(ui, context.getString(R.string.ai_email_title), onBack = { onBack() }, extra = full)
         return when (val s = e.step) {
             AiEmailStep.Compose -> {
                 emailCompose(ui, e, buttons)

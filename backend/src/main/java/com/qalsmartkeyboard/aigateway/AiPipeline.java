@@ -16,8 +16,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -65,6 +67,7 @@ import com.qalsmartkeyboard.usage.QuotaExceededException;
 import com.qalsmartkeyboard.usage.ReleaseReason;
 import com.qalsmartkeyboard.usage.Reservation;
 import com.qalsmartkeyboard.usage.ReservationClosedException;
+import com.qalsmartkeyboard.usage.ReservationStatus;
 import com.qalsmartkeyboard.usage.Settlement;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -167,6 +170,11 @@ public class AiPipeline {
 	public static final int MAX_CHAT_MESSAGE_CHARACTERS = 4000;
 	public static final int MAX_CHAT_TOTAL_CHARACTERS = 10000;
 	public static final int MAX_CHAT_FIELD_TEXT_CHARACTERS = 4000;
+	/**
+	 * Added to the feature's deadline for its reservation lifetime: the work before and after the provider calls
+	 * (fingerprint, prompts, guardrails, settle), with room for a slow database or key service.
+	 */
+	public static final Duration RESERVATION_MARGIN = Duration.ofSeconds(30);
 	public static final int DEFAULT_REPLY_COUNT = 3;
 	public static final int MAX_REPLY_COUNT = 5;
 
@@ -293,7 +301,8 @@ public class AiPipeline {
 	 * Runs one AI action end to end.
 	 *
 	 * @throws ApiException                 a contract Problem (refusal, validation, quota, provider or guardrail failure)
-	 * @throws AiRequestCancelledException  the calling thread was interrupted (client gone): released, no body
+	 * @throws AiRequestCancelledException  the calling thread was interrupted, or the caller cancelled the request with
+	 *                                      {@link #cancel}: released, no body
 	 * @throws IllegalStateException        called inside a transaction
 	 */
 	public AiResult execute(AiCommand command) {
@@ -315,7 +324,9 @@ public class AiPipeline {
 			throw denied(resolved.access());
 		}
 		// D33: the user's ON_DEVICE_ONLY preference is also enforced here: server AI is never called for them.
-		if (users.defaults(user).aiProcessingPreference().equals(ON_DEVICE_ONLY)) {
+		// AI-14: one preferences read per request, shared with the validation below
+		AiUserContext.Defaults defaults = users.defaults(user);
+		if (defaults.aiProcessingPreference().equals(ON_DEVICE_ONLY)) {
 			count(feature, ApiErrorCode.ON_DEVICE_ONLY_PREFERRED.name());
 			throw new ApiException(ApiErrorCode.ON_DEVICE_ONLY_PREFERRED, HttpStatus.FORBIDDEN,
 					"Server AI is turned off in the AI processing settings of this account.");
@@ -332,7 +343,7 @@ public class AiPipeline {
 		// validation and context: nothing is reserved yet, so a bad request costs nothing
 		Prepared p;
 		try {
-			p = prepare(command);
+			p = prepare(command, defaults);
 		} catch (ApiException e) {
 			count(feature, e.code().name());
 			throw e;
@@ -357,7 +368,8 @@ public class AiPipeline {
 		}
 		Reservation reservation;
 		try {
-			reservation = metering.reserve(user, feature.name(), estimate(entitlement.unit(), p), key);
+			reservation = metering.reserve(user, feature.name(), estimate(entitlement.unit(), p), key,
+					reservationTtl(feature));
 		} catch (QuotaExceededException e) {
 			reject(p, started, ApiErrorCode.QUOTA_EXCEEDED);
 			throw e;
@@ -394,6 +406,102 @@ public class AiPipeline {
 			};
 		}
 		return run(p, reservation, entitlement.unit(), started);
+	}
+
+	// ============================================================================================ cancellation
+
+	/** {@link #cancel}: what became of the request (contract {@code AiCancelResponse.outcome}). */
+	public enum CancelOutcome {
+		/** It had not completed: released, never charged, its result never delivered or cached. */
+		CANCELLED,
+		/** It had already settled (charged); a replay of its key returns the result. */
+		COMPLETED,
+		/** No reservation of this user carries the key. */
+		NOT_FOUND
+	}
+
+	/**
+	 * AI-01: requests of this instance that are inside their provider calls, by reservation id, so {@link #cancel} can
+	 * interrupt the worker. The release is what makes a cancellation hold on any instance: a request whose reservation
+	 * was released is never settled ({@link #succeed} sees the reservation closed with reason CANCELLED).
+	 */
+	private final Map<UUID, InFlight> inFlight = new ConcurrentHashMap<>();
+
+	/** The worker of one reserved request while it routes; interrupted at most while {@link #finish} was not called. */
+	private static final class InFlight {
+		private final Thread worker = Thread.currentThread();
+		private boolean done;
+		private boolean cancelled;
+
+		synchronized void cancel() {
+			cancelled = true;
+			if (!done) {
+				worker.interrupt();
+			}
+		}
+
+		/** @return whether {@link #cancel} was called (its interrupt must then be cleared by the worker) */
+		synchronized boolean finish() {
+			done = true;
+			return cancelled;
+		}
+	}
+
+	/**
+	 * AI-01 {@code cancelAiRequest}: the user abandoned the request with this key. Releases its reservation with reason
+	 * CANCELLED (unless it already settled) and interrupts its provider call when it runs on this instance. Idempotent.
+	 */
+	public CancelOutcome cancel(UUID user, String idempotencyKey) {
+		Objects.requireNonNull(user, "user");
+		Optional<Reservation> found = idempotencyKey == null ? Optional.empty()
+				: metering.findByKey(user, idempotencyKey).filter(r -> AiFeature.fromCode(r.featureCode()) != null);
+		if (found.isEmpty()) {
+			return CancelOutcome.NOT_FOUND;
+		}
+		Reservation reservation = found.get();
+		AiFeature feature = AiFeature.fromCode(reservation.featureCode());
+		if (metering.release(reservation.id(), ReleaseReason.CANCELLED).status() == ReservationStatus.SETTLED) {
+			increment("qal.ai.cancel.completed", feature);
+			return CancelOutcome.COMPLETED;
+		}
+		InFlight running = inFlight.get(reservation.id());
+		if (running != null) {
+			running.cancel();
+		}
+		increment("qal.ai.cancel.cancelled", feature);
+		return CancelOutcome.CANCELLED;
+	}
+
+	private InFlight enter(Reservation reservation) {
+		if (reservation == null) {
+			return null;
+		}
+		InFlight ticket = new InFlight();
+		inFlight.put(reservation.id(), ticket);
+		return ticket;
+	}
+
+	/** Ends the interruptible part; clears an interrupt {@link #cancel} sent, so the database work that follows runs. */
+	private void leave(Reservation reservation, InFlight ticket) {
+		if (ticket == null) {
+			return;
+		}
+		inFlight.remove(reservation.id(), ticket);
+		if (ticket.finish()) {
+			Thread.interrupted();
+		}
+	}
+
+	/** The reservation was closed under a finished request: by {@link #cancel} (true), or by the expiry sweep. */
+	private boolean cancelledMeanwhile(Reservation reservation, ReservationClosedException e) {
+		if (e.status() != ReservationStatus.RELEASED) {
+			return false;
+		}
+		try {
+			return metering.release(reservation.id(), ReleaseReason.CANCELLED).reason() == ReleaseReason.CANCELLED;
+		} catch (RuntimeException failure) {
+			return false; // answered uncharged as before: still never charged
+		}
 	}
 
 	// ============================================================================================ validation
@@ -434,16 +542,16 @@ public class AiPipeline {
 		}
 	}
 
-	private Prepared prepare(AiCommand command) {
+	private Prepared prepare(AiCommand command, AiUserContext.Defaults defaults) {
 		switch (command) {
 			case AiCommand.Reply r -> {
-				return prepareReply(r);
+				return prepareReply(r, defaults);
 			}
 			case AiCommand.Draft d -> {
-				return prepareDraft(d);
+				return prepareDraft(d, defaults);
 			}
 			case AiCommand.Chat c -> {
-				return prepareChat(c);
+				return prepareChat(c, defaults);
 			}
 			default -> {
 			}
@@ -458,16 +566,16 @@ public class AiPipeline {
 					"The text is longer than " + max + " characters.");
 		}
 		return switch (command) {
-			case AiCommand.Translate t -> prepareTranslate(t);
-			case AiCommand.Transform t -> prepareTransform(t);
+			case AiCommand.Translate t -> prepareTranslate(t, defaults);
+			case AiCommand.Transform t -> prepareTransform(t, defaults);
 			case AiCommand.Detect d -> prepareDetect(d);
-			case AiCommand.Reply r -> prepareReply(r);
-			case AiCommand.Draft d -> prepareDraft(d);
-			case AiCommand.Chat c -> prepareChat(c);
+			case AiCommand.Reply r -> prepareReply(r, defaults);
+			case AiCommand.Draft d -> prepareDraft(d, defaults);
+			case AiCommand.Chat c -> prepareChat(c, defaults);
 		};
 	}
 
-	private Prepared prepareTranslate(AiCommand.Translate t) {
+	private Prepared prepareTranslate(AiCommand.Translate t, AiUserContext.Defaults defaults) {
 		UUID user = t.caller().userId();
 		AiUserContext.DestinationProfile profile = null;
 		if (t.destinationProfileId() != null) {
@@ -485,7 +593,6 @@ public class AiPipeline {
 			throw validation("destinationLanguage", "SAME_LANGUAGE",
 					"The destination language must differ from the source language.");
 		}
-		AiUserContext.Defaults defaults = users.defaults(user);
 		String style = first(t.style(), profile == null ? null : profile.style(), defaults.translationStyle());
 		check(style, STYLES, "style");
 		Addressee addressee = addressee(t.addressee(), profile, defaults);
@@ -511,7 +618,7 @@ public class AiPipeline {
 				values, Extras.of(t.text()));
 	}
 
-	private Prepared prepareTransform(AiCommand.Transform t) {
+	private Prepared prepareTransform(AiCommand.Transform t, AiUserContext.Defaults defaults) {
 		if (!TRANSFORM_TASKS.contains(t.task())) {
 			throw validation("task", "NOT_AVAILABLE", "This task is not available.");
 		}
@@ -549,7 +656,6 @@ public class AiPipeline {
 			throw validation("options.format", "NOT_ALLOWED", "This task takes no format.");
 		}
 		check(t.targetLength(), LENGTHS, "options.targetLength");
-		AiUserContext.Defaults defaults = users.defaults(t.caller().userId());
 		Addressee addressee = addressee(t.addressee(), null, defaults);
 		UnicodeScript inputScript = lang != null ? lang.script() : dominantScript(t.text().value());
 		boolean cross = out != null && differs(lang, inputScript, out);
@@ -575,7 +681,7 @@ public class AiPipeline {
 				addressee, t.mode(), t.tone(), t.targetLength(), conversions, values, extras);
 	}
 
-	private Prepared prepareReply(AiCommand.Reply r) {
+	private Prepared prepareReply(AiCommand.Reply r, AiUserContext.Defaults defaults) {
 		UserText context = r.text();
 		if (context.value().isBlank()) {
 			throw validation("contextText", "REQUIRED", "contextText must not be empty.");
@@ -596,7 +702,6 @@ public class AiPipeline {
 		int variation = variation(r.variation());
 		check(r.tone(), TONES, "tone");
 		check(r.intent(), INTENTS, "intent");
-		AiUserContext.Defaults defaults = users.defaults(r.caller().userId());
 		Addressee addressee = addressee(r.addressee(), null, defaults);
 		UnicodeScript inputScript = ctx != null ? ctx.script() : dominantScript(context.value());
 		boolean cross = differs(ctx, inputScript, out);
@@ -617,7 +722,7 @@ public class AiPipeline {
 				r.tone(), null, false, values, extras);
 	}
 
-	private Prepared prepareDraft(AiCommand.Draft d) {
+	private Prepared prepareDraft(AiCommand.Draft d, AiUserContext.Defaults defaults) {
 		String type = d.documentType() == null ? "EMAIL" : d.documentType();
 		check(type, DOCUMENT_TYPES, "documentType");
 		if (!SERVED_DOCUMENT_TYPES.contains(type)) {
@@ -660,7 +765,6 @@ public class AiPipeline {
 		String length = d.length() == null ? "MEDIUM" : d.length();
 		check(length, LENGTHS, "length");
 		int variation = variation(d.variation());
-		AiUserContext.Defaults defaults = users.defaults(d.caller().userId());
 		Addressee addressee = addressee(d.addressee(), null, defaults);
 		AiCommand.CulturalOptions c = d.culturalOptions();
 		String calendar = first(c.calendar(), defaults.calendar());
@@ -712,7 +816,7 @@ public class AiPipeline {
 	 * USER and ASSISTANT only (no client-supplied system role), the last turn is the user's, lengths are bounded per
 	 * turn, in total and for the field text. Nothing here reaches the instructions but the validated language code.
 	 */
-	private Prepared prepareChat(AiCommand.Chat c) {
+	private Prepared prepareChat(AiCommand.Chat c, AiUserContext.Defaults defaults) {
 		if (c.saveToHistory()) {
 			throw validation("saveToHistory", "NOT_AVAILABLE", "Chat is never saved to history.");
 		}
@@ -761,7 +865,6 @@ public class AiPipeline {
 		UserText input = UserText.of(all.toString().strip());
 		UnicodeScript inputScript = dominantScript(input.value());
 		boolean cross = out != null && differs(null, inputScript, out);
-		AiUserContext.Defaults defaults = users.defaults(c.caller().userId());
 		LocalDate today = LocalDate.now(clock.withZone(defaults.timeZone()));
 		Map<String, String> values = PromptValues.of(new PromptValues.Inputs(AiFeature.AI_CHAT, null, null, null, null,
 				null, null, null, null, null, null, null, null, null, null, null, true, true, today,
@@ -876,6 +979,16 @@ public class AiPipeline {
 				List.of(new ApiFieldError(field, code, message)), Map.of());
 	}
 
+	/**
+	 * AI-15: a request settles or releases within its feature's deadline, so its reservation lives that long plus
+	 * {@link #RESERVATION_MARGIN}, not the metering default (15 min): when the instance dies mid-request, the sweeper
+	 * frees the allowance and the key (a retry with it answers {@code REQUEST_IN_PROGRESS} meanwhile) about a minute
+	 * later.
+	 */
+	Duration reservationTtl(AiFeature feature) {
+		return settings.deadlineFor(feature).plus(RESERVATION_MARGIN);
+	}
+
 	private static long estimate(MeteringUnit unit, Prepared p) {
 		return switch (unit) {
 			case REQUEST -> 1L;
@@ -913,15 +1026,21 @@ public class AiPipeline {
 	private AiResult run(Prepared p, Reservation reservation, MeteringUnit unit, Instant started) {
 		Routed<?> routed;
 		try {
-			routed = switch (p.command()) {
-				case AiCommand.Translate t -> routeWithGuardrails(p, translateRoute(p), r -> r.translatedText().value());
-				case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
-				case AiCommand.Reply r -> routeWithGuardrails(p, transformRoute(p),
-						res -> String.join("\n\n", replies(p, res)));
-				case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res));
-				case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
-				case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null);
-			};
+			InFlight ticket = enter(reservation); // AI-01: cancel may interrupt only while the providers work
+			try {
+				routed = switch (p.command()) {
+					case AiCommand.Translate t -> routeWithGuardrails(p, translateRoute(p),
+							r -> r.translatedText().value());
+					case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
+					case AiCommand.Reply r -> routeWithGuardrails(p, transformRoute(p),
+							res -> String.join("\n\n", replies(p, res)));
+					case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res));
+					case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
+					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null);
+				};
+			} finally {
+				leave(reservation, ticket);
+			}
 		} catch (RuntimeException e) {
 			log.error("AI {} pipeline failed: {}", p.feature(), e.getClass().getSimpleName());
 			closeFailed(p, reservation, unit, started, null, ApiErrorCode.INTERNAL_ERROR.name(), ReleaseReason.FAILED,
@@ -945,6 +1064,11 @@ public class AiPipeline {
 			AiRequestLog.Status status = ApiErrorCode.CONTENT_REJECTED.name().equals(routed.errorCode())
 					? AiRequestLog.Status.REJECTED : AiRequestLog.Status.FAILED;
 			closeFailed(p, reservation, unit, started, routed, routed.errorCode(), ReleaseReason.FAILED, status);
+			if (ApiErrorCode.VALIDATION_FAILED.name().equals(routed.errorCode())) {
+				// AI-08: only routeWithGuardrails answers this, for text already in the destination language
+				throw validation("destinationLanguage", "SAME_LANGUAGE",
+						"The text is already in the destination language. Nothing was charged.");
+			}
 			ApiErrorCode code = ApiErrorCode.valueOf(routed.errorCode());
 			throw new ApiException(code, code.defaultStatus(), failureDetail(code));
 		}
@@ -1058,8 +1182,15 @@ public class AiPipeline {
 		}
 		flags.addAll(found);
 		guardrailFailed(p, found);
+		// AI-08: a detected-source translation that came back unchanged is most likely text already in the destination
+		// language. When the provider says so, stop; otherwise skip the same-provider retry (it would echo again) and
+		// let one other provider decide.
+		boolean unchanged = unchangedTranslation(p, found);
+		if (unchanged && alreadyInDestination(p, first.value())) {
+			return alreadyInDestination(p, flags, tried, providerNanos[0]);
+		}
 
-		for (int step = 0; step < 2; step++) {
+		for (int step = unchanged ? 1 : 0; step < 2; step++) {
 			Duration left = Duration.ofNanos(deadline - (System.nanoTime() - start));
 			if (!left.isPositive()) {
 				break;
@@ -1081,10 +1212,36 @@ public class AiPipeline {
 			}
 			flags.addAll(again);
 			guardrailFailed(p, again);
+			unchanged &= unchangedTranslation(p, again);
+		}
+		if (unchanged) {
+			return alreadyInDestination(p, flags, tried, providerNanos[0]);
 		}
 		log.warn("AI {} output failed guardrails {} on providers {}; nothing charged", p.feature(), flags, tried);
 		return new Routed<>(null, null, null, ApiErrorCode.OUTPUT_GUARDRAIL_FAILED.name(), false, flags,
 				Duration.ofNanos(providerNanos[0]).toMillis(), List.copyOf(tried));
+	}
+
+	/** AI-08: a translation with a detected source whose only failed check is NO_OP (the input came back as is). */
+	private static boolean unchangedTranslation(Prepared p, Set<Flag> found) {
+		return p.feature() == AiFeature.TRANSLATE && p.sourceLanguage() == null && found.equals(EnumSet.of(Flag.NO_OP));
+	}
+
+	/** The provider detected the destination language as the source (primary language subtags compared). */
+	private static boolean alreadyInDestination(Prepared p, Object value) {
+		String detected = value instanceof TranslateResult t ? t.detectedSourceLanguage() : null;
+		return detected != null && primary(detected).equalsIgnoreCase(primary(p.destinationLanguage()));
+	}
+
+	private static String primary(String tag) {
+		int dash = tag.indexOf('-');
+		return dash < 0 ? tag : tag.substring(0, dash);
+	}
+
+	private <T> Routed<T> alreadyInDestination(Prepared p, Set<Flag> flags, Set<String> tried, long providerNanos) {
+		increment("qal.ai.translate.already-in-destination", p.feature());
+		return new Routed<>(null, null, null, ApiErrorCode.VALIDATION_FAILED.name(), false, flags,
+				Duration.ofNanos(providerNanos).toMillis(), List.copyOf(tried));
 	}
 
 	private static void account(RouteResult<?> r, Set<String> tried, long[] providerNanos) {
@@ -1163,6 +1320,14 @@ public class AiPipeline {
 				units = s.chargedUnits();
 				credits = s.creditsCharged();
 			} catch (ReservationClosedException e) {
+				if (cancelledMeanwhile(reservation, e)) {
+					// AI-01: the user cancelled it (cancelAiRequest, maybe on another instance): not charged, and the
+					// result is neither delivered nor cached nor offered to history
+					record(p, reservation, started, routed, AiRequestLog.Status.CANCELLED, null, "UNMETERED", 0,
+							BigDecimal.ZERO);
+					count(p.feature(), "CANCELLED");
+					throw new AiRequestCancelledException();
+				}
 				// released meanwhile (expiry sweep): the user is not charged; answer anyway
 				log.warn("AI {} reservation was closed ({}) before settling; not charged", p.feature(), e.status());
 				summary = unmetered(p, unit);

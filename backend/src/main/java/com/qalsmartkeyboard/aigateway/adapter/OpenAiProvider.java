@@ -360,11 +360,16 @@ public final class OpenAiProvider implements AiProvider {
 		}
 		// a chat reply that hit the output limit is still an answer (ADR 0048); every other task needs the whole result
 		boolean truncated = "length".equals(finish) && feature == AiFeature.AI_CHAT;
+		if ("length".equals(finish) && !truncated) {
+			throw new ProviderException.OutputTruncated(CODE); // a request too big for the cap, not a provider fault
+		}
 		if (!"stop".equals(finish) && !truncated) {
-			throw new ProviderException.InvalidResponse(CODE, null); // truncated (length), tool call or unknown
+			throw new ProviderException.InvalidResponse(CODE, null); // tool call or unknown
 		}
 		if (!(message.get("content") instanceof String content) || content.isBlank()) {
-			throw new ProviderException.InvalidResponse(CODE, null);
+			// a chat cut at the cap with nothing left (a reasoning model spent it all) is truncation too, not a fault
+			throw "length".equals(finish) ? new ProviderException.OutputTruncated(CODE)
+					: new ProviderException.InvalidResponse(CODE, null);
 		}
 		Long promptTokens = null;
 		Long completionTokens = null;

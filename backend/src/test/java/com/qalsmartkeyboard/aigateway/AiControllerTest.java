@@ -180,6 +180,27 @@ class AiControllerTest {
 		verifyNoInteractions(pipeline);
 	}
 
+	/** AI-01 {@code cancelAiRequest}: the caller's own key, the pipeline's outcome, contract-validated. */
+	@Test
+	void cancelHandsTheCallersKeyToThePipelineAndReturnsItsOutcome() throws Exception {
+		String k = key();
+		when(pipeline.cancel(userId, k)).thenReturn(AiPipeline.CancelOutcome.CANCELLED);
+		mvc.perform(post("/api/v1/ai/requests/{key}/cancel", k.toUpperCase()).header("Authorization", bearer()))
+				.andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+				.andExpect(jsonPath("$.outcome").value("CANCELLED"));
+		when(pipeline.cancel(userId, k)).thenReturn(AiPipeline.CancelOutcome.COMPLETED);
+		mvc.perform(post("/api/v1/ai/requests/{key}/cancel", k).header("Authorization", bearer()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("COMPLETED"));
+
+		mvc.perform(post("/api/v1/ai/requests/{key}/cancel", "not-a-uuid").header("Authorization", bearer()))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+				.andExpect(jsonPath("$.errors[0].field").value("idempotencyKey"));
+		mvc.perform(post("/api/v1/ai/requests/{key}/cancel", k)).andExpect(status().isUnauthorized());
+		verify(pipeline, org.mockito.Mockito.times(2)).cancel(userId, k);
+		verify(limiter, org.mockito.Mockito.times(3)).tryConsume(eq(AiController.CANCEL_PER_USER),
+				eq(userId.toString()));
+	}
+
 	@Test
 	void malformedBodiesAre400WithoutEchoingTheText() throws Exception {
 		String t = "{\"text\":\"" + SECRET + "\"";

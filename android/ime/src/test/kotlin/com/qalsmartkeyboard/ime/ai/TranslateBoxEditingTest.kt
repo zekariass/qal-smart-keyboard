@@ -66,6 +66,7 @@ class TranslateBoxEditingTest {
             view.beforeEdit = { kc.commitComposition() }
             tc.onFieldStarted(InputProfile.DEFAULT, "com.example.chat")
             tc.open()
+            tc.startTyping() // the keys are up under the compact strip (ADR 0052); a tap in the box does this too
             kc.refreshAutoCapital() // the box takes no auto-capitals
             view.visibility = View.VISIBLE
             layout()

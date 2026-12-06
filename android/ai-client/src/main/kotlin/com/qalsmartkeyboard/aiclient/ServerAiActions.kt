@@ -22,7 +22,11 @@ import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import okhttp3.Call
 import okhttp3.Callback
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 /** Whether the device has a usable network. Cached and instant; [addListener] fires on changes. */
@@ -105,6 +109,14 @@ class ServerAiActions(
     private val callTimeouts: (AiTaskKind) -> Long = AiTimeouts::callTimeoutSeconds,
     /** The device's copy of the translation language catalogue (ADR 0040); null: the bundled five languages only. */
     private val catalogStore: TranslationCatalogStore? = null,
+    /**
+     * Runs the best-effort `cancelAiRequest` calls and the requests that wait for one (AI-01), one at a time and in order.
+     * Never the UI thread; tests pass a direct executor.
+     */
+    private val cancelRunner: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "qal-ai-cancel").apply { isDaemon = true } },
+    /** How long a `NOT_FOUND` answer of a cancel waits before the one second try (the abort may still be on its way). */
+    private val cancelRetryDelayMs: Long = 1_000,
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) : AiActions {
     /**
      * [aiClient] with the short connect timeout ([AiTimeouts.CONNECT_SECONDS], never longer than the caller's) and the
@@ -237,19 +249,71 @@ class ServerAiActions(
             onOutcome(AiOutcome.Failure(AiFailure.Offline))
             return AiCall { }
         }
-        val mark = ConnectionMark()
-        val call = try {
-            val built = AiWire.request(baseUrl, request, saveToHistory()).newBuilder().tag(ConnectionMark::class.java, mark).build()
-            clientFor(request.task.kind).newCall(built)
+        val built = try {
+            AiWire.request(baseUrl, request, saveToHistory())
         } catch (e: RuntimeException) {
             onOutcome(AiOutcome.Failure(AiFailure.Other)) // a malformed base URL: nothing was sent
             return AiCall { }
         }
+        val handle = Handle()
+        val fp = fingerprint(built)
+        // An identical request whose cancel is still on its way waits for the cancel's answer (same single thread, in
+        // order): when the cancelled request had already finished (and was charged), this one replays it, not a new charge.
+        if (cancels[fp]?.running == true) {
+            cancelRunner.execute { if (!handle.cancelled) send(request, built, fp, handle, onOutcome) }
+        } else {
+            send(request, built, fp, handle, onOutcome)
+        }
+        return AiCall {
+            handle.cancelled = true
+            handle.call?.cancel()
+        }
+    }
+
+    private class Handle {
+        @Volatile var cancelled = false
+        @Volatile var call: AiCall? = null
+    }
+
+    /** A cancel sent for a request: its key, and the server's answer (`CANCELLED`, `COMPLETED`, `NOT_FOUND`) once known. */
+    private class CancelEntry(val key: String, val atMs: Long) {
+        @Volatile var running = true
+        @Volatile var outcome: String? = null
+    }
+
+    private val cancels = java.util.concurrent.ConcurrentHashMap<String, CancelEntry>()
+
+    private fun fingerprint(r: Request): String {
+        val buffer = okio.Buffer()
+        r.body?.writeTo(buffer)
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(r.url.encodedPath.toByteArray() + buffer.readByteArray())
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    private fun send(request: AiRequest, built0: Request, fp: String, handle: Handle, onOutcome: (AiOutcome) -> Unit) {
+        // A cancelled request that had already completed was charged: the same request now replays that key (no second charge).
+        val prior = cancels[fp]
+        var key = request.requestId
+        if (prior != null && !prior.running && prior.outcome == CANCEL_COMPLETED && clockMs() - prior.atMs < CANCEL_MEMORY_MS) {
+            cancels.remove(fp, prior)
+            key = prior.key
+        }
+        val mark = ConnectionMark()
+        val call = try {
+            val built = (if (key == request.requestId) built0 else built0.newBuilder().header("Idempotency-Key", key).build())
+                .newBuilder().tag(ConnectionMark::class.java, mark).build()
+            clientFor(request.task.kind).newCall(built)
+        } catch (e: RuntimeException) {
+            onOutcome(AiOutcome.Failure(AiFailure.Other))
+            return
+        }
         // OkHttp also marks a call cancelled when its call timeout fires, so only the user's cancel is silent.
         val userCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 if (userCancelled.get()) return
+                finished.set(true)
                 onOutcome(AiOutcome.Failure(transportFailure(e, mark)))
             }
 
@@ -262,12 +326,62 @@ class ServerAiActions(
                 } catch (e: RuntimeException) {
                     AiOutcome.Failure(AiFailure.Other) // never leave the caller waiting on a parsing or bookkeeping bug
                 }
+                finished.set(true)
                 onOutcome(outcome)
             }
         })
-        return AiCall {
-            userCancelled.set(true)
-            call.cancel()
+        handle.call = AiCall {
+            if (userCancelled.compareAndSet(false, true)) {
+                val wasFinished = finished.get()
+                call.cancel()
+                // A request that never reached a connection cannot have been charged; the server hears of the others.
+                if (!wasFinished && mark.connected) cancelOnServer(key, fp)
+            }
+        }
+        if (handle.cancelled) handle.call?.cancel()
+    }
+
+    /**
+     * `POST /ai/requests/{key}/cancel` (AI-01), best effort and never on the caller's thread: aborting the socket alone
+     * leaves the server running (and charging) the request. The answer is remembered for [CANCEL_MEMORY_MS].
+     */
+    private fun cancelOnServer(key: String, fp: String) {
+        val entry = CancelEntry(key, clockMs())
+        cancels[fp] = entry
+        if (cancels.size > MAX_CANCELS) cancels.entries.minByOrNull { it.value.atMs }?.let { cancels.remove(it.key, it.value) }
+        cancelRunner.execute {
+            try {
+                var answer = postCancel(key)
+                if (answer == CANCEL_NOT_FOUND) { // the aborted request may not have reached metering yet: once more
+                    if (cancelRetryDelayMs > 0) Thread.sleep(cancelRetryDelayMs)
+                    answer = postCancel(key)
+                }
+                entry.outcome = answer
+            } catch (e: Exception) {
+                entry.outcome = null // unknown: nothing is replayed, the next run is a new request
+            } finally {
+                entry.running = false
+            }
+        }
+    }
+
+    private val cancelClient: OkHttpClient by lazy { baseClient.newBuilder().callTimeout(CANCEL_CALL_SECONDS, TimeUnit.SECONDS).build() }
+
+    /** The outcome word the server answered, or null for any failure. */
+    private fun postCancel(key: String): String? {
+        val req = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/api/v1/ai/requests/$key/cancel")
+            .header("Accept", "application/json")
+            .post(ByteArray(0).toRequestBody(null))
+            .build()
+        return try {
+            cancelClient.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) null else AiWire.str(Json.parseToJsonElement(r.body?.string().orEmpty()) as? JsonObject, "outcome")
+            }
+        } catch (e: IOException) {
+            null
+        } catch (e: RuntimeException) {
+            null
         }
     }
 
@@ -367,6 +481,11 @@ class ServerAiActions(
 
     companion object {
         private const val AVAILABILITY_TTL_NANOS = 1_000_000_000L
+        private const val CANCEL_CALL_SECONDS = 6L
+        private const val CANCEL_MEMORY_MS = 10L * 60_000
+        private const val MAX_CANCELS = 8
+        private const val CANCEL_COMPLETED = "COMPLETED"
+        private const val CANCEL_NOT_FOUND = "NOT_FOUND"
 
         /**
          * Destinations listed first besides the user's profiles: the languages the keyboard types, Arabic included (ADR

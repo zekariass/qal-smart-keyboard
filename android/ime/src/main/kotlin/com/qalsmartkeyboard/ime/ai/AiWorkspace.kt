@@ -24,9 +24,21 @@ class AiWorkspace(
     chatFieldAllowed: () -> Boolean = { true },
     chatContinueText: () -> String = { "Continue" },
     private val onChanged: () -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     var screen: AiScreen = AiScreen.CLOSED
         private set
+
+    /** When the chat last asked for a refresh (-1: never): every Send and open would otherwise reload and re-render (AI-10). */
+    private var chatRefreshedAtMs = -1L
+
+    /** The chat's refresh of the plan state, throttled like the toolbar's and Translate's (at most once per window). */
+    private fun refreshThrottled(actions: AiActions) {
+        val now = clock()
+        if (chatRefreshedAtMs >= 0 && now - chatRefreshedAtMs < AiToolbarController.REFRESH_WINDOW_MS) return
+        chatRefreshedAtMs = now
+        actions.refresh()
+    }
 
     val assist: AiAssistController by lazy {
         AiAssistController(actions, editor, clipboard, post, keyboardLanguage, translateDefault, newKey) { onChanged() }
@@ -39,7 +51,7 @@ class AiWorkspace(
     val chat: ChatController by lazy {
         ChatController(
             actions, editor, clipboard, post, keyboardLanguage, chatFieldAllowed, chatContinueText, newKey,
-            refresh = { actions.refresh() },
+            refresh = { refreshThrottled(actions) },
         ) { onChanged() }
     }
 
@@ -47,61 +59,116 @@ class AiWorkspace(
     private var emailUsed = false
     private var chatUsed = false
 
+    /** An AI panel is shown in place of the keys (parked tasks are not shown, see [park]). */
     val isOpen: Boolean get() = screen != AiScreen.CLOSED
+
+    /** [screen]'s task holds something the user would lose by dropping it (a text, a result, a running call, ADR 0052). */
+    fun hasSession(screen: AiScreen): Boolean = when (screen) {
+        AiScreen.ASSIST -> assistUsed && assist.hasSession
+        AiScreen.EMAIL -> emailUsed && email.hasSession
+        AiScreen.CHAT -> chatUsed && chat.hasSession
+        AiScreen.CLOSED -> false
+    }
+
+    /** Some task other than the shown one is parked with a session: the user can come back to it. */
+    val hasParkedSession: Boolean
+        get() = listOf(AiScreen.ASSIST, AiScreen.EMAIL, AiScreen.CHAT).any { it != screen && hasSession(it) }
 
     /**
      * Opens AI Assist; with [action] (an AI tools tile: Reply, Explain, Summarise, ADR 0041) pinned to it — the action
      * list is not offered again and captured text runs at once. Already open without an action: nothing changes;
      * already open with one: the action is just selected (no auto-run — the user is in the middle of something).
+     *
+     * ADR 0052: Assist parked with a session on the same [action] is resumed as it was (nothing is read or sent again);
+     * another action starts fresh. Whatever else was shown is parked, not dropped.
      */
     fun openAssist(action: AiAssistAction? = null) {
         if (screen == AiScreen.ASSIST && action == null) return
         if (screen != AiScreen.ASSIST) {
-            closeOther()
+            parkShown()
             screen = AiScreen.ASSIST
+            val resume = assistUsed && assist.hasSession && (action == null || action == assist.action)
             assistUsed = true
-            if (action != null) assist.openPinned(action) else assist.open()
+            if (!resume) {
+                if (action != null) assist.openPinned(action) else assist.open()
+            }
         } else if (action != null) {
             assist.selectAction(action)
         }
         onChanged()
     }
 
+    /** Opens Write Email; a parked session (any text, a result) is resumed unless [prefill] starts it again. */
     fun openEmail(prefill: AiEmailSpec? = null) {
         if (screen == AiScreen.EMAIL && prefill == null) return
-        closeOther()
+        parkShown()
         screen = AiScreen.EMAIL
+        val resume = emailUsed && email.hasSession && prefill == null
         emailUsed = true
-        email.open(prefill)
+        if (!resume) email.open(prefill)
         onChanged()
     }
 
-    /** Opens the Ask AI chat (T8.5) in place of the keys. Nothing is read or sent by opening it. */
+    /** Opens the Ask AI chat (T8.5) in place of the keys; a parked chat is resumed. Nothing is read or sent by opening it. */
     fun openChat() {
         if (screen == AiScreen.CHAT) return
         if (!chat.allowed) return
-        closeOther()
+        parkShown()
         screen = AiScreen.CHAT
         chatUsed = true
-        chat.open()
+        chat.open() // already open (parked): nothing changes
         onChanged()
     }
 
-    private fun closeOther() {
-        if (screen == AiScreen.ASSIST) assist.close()
-        if (screen == AiScreen.EMAIL) email.close()
-        if (screen == AiScreen.CHAT) chat.close()
+    /**
+     * Leaves the shown panel for the keys or another AI task and keeps its state in memory (ADR 0052): texts, the chosen
+     * action, tone and language, a result, a running call. Typing ends first (the caller commits the composition). Opening
+     * it again resumes ([openAssist], [openEmail], [openChat]).
+     */
+    fun park() {
+        if (screen == AiScreen.CLOSED) return
+        parkShown()
+        onChanged()
     }
 
-    /** Back to the keyboard: every running call is cancelled and every text is dropped. */
+    private fun parkShown() {
+        if (screen == AiScreen.CLOSED) return
+        endTyping()
+        screen = AiScreen.CLOSED
+    }
+
+    private fun closeController(s: AiScreen) {
+        when (s) {
+            AiScreen.ASSIST -> assist.close()
+            AiScreen.EMAIL -> email.close()
+            AiScreen.CHAT -> chat.close()
+            AiScreen.CLOSED -> Unit
+        }
+    }
+
+    /** Closes the shown panel for good: its call is cancelled and its texts are dropped (a result was applied). */
     fun close() {
         if (screen == AiScreen.CLOSED) return
-        closeOther()
+        closeController(screen)
         screen = AiScreen.CLOSED
         onChanged()
     }
 
-    /** Forgets everything without a render (the field changed or the service ends). */
+    /**
+     * The keyboard was hidden: running calls are cancelled (their answers would arrive after the user left; ADR 0007) and
+     * the panels' texts stay for a quick return ([discard] ends them). Returns the panel that was shown, for the service
+     * to show again, or [AiScreen.CLOSED].
+     */
+    fun onKeyboardHidden(): AiScreen {
+        val shown = screen
+        parkShown()
+        if (assistUsed && assist.busy) assist.cancel()
+        if (emailUsed && email.busy) email.cancel()
+        if (chatUsed && chat.busy) chat.cancel()
+        return shown
+    }
+
+    /** Forgets everything without a render (the field changed, the keyboard stayed hidden, or the service ends). */
     fun discard() {
         if (assistUsed) assist.close()
         if (emailUsed) email.close()
@@ -153,27 +220,21 @@ class AiWorkspace(
     /** For `KeyboardController.fieldTyping`: non-null while the keys type into a panel field. */
     fun fieldTyping(): FieldTyping? = if (typing) typingAdapter else null
 
-    /** The system Back key: typing → panel, result → inputs, inputs → keyboard. False when no panel is open. */
+    /**
+     * The system Back key and the panels' back arrow (ADR 0052): typing → the panel, an open language list closes. Anything
+     * else is the panel's top level: false is returned and the service parks the panel with its state (inputs, result, a
+     * running call) and goes on to the AI tools (or the keys). A result is never dropped by leaving; "Edit" is the
+     * explicit way back to the inputs. False also when no panel is open.
+     */
     fun back(): Boolean {
         when (screen) {
             AiScreen.CLOSED -> return false
-            AiScreen.ASSIST -> when {
-                assist.typing != null -> assist.endTyping()
-                assist.step is AiAssistStep.Working -> assist.cancel()
-                assist.step !is AiAssistStep.Compose -> assist.backToEdit()
-                else -> close()
-            }
-            AiScreen.EMAIL -> when {
-                email.typing != null -> email.endTyping()
-                email.step == AiEmailStep.Working -> email.cancel()
-                email.step != AiEmailStep.Compose -> email.backToCompose()
-                else -> close()
-            }
+            AiScreen.ASSIST -> if (assist.typing != null) assist.endTyping() else return false
+            AiScreen.EMAIL -> if (email.typing != null) email.endTyping() else return false
             AiScreen.CHAT -> when {
                 chat.typing -> chat.endTyping()
                 chat.languagePickerOpen -> chat.toggleLanguagePicker()
-                chat.busy -> chat.cancel()
-                else -> close()
+                else -> return false
             }
         }
         return true

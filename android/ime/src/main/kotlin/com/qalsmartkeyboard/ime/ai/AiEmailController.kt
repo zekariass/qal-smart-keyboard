@@ -41,6 +41,7 @@ class AiEmailController(
     private val onChanged: () -> Unit = {},
 ) {
     private val runner = AiRunner(actions, post, newKey)
+    private val hold = RetryHold()
 
     val instructions = AiTextField(AiEmailRules.MAX_INSTRUCTIONS) { onChanged() }
     val original = AiTextField(AiEmailRules.MAX_EMAIL) { onChanged() }
@@ -101,6 +102,11 @@ class AiEmailController(
 
     val availability: AiAvailability get() = actions.availability
     val busy: Boolean get() = runner.busy
+
+    /** Something the user would lose by dropping the panel: any text, a step past the inputs, a result (ADR 0052). */
+    val hasSession: Boolean
+        get() = step != AiEmailStep.Compose || result != null ||
+            listOf(instructions, original, draft, recipient, subject, body).any { !it.isBlank }
     val isLocked: Boolean get() {
         val now = availability
         return now.locks(AiTaskKind.EMAIL) || (sessionLocked && lockGeneration == now.accountGeneration)
@@ -243,12 +249,15 @@ class AiEmailController(
     /** Improve: "Use text from this field": the host field's text, read now (on the tap), becomes the draft. */
     fun useFieldTextAsDraft() {
         editor.commitComposition()
-        val text = editor.allText(AiEmailRules.MAX_EMAIL * 2)?.takeIf { it.isNotBlank() }
+        val whole = editor.allText(AiEmailRules.MAX_EMAIL * 2)?.takeIf { it.isNotBlank() }
+        // An editor that does not provably report its whole text gives the text before the cursor; that is a plain draft
+        // (Insert adds the result at the cursor, nothing is ever replaced that was not proven, AI-02).
+        val text = whole ?: editor.textBeforeCursor(AiEmailRules.MAX_EMAIL * 2)?.takeIf { it.isNotBlank() }
         if (text == null) {
-            notice = AiNotice.INSERT_FAILED
+            notice = AiNotice.FIELD_EMPTY
         } else {
             draft.set(text)
-            fieldDraft = text
+            fieldDraft = whole
             draftIsSelection = false
             problem = null
             notice = AiNotice.NONE
@@ -333,6 +342,7 @@ class AiEmailController(
         regenerating = regenerate
         lastRequest = request
         notice = AiNotice.NONE
+        hold.clear()
         step = AiEmailStep.Working
         onChanged()
         runner.start(request) { outcome ->
@@ -345,6 +355,7 @@ class AiEmailController(
                     step = AiEmailStep.Preview
                 }
                 is AiOutcome.Failure -> {
+                    hold.note(outcome.failure)
                     if (outcome.failure == AiFailure.NotEntitled) {
                         sessionLocked = true
                         lockGeneration = availability.accountGeneration
@@ -376,6 +387,7 @@ class AiEmailController(
             return
         }
         AiGate.block(availability)?.let { return fail(it) }
+        hold.early(f.failure)?.let { return fail(it) } // Retry-After is not over yet
         send(AiRequest(if (f.failure.retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
     }
 
@@ -422,18 +434,17 @@ class AiEmailController(
         editor.commitComposition()
         val from = fieldDraft
         val replaces = mode == AiEmailMode.IMPROVE && from != null && draft.text == from
+        // Replace only what was proven; when it no longer reads the same nothing is changed (never a second copy, AI-02).
         val applied = when {
-            replaces && draftIsSelection -> when {
-                editor.replaceSelection(from!!, text) -> AiApplied.REPLACED
-                editor.insertAtCursor(text) -> AiApplied.INSERTED_ORIGINAL_CHANGED
-                else -> AiApplied.FAILED
-            }
-            replaces && editor.replaceAll(from!!, text) -> AiApplied.REPLACED
+            replaces && draftIsSelection ->
+                if (editor.replaceSelection(from!!, text)) AiApplied.REPLACED else AiApplied.ORIGINAL_CHANGED
+            replaces ->
+                if (editor.replaceAll(from!!, text)) AiApplied.REPLACED else AiApplied.ORIGINAL_CHANGED
             editor.insertAtCursor(text) -> AiApplied.INSERTED
             else -> AiApplied.FAILED
         }
-        if (applied == AiApplied.FAILED) {
-            notice = AiNotice.INSERT_FAILED
+        if (applied == AiApplied.FAILED || applied == AiApplied.ORIGINAL_CHANGED) {
+            notice = if (applied == AiApplied.FAILED) AiNotice.INSERT_FAILED else AiNotice.REPLACE_REFUSED
             onChanged()
         }
         return applied
@@ -447,7 +458,7 @@ class AiEmailController(
 
     private fun copy(text: String): Boolean {
         if (text.isBlank()) return false
-        val ok = clipboard.copy(text)
+        val ok = clipboard.copyResult(text)
         notice = if (ok) AiNotice.COPIED else AiNotice.COPY_FAILED
         onChanged()
         return ok

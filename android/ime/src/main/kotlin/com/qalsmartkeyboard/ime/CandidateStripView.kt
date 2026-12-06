@@ -246,6 +246,16 @@ class CandidateStripView(context: Context) : View(context) {
         nodes.invalidateRoot()
     }
 
+    private var keptTools: Set<Tool> = emptySet()
+
+    /** Tools that hold a kept session while their panel is closed (ADR 0052: the AI entry): a small dot marks the shortcut. */
+    fun setKeptTools(tools: Set<Tool>) {
+        if (tools == keptTools) return
+        keptTools = tools
+        invalidate()
+        nodes.invalidateRoot()
+    }
+
     /**
      * The writing-mode pill tap (and the tools panel's Writing mode tile): cycles to the next mode of
      * [LanguageCatalog.writingModes] order — Phonetic → Fidel → English — and reports it through
@@ -401,6 +411,7 @@ class CandidateStripView(context: Context) : View(context) {
                     val save = if (scrollable) canvas.save().also { canvas.clipRect(g.middleStart, 0f, g.middleEnd, height.toFloat()) } else -1
                     // Owner request: the translate entry stands out — drawn in the accent colour, like the pill's chip.
                     drawIcon(canvas, s, t.tool.icon, active = t.tool in activeTools, down, tint = if (t.tool == Tool.TRANSLATE) theme.accentText else null)
+                    if (t.tool in keptTools && t.tool !in activeTools) drawKeptDot(canvas, s)
                     if (save >= 0) canvas.restoreToCount(save)
                 }
                 Target.Mic -> drawIcon(canvas, s, ToolIcon.MIC, active = micActive, down)
@@ -488,6 +499,18 @@ class CandidateStripView(context: Context) : View(context) {
             canvas.drawCircle(bx, by, b * 0.75f, shape)
             ToolIcons.draw(canvas, ToolIcon.LOCK, bx, by, b, theme.hintText, iconPaint, strokeScale = 1.4f)
         }
+    }
+
+    /** The dot of a kept session at the icon's upper right: accent with a ring in the bar colour. */
+    private fun drawKeptDot(canvas: Canvas, s: Slot) {
+        val rad = 4f * d
+        val cx = s.shape.centerX() + ICON_DP * d / 2 - rad / 2
+        val cy = s.shape.centerY() - ICON_DP * d / 2 + rad / 2
+        shape.style = Paint.Style.FILL
+        shape.color = bg
+        canvas.drawCircle(cx, cy, rad + 1.5f * d, shape)
+        shape.color = theme.accent
+        canvas.drawCircle(cx, cy, rad, shape)
     }
 
     /** The mode pill: the active mode's name on an accent chip (a tap cycles the modes); it stands out on purpose. */
@@ -677,7 +700,11 @@ class CandidateStripView(context: Context) : View(context) {
                 }
                 is Target.Shortcut -> {
                     node.className = Button::class.java.name
-                    node.contentDescription = if (s.locked) context.getString(R.string.tool_locked, s.label) else s.label
+                    node.contentDescription = when {
+                        s.locked -> context.getString(R.string.tool_locked, s.label)
+                        t.tool in keptTools && t.tool !in activeTools -> context.getString(R.string.ai_tile_in_progress, s.label)
+                        else -> s.label
+                    }
                     node.isSelected = t.tool in activeTools
                     node.addAction(click)
                 }

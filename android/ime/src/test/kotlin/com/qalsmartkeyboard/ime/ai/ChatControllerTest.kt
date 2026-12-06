@@ -32,9 +32,10 @@ class ChatControllerTest {
         val clip = FakeClipboard()
         var changes = 0
         var keys = 0
+        var now = 1_000_000L
         val chat = ChatController(
             actions, editor, clip, { it() }, { "en" }, fieldAllowed = { allowed }, continueText = { "Continue" },
-            newKey = { "key-${++keys}" }, refresh = { actions.refresh() }, onChanged = { changes++ },
+            newKey = { "key-${++keys}" }, refresh = { actions.refresh() }, clock = { now }, onChanged = { changes++ },
         )
 
         fun open(): Rig { chat.open(); return this }
@@ -519,5 +520,53 @@ class ChatControllerTest {
         r.reply()
         assertEquals(0, r.clip.contentReads)
         assertEquals(0, r.clip.descriptionReads)
+    }
+
+    // ------------------------------------------------------------ AI-05, AI-11, AI-17
+
+    /** AI-05: a refused turn is not kept in the transcript and the typed message is back in the input. */
+    @Test fun aRefusedTurnGoesBackIntoTheInputAndOutOfTheTranscript() {
+        val r = Rig().open()
+        r.say("a long message I do not want to retype")
+        r.actions.answer(0, FakeAiActions.fail(AiFailure.ContentRejected))
+        assertEquals("a long message I do not want to retype", r.chat.input.text)
+        assertTrue(r.chat.entries.isEmpty())
+        assertEquals(AiFailure.ContentRejected, (r.chat.step as ChatStep.Failed).failure)
+        r.say("another question") // the rejected text is not resent with later questions
+        assertEquals(listOf("another question"), r.task.messages.map { it.text })
+    }
+
+    @Test fun aRetryableFailureKeepsTheTurnAndOffersRetryOnTheSameKey() {
+        val r = Rig().open()
+        r.say("hello there")
+        r.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout))
+        assertEquals("", r.chat.input.text)
+        assertEquals(1, r.chat.entries.size)
+        assertTrue((r.chat.step as ChatStep.Failed).retryable)
+        r.chat.retry()
+        assertEquals(r.actions.submitted[0].request.requestId, r.actions.submitted[1].request.requestId)
+    }
+
+    @Test fun aRateLimitOffersRetryAfterTheWaitAndNotBefore() {
+        val r = Rig().open()
+        r.say("hello there")
+        r.actions.answer(0, FakeAiActions.fail(AiFailure.RateLimited(30)))
+        assertTrue("Retry is offered for a rate limit", (r.chat.step as ChatStep.Failed).retryable)
+        assertEquals(1, r.chat.entries.size)
+        r.chat.retry()
+        assertEquals("nothing is sent before Retry-After", 1, r.actions.submitted.size)
+        assertEquals(AiFailure.RateLimited(30), (r.chat.step as ChatStep.Failed).failure)
+        r.now += 31_000
+        r.chat.retry()
+        assertEquals(2, r.actions.submitted.size)
+        assertNotEquals(r.actions.submitted[0].request.requestId, r.actions.submitted[1].request.requestId)
+    }
+
+    @Test fun aCopiedReplyIsAnAiResultCopy() {
+        val r = Rig().open()
+        r.say("hi")
+        r.reply(text = "hello")
+        r.chat.copy(r.chat.entries.last().id)
+        assertEquals(listOf("hello"), r.clip.resultCopies)
     }
 }

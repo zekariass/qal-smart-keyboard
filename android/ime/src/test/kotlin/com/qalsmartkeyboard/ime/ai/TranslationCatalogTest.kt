@@ -191,6 +191,8 @@ class TranslationCatalogTest {
         assertEquals("fr", h.c.destination.language)
         assertEquals(TranslatePicker.NONE, h.c.picker)
         assertEquals("", h.c.search.text)
+        assertNull("the panel shows again, the keys type into the field until the box is tapped", h.c.fieldTyping())
+        h.c.startTyping()
         assertSame("the box gets the keys again", h.c.input.sink, h.c.fieldTyping()!!.sink)
     }
 

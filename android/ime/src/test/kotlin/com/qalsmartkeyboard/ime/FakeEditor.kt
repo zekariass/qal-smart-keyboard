@@ -16,6 +16,9 @@ class FakeEditor(initial: String = "") : EditorOps {
     var compStart = -1
     var compEnd = -1
 
+    /** False: `getAllText` answers null (an editor, e.g. a WebView, whose whole text cannot be proven) while the rest works. */
+    var reportsWholeField = true
+
     /** False: `setComposingText` inserts plain text and keeps no span (a rejecting host). */
     var keepsComposingSpan = true
 
@@ -178,7 +181,7 @@ class FakeEditor(initial: String = "") : EditorOps {
 
     override fun getAllText(maxChars: Int): CharSequence? {
         calls += "getAllText"
-        if (!answersTextQueries) return null
+        if (!answersTextQueries || !reportsWholeField) return null
         return text.substring(0, minOf(text.length, maxChars))
     }
 

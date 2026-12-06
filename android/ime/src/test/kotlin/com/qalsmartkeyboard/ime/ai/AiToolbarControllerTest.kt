@@ -56,8 +56,12 @@ class AiToolbarControllerTest {
         assertEquals("እንዴት ነህ", h.review().shownText)
         assertEquals("Hello. How are you?", h.ed.text.toString()) // nothing inserted yet
 
-        // The text changed after the request ("?" typed): Replace falls back to inserting at the cursor.
-        assertEquals(AiApplied.INSERTED_ORIGINAL_CHANGED, h.c.replace())
+        // The text changed after the request ("?" typed): Replace changes nothing and never inserts next to the original
+        // (AI-02); the panel stays for Insert or Copy.
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("Hello. How are you?", h.ed.text.toString())
+        assertTrue(h.panel is AiPanel.Review)
+        assertEquals(AiApplied.INSERTED, h.c.insert())
         assertEquals("Hello. How are you? እንዴት ነህ", h.ed.text.toString())
         assertTrue(h.panel is AiPanel.Closed)
     }
@@ -192,14 +196,72 @@ class AiToolbarControllerTest {
         h.c.run(AiQuickAction.GRAMMAR)
         h.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout))
         assertEquals(AiFailure.Timeout, h.failed())
-        h.ed.commitText(" changed") // the editor moved on; the retry still sends the original
-        h.c.retry()
+        h.c.retry() // the field still reads the same: the first request may have arrived, so the key is kept
         val a = h.actions.submitted[0].request
         val b = h.actions.submitted[1].request
         assertEquals(a.requestId, b.requestId)
         assertEquals("Hello", b.text)
         h.actions.answer(1, FakeAiActions.ok("ሰላም"))
         assertEquals("ሰላም", h.review().shownText)
+    }
+
+    /** AI-20: the same key replays the first request, so a field edited meanwhile starts a new request with the current text. */
+    @Test fun retryAfterTheFieldWasEditedReadsItAgainWithANewKey() {
+        val h = H("Hello")
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout))
+        h.ed.commitText(" changed")
+        h.c.retry()
+        val a = h.actions.submitted[0].request
+        val b = h.actions.submitted[1].request
+        assertNotEquals(a.requestId, b.requestId)
+        assertEquals("Hello changed", b.text)
+        h.actions.answer(1, FakeAiActions.ok("ሰላም"))
+        assertEquals("Hello changed", h.review().original)
+    }
+
+    /** AI-06: "another result" from the review changes the prompt (variation), cycling 1..20, so it is not the same answer again. */
+    @Test fun retryFromTheReviewAsksForTheNextVariation() {
+        val h = H("Hello there")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi there"))
+        h.c.retry()
+        assertEquals(AiTask.Rewrite(null, variation = 1), h.actions.submitted[1].request.task)
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        h.actions.answer(1, FakeAiActions.ok("Hello"))
+        h.c.retry()
+        assertEquals(AiTask.Rewrite(null, variation = 2), h.actions.submitted[2].request.task)
+        assertEquals(1, AiEmailRules.nextVariation(AiEmailRules.MAX_VARIATION))
+        assertEquals(AiTask.Simplify(null, 1), AiTask.Simplify(null, 0).withNextVariation())
+        assertEquals(AiTask.Grammar, AiTask.Grammar.withNextVariation()) // nothing to vary
+    }
+
+    /** AI-11: a rate limit with Retry-After holds Retry back until the server's time has passed; the panel shows the seconds left. */
+    @Test fun retryWaitsForRetryAfter() {
+        val h = H("Hello")
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.RateLimited(30)))
+        h.c.retry()
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals(AiFailure.RateLimited(30), h.failed())
+        h.now += 12_000
+        h.c.retry()
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals(AiFailure.RateLimited(18), h.failed())
+        h.now += 18_000
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+    }
+
+    /** AI-16: the first words of a field the user did not select are shown while the request runs. */
+    @Test fun aRequestOnTheWholeFieldCarriesAUsingCue() {
+        val h = H("Dear Sam, I wanted to ask whether the report is ready for review before Friday afternoon.")
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals("Dear Sam, I wanted to ask whether the…", h.c.sourceCue)
+        h.c.cancel()
+        assertNull(h.c.sourceCue)
+        assertEquals("Hello world", AiTextTarget.cue("  Hello   world \n "))
     }
 
     @Test fun retryAfterOtherFailuresAndAnotherResultUseANewKey() {
@@ -236,7 +298,7 @@ class AiToolbarControllerTest {
     }
 
     @Test fun busyAndUnansweredRequestsRetrySameKey() {
-        for (f in listOf(AiFailure.Busy, AiFailure.Timeout, AiFailure.Unreachable, AiFailure.Offline)) {
+        for (f in listOf(AiFailure.Busy(), AiFailure.Timeout, AiFailure.Unreachable, AiFailure.Offline)) {
             val h = H("Hello")
             h.c.run(AiQuickAction.GRAMMAR)
             h.actions.answer(0, FakeAiActions.fail(f))
@@ -345,7 +407,7 @@ class AiToolbarControllerTest {
             AiFailure.QuotaExceeded(1_800_000_000_000, true), AiFailure.RateLimited(30), AiFailure.NotEntitled, AiFailure.OnDeviceOnly,
             AiFailure.ConsentRequired("AI_PROCESSING"), AiFailure.GuardrailFailed, AiFailure.ContentRejected, AiFailure.LanguageUnsupported,
             AiFailure.SignInRequired, AiFailure.AccountBlocked, AiFailure.UpdateRequired, AiFailure.ServiceUnavailable, AiFailure.Other,
-            AiFailure.Busy, AiFailure.Timeout, AiFailure.Offline,
+            AiFailure.Busy(), AiFailure.Timeout, AiFailure.Offline,
         )
         for (f in failures) {
             val h = H("Hello")
@@ -416,5 +478,78 @@ class AiToolbarControllerTest {
         assertEquals(AiFailure.NotEntitled, h.failed())
         assertEquals(AiLink.UPGRADE, h.failed().link)
         assertTrue(h.actions.submitted.isEmpty())
+    }
+
+    // ------------------------------------------------------------ ADR 0052: park and resume
+
+    @Test fun parkingKeepsTheRequestAndTheReviewForTheReturn() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        assertTrue(h.c.showing)
+        h.c.park()
+        assertFalse("not shown while parked", h.c.showing)
+        assertTrue("a running request is kept", h.panel is AiPanel.Working)
+        assertFalse(h.actions.submitted[0].cancelled)
+        assertEquals(AiQuickAction.REWRITE, h.c.activeAction)
+        h.actions.answer(0, FakeAiActions.ok("እንዴት ነህ"))
+        h.c.unpark()
+        assertTrue(h.c.showing)
+        assertEquals("እንዴት ነህ", h.review().shownText)
+    }
+
+    @Test fun tappingAnActionWhileItsRequestRunsShowsItAgainInsteadOfSendingTwice() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.c.park()
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals("no second call while one runs", 1, h.actions.submitted.size)
+        assertTrue(h.c.showing)
+    }
+
+    @Test fun hidingTheKeyboardCancelsARunningRequestButParksAnAnswer() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.c.onKeyboardHidden()
+        assertTrue(h.actions.submitted[0].cancelled)
+        assertTrue(h.panel is AiPanel.Closed)
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(1, FakeAiActions.ok("Hello. How are you?"))
+        h.c.onKeyboardHidden()
+        assertFalse("an answer waiting for review is parked, not shown over the keys", h.c.showing)
+        assertTrue(h.panel is AiPanel.Review)
+        h.c.unpark()
+        assertTrue(h.c.showing)
+    }
+
+    @Test fun aNewFieldDropsTheParkedRequestAndRendersTheDrop() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("x"))
+        val before = h.changes
+        h.c.onFieldStarted(InputProfile.DEFAULT, "other.app")
+        assertTrue(h.panel is AiPanel.Closed)
+        assertFalse(h.c.parked)
+        assertTrue("the dropped card is cleared from the screen (it used to stay)", h.changes > before)
+    }
+
+    /** AI-02: an editor that cannot prove its whole text is worked on as the sentence before the cursor, and only that is replaced. */
+    @Test fun anUnprovenFieldIsTheSentenceAndReplaceNeverDuplicatesIt() {
+        val h = H("First line. teh sentence")
+        h.ed.reportsWholeField = false
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals("teh sentence", h.actions.submitted.single().request.text)
+        assertEquals("the Using cue names it", "teh sentence", h.c.sourceCue)
+        h.actions.answer(0, FakeAiActions.ok("the sentence"))
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("First line. the sentence", h.ed.text.toString())
+
+        val moved = H("First line. teh sentence")
+        moved.ed.reportsWholeField = false
+        moved.c.run(AiQuickAction.GRAMMAR)
+        moved.actions.answer(0, FakeAiActions.ok("the sentence"))
+        moved.ed.commitText(" now")
+        assertEquals(AiApplied.ORIGINAL_CHANGED, moved.c.replace())
+        assertEquals("First line. teh sentence now", moved.ed.text.toString()) // nothing inserted next to the original
+        assertTrue(moved.panel is AiPanel.Review)
     }
 }

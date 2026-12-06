@@ -6,6 +6,10 @@ mode (its patterns, not its colours or branding) · **Builds on:** ADR 0007 (D40
 strings), ADR 0034 (Arabic), ADR 0035 (toolbar, `ToolHost.openTranslate`), ADR 0036 ("Translate into" page) ·
 **Contract:** `/ai/translate` (no change)
 
+> **Amended by ADR 0052 (2026-12-06):** the panel no longer sits above the keys. It replaces them at exactly the key
+> area's height; the box's keys come up under a one-line strip, the language lists keep the full height, and leaving the
+> panel parks the text and result in memory (cleared on a field change or after 2 minutes hidden).
+
 ## Context
 Translation lived in the AI actions row: `[ Auto · Amharic ⇄ English ]  Translate`, a chip row inside the 44 dp bar.
 It translated the selection or the sentence before the cursor and showed a review panel above the bar (original,

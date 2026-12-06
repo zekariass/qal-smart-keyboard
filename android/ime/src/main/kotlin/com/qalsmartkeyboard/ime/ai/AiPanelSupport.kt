@@ -72,7 +72,7 @@ enum class ClipAvailability {
 /**
  * The clipboard as the AI panels may use it (ADR 0031): [availability] reads only the clip's description (MIME types
  * and the sensitive flag) and never its content; [readText] is called only from the user's tap on "Paste from
- * clipboard"; [copy] puts a result on the clipboard as a plain clip (user-requested output, not marked sensitive).
+ * clipboard"; [copy] puts the user's own text on the clipboard as a plain clip, [copyResult] an AI result as a sensitive one.
  * Implemented over `ClipboardManager` by [SystemAiClipboard]; faked in tests.
  */
 interface AiClipboard {
@@ -81,8 +81,14 @@ interface AiClipboard {
     /** The clip's text, or null. Only on an explicit tap; returns null for a sensitive clip. */
     fun readText(): String?
 
-    /** False when the system refused. */
+    /** Puts the user's own text on the clipboard as a plain clip (the typing strip's Copy). False when the system refused. */
     fun copy(text: String): Boolean
+
+    /**
+     * Copies an AI result. Marked sensitive (API 33+) like Translate's and the quick actions' copies, so the clipboard preview and
+     * third-party clipboard managers do not show a private message's answer (AI-17); one rule for every AI result.
+     */
+    fun copyResult(text: String): Boolean = copy(text)
 }
 
 /** Explicit user actions that need one request at a time, with the answer delivered on the UI thread (shared by the panels). */
@@ -155,10 +161,49 @@ object AiGate {
     fun canRetry(f: AiFailure): Boolean = when (f) {
         is AiFailure.QuotaExceeded, AiFailure.NotEntitled, AiFailure.OnDeviceOnly, is AiFailure.ConsentRequired,
         AiFailure.SignInRequired, AiFailure.AccountBlocked, AiFailure.UpdateRequired, AiFailure.LanguageUnsupported,
-        AiFailure.ContentRejected, is AiFailure.RateLimited, is AiFailure.InputTooLong, is AiFailure.Invalid,
-        AiFailure.NothingToProcess, AiFailure.TooLong,
+        AiFailure.ContentRejected, is AiFailure.InputTooLong, is AiFailure.Invalid,
+        AiFailure.NothingToProcess, AiFailure.TooLong, AiFailure.SameLanguage, AiFailure.DestinationGone,
         -> false
         else -> true
+    }
+}
+
+/** Seconds a failure asks the user to wait (the server's `Retry-After`, at most [MAX_WAIT_SECONDS]); 0 when it names none. */
+fun AiFailure.waitSeconds(): Long = when (this) {
+    is AiFailure.RateLimited -> retryAfterSeconds
+    is AiFailure.Busy -> retryAfterSeconds
+    else -> null
+}?.coerceIn(0, RetryHold.MAX_WAIT_SECONDS) ?: 0
+
+/**
+ * Honours `Retry-After` (AI-11): after a rate-limited or busy answer a retry is held back until the server's time has
+ * passed. A Retry tapped early sends nothing; the panel shows the seconds left ([early]).
+ */
+internal class RetryHold(private val clock: () -> Long = System::currentTimeMillis) {
+    private var untilMs = 0L
+
+    /** Remembers the wait of [f] (or forgets an old one when it names none). */
+    fun note(f: AiFailure) {
+        val s = f.waitSeconds()
+        untilMs = if (s > 0) clock() + s * 1000 else 0
+    }
+
+    fun clear() {
+        untilMs = 0
+    }
+
+    /** The failure to show instead of retrying while the wait lasts (the same kind with the seconds left), else null. */
+    fun early(f: AiFailure): AiFailure? {
+        val left = (untilMs - clock() + 999) / 1000
+        if (left <= 0) return null
+        return when (f) {
+            is AiFailure.Busy -> AiFailure.Busy(left)
+            else -> AiFailure.RateLimited(left)
+        }
+    }
+
+    companion object {
+        const val MAX_WAIT_SECONDS = 120L
     }
 }
 

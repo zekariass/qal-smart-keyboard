@@ -27,9 +27,10 @@ class AiWorkspaceTest {
     private class H {
         val host = Host()
         val actions = FakeAiActions()
+        var now = 1_000_000L
         val ws = AiWorkspace(
             actions, FakeAiEditor(), FakeClipboard(), AiLanguagePrefs.InMemory(), post = { it() },
-            keyboardLanguage = { "en" }, translateDefault = { "am" },
+            keyboardLanguage = { "en" }, translateDefault = { "am" }, clock = { now },
         )
         val kc = KeyboardController(host) {}.also { it.fieldTyping = { ws.fieldTyping() } }
 
@@ -80,23 +81,49 @@ class AiWorkspaceTest {
         h.ws.assist.run()
         h.actions.answer(0, FakeAiActions.ok("ቅ"))
         assertTrue(h.ws.assist.step is AiAssistStep.Result)
-        assertTrue(h.ws.back())
-        assertEquals(AiAssistStep.Compose, h.ws.assist.step)
-        assertTrue(h.ws.back())
+        assertFalse("the panel's own back is the service's: it parks the task (ADR 0052)", h.ws.back())
+        assertTrue("the result is untouched", h.ws.assist.step is AiAssistStep.Result)
+        h.ws.park()
         assertFalse(h.ws.isOpen)
         assertFalse(h.ws.back())
+        h.ws.openAssist()
+        assertTrue("coming back resumes the result", h.ws.assist.step is AiAssistStep.Result)
     }
 
-    @Test fun openingOnePanelClosesTheOtherAndItsTexts() {
+    @Test fun openingOnePanelParksTheOtherWithItsTextsAndDiscardDropsThem() {
         val h = H()
         h.ws.openEmail()
         h.ws.email.instructions.set("private")
         h.ws.openAssist()
         assertEquals(AiScreen.ASSIST, h.ws.screen)
-        assertTrue(h.ws.email.instructions.isBlank)
+        assertEquals("the other task keeps its text in memory", "private", h.ws.email.instructions.text)
+        assertTrue(h.ws.hasSession(AiScreen.EMAIL))
+        assertTrue(h.ws.hasParkedSession)
+        h.ws.openEmail()
+        assertEquals("private", h.ws.email.instructions.text)
         h.ws.close()
         assertEquals(AiScreen.CLOSED, h.ws.screen)
         assertNull(h.ws.fieldTyping())
+        h.ws.discard()
+        assertTrue(h.ws.email.instructions.isBlank)
+        assertFalse(h.ws.hasSession(AiScreen.EMAIL))
+    }
+
+    @Test fun aRunningCallSurvivesSwitchingTasksAndIsCancelledWhenTheKeyboardHides() {
+        val h = H()
+        h.ws.openAssist(AiAssistAction.REPLY)
+        h.ws.assist.source.set("Are you coming?")
+        h.ws.assist.run()
+        assertTrue(h.ws.assist.busy)
+        h.ws.openEmail()
+        assertTrue("a pending request is not silently dropped", h.ws.assist.busy)
+        assertFalse(h.actions.submitted[0].cancelled)
+        h.ws.openAssist()
+        assertTrue(h.ws.assist.busy)
+        assertEquals(AiScreen.ASSIST, h.ws.onKeyboardHidden())
+        assertFalse(h.ws.assist.busy)
+        assertTrue(h.actions.submitted[0].cancelled)
+        assertEquals("the text stays for a quick return", "Are you coming?", h.ws.assist.source.text)
     }
 
     // ------------------------------------------------------------ Ask AI chat (T8.5)
@@ -136,11 +163,17 @@ class AiWorkspaceTest {
         h.ws.chat.input.set("Hi")
         h.ws.chat.send()
         assertTrue(h.ws.chat.busy)
-        assertTrue(h.ws.back()) // a running call is cancelled
-        assertFalse(h.ws.chat.busy)
+        assertFalse(h.ws.back()) // the service parks the chat; a running call keeps running
+        h.ws.park()
+        assertTrue("a pending request is kept running", h.ws.chat.busy)
+        assertFalse(h.actions.submitted[0].cancelled)
+        assertFalse(h.ws.isOpen)
+        h.ws.openChat()
+        assertTrue(h.ws.chat.busy)
+        assertTrue(h.ws.chat.isOpen)
+        h.ws.chat.cancel()
         assertTrue(h.actions.submitted[0].cancelled)
-        assertTrue(h.ws.isOpen)
-        assertTrue(h.ws.back()) // then the panel closes
+        h.ws.close()
         assertFalse(h.ws.isOpen)
         assertFalse(h.ws.chat.isOpen)
         assertFalse(h.ws.back())
@@ -194,5 +227,95 @@ class AiWorkspaceTest {
         f.sink.apply(ComposerUpdate(composing = "ነ"))
         assertEquals("ሰላምነ", f.text)
         assertFalse(f.toString().contains("ሰ"))
+    }
+
+    // ------------------------------------------------------------ ADR 0052: switching never loses the task
+
+    @Test fun assistKeepsItsActionTextAndResultAcrossTheKeysAndBack() {
+        val h = H()
+        h.ws.openAssist(AiAssistAction.REPLY)
+        h.ws.assist.source.set("Are you coming tonight?")
+        h.ws.assist.run()
+        h.actions.answer(0, FakeAiActions.ok("Yes, see you."))
+        h.ws.park() // to the keys
+        assertFalse(h.ws.isOpen)
+        assertTrue(h.ws.hasSession(AiScreen.ASSIST))
+        h.ws.openAssist(AiAssistAction.REPLY)
+        assertEquals("Are you coming tonight?", h.ws.assist.source.text)
+        assertTrue(h.ws.assist.step is AiAssistStep.Result)
+        // A different action starts that action instead of showing the wrong result.
+        h.ws.park()
+        h.ws.openAssist(AiAssistAction.EXPLAIN)
+        assertEquals(AiAssistAction.EXPLAIN, h.ws.assist.action)
+    }
+
+    @Test fun emailKeepsItsDraftToneAndRecipientWhileAnotherTaskIsOpen() {
+        val h = H()
+        h.ws.openEmail()
+        h.ws.email.chooseTone(AiEmailTone.FRIENDLY)
+        h.ws.email.instructions.set("Thank the team")
+        h.ws.email.recipient.set("Dawit")
+        h.ws.openChat()
+        h.ws.chat.input.set("hello there")
+        h.ws.openEmail()
+        assertEquals(AiEmailTone.FRIENDLY, h.ws.email.tone)
+        assertEquals("Thank the team", h.ws.email.instructions.text)
+        assertEquals("Dawit", h.ws.email.recipient.text)
+        h.ws.openChat()
+        assertEquals("the chat message survived too", "hello there", h.ws.chat.input.text)
+    }
+
+    @Test fun anUntouchedTaskHasNothingToResume() {
+        val h = H()
+        h.ws.openEmail()
+        h.ws.park()
+        assertFalse(h.ws.hasSession(AiScreen.EMAIL))
+        assertFalse(h.ws.hasParkedSession)
+    }
+
+    @Test fun parkingWhileTypingEndsTypingAndKeepsTheFieldsText() {
+        val h = H()
+        h.ws.openAssist()
+        h.ws.assist.startTyping(AiAssistField.SOURCE)
+        h.tap("q")
+        assertTrue(h.ws.typing)
+        h.ws.park()
+        assertFalse(h.ws.typing)
+        assertNull(h.ws.fieldTyping())
+        h.tap("z")
+        assertEquals("the keys type into the host again, the box is untouched", "z", h.host.out.toString())
+        h.ws.openAssist()
+        assertEquals("q", h.ws.assist.source.text)
+    }
+
+    @Test fun discardForgetsEveryParkedTask() {
+        val h = H()
+        h.ws.openEmail()
+        h.ws.email.instructions.set("private")
+        h.ws.openChat()
+        h.ws.chat.input.set("secret")
+        h.ws.park()
+        h.ws.discard()
+        assertFalse(h.ws.hasSession(AiScreen.EMAIL))
+        assertFalse(h.ws.hasSession(AiScreen.CHAT))
+        assertEquals("", h.ws.email.instructions.text)
+        assertEquals("", h.ws.chat.input.text)
+    }
+
+    /** AI-10: every chat open and Send used to reload the destinations and re-render; now it is throttled like the toolbar's. */
+    @Test fun theChatsRefreshIsThrottled() {
+        val h = H()
+        h.ws.openChat()
+        h.ws.chat.input.set("one")
+        h.ws.chat.send()
+        h.actions.answer(0, FakeAiActions.ok("a"))
+        h.ws.chat.input.set("two")
+        h.ws.chat.send()
+        assertEquals(1, h.actions.refreshCount)
+        h.now += AiToolbarController.REFRESH_WINDOW_MS + 1
+        h.actions.answer(1, FakeAiActions.ok("b"))
+        h.ws.chat.input.set("three")
+        h.ws.chat.send()
+        assertEquals(2, h.actions.refreshCount)
     }
 }
