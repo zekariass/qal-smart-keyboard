@@ -191,7 +191,7 @@ class PasswordManagerHostQuickAccessTest {
         waitText(str(R.string.pm_unlock_title))
         assertTrue(shown(str(R.string.pm_tab_password)))
         assertTrue(shown(str(R.string.pm_tab_recovery_key)))
-        assertFalse(shown(str(R.string.pm_tab_biometric)))
+        assertFalse(shown("Biometric"))
         assertFalse(shown(str(R.string.pm_unlock_biometric)))
     }
 
@@ -218,7 +218,7 @@ class PasswordManagerHostQuickAccessTest {
         waitDescription(str(R.string.pm_add_password))
         compose.onNodeWithContentDescription(str(R.string.pm_add_password)).performClick()
         waitText(str(R.string.pm_choose_website))
-        click("+  " + str(R.string.pm_add_custom_website))
+        click(str(R.string.pm_add_custom_website))
         waitText(str(R.string.pm_website_name))
     }
 
@@ -533,8 +533,30 @@ class PasswordManagerHostQuickAccessTest {
         waitText(str(R.string.pm_biometric_offer_title))
         compose.onAllNodesWithText(str(R.string.pm_cancel)).onLast().performClick()
         waitGone(str(R.string.pm_biometric_offer_title))
+        // The setup screen follows the offer, whatever the answer was; Done goes on to the list.
+        waitText(str(R.string.pm_qa_title))
+        assertTrue(shown(str(R.string.pm_qa_first_intro)))
+        click(str(R.string.pm_qa_done))
         waitText(str(R.string.pm_empty_title))
         assertFalse("declining turns nothing on", repository.canUseBiometricUnlock())
         assertNotNull(server.vault())
+    }
+
+    @Test fun theSecuritySettingsOpenTheQuickAccessScreenAndBackReturnsThere() {
+        val repository = openVaultWith(login("Gmail"))
+        showHost(repository)
+        waitDescription(str(R.string.pm_security))
+        compose.onNodeWithContentDescription(str(R.string.pm_security)).performClick()
+        waitText(str(R.string.pm_qa_row_subtitle))
+        click(str(R.string.pm_qa_title))
+        waitText(str(R.string.pm_qa_intro))
+        // From the settings the screen is plain: no welcome text and no Done button; the rows say where they stand.
+        assertFalse(shown(str(R.string.pm_qa_first_intro)))
+        assertFalse(shown(str(R.string.pm_qa_done)))
+        waitText(str(R.string.pm_qa_kb_title))
+        waitText(str(R.string.pm_qa_bio_title))
+        back()
+        waitText(str(R.string.pm_qa_row_subtitle))
+        assertFalse(shown(str(R.string.pm_qa_intro)))
     }
 }

@@ -177,6 +177,13 @@ class PasswordManagerHostScreensTest {
 
         field(0).performTextReplacement(RecoveryKeys.lastGroup(key))
         compose.onNodeWithText(str(R.string.pm_create_key_confirm)).assertIsEnabled().performClick()
+        // A new vault offers the fingerprint first (declined here); the quick-access setup follows, in place of the old
+        // autofill dialog, and Done goes on to the list.
+        waitText(str(R.string.pm_biometric_offer_title))
+        compose.onAllNodesWithText(str(R.string.pm_cancel)).onLast().performClick()
+        waitText(str(R.string.pm_qa_title))
+        assertFalse(hasText(str(R.string.pm_autofill_prompt_title)))
+        click(str(R.string.pm_qa_done))
         waitText(str(R.string.pm_empty_title))
         assertEquals(1, server.calls["POST /me/password-vault"])
         assertTrue(repository.isUnlocked())

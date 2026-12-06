@@ -81,8 +81,8 @@ class PasswordManagerHostEditTest {
     @Test fun tappingSaveTwiceOnANewLoginStoresItOnce() {
         val repo = openHostWithMicrosoft()
         compose.onNodeWithContentDescription(str(R.string.pm_add_password)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("+  " + str(R.string.pm_add_custom_website)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("+  " + str(R.string.pm_add_custom_website)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(str(R.string.pm_add_custom_website)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(str(R.string.pm_add_custom_website)).performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 5 }
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Router")
         compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("router.example")

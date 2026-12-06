@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -244,7 +245,7 @@ class VaultListScreensTest {
         var retried = 0
         compose.setContent { DevicesScreen(null, true, UUID.randomUUID(), {}, { retried++ }, {}) }
         assertTrue(exists(str(R.string.pm_devices_load_failed)))
-        assertFalse(exists(str(R.string.pm_device_count, 0)))
+        assertFalse(exists(compose.activity.resources.getQuantityString(R.plurals.pm_device_count, 0, 0)))
         compose.onNodeWithText(str(R.string.pm_try_again)).performClick()
         assertEquals(1, retried)
     }
@@ -252,7 +253,7 @@ class VaultListScreensTest {
     @Test fun whileTheDeviceListLoadsItSaysSo() {
         compose.setContent { DevicesScreen(null, false, UUID.randomUUID(), {}, {}, {}) }
         assertTrue(exists(str(R.string.pm_devices_loading)))
-        assertFalse(exists(str(R.string.pm_device_count, 0)))
+        assertFalse(exists(compose.activity.resources.getQuantityString(R.plurals.pm_device_count, 0, 0)))
     }
 
     @Test fun eachDeviceShowsALegiblePlatformAndWhenItLastSynced() {
@@ -320,7 +321,7 @@ class VaultListScreensTest {
         field(notesField).performTextReplacement("x".repeat(MAX_NOTES_CHARS - 3))
         compose.waitForIdle()
         assertEquals(MAX_NOTES_CHARS - 3, state.notes.length)
-        assertTrue(exists(str(R.string.pm_chars_left, 3)))
+        assertTrue(exists(compose.activity.resources.getQuantityString(R.plurals.pm_chars_left, 3, 3)))
     }
 
     @Test fun whatIsTypedInThePickerBecomesTheCustomNameAndIsOfferedFirstWhenNothingMatches() {
@@ -352,7 +353,7 @@ class VaultListScreensTest {
     @Test fun aListThatFailedToLoadStillLeavesTheCustomWebsiteWay() {
         editor(EditorDraftState(null), failed = true)
         assertTrue(exists(str(R.string.pm_websites_failed)))
-        compose.onNodeWithText("+  " + str(R.string.pm_add_custom_website)).assertIsEnabled()
+        compose.onNodeWithText(str(R.string.pm_add_custom_website)).assertIsEnabled()
     }
 
     @Test fun theAddressFieldExplainsThatItIsOptionalAndThatOnlyHttpsGetsAutofill() {
@@ -363,5 +364,25 @@ class VaultListScreensTest {
         compose.waitForIdle()
         assertTrue(exists(str(R.string.pm_url_no_autofill)))
         assertFalse(exists(str(R.string.pm_url_optional_hint)))
+    }
+
+    // ---- TalkBack basics (package H): touch targets and names on the list
+
+    private fun heightDp(node: androidx.compose.ui.test.SemanticsNodeInteraction) =
+        node.fetchSemanticsNode().touchBoundsInRoot.height / compose.density.density
+
+    @Test fun theFilterPillsAreAtLeast48dpHighAndTheSelectedOneIsMarkedBySemanticsAndATick() {
+        dashboard(listOf(entry("Gmail"), entry("Netflix", favourite = true)))
+        val all = compose.onNodeWithText(str(R.string.pm_filter_all))
+        assertTrue("pill is ${heightDp(all)}dp high", heightDp(all) >= 48f)
+        val fav = compose.onNodeWithText(str(R.string.pm_favourites) + " (1)")
+        assertTrue(heightDp(fav) >= 48f)
+        all.assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected, true))
+        fav.assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected, false))
+    }
+
+    @Test fun theFavouriteStarOnARowIsNamed() {
+        dashboard(listOf(entry("Gmail", favourite = true)))
+        compose.onAllNodesWithContentDescription(str(R.string.pm_favourite)).assertCountEquals(1)
     }
 }

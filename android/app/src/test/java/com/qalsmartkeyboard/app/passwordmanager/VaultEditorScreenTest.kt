@@ -83,7 +83,7 @@ class VaultEditorScreenTest {
 
     @Test fun aLoginWithNoAddressAtAllCanBeSavedLikeAWifiPassword() {
         show(null)
-        compose.onNodeWithText("+  " + str(R.string.pm_add_custom_website)).performClick()
+        compose.onNodeWithText(str(R.string.pm_add_custom_website)).performClick()
         field(nameField).performTextReplacement("Home Wi-Fi")
         field(passwordField).performTextReplacement("correct-horse-battery")
         compose.onNodeWithText(str(R.string.pm_save)).assertIsEnabled().performClick()
@@ -111,7 +111,7 @@ class VaultEditorScreenTest {
 
     @Test fun aNewEntryKeepsOneIdSoARepeatedSaveRewritesInsteadOfDuplicating() {
         show(null)
-        compose.onNodeWithText("+  " + str(R.string.pm_add_custom_website)).performClick()
+        compose.onNodeWithText(str(R.string.pm_add_custom_website)).performClick()
         field(nameField).performTextReplacement("Router")
         field(urlField).performTextReplacement("192.168.1.1.example")
         field(passwordField).performTextReplacement("pw-1")
@@ -124,7 +124,7 @@ class VaultEditorScreenTest {
     @Test fun aSecondLoginForTheSameSiteAndAccountAsksFirst() {
         val other = PasswordVaultRepository.EntryView(UUID.randomUUID(), microsoft, 1)
         show(null, existing = listOf(other))
-        compose.onNodeWithText("+  " + str(R.string.pm_add_custom_website)).performClick()
+        compose.onNodeWithText(str(R.string.pm_add_custom_website)).performClick()
         field(nameField).performTextReplacement("Microsoft again")
         field(urlField).performTextReplacement("https://login.live.com/signin")
         field(usernameField).performTextReplacement("Alice")
