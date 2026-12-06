@@ -30,6 +30,12 @@ class VaultViewModel : ViewModel() {
     /** The entry being viewed or edited; its decrypted content is looked up again after a re-creation. */
     var editingId by mutableStateOf<UUID?>(null)
 
+    /** Where the "Set up quick access" screen returns to: the list after a vault was created, else the settings. */
+    var afterQuickAccess by mutableStateOf("security")
+
+    /** The setup screen was opened by the vault having just been created (it says so and has a "Done" button). */
+    var quickAccessFirst by mutableStateOf(false)
+
     /** Where a finished or abandoned recovery-key flow returns to. */
     var afterRecovery by mutableStateOf("security")
 
@@ -111,6 +117,8 @@ class VaultViewModel : ViewModel() {
         needsSignIn = false
         editingId = null
         afterRecovery = "security"
+        afterQuickAccess = "security"
+        quickAccessFirst = false
         accountHasVault = null
         lockedByUser = false
         biometricPromptShown = false

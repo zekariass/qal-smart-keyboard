@@ -89,6 +89,49 @@ object AutofillEnablement {
         }
     }
 
+    /**
+     * What the setup screen can honestly say about one switch: on, off, or "cannot check" when Android or the other app does
+     * not let this app read it. Never turned into "on" or "off" by guessing.
+     */
+    enum class Check { ON, OFF, UNKNOWN }
+
+    private fun Boolean.asCheck() = if (this) Check.ON else Check.OFF
+
+    /**
+     * Whether Zekey is the chosen autofill service. Null when the phone has no autofill framework at all (nothing to set
+     * up); [Check.UNKNOWN] when the system does not answer. `hasEnabledAutofillServices` is true only for the calling app's
+     * own service, so it says whether Zekey (not just some service) is chosen.
+     */
+    fun autofillServiceCheck(context: Context): Check? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val manager = context.getSystemService(AutofillManager::class.java) ?: return Check.UNKNOWN
+        return runCatching {
+            if (!manager.isAutofillSupported) null else manager.hasEnabledAutofillServices().asCheck()
+        }.getOrDefault(Check.UNKNOWN)
+    }
+
+    /**
+     * Whether Zekey is switched on as a Credential Manager provider. Null before Android 14. The platform call is not
+     * available to every app on every build (it throws on some): then the answer is [Check.UNKNOWN], never "off".
+     */
+    fun credentialProviderCheck(context: Context): Check? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        val manager = context.getSystemService(android.credentials.CredentialManager::class.java) ?: return Check.UNKNOWN
+        return runCatching {
+            manager.isEnabledCredentialProviderService(ComponentName(context, ZekeyCredentialProviderService::class.java)).asCheck()
+        }.getOrDefault(Check.UNKNOWN)
+    }
+
+    /** True when Chrome (stable) is installed and visible to this app. */
+    fun chromeInstalled(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(CHROME, 0) }.isSuccess
+
+    /** Chrome's "autofill using another service" switch: null when Chrome is not installed, [Check.UNKNOWN] when it does not say. */
+    fun chromeCheck(context: Context): Check? {
+        if (!chromeInstalled(context)) return null
+        return chromeUsesOtherService(context)?.asCheck() ?: Check.UNKNOWN
+    }
+
     private const val CHROME = "com.android.chrome"
     private val CHROME_THIRD_PARTY_MODE: Uri =
         Uri.parse("content://com.android.chrome.AutofillThirdPartyModeContentProvider/autofill_third_party_mode")

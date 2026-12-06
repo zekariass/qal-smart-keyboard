@@ -3,17 +3,22 @@ package com.qalsmartkeyboard.app.passwordmanager
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.ContextWrapper
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,11 +76,14 @@ import kotlinx.coroutines.withContext
 /** Screens that show decrypted vault data or act on the open vault: leaving them is forced when the vault locks. */
 private val UNLOCKED_SCREENS = setOf(
     "dashboard", "add", "detail", "security", "devices", "changepw", "setnewpw", "recovery", "sync", "recentlydeleted", "importold",
-    "import", "export", "exportplain",
+    "import", "export", "exportplain", "quickaccess",
 )
 
 /** How long the vault stays open while a system file picker has the app in the background. */
 private const val FILE_PICKER_GRACE_MS = 180_000L
+
+/** How long the vault stays open while the person is in Android's settings switching on autofill, so setup does not end at the unlock screen. */
+private const val SETTINGS_GRACE_MS = 180_000L
 
 /** Where the list's contents stand (R3-10): the first read has not finished, it failed, or it did. */
 private enum class LoadState { LOADING, LOADED, FAILED }
@@ -357,17 +365,31 @@ fun PasswordManagerHost(
         }
     }
 
+    /** The setup screen after a vault was created (R2 P7); it ends on the list. */
+    fun openQuickAccessAfterCreation() {
+        // The setup screen replaces the one-time autofill dialog: it covers autofill and more, and stays reachable from Security.
+        repository.autofillPromptShown = true
+        vm.afterQuickAccess = "dashboard"
+        vm.quickAccessFirst = true
+        vm.go("quickaccess")
+    }
+
     /**
      * The vault just opened (or was created): show the list, unless a new recovery key still waits for confirmation. A
-     * vault that was just created offers fingerprint unlock first, then autofill (R3-05).
+     * vault that was just created offers fingerprint unlock first, then the quick-access setup screen (R3-05, R2 P7).
      */
     suspend fun finishUnlock(created: Boolean = false) {
         reloadEntries()
         vm.lockedByUser = false
         vm.afterRecovery = "dashboard"
         vm.go(if (repository.recoveryKeyUnconfirmed) "recovery" else "dashboard")
-        if (created && VaultHostPolicy.shouldOfferBiometric(biometricSupported, repository.canUseBiometricUnlock())) showBiometricOffer = true
-        else maybePromptAutofill()
+        if (!created) {
+            maybePromptAutofill()
+        } else if (VaultHostPolicy.shouldOfferBiometric(biometricSupported, repository.canUseBiometricUnlock())) {
+            showBiometricOffer = true
+        } else {
+            openQuickAccessAfterCreation()
+        }
     }
 
     /** One message per outcome (R1-02): a wrong password, a missing copy, a signed-out account and a server problem differ. */
@@ -566,6 +588,7 @@ fun PasswordManagerHost(
             "createkey" -> leaveDialog = true
             "recovery" -> if (repository.pendingRecoveryKey() != null) leaveDialog = true else vm.go(vm.afterRecovery)
             "devices", "changepw", "sync", "recentlydeleted" -> vm.go("security")
+            "quickaccess" -> { vm.quickAccessFirst = false; vm.go(vm.afterQuickAccess) }
             "setnewpw" -> vm.go("changepw")
             "importold" -> vm.go("dashboard")
             "import" -> {
@@ -667,6 +690,32 @@ fun PasswordManagerHost(
         }
     }
 
+    // "Set up quick access" (R2 P7): each button opens the system screen that changes the item; the vault is kept from locking
+    // meanwhile, and the screen reads its rows again when the app comes back to the front.
+    val settingsLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { repository.endGrace() }
+    fun openSystem(intent: Intent) {
+        repository.grantGrace(SETTINGS_GRACE_MS)
+        if (!AutofillEnablement.launch({ settingsLauncher.launch(it) }, intent)) repository.endGrace()
+    }
+    fun enableBiometricFromSetup() {
+        biometricPrompt(onCipher = { cipher ->
+            if (runCatching { repository.enableBiometricUnlock(cipher) }.isFailure) vm.error = R.string.pm_biometric_unavailable
+            biometricUnlockOn = repository.canUseBiometricUnlock()
+        }, encrypt = true)
+    }
+    fun quickAccessAction(row: QuickAccessRow) {
+        when (row.item) {
+            QuickAccessItem.AUTOFILL -> openSystem(AutofillEnablement.settingsIntent(context, AutofillEnablement.Surface.AUTOFILL))
+            QuickAccessItem.CREDENTIAL_MANAGER -> openSystem(AutofillEnablement.settingsIntent(context, AutofillEnablement.Surface.CREDENTIAL_MANAGER))
+            QuickAccessItem.CHROME -> openSystem(AutofillEnablement.chromeAutofillSettingsIntent())
+            QuickAccessItem.BIOMETRIC ->
+                if (row.state == QuickAccessState.OFF) enableBiometricFromSetup() else openSystem(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            QuickAccessItem.KEYBOARD ->
+                if (row.keyboard == KeyboardFact.NOT_ENABLED) openSystem(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+                else runCatching { context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker() }
+        }
+    }
+
     val recoveryUnconfirmed = remember(screen, recoveryTick, syncState) { repository.recoveryKeyUnconfirmed }
 
     CompositionLocalProvider(LocalCopyNotice provides onCopied) {
@@ -684,7 +733,9 @@ fun PasswordManagerHost(
             ) { Icon(painterResource(R.drawable.ic_settings_add), stringResource(R.string.pm_add_password)) }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        // The soft keyboard pushes the content up instead of covering the lower fields and the Save button (R3-16): the
+        // Scaffold's own insets are marked as used, so the keyboard's inset is added once and not on top of the bars'.
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = VaultColors.Primary, trackColor = VaultColors.PrimarySoft)
             vm.error?.let { VaultErrorBanner(stringResource(it)) }
             if (unlocked && screen in BANNER_SCREENS && !vm.needsSignIn) {
@@ -808,8 +859,19 @@ fun PasswordManagerHost(
                         saveBlockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
                     )
                 }
+                screen == "quickaccess" -> {
+                    val probe = remember(context) { QuickAccessChecks.system(context) }
+                    QuickAccessScreen(
+                        read = { QuickAccessChecks.rows(probe, biometricSupported, biometricUnlockOn) },
+                        afterCreation = vm.quickAccessFirst,
+                        onAction = ::quickAccessAction,
+                        onBack = ::goBack,
+                        refreshKey = biometricUnlockOn,
+                    )
+                }
                 screen == "security" -> SecurityScreen(
                     onBack = ::goBack,
+                    onOpenQuickAccess = { vm.afterQuickAccess = "security"; vm.quickAccessFirst = false; vm.go("quickaccess") },
                     onExport = { vm.go("export") },
                     onImport = { openImport("security") },
                     autoLockSeconds = autoLockSeconds,
@@ -966,7 +1028,7 @@ fun PasswordManagerHost(
                             notice(
                                 when {
                                     result.importedIds.isNotEmpty() -> resources.getQuantityString(R.plurals.pm_orphan_imported, result.importedIds.size, result.importedIds.size)
-                                    result.tooLargeIndexes.isNotEmpty() -> resources.getString(R.string.pm_orphan_too_large, result.tooLargeIndexes.size)
+                                    result.tooLargeIndexes.isNotEmpty() -> resources.getQuantityString(R.plurals.pm_orphan_too_large, result.tooLargeIndexes.size, result.tooLargeIndexes.size)
                                     else -> resources.getString(R.string.pm_orphan_nothing_new)
                                 },
                             )
@@ -1057,10 +1119,10 @@ fun PasswordManagerHost(
                         biometricPrompt(onCipher = { cipher ->
                             if (runCatching { repository.enableBiometricUnlock(cipher) }.isFailure) vm.error = R.string.pm_biometric_unavailable
                             biometricUnlockOn = repository.canUseBiometricUnlock()
-                            maybePromptAutofill()
-                        }, encrypt = true, onDismissed = { maybePromptAutofill() })
+                            openQuickAccessAfterCreation()
+                        }, encrypt = true, onDismissed = { openQuickAccessAfterCreation() })
                     },
-                    onDismiss = { showBiometricOffer = false; maybePromptAutofill() },
+                    onDismiss = { showBiometricOffer = false; openQuickAccessAfterCreation() },
                 )
             }
             if (discardEditorDialog) {

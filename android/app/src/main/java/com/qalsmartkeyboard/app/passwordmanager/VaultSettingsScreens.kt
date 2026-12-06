@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.api.generated.models.PasswordVaultDevice
@@ -47,6 +49,7 @@ internal fun SecurityScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onImport: () -> Unit = {},
+    onOpenQuickAccess: () -> Unit = {},
     autoLockSeconds: Int,
     onAutoLockSeconds: (Int) -> Unit,
     onOpenDevices: () -> Unit,
@@ -105,6 +108,15 @@ internal fun SecurityScreen(
         ) {
             VaultSectionCard {
                 VaultNavRow(
+                    title = stringResource(R.string.pm_qa_title),
+                    subtitle = stringResource(R.string.pm_qa_row_subtitle),
+                    icon = painterResource(R.drawable.ic_settings_shield),
+                    onClick = onOpenQuickAccess,
+                )
+            }
+
+            VaultSectionCard {
+                VaultNavRow(
                     title = stringResource(R.string.pm_sync_title),
                     subtitle = syncSummary(syncState),
                     icon = painterResource(R.drawable.ic_settings_tune),
@@ -128,7 +140,7 @@ internal fun SecurityScreen(
                     Text(stringResource(R.string.pm_autolock_subtitle), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                     val options = listOf(0 to R.string.pm_autolock_immediately, 60 to R.string.pm_autolock_1m, 300 to R.string.pm_autolock_5m, 900 to R.string.pm_autolock_15m)
                     val selectedIndex = options.indexOfFirst { it.first == autoLockSeconds }.let { if (it >= 0) it else 1 }
-                    VaultSegmentedControl(options.map { stringResource(it.second) }, selectedIndex) { index ->
+                    VaultSegmentedControl(options.map { stringResource(it.second) }, selectedIndex, role = Role.RadioButton) { index ->
                         onAutoLockSeconds(options[index].first)
                     }
                 }
@@ -248,7 +260,7 @@ internal fun DevicesScreen(
                 devices == null -> Text(stringResource(R.string.pm_devices_loading), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 else -> {
                     val active = devices.filter { it.status == PasswordVaultDevice.Status.ACTIVE }
-                    Text(stringResource(R.string.pm_device_count, active.size), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+                    Text(pluralStringResource(R.plurals.pm_device_count, active.size, active.size), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
                     active.forEach { device ->
                         VaultSectionCard {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -264,7 +276,7 @@ internal fun DevicesScreen(
                                 // Revocation addresses the client-generated deviceId (not the server row id); this device is
                                 // labelled instead of offering to revoke itself. Revoking asks first (decision 12).
                                 if (device.deviceId == currentDeviceId) {
-                                    Text(stringResource(R.string.pm_this_device), style = MaterialTheme.typography.labelMedium, color = VaultColors.Primary)
+                                    Text(stringResource(R.string.pm_this_device), style = MaterialTheme.typography.labelMedium, color = VaultColors.PrimaryText)
                                 } else {
                                     TextButton(onClick = { revoking = device }) {
                                         Text(stringResource(R.string.pm_revoke), color = VaultColors.Error)
@@ -324,7 +336,7 @@ internal fun ChangePasswordScreen(
             // The vault is open by fingerprint but the current password is forgotten: a fresh fingerprint check replaces it.
             if (biometricEnabled) {
                 TextButton(onClick = onForgotCurrent, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Text(stringResource(R.string.pm_set_new_password_link), color = VaultColors.Primary)
+                    Text(stringResource(R.string.pm_set_new_password_link), color = VaultColors.PrimaryText)
                 }
             }
         }
