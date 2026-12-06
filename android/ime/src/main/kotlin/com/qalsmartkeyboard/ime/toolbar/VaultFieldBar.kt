@@ -27,6 +27,6 @@ class VaultFieldBar(context: Context) : EditorStrip(context) {
         e.hint = context.getString(R.string.vault_search_hint)
         e.describe = { t -> context.getString(R.string.ai_typing_field, name, t) }
         val count = c.searchCount
-        field.label = if (count == null) name else context.getString(R.string.ai_typing_label, name, context.getString(R.string.vault_search_count, count))
+        field.label = if (count == null) name else context.getString(R.string.ai_typing_label, name, context.resources.getQuantityString(R.plurals.vault_search_count, count, count))
     }
 }

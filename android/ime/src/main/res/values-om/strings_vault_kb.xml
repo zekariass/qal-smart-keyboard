@@ -3,7 +3,10 @@
 <resources>
     <string name="vault_search_field">Seensota barbaadi</string>
     <string name="vault_search_hint">Maqaa, appii ykn marsariitii</string>
-    <string name="vault_search_count">%1$d argame</string>
+    <plurals name="vault_search_count">
+        <item quantity="one">%1$d argame</item>
+        <item quantity="other">%1$d argame</item>
+    </plurals>
     <string name="vault_search">Barbaadi</string>
     <string name="vault_clear_search">Barbaacha qulqulleessi</string>
     <string name="vault_matches_heading">Seensota appii kanaa</string>

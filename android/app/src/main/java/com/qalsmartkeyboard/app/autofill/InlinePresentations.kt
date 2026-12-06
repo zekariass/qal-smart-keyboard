@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.autofill
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -53,6 +54,9 @@ internal object InlineChipRules {
  *
  * The attribution (shown on a long press) opens Zekey's password manager; it is immutable and carries no secret.
  */
+// Content.getSlice() is the documented way to hand InlineSuggestionUi content to an InlinePresentation; lint flags it
+// because it is declared on a base class restricted to androidx.autofill.
+@SuppressLint("RestrictedApi")
 @RequiresApi(Build.VERSION_CODES.R)
 internal class InlineChips(private val context: Context, request: InlineSuggestionsRequest) {
     private val specs: List<InlinePresentationSpec> = request.inlinePresentationSpecs

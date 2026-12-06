@@ -3,7 +3,10 @@
 <resources>
     <string name="vault_search_field">መግቢያዎችን ፈልግ</string>
     <string name="vault_search_hint">ስም፣ መተግበሪያ ወይም ድረ-ገጽ</string>
-    <string name="vault_search_count">%1$d ተገኝቷል</string>
+    <plurals name="vault_search_count">
+        <item quantity="one">%1$d ተገኝቷል</item>
+        <item quantity="other">%1$d ተገኝቷል</item>
+    </plurals>
     <string name="vault_search">ፈልግ</string>
     <string name="vault_clear_search">ፍለጋ አጽዳ</string>
     <string name="vault_matches_heading">ለዚህ መተግበሪያ መግቢያዎች</string>

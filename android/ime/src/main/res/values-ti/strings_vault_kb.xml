@@ -3,7 +3,10 @@
 <resources>
     <string name="vault_search_field">መእተዊታት ድለ</string>
     <string name="vault_search_hint">ስም፣ መተግበሪ ወይ መርበብ</string>
-    <string name="vault_search_count">%1$d ተረኺቡ</string>
+    <plurals name="vault_search_count">
+        <item quantity="one">%1$d ተረኺቡ</item>
+        <item quantity="other">%1$d ተረኺቡ</item>
+    </plurals>
     <string name="vault_search">ድለ</string>
     <string name="vault_clear_search">ምድላይ ኣጽሪ</string>
     <string name="vault_matches_heading">መእተዊታት ናይዚ መተግበሪ</string>

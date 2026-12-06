@@ -3,7 +3,10 @@
 <resources>
     <string name="vault_search_field">Search logins</string>
     <string name="vault_search_hint">Name, app or website</string>
-    <string name="vault_search_count">%1$d found</string>
+    <plurals name="vault_search_count">
+        <item quantity="one">%1$d found</item>
+        <item quantity="other">%1$d found</item>
+    </plurals>
     <string name="vault_search">Search</string>
     <string name="vault_clear_search">Clear search</string>
     <string name="vault_matches_heading">Logins for this app</string>

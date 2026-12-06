@@ -105,9 +105,10 @@ class AutofillUnlockActivity : FragmentActivity() {
         val requestId = intent.getIntExtra(AutofillResponses.EXTRA_REQUEST_ID, 0)
         // The unlocked response replaces the locked one, so it carries the save offer too (P2).
         val save = AutofillSaving.offer(this, form, origin, intent.getBundleExtra(AutofillManager.EXTRA_CLIENT_STATE))
-        // The keyboard's inline request comes with the authentication intent (API 30+): the unlocked chips show there too.
+        // The keyboard's inline request comes with the authentication intent (the extra exists from API 31): the unlocked
+        // chips show there too.
         @Suppress("DEPRECATION")
-        val inline: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val inline: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching { intent.getParcelableExtra<android.view.inputmethod.InlineSuggestionsRequest>(AutofillManager.EXTRA_INLINE_SUGGESTIONS_REQUEST) }.getOrNull()
         } else {
             null

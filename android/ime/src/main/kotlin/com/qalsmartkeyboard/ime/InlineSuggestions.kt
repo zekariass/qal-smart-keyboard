@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.ime
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -82,6 +83,9 @@ object InlineSuggestionsSupport {
         return InlineSuggestionsRequest.Builder(listOf(spec)).setMaxSuggestionCount(MAX_SUGGESTIONS).build()
     }
 
+    // setBackground, setPadding and setLayoutMargin are the documented public builder methods of ViewStyle and
+    // ImageViewStyle; lint flags them because they are declared on a base class restricted to androidx.autofill.
+    @SuppressLint("RestrictedApi")
     fun spec(context: Context, theme: KeyboardTheme): InlinePresentationSpec {
         val d = context.resources.displayMetrics.density
         fun px(dp: Float) = (dp * d).toInt()
