@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -52,7 +54,8 @@ class VaultEditorScreenTest {
                      onSaved: (VaultEntryPayload, UUID) -> Unit = { p, id -> saved += p to id }) {
         val entry = initial?.let { PasswordVaultRepository.EntryView(UUID.randomUUID(), it, 1) }
         compose.setContent {
-            AddCredentialScreen(emptyList(), entry, existing, busy(), { "generated" }, {}, {}, onSaved)
+            val state = remember(entry) { EditorDraftState(entry) }
+            AddCredentialScreen(state, emptyList(), false, false, existing, busy(), { "generated" }, PasswordGenerator.Options(), {}, {}, {}, onSaved)
         }
     }
 
@@ -68,17 +71,26 @@ class VaultEditorScreenTest {
         assertEquals("new-secret", payload.password)
     }
 
-    @Test fun anInvalidUrlShowsAFieldErrorAndSaveDoesNothingUntilItIsFixed() {
+    @Test fun anAddressThatIsNotHttpsIsKeptAsTextWithAHintInsteadOfBeingErasedOrRefused() {
         show(microsoft)
-        field(urlField).performTextReplacement("http://login.live.com/")
-        compose.onNodeWithText(str(R.string.pm_url_https_required)).assertExists()
-        compose.onNodeWithText(str(R.string.pm_save)).assertIsNotEnabled().performClick()
-        assertTrue("nothing was saved with an erased URL", saved.isEmpty())
-
-        field(urlField).performTextReplacement("https://login.live.com/")
-        compose.onAllNodesWithText(str(R.string.pm_url_https_required)).assertCountEquals(0)
+        field(urlField).performTextReplacement("http://192.168.1.1/")
+        compose.onNodeWithText(str(R.string.pm_url_no_autofill)).assertExists()
         compose.onNodeWithText(str(R.string.pm_save)).assertIsEnabled().performClick()
-        assertEquals("https://login.live.com/", saved.single().first.websiteUrl)
+        val payload = saved.single().first
+        assertEquals("http://192.168.1.1/", payload.websiteUrl)
+        assertEquals("no autofill domains for an address autofill cannot use", emptyList<String>(), payload.domains)
+    }
+
+    @Test fun aLoginWithNoAddressAtAllCanBeSavedLikeAWifiPassword() {
+        show(null)
+        compose.onNodeWithText("+  " + str(R.string.pm_add_custom_website)).performClick()
+        field(nameField).performTextReplacement("Home Wi-Fi")
+        field(passwordField).performTextReplacement("correct-horse-battery")
+        compose.onNodeWithText(str(R.string.pm_save)).assertIsEnabled().performClick()
+        val payload = saved.single().first
+        assertEquals("Home Wi-Fi", payload.websiteName)
+        assertEquals("", payload.websiteUrl)
+        assertEquals(emptyList<String>(), payload.domains)
     }
 
     @Test fun aBlankNameOnAnEditShowsAFieldErrorAndBlocksSave() {

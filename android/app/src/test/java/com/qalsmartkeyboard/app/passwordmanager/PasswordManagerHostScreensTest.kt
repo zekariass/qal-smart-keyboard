@@ -115,6 +115,12 @@ class PasswordManagerHostScreensTest {
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
     private fun field(index: Int) = compose.onAllNodes(hasSetTextAction())[index]
 
+    /** The start screen first checks the account (R3-09); the unlock button appears once that is answered. */
+    private fun startUnlock() {
+        waitText(str(R.string.pm_unlock_existing))
+        click(str(R.string.pm_unlock_existing))
+    }
+
     private fun unlockWithPassword(password: String) {
         waitText(str(R.string.pm_unlock_title))
         field(0).performTextReplacement(password)
@@ -151,6 +157,7 @@ class PasswordManagerHostScreensTest {
     @Test fun creatingAVaultShowsTheKeyFirstAndTheServerIsCalledOnlyAfterTheLastGroupIsTypedBack() {
         val repository = repo()
         showHost(repository)
+        waitText(str(R.string.pm_create_vault))
         click(str(R.string.pm_create_vault))
         waitText(str(R.string.pm_setup_title))
         field(0).performTextReplacement(pw)
@@ -179,6 +186,7 @@ class PasswordManagerHostScreensTest {
     @Test fun leavingTheKeyScreenCreatesNothingAndStartsOver() {
         val repository = repo()
         showHost(repository)
+        waitText(str(R.string.pm_create_vault))
         click(str(R.string.pm_create_vault))
         waitText(str(R.string.pm_setup_title))
         field(0).performTextReplacement(pw)
@@ -342,7 +350,7 @@ class PasswordManagerHostScreensTest {
         runBlocking { repo(otherDevice("seed"), "Seed").createVault(pw.toCharArray()) }
         server.offline = true
         showHost(repo())
-        click(str(R.string.pm_unlock_existing))
+        startUnlock()
         unlockWithPassword(pw)
         waitText(str(R.string.pm_err_offline_no_cache))
         assertFalse(hasText(str(R.string.pm_err_wrong_password)))
@@ -352,7 +360,7 @@ class PasswordManagerHostScreensTest {
         runBlocking { repo(otherDevice("seed"), "Seed").createVault(pw.toCharArray()) }
         server.failure = FakeVaultServer.Failure.SERVER_ERROR
         showHost(repo())
-        click(str(R.string.pm_unlock_existing))
+        startUnlock()
         unlockWithPassword(pw)
         waitText(str(R.string.pm_err_server))
         assertFalse(hasText(str(R.string.pm_err_wrong_password)))
@@ -362,14 +370,18 @@ class PasswordManagerHostScreensTest {
         runBlocking { repo(otherDevice("seed"), "Seed").createVault(pw.toCharArray()) }
         server.failure = FakeVaultServer.Failure.DISABLED
         showHost(repo())
-        click(str(R.string.pm_unlock_existing))
+        startUnlock()
         unlockWithPassword(pw)
         waitText(str(R.string.pm_err_disabled))
     }
 
     @Test fun anAccountWithoutAVaultIsToldSoAndSentToCreate() {
+        // The start screen only offers Create when the server has no vault; go offline for the check so both show,
+        // then come back online: unlocking must still say there is no vault rather than a wrong password.
+        server.offline = true
         showHost(repo())
-        click(str(R.string.pm_unlock_existing))
+        startUnlock()
+        server.offline = false
         unlockWithPassword(pw)
         waitText(str(R.string.pm_err_no_vault))
         waitText(str(R.string.pm_create_vault))
@@ -379,7 +391,7 @@ class PasswordManagerHostScreensTest {
         runBlocking { repo(otherDevice("seed"), "Seed").createVault(pw.toCharArray()) }
         account = null
         showHost(repo())
-        click(str(R.string.pm_unlock_existing))
+        startUnlock()
         unlockWithPassword(pw)
         waitText(str(R.string.pm_signin_required_title))
     }
@@ -395,7 +407,7 @@ class PasswordManagerHostScreensTest {
             }
         }
         showHost(repo())
-        click(str(R.string.pm_unlock_existing))
+        startUnlock()
         unlockWithPassword(pw)
         waitText(str(R.string.pm_err_unsupported_params))
     }

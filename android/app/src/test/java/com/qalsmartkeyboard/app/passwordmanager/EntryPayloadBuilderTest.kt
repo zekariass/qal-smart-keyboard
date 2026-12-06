@@ -37,7 +37,7 @@ class EntryPayloadBuilderTest {
 
     @Test fun changingOnlyThePasswordKeepsEveryDomainAndTheAppLinks() {
         val draft = draftOf(microsoft).copy(password = "new-secret")
-        assertTrue(EntryPayloadBuilder.problems(draft, microsoft, null).isEmpty())
+        assertTrue(EntryPayloadBuilder.problems(draft).isEmpty())
         val saved = EntryPayloadBuilder.build(draft, microsoft, null, now = 99)
         assertEquals(microsoft.domains, saved.domains)
         assertEquals("ms", saved.websiteCatalogId)
@@ -89,7 +89,7 @@ class EntryPayloadBuilderTest {
     @Test fun aNewCatalogueLoginStoresTheCatalogueAssociation() {
         val site = site()
         val draft = EntryDraft(false, false, "Microsoft", site.canonicalUrl, "bob", "", "pw", "", "", Category.OTHER, false)
-        assertTrue(EntryPayloadBuilder.problems(draft, null, site).isEmpty())
+        assertTrue(EntryPayloadBuilder.problems(draft).isEmpty())
         val saved = EntryPayloadBuilder.build(draft, null, site, 5)
         assertEquals(CatalogueAssociation.domains(site), saved.domains)
         assertEquals("ms", saved.websiteCatalogId)
@@ -113,36 +113,49 @@ class EntryPayloadBuilderTest {
 
     // --- R3-03 -------------------------------------------------------------------------------------------------
 
-    @Test fun anInvalidUrlBlocksTheSaveForAnEditedEntry() {
-        for (bad in listOf("http://login.live.com/", "javascript:alert(1)", "https://user:pw@x.example/", "not a url at all")) {
-            val problems = EntryPayloadBuilder.problems(draftOf(microsoft).copy(url = bad), microsoft, null)
-            assertEquals("for $bad", setOf(EntryProblem.URL_INVALID), problems)
+    @Test fun anAddressThatIsNotHttpsIsKeptAsTextWithNoDomainsAndNeverErasedOrRefused() {
+        // R3-11 (which replaces the "invalid URL blocks Save" rule of R3-03): the address is optional and free text is kept.
+        for (typed in listOf("http://192.168.1.1/", "javascript:alert(1)", "https://user:pw@x.example/", "not a url at all")) {
+            val draft = draftOf(microsoft).copy(url = typed)
+            assertTrue("for $typed", EntryPayloadBuilder.problems(draft).isEmpty())
+            assertFalse("for $typed", EntryPayloadBuilder.hasAutofillAddress(draft))
+            val saved = EntryPayloadBuilder.build(draft, microsoft, null, 9)
+            assertEquals("for $typed", typed, saved.websiteUrl)
+            assertEquals("for $typed: no domains to autofill on", emptyList<String>(), saved.domains)
         }
+        assertTrue(EntryPayloadBuilder.hasAutofillAddress(draftOf(microsoft)))
+        assertTrue("a blank address is not a warning", EntryPayloadBuilder.hasAutofillAddress(draftOf(microsoft).copy(url = "")))
     }
 
     @Test fun anUnchangedStoredUrlThatTheFormWouldRefuseIsKeptAsItIs() {
         val old = microsoft.copy(websiteUrl = "http://192.168.1.1/", domains = emptyList(), websiteCatalogId = null)
-        assertTrue(EntryPayloadBuilder.problems(draftOf(old), old, null).isEmpty())
+        assertTrue(EntryPayloadBuilder.problems(draftOf(old)).isEmpty())
         val saved = EntryPayloadBuilder.build(draftOf(old).copy(favourite = true), old, null, 1)
         assertEquals("http://192.168.1.1/", saved.websiteUrl)
         assertEquals(emptyList<String>(), saved.domains)
     }
 
     @Test fun aBlankNameBlocksTheSaveForNewAndEditedEntries() {
-        assertEquals(setOf(EntryProblem.NAME_REQUIRED), EntryPayloadBuilder.problems(draftOf(microsoft).copy(name = "  "), microsoft, null))
+        assertEquals(setOf(EntryProblem.NAME_REQUIRED), EntryPayloadBuilder.problems(draftOf(microsoft).copy(name = "  ")))
         val note = EntryDraft(true, false, "", "", "", "", "", "", "text", Category.OTHER, false)
-        assertEquals(setOf(EntryProblem.NAME_REQUIRED), EntryPayloadBuilder.problems(note, null, null))
-        assertTrue(EntryPayloadBuilder.problems(note.copy(name = "Wi-Fi"), null, null).isEmpty())
+        assertEquals(setOf(EntryProblem.NAME_REQUIRED), EntryPayloadBuilder.problems(note))
+        assertTrue(EntryPayloadBuilder.problems(note.copy(name = "Wi-Fi")).isEmpty())
     }
 
-    @Test fun aNewCustomLoginNeedsAUrlAndAPassword() {
+    @Test fun aNewCustomLoginNeedsANameAndAPasswordButNoAddress() {
         val draft = EntryDraft(false, true, "Router", "", "root", "", "", "", "", Category.OTHER, false)
-        assertEquals(setOf(EntryProblem.URL_REQUIRED, EntryProblem.PASSWORD_REQUIRED), EntryPayloadBuilder.problems(draft, null, null))
+        assertEquals(setOf(EntryProblem.PASSWORD_REQUIRED), EntryPayloadBuilder.problems(draft))
+        val wifi = draft.copy(name = "Home Wi-Fi", username = "", password = "hunter2hunter2")
+        assertTrue(EntryPayloadBuilder.problems(wifi).isEmpty())
+        val saved = EntryPayloadBuilder.build(wifi, null, null, 5)
+        assertEquals("", saved.websiteUrl)
+        assertEquals(emptyList<String>(), saved.domains)
+        assertTrue(saved.customWebsite)
     }
 
     @Test fun anEditedEntryMayHaveNoUrl() {
         val old = microsoft.copy(websiteUrl = "", domains = emptyList(), websiteCatalogId = null)
-        assertTrue(EntryPayloadBuilder.problems(draftOf(old), old, null).isEmpty())
+        assertTrue(EntryPayloadBuilder.problems(draftOf(old)).isEmpty())
     }
 
     @Test fun switchingALoginToANoteAsksFirstBecauseItDropsTheLoginFields() {

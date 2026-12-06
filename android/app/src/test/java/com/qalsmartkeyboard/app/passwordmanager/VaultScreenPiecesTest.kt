@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.qalsmartkeyboard.api.generated.models.PasswordVaultDevice
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,7 +82,7 @@ class VaultScreenPiecesTest {
 
     @Test fun resetVaultIsOnTheUnlockScreenAndNeedsThePhrase() {
         var reset = 0
-        compose.setContent { UnlockVaultScreen(false, false, {}, {}, {}, { _, _ -> }, { reset++ }) }
+        compose.setContent { UnlockVaultScreen(false, false, false, 0, {}, {}, {}, { _, _ -> }, { reset++ }) }
         compose.onNodeWithText(str(R.string.pm_reset_vault)).performClick()
         compose.onNodeWithText(str(R.string.pm_reset_vault_confirm)).assertIsNotEnabled()
         field(0).performTextReplacement("nope")
@@ -93,7 +94,7 @@ class VaultScreenPiecesTest {
 
     @Test fun cancellingTheResetScreenDoesNothingAndReturnsToUnlock() {
         var reset = 0
-        compose.setContent { UnlockVaultScreen(false, false, {}, {}, {}, { _, _ -> }, { reset++ }) }
+        compose.setContent { UnlockVaultScreen(false, false, false, 0, {}, {}, {}, { _, _ -> }, { reset++ }) }
         compose.onNodeWithText(str(R.string.pm_reset_vault)).performClick()
         field(0).performTextReplacement(str(R.string.pm_reset_phrase))
         compose.onNodeWithText(str(R.string.pm_cancel)).performClick()
@@ -134,7 +135,7 @@ class VaultScreenPiecesTest {
         val other = UUID.randomUUID()
         val revoked = mutableListOf<UUID>()
         compose.setContent {
-            DevicesScreen(listOf(device(me, "My phone"), device(other, "Old tablet")), me, onBack = {}, onRevokeDevice = { revoked += it })
+            DevicesScreen(listOf(device(me, "My phone"), device(other, "Old tablet")), false, me, onBack = {}, onRetry = {}, onRevokeDevice = { revoked += it })
         }
         assertEquals("this device offers no revoke", 1, compose.onAllNodesWithText(str(R.string.pm_revoke)).fetchSemanticsNodes().size)
         compose.onNodeWithText(str(R.string.pm_revoke)).performClick()
@@ -186,7 +187,7 @@ class VaultScreenPiecesTest {
             kind = VaultEntryPayload.Kind.LOGIN, websiteName = "Gmail", websiteUrl = "https://mail.google.com/", username = "alice",
             password = "secret-1", createdAt = 1, updatedAt = 1), 1)
         compose.setContent {
-            AddCredentialScreen(emptyList(), entry, emptyList(), false, { "x" }, {}, {}, { _, id -> saved += id }, saveBlockedReason = str(R.string.pm_ro_save_blocked))
+            AddCredentialScreen(EditorDraftState(entry), emptyList(), false, false, emptyList(), false, { "x" }, PasswordGenerator.Options(), {}, {}, {}, { _, id -> saved += id }, saveBlockedReason = str(R.string.pm_ro_save_blocked))
         }
         assertTrue(exists(str(R.string.pm_ro_save_blocked)))
         compose.onNodeWithText(str(R.string.pm_save)).assertIsNotEnabled().performClick()
@@ -197,7 +198,7 @@ class VaultScreenPiecesTest {
         var deleted = 0
         val entry = PasswordVaultRepository.EntryView(UUID.randomUUID(), VaultEntryPayload(
             kind = VaultEntryPayload.Kind.LOGIN, websiteName = "Gmail", username = "alice", password = "secret-1", createdAt = 1, updatedAt = 1), 1)
-        compose.setContent { CredentialDetailScreen(entry, {}, {}, { deleted++ }, readOnly = true) }
+        compose.setContent { CredentialDetailScreen(entry, {}, {}, { deleted++ }, {}, readOnly = true) }
         compose.onNodeWithText(str(R.string.pm_delete)).assertIsNotEnabled().performClick()
         assertEquals(0, deleted)
         assertTrue(exists(str(R.string.pm_ro_save_blocked)))
