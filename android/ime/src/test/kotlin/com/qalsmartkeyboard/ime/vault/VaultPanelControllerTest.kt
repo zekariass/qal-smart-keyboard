@@ -18,6 +18,8 @@ class VaultPanelControllerTest {
         val secrets = mutableMapOf<Pair<String, FieldRole>, String>()
         val released = mutableListOf<CharArray>()
         val releases = mutableListOf<Triple<String, String, FieldRole>>()
+        val confirmations = mutableListOf<Boolean>()
+        var fromPlay = true
         val matchCalls = mutableListOf<String>()
         var unlockDone: ((Boolean) -> Unit)? = null
         var finished = 0
@@ -30,6 +32,7 @@ class VaultPanelControllerTest {
             BROWSER -> VaultRequester.BROWSER
             else -> VaultRequester.APP
         }
+        override fun identity(packageName: String) = RequesterIdentity("Label of $packageName", packageName, fromPlay)
         override fun matches(packageName: String): List<VaultLabel> {
             matchCalls += packageName
             if (failReads) error("read failed")
@@ -42,9 +45,12 @@ class VaultPanelControllerTest {
             if (vault != VaultState.UNLOCKED) return emptyList()
             return labels.filter { query.isEmpty() || it.title.contains(query, true) }
         }
-        override fun release(entryId: String, packageName: String, role: FieldRole): CharArray? {
+        override fun release(entryId: String, packageName: String, role: FieldRole, unlinkedConfirmed: Boolean): CharArray? {
             releases += Triple(entryId, packageName, role)
+            confirmations += unlinkedConfirmed
             if (vault != VaultState.UNLOCKED || packageName == OWN) return null
+            // Like the real port: an unlinked login's password only after the confirmation.
+            if (role == FieldRole.PASSWORD && entryId !in linked[packageName].orEmpty() && !unlinkedConfirmed) return null
             return secrets[entryId to role]?.toCharArray()?.also { released += it }
         }
         override fun requestUnlock(onDone: (Boolean) -> Unit) {
@@ -106,8 +112,11 @@ class VaultPanelControllerTest {
     private val password = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
     private val email = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
 
-    private fun field(pkg: String = BANK, id: Int = 1, type: Int = password, action: Int = EditorInfo.IME_ACTION_DONE) =
-        VaultEditor(pkg, id, type, profile(type, action))
+    private fun field(pkg: String = BANK, id: Int = 1, type: Int = password, action: Int = EditorInfo.IME_ACTION_DONE, hint: String? = null) =
+        VaultEditor(pkg, id, type, InputProfile.from(type, action, false, 0, fieldHints = hint))
+
+    private val visiblePassword = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+    private val numberPassword = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
 
     private fun login(id: String, title: String, login: Boolean = true, pw: Boolean = true) =
         VaultLabel(id, title, if (login) LoginMask.mask("$id@example.com") else "", login, pw)
@@ -295,22 +304,168 @@ class VaultPanelControllerTest {
         assertTrue(port.matchCalls.isEmpty())
     }
 
-    @Test fun aBrowserGetsNoAutomaticMatchButEveryLoginWithAWarning() {
+    @Test fun aBrowserGetsNoAutomaticMatchAndNoListUntilTheSearch() {
         withBankLogin()
         port.linked[BROWSER] = listOf("a")
         openOn(field(pkg = BROWSER))
         assertTrue(port.matchCalls.isEmpty())
-        assertEquals(ListMode.ALL, ready.mode)
+        assertEquals(ListMode.UNLINKED, ready.mode)
         assertTrue(ready.browser)
-        assertEquals(listOf("a", "b"), ready.items.map { it.id })
+        assertTrue("V2 H1: never the whole vault by default", ready.items.isEmpty())
+        assertEquals(BROWSER, ready.requester!!.packageName)
+        c.beginTyping()
+        c.searchField.set("bank")
+        c.endTyping()
+        drain()
+        assertEquals(listOf("a"), ready.items.map { it.id })
+        // Even in the results, a password goes in only after the line that names the browser.
+        c.choose(ready.items.single())
+        drain()
+        assertEquals("a", ready.confirm!!.id)
+        assertTrue(port.releases.isEmpty())
+        c.confirmFill()
+        drain()
+        assertEquals(listOf(true), port.confirmations)
+        assertEquals(listOf("pw-a"), host.committed)
     }
 
-    @Test fun anUnlinkedAppGetsEveryLogin() {
+    @Test fun anUnlinkedAppIsNamedAndShownNoLoginUntilThePersonAsksForAll() {
         withBankLogin()
+        port.fromPlay = false
         openOn(field(pkg = "com.unlinked"))
-        assertEquals(ListMode.ALL, ready.mode)
+        assertEquals(ListMode.UNLINKED, ready.mode)
         assertFalse(ready.browser)
-        assertEquals(2, ready.items.size)
+        assertTrue(ready.items.isEmpty())
+        assertEquals(RequesterIdentity("Label of com.unlinked", "com.unlinked", false), ready.requester)
+        c.showAll()
+        drain()
+        assertEquals(ListMode.ALL, ready.mode)
+        assertEquals(listOf("a", "b"), ready.items.map { it.id })
+        assertTrue(ready.linked.isEmpty())
+        c.close()
+        openOn(field(pkg = "com.unlinked"))
+        assertEquals("a new opening starts without the whole list", ListMode.UNLINKED, ready.mode)
+    }
+
+    @Test fun aPasswordOfAnUnlinkedLoginNeedsASecondTapThatNamesTheApp() {
+        // V2 H1: a sideloaded look-alike app asks for the Google password; one tap must not hand it over.
+        withBankLogin()
+        openOn(field(pkg = "com.evil.lookalike"))
+        c.showAll()
+        drain()
+        c.choose(ready.items.first { it.id == "a" })
+        drain()
+        assertTrue("nothing released on the first tap", port.releases.isEmpty())
+        assertEquals("a", ready.confirm!!.id)
+        assertEquals("com.evil.lookalike", ready.requester!!.packageName)
+        c.cancelConfirm()
+        drain()
+        assertNull(ready.confirm)
+        assertTrue(host.committed.isEmpty())
+        c.choose(ready.items.first { it.id == "a" })
+        c.confirmFill()
+        drain()
+        assertEquals(listOf(Triple("a", "com.evil.lookalike", FieldRole.PASSWORD)), port.releases)
+        assertEquals(listOf(true), port.confirmations)
+        assertEquals(listOf("pw-a"), host.committed)
+    }
+
+    @Test fun aLinkedLoginInTheSameAppNeedsNoSecondTapButAnotherLoginDoes() {
+        withBankLogin()
+        openOn(field())
+        c.showAll()
+        drain()
+        assertEquals(setOf("a"), ready.linked)
+        c.choose(ready.items.first { it.id == "b" }) // Mail is not linked to the bank app
+        drain()
+        assertEquals("b", ready.confirm!!.id)
+        c.cancelConfirm()
+        c.choose(ready.items.first { it.id == "a" })
+        drain()
+        assertEquals(listOf(false), port.confirmations)
+        assertEquals(listOf("pw-a"), host.committed)
+    }
+
+    @Test fun aUsernameOfAnUnlinkedLoginNeedsNoConfirmationButItsPasswordDoes() {
+        withBankLogin()
+        openOn(field(pkg = "com.unlinked", type = email, action = EditorInfo.IME_ACTION_NEXT))
+        c.showAll()
+        drain()
+        c.choose(ready.items.first { it.id == "b" })
+        drain()
+        assertEquals(listOf("b@example.com"), host.committed)
+        val pw = field(pkg = "com.unlinked", id = 2)
+        assertTrue(c.onFieldStarted(pw))
+        openOn(pw)
+        assertEquals("the login that comes next is shown", listOf("b"), ready.items.map { it.id })
+        c.choose(ready.items.single())
+        drain()
+        assertEquals("b", ready.confirm!!.id)
+        c.confirmFill()
+        drain()
+        assertEquals(listOf("b@example.com", "pw-b"), host.committed)
+    }
+
+    @Test fun inABrowserTheNextPasswordFieldDoesNotReopenThePanelByItself() {
+        // V2 L3: every web field has the same id; the next one may be another site's.
+        withBankLogin()
+        openOn(field(pkg = BROWSER, type = email, action = EditorInfo.IME_ACTION_NEXT))
+        c.showAll()
+        drain()
+        c.choose(ready.items.first { it.id == "a" })
+        drain()
+        assertEquals(listOf("a@example.com"), host.committed)
+        assertEquals(1, host.nexts)
+        drain()
+        assertEquals("the grace window ends with the panel", 1, port.finished)
+        assertFalse(c.onFieldStarted(field(pkg = BROWSER, id = 1)))
+    }
+
+    @Test fun aVisiblePasswordFieldWithoutAPasswordHintGetsTheLogin() {
+        // V2 M1: "Customer ID" uses textVisiblePassword only to turn autocorrect off.
+        withBankLogin()
+        openOn(field(type = visiblePassword, hint = "Customer ID"))
+        assertEquals(FieldRole.USERNAME, ready.role)
+        assertTrue(ready.ambiguous)
+        c.choose(ready.items.single())
+        drain()
+        assertEquals(listOf(FieldRole.USERNAME), port.releases.map { it.third })
+        assertEquals(listOf("a@example.com"), host.committed)
+        assertFalse("never the password in plain text", host.committed.contains("pw-a"))
+    }
+
+    @Test fun aNumberPasswordFieldWithoutAPasswordHintGetsTheLoginNotThePassword() {
+        withBankLogin()
+        openOn(field(type = numberPassword, hint = "PIN"))
+        assertEquals(FieldRole.USERNAME, ready.role)
+        assertTrue(ready.ambiguous)
+    }
+
+    @Test fun aVisiblePasswordFieldWithAPasswordHintOrAfterTheLoginGetsThePassword() {
+        withBankLogin()
+        openOn(field(type = visiblePassword, hint = "Password"))
+        assertEquals(FieldRole.PASSWORD, ready.role)
+        assertFalse(ready.ambiguous)
+        c.close()
+        // The field that follows the login the panel just filled: the classifier's "follows a username" signal.
+        openOn(field(id = 1, type = email, action = EditorInfo.IME_ACTION_NEXT))
+        c.choose(ready.items.single())
+        drain()
+        val next = field(id = 2, type = visiblePassword)
+        assertTrue(c.onFieldStarted(next))
+        openOn(next)
+        assertEquals(FieldRole.PASSWORD, ready.role)
+        c.choose(ready.items.first())
+        drain()
+        assertEquals(listOf("a@example.com", "pw-a"), host.committed)
+    }
+
+    @Test fun aLockedPhoneListsAndFillsNothing() {
+        withBankLogin()
+        port.vault = VaultState.DEVICE_LOCKED
+        openOn(field())
+        assertEquals(VaultPanelState.DeviceLocked, c.state)
+        assertTrue(port.matchCalls.isEmpty())
     }
 
     @Test fun addressAndRawKeyFieldsTakeNoLogin() {

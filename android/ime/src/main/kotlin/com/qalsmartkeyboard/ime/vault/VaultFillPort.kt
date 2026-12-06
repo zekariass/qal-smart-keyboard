@@ -8,6 +8,12 @@ enum class VaultState {
     /** A vault exists but is locked: the panel offers Unlock, which opens Zekey's own unlock screen. */
     LOCKED,
 
+    /**
+     * The phone itself is locked (a field over the lock screen): nothing is listed or released, even if the vault is still
+     * open, until the person unlocks the phone (V2 L2).
+     */
+    DEVICE_LOCKED,
+
     UNLOCKED,
 }
 
@@ -25,6 +31,12 @@ enum class VaultRequester {
     /** Zekey itself: its own screens (the master password among them) are never filled from the vault. */
     OWN_APP,
 }
+
+/**
+ * The app the focused field belongs to, as the panel names it before anything is filled (V2 H1): its label, its package
+ * and whether Google Play installed it. The same lines "Search Zekey" shows; a look-alike app is told apart by them.
+ */
+data class RequesterIdentity(val label: String, val packageName: String, val fromPlayStore: Boolean)
 
 /** Which value a tap releases. */
 enum class FieldRole {
@@ -63,17 +75,25 @@ interface VaultFillPort {
 
     fun requester(packageName: String): VaultRequester
 
+    /** How the panel names [packageName] (label, package, installed by Play or not). */
+    fun identity(packageName: String): RequesterIdentity
+
     /** The logins linked to [packageName] (package and signing certificate), newest first; none for a browser. */
     fun matches(packageName: String): List<VaultLabel>
 
-    /** Every login whose name, login or site contains [query] (all of them for a blank query), by name. */
+    /**
+     * Every login whose name, login or site contains [query] (all of them for a blank query), by name. The panel lists
+     * them only when the person searched or chose "Show all logins" (V2 H1).
+     */
     fun search(query: String): List<VaultLabel>
 
     /**
-     * The value of [entryId] for [role], or null (locked, gone, not a login, no such value, Zekey's own package). The
-     * caller owns the array: it overwrites it after the commit.
+     * The value of [entryId] for [role], or null (locked, phone locked, gone, not a login, no such value, Zekey's own
+     * package). A **password** of a login that is not linked to [packageName] (every login, in a browser) is released only
+     * when [unlinkedConfirmed]: the person confirmed a second time, on a line that named the app (V2 H1). The caller owns
+     * the array: it overwrites it after the commit.
      */
-    fun release(entryId: String, packageName: String, role: FieldRole): CharArray?
+    fun release(entryId: String, packageName: String, role: FieldRole, unlinkedConfirmed: Boolean): CharArray?
 
     /**
      * Opens Zekey's unlock screen above the typing app (the keyboard hides meanwhile). [onDone] runs once, on the main

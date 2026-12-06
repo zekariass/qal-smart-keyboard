@@ -33,4 +33,15 @@
     <string name="vault_notice_nothing">እዚ መእተዊ ኣብዚ ዝምላእ የብሉን።</string>
     <string name="vault_notice_failed">እዚ መስክ ክምላእ ኣይከኣለን።</string>
     <string name="vault_notice_unlock_failed">vault ገና ተቖሊፉ ኣሎ።</string>
+    <!-- V2 H1, M1, L2 (DRAFT) -->
+    <string name="vault_for_app">ኣብ %1$s · %2$s</string>
+    <string name="vault_not_from_play">ካብ Play Store ኣይተጻዕነን። እዚ እትሓስብዎ መተግበሪ ምዃኑ ኣረጋግጹ።</string>
+    <string name="vault_unlinked_body">ምስ %1$s ዝተኣሳሰረ መእተዊ የለን። ዘድልየኩም መእተዊ ድለዩ ወይ ኩሎም መእተዊታት ኣርእዩ።</string>
+    <string name="vault_browser_body">ኪቦርድ %1$s ዘርእዮ መርበብ ክርኢ ኣይክእልን። ዘድልየኩም መእተዊ ድለዩ ወይ ኩሎም መእተዊታት ኣርእዩ።</string>
+    <string name="vault_show_all">ኩሎም መእተዊታት ኣርኢ</string>
+    <string name="vault_confirm_app">ይለፍ ቃል %1$s ኣብ %2$s (%3$s) ይመላእ? እዚ መእተዊ ምስዚ መተግበሪ ኣይተኣሳሰረን።</string>
+    <string name="vault_confirm_browser">ይለፍ ቃል %1$s ኣብ %2$s ይመላእ? መስመር ኣድራሻ ናይዚ መእተዊ መርበብ ከም ዘርኢ ኣረጋግጹ።</string>
+    <string name="vault_cancel">ሰርዝ</string>
+    <string name="vault_ambiguous_banner">እዚ መስክ ይለፍ ቃል ዘይኮነ ክኸውን ይኽእል፣ ስለዚ Zekey ኣብዚ ይለፍ ቃል ዘይኮነስ መእተዊ ይመልእ።</string>
+    <string name="vault_device_locked_body">ይለፍ ቃላትኩም ንምጥቃም ተሌፎንኩም ክፈቱ።</string>
 </resources>

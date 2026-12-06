@@ -124,10 +124,11 @@ object ToolSet {
     /**
      * The bar's pinned shortcuts in priority order: Translate, AI, Clipboard, Settings, Theme, Emoji — all of them,
      * the middle scrolling sideways when they do not fit. Voice is not here: the microphone has its own place at the
-     * bar's right end. In a password field Passwords comes first (ADR 0051): that is where the vault is needed.
+     * bar's right end. In a password field Passwords comes first (ADR 0051): that is where the vault is needed. Not in a
+     * visible-password or number-password field without a password hint (V2 M1): apps use those for user ids and codes.
      */
     fun shortcutCandidates(c: ToolContext): List<ToolEntry> = buildList {
-        if (c.profile.kind == FieldKind.PASSWORD) add(ToolEntry(Tool.PASSWORD_MANAGER))
+        if (c.profile.kind == FieldKind.PASSWORD && !c.profile.ambiguousPassword) add(ToolEntry(Tool.PASSWORD_MANAGER))
         if (c.aiReady) {
             add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked))
             add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked))

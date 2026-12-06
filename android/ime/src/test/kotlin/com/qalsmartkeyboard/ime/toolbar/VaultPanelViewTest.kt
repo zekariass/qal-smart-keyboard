@@ -6,6 +6,7 @@ import android.widget.TextView
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.vault.FieldRole
 import com.qalsmartkeyboard.ime.vault.ListMode
+import com.qalsmartkeyboard.ime.vault.RequesterIdentity
 import com.qalsmartkeyboard.ime.vault.VaultLabel
 import com.qalsmartkeyboard.ime.vault.VaultNotice
 import com.qalsmartkeyboard.ime.vault.VaultPanelState
@@ -95,6 +96,7 @@ class VaultPanelViewTest {
         assertEquals(1, unlocks)
         assertEquals(1, opens)
         for ((state, body) in listOf(
+            VaultPanelState.DeviceLocked to R.string.vault_device_locked_body,
             VaultPanelState.NoVault to R.string.vault_no_vault_body,
             VaultPanelState.Unavailable to R.string.vault_unavailable_body,
             VaultPanelState.OwnApp to R.string.vault_own_app_body,
@@ -116,6 +118,60 @@ class VaultPanelViewTest {
         v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, browser = false, query = "", role = FieldRole.PASSWORD), null, busy = true)
         v.rowFor("a")!!.performClick()
         assertTrue(chosen.isEmpty())
+    }
+
+    private val sideloaded = RequesterIdentity("Google Security Check", "com.evil.check", fromPlayStore = false)
+
+    @Test fun theAppIsNamedAndAnAppNotFromPlayIsWarnedAbout() {
+        val v = VaultPanelView(context)
+        val linked = RequesterIdentity("Bank", "com.example.bank", fromPlayStore = true)
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, false, "", FieldRole.PASSWORD, requester = linked, linked = setOf("a")), null, false)
+        assertEquals(s(R.string.vault_for_app, "Bank", "com.example.bank"), v.whoText)
+        assertNull(v.bannerText)
+        assertNotNull("a second login is one explicit tap away", v.button("all"))
+        v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, false, "", FieldRole.PASSWORD, requester = sideloaded), null, false)
+        assertEquals(s(R.string.vault_for_app, "Google Security Check", "com.evil.check"), v.whoText)
+        assertTrue(v.bannerText!!.contains(s(R.string.vault_not_from_play)))
+    }
+
+    @Test fun anUnlinkedAppShowsNoLoginsButSearchAndShowAll() {
+        val v = VaultPanelView(context)
+        var all = 0
+        v.onShowAll = { all++ }
+        v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, false, "", FieldRole.PASSWORD, requester = sideloaded), null, false)
+        assertEquals(s(R.string.vault_unlinked_body, "Google Security Check"), v.messageText.toString())
+        assertTrue(v.shown.isEmpty())
+        assertNotNull(v.button("search"))
+        v.button("all")!!.performClick()
+        assertEquals(1, all)
+        val chrome = RequesterIdentity("Chrome", "com.android.chrome", fromPlayStore = true)
+        v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, true, "", FieldRole.PASSWORD, requester = chrome), null, false)
+        assertEquals(s(R.string.vault_browser_body, "Chrome"), v.messageText.toString())
+    }
+
+    @Test fun theConfirmationNamesTheAppAndItsPackage() {
+        val v = VaultPanelView(context)
+        var confirmed = 0
+        var cancelled = 0
+        v.onConfirm = { confirmed++ }
+        v.onCancelConfirm = { cancelled++ }
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.ALL, false, "", FieldRole.PASSWORD, requester = sideloaded, confirm = bank), null, false)
+        assertEquals(s(R.string.vault_confirm_app, "Bank", "Google Security Check", "com.evil.check"), v.messageText.toString())
+        assertNull("the list is out of the way", v.rowFor("a"))
+        v.button("cancel")!!.performClick()
+        v.button("confirm")!!.performClick()
+        assertEquals(1, cancelled)
+        assertEquals(1, confirmed)
+        val chrome = RequesterIdentity("Chrome", "com.android.chrome", fromPlayStore = true)
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.SEARCH, true, "ba", FieldRole.PASSWORD, requester = chrome, confirm = bank), null, false)
+        assertEquals(s(R.string.vault_confirm_browser, "Bank", "Chrome"), v.messageText.toString())
+    }
+
+    @Test fun anAmbiguousFieldSaysItGetsTheLogin() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, false, "", FieldRole.USERNAME, ambiguous = true), null, false)
+        assertEquals(s(R.string.vault_ambiguous_banner), v.bannerText)
+        assertTrue(texts(v).contains(s(R.string.vault_fill_username)))
     }
 
     @Test fun anEmptyListSaysSo() {

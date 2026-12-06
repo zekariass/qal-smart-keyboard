@@ -1707,6 +1707,9 @@ class KeyboardImeService : InputMethodService() {
             it.onSearch = { vault.beginTyping() }
             it.onClearSearch = { vault.clearSearch() }
             it.onUnlock = { vault.unlock() }
+            it.onShowAll = { vault.showAll() }
+            it.onConfirm = { vault.confirmFill() }
+            it.onCancelConfirm = { vault.cancelConfirm() }
             it.onOpenVault = { toolHost.openPasswordManager() }
             it.haptics = { controller.prefs.hapticsEnabled }
             vaultPanel = it
@@ -1903,6 +1906,9 @@ class KeyboardImeService : InputMethodService() {
             info.imeOptions,
             hasCustomAction = info.actionLabel != null,
             customActionId = info.actionId,
+            // The app's own description of the field (hint, label, name), never its text: tells a real visible password
+            // from a field that only turns suggestions off (V2 M1).
+            fieldHints = listOfNotNull(info.hintText, info.label, info.fieldName).joinToString(" "),
         )
         controller.startField(profile)
         voice.onFieldStarted(VoiceController.fieldAllowsVoice(profile, info.privateImeOptions), sameField = restarting)

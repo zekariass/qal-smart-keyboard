@@ -30,7 +30,9 @@ import com.qalsmartkeyboard.ime.vault.VaultPanelState
  * The vault panel (ADR 0051): replaces the key area at the keyboard's height, like the clipboard panel. It shows logins
  * as labels only (name and masked login, never a password), what a tap will fill ("Fill password" in a password field,
  * "Fill username" elsewhere), a Search button, the warnings for browsers and unlinked apps, and Unlock or Open vault
- * where the vault cannot serve the field. The bar above shows a back arrow and the title. While the panel is open the
+ * where the vault cannot serve the field. V2 H1: a line names the app the field belongs to (label and package, with a
+ * warning when Play did not install it); an unlinked app or a browser gets no list until the person searches or taps
+ * "Show all logins"; a password of an unlinked login asks once more on a line that names the app. The bar above shows a back arrow and the title. While the panel is open the
  * keyboard window is secure (no screenshots or recordings), set by the service.
  *
  * It draws the state the [com.qalsmartkeyboard.ime.vault.VaultPanelController] holds and reports taps; it never sees a
@@ -43,6 +45,9 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     var onClearSearch: () -> Unit = {}
     var onUnlock: () -> Unit = {}
     var onOpenVault: () -> Unit = {}
+    var onShowAll: () -> Unit = {}
+    var onConfirm: () -> Unit = {}
+    var onCancelConfirm: () -> Unit = {}
     var haptics: () -> Boolean = { true }
 
     var theme: KeyboardTheme = ThemeCatalog.classic(
@@ -61,7 +66,13 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     private var notice: VaultNotice? = null
     private var busy = false
 
-    private val banner = text(13f).apply { setPadding(dp(14f), dp(6f), dp(14f), 0) }
+    /** Who the panel fills for (V2 H1): the app's label and package. */
+    private val who = text(13f, bold = true).apply {
+        setPadding(dp(14f), dp(6f), dp(14f), 0)
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
+    }
+    private val banner = text(13f).apply { setPadding(dp(14f), dp(4f), dp(14f), 0) }
     private val heading = text(14f, bold = true).apply {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -107,6 +118,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     init {
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         header.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        column.addView(who, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44f)))
         column.addView(noticeView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -130,7 +142,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         this.notice = notice
         this.busy = busy
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (theme.isGradient) theme.backgroundStops else intArrayOf(theme.bgTop, theme.bgTop))
-        listOf(heading, message).forEach { it.setTextColor(theme.stripText) }
+        listOf(heading, message, who).forEach { it.setTextColor(theme.stripText) }
         banner.setTextColor(theme.warn)
         noticeView.setTextColor(theme.warn)
         list.removeAllViews()
@@ -142,12 +154,14 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         noticeView.visibility = if (notice == null) GONE else VISIBLE
         shown = emptyList()
         banner.visibility = GONE
+        who.visibility = GONE
         header.visibility = GONE
         when (state) {
             is VaultPanelState.Ready -> renderList(state)
             VaultPanelState.Locked -> showMessage(R.string.vault_locked_body).also {
                 messageButtons.addView(action(R.string.vault_unlock, "unlock", accent = true) { onUnlock() })
             }
+            VaultPanelState.DeviceLocked -> showMessage(R.string.vault_device_locked_body)
             VaultPanelState.NoVault -> showMessage(R.string.vault_no_vault_body)
             VaultPanelState.Unavailable -> showMessage(R.string.vault_unavailable_body)
             VaultPanelState.OwnApp -> showMessage(R.string.vault_own_app_body)
@@ -157,8 +171,10 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun showMessage(text: Int) {
-        message.text = context.getString(text)
+    private fun showMessage(text: Int) = showMessage(context.getString(text))
+
+    private fun showMessage(text: String) {
+        message.text = text
         messageBox.visibility = VISIBLE
         scroll.visibility = GONE
     }
@@ -167,23 +183,53 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         header.visibility = VISIBLE
         heading.text = when (s.mode) {
             ListMode.MATCHES -> context.getString(R.string.vault_matches_heading)
-            ListMode.ALL -> context.getString(R.string.vault_all_heading)
+            ListMode.UNLINKED, ListMode.ALL -> context.getString(R.string.vault_all_heading)
             ListMode.SEARCH -> context.getString(R.string.vault_results_heading, s.query)
         }
         ViewCompat.setAccessibilityHeading(heading, true)
         if (s.mode == ListMode.SEARCH) header.addView(action(R.string.vault_clear_search, "clear") { onClearSearch() })
         header.addView(action(R.string.vault_search, "search") { onSearch() })
-        // The keyboard cannot see the site in a browser; an unlinked login could belong to another app.
-        if (s.browser) {
-            banner.text = context.getString(R.string.vault_browser_banner)
-            banner.visibility = VISIBLE
-        } else if (s.mode != ListMode.MATCHES) {
-            banner.text = context.getString(R.string.vault_unlinked_banner)
+        val app = s.requester
+        // Who the field belongs to, before anything is filled (V2 H1).
+        if (app != null) {
+            who.text = context.getString(R.string.vault_for_app, app.label, app.packageName)
+            who.visibility = VISIBLE
+        }
+        // Not installed by Play; the keyboard cannot see the site in a browser; an unlinked login could belong to another
+        // app; a field that may not be a password field gets the login (V2 M1).
+        val warnings = buildList {
+            if (app != null && !app.fromPlayStore) add(context.getString(R.string.vault_not_from_play))
+            if (s.browser) add(context.getString(R.string.vault_browser_banner))
+            else if (s.mode != ListMode.MATCHES) add(context.getString(R.string.vault_unlinked_banner))
+            if (s.ambiguous) add(context.getString(R.string.vault_ambiguous_banner))
+        }
+        if (warnings.isNotEmpty()) {
+            banner.text = warnings.joinToString("\n")
             banner.visibility = VISIBLE
         }
+        val appName = app?.label.orEmpty()
+        val confirm = s.confirm
+        if (confirm != null) {
+            // The second tap for a password of a login that is not linked to this app: the line names the app.
+            showMessage(
+                if (s.browser) context.getString(R.string.vault_confirm_browser, confirm.title, appName)
+                else context.getString(R.string.vault_confirm_app, confirm.title, appName, app?.packageName.orEmpty()),
+            )
+            messageButtons.addView(action(R.string.vault_cancel, "cancel") { onCancelConfirm() })
+            messageButtons.addView(action(R.string.vault_fill_password, "confirm", accent = true) { onConfirm() })
+            return
+        }
         shown = s.items
+        if (s.mode == ListMode.MATCHES || (s.mode == ListMode.UNLINKED && s.items.isNotEmpty())) {
+            footer.addView(action(R.string.vault_show_all, "all") { onShowAll() }, 0)
+        }
         if (s.items.isEmpty()) {
-            showMessage(R.string.vault_empty)
+            if (s.mode == ListMode.UNLINKED) {
+                showMessage(context.getString(if (s.browser) R.string.vault_browser_body else R.string.vault_unlinked_body, appName))
+                messageButtons.addView(action(R.string.vault_show_all, "all") { onShowAll() })
+            } else {
+                showMessage(R.string.vault_empty)
+            }
             return
         }
         messageBox.visibility = GONE
@@ -263,12 +309,13 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     /** The row of login [id] in the current list (tests). */
     fun rowFor(id: String): View? = list.findViewWithTag(id)
 
-    /** A header, message or footer button by its tag: "search", "clear", "unlock", "open" (tests). */
+    /** A header, message or footer button by its tag: "search", "clear", "unlock", "open", "all", "confirm", "cancel" (tests). */
     fun button(tag: String): View? = findViewWithTag("vault:$tag")
 
     /** The text of the current message, banner and notice (tests). */
     internal val messageText: CharSequence get() = message.text
     internal val bannerText: CharSequence? get() = banner.text.takeIf { banner.visibility == VISIBLE }
+    internal val whoText: CharSequence? get() = who.text.takeIf { who.visibility == VISIBLE }
     internal val noticeText: CharSequence? get() = noticeView.text.takeIf { noticeView.visibility == VISIBLE }
 
     private fun action(text: Int, tag: String, accent: Boolean = false, click: () -> Unit): View = TextView(context).apply {

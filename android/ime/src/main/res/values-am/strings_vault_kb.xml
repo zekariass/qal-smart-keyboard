@@ -33,4 +33,15 @@
     <string name="vault_notice_nothing">ይህ መግቢያ እዚህ የሚሞላ ነገር የለውም።</string>
     <string name="vault_notice_failed">ይህን መስክ መሙላት አልተቻለም።</string>
     <string name="vault_notice_unlock_failed">vault አሁንም ተቆልፏል።</string>
+    <!-- V2 H1, M1, L2 (DRAFT) -->
+    <string name="vault_for_app">በ%1$s · %2$s</string>
+    <string name="vault_not_from_play">ከPlay Store አልተጫነም። ይህ የሚያስቡት መተግበሪያ መሆኑን ያረጋግጡ።</string>
+    <string name="vault_unlinked_body">ከ%1$s ጋር የተገናኘ መግቢያ የለም። የሚፈልጉትን መግቢያ ይፈልጉ ወይም ሁሉንም መግቢያዎች ያሳዩ።</string>
+    <string name="vault_browser_body">ቁልፍ ሰሌዳው %1$s የሚያሳየውን ድረ-ገጽ ማየት አይችልም። የሚፈልጉትን መግቢያ ይፈልጉ ወይም ሁሉንም መግቢያዎች ያሳዩ።</string>
+    <string name="vault_show_all">ሁሉንም መግቢያዎች አሳይ</string>
+    <string name="vault_confirm_app">የ%1$s የይለፍ ቃል በ%2$s (%3$s) ውስጥ ይሙላ? ይህ መግቢያ ከዚህ መተግበሪያ ጋር አልተገናኘም።</string>
+    <string name="vault_confirm_browser">የ%1$s የይለፍ ቃል በ%2$s ውስጥ ይሙላ? የአድራሻ አሞሌው የዚህን መግቢያ ድረ-ገጽ ማሳየቱን ያረጋግጡ።</string>
+    <string name="vault_cancel">ይቅር</string>
+    <string name="vault_ambiguous_banner">ይህ የይለፍ ቃል መስክ ላይሆን ይችላል፣ ስለዚህ Zekey እዚህ የይለፍ ቃሉን ሳይሆን መግቢያውን ይሞላል።</string>
+    <string name="vault_device_locked_body">የይለፍ ቃሎችዎን ለመጠቀም ስልክዎን ይክፈቱ።</string>
 </resources>

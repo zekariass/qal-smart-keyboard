@@ -30,6 +30,9 @@ sealed interface VaultPanelState {
 
     data object Locked : VaultPanelState
 
+    /** The phone is locked: nothing is listed or filled until the person unlocks it (V2 L2). */
+    data object DeviceLocked : VaultPanelState
+
     /** Zekey's own screens: never filled from the vault. */
     data object OwnApp : VaultPanelState
 
@@ -39,6 +42,11 @@ sealed interface VaultPanelState {
     /**
      * Logins to tap. [mode] says where they come from; [browser] that the keyboard cannot see the site, so the panel warns
      * to check the address bar (R2 D10); [next] is the login whose username was just filled (its password comes next).
+     *
+     * V2 H1: [requester] names the app the field belongs to (shown in the header, with a warning when Play did not install
+     * it); [linked] are the ids of the logins linked to that app. A password of any other login needs a second tap on
+     * [confirm], a line that names the app. [ambiguous]: a visible-password or number-password field without a password
+     * hint, which gets the login, not the password (V2 M1).
      */
     data class Ready(
         val items: List<VaultLabel>,
@@ -47,6 +55,10 @@ sealed interface VaultPanelState {
         val query: String,
         val role: FieldRole,
         val next: String? = null,
+        val requester: RequesterIdentity? = null,
+        val linked: Set<String> = emptySet(),
+        val ambiguous: Boolean = false,
+        val confirm: VaultLabel? = null,
     ) : VaultPanelState
 
     /** The vault could not be read. */
@@ -57,7 +69,13 @@ enum class ListMode {
     /** Logins linked to this app (package and signing certificate). */
     MATCHES,
 
-    /** No linked login (or a browser): every login, by name, with a warning to check the app or the site. */
+    /**
+     * No login is linked to this app, or a browser (the keyboard cannot see the site): nothing is listed until the person
+     * searches or chooses "Show all logins" (V2 H1). Only the login whose password comes next may be shown.
+     */
+    UNLINKED,
+
+    /** The person chose "Show all logins": every login, by name, with a warning to check the app or the site. */
     ALL,
 
     /** The results of the person's search, with the same warning. */
@@ -86,10 +104,15 @@ interface VaultFillHost {
 }
 
 /**
- * The keyboard's vault panel, free of Views (JVM-tested; ADR 0051). It lists the logins linked to the focused app, or every
- * login with a search in browsers and unlinked apps, and fills the one the person taps:
+ * The keyboard's vault panel, free of Views (JVM-tested; ADR 0051). It names the app the field belongs to, lists the logins
+ * linked to it, offers a search and "Show all logins", and fills the one the person taps:
  *
+ * - **Unlinked logins** (V2 H1): a browser or an app with no linked login sees no list until the person searches or asks
+ *   for all logins, and a password of a login not linked to the app goes in only after a second tap on a line that names
+ *   the app (or, in a browser, asks to check the address bar).
  * - **Password fields** (`FieldKind.PASSWORD`) get the password and nothing else; every other text field gets the login.
+ *   A visible-password or number-password field without a password hint gets the login (V2 M1), unless it is the field
+ *   that follows a login the panel just filled (the autofill classifier's "follows a username" signal).
  *   The keyboard normally turns its features off in password fields (no learning, candidates, clipboard, AI); this panel
  *   is the deliberate exception, because that is where a password is needed. It shows labels only, never reads the field,
  *   and the value goes in through [VaultFillHost.commitSecret], which bypasses everything that could keep or learn it.
@@ -142,18 +165,27 @@ class VaultPanelController(
 
     private var resume: Resume? = null
     private var next: String? = null
+    /** The person chose "Show all logins" for this opening of the panel. */
+    private var showAll = false
     private var seq = 0
     private var countSeq = 0
     private val listening = AtomicBoolean(false)
     private var listenerHandle: AutoCloseable? = null
 
-    /** The role a tap releases in a field of [profile]: the password only in password fields; null where nothing goes. */
-    fun roleFor(profile: InputProfile): FieldRole? = when {
+    /**
+     * The role a tap releases in a field of [profile]: the password only in password fields; null where nothing goes. A
+     * visible-password or number-password field without a password hint is a password field only when [continued]: it
+     * follows the login the panel just filled (V2 M1).
+     */
+    fun roleFor(profile: InputProfile, continued: Boolean = false): FieldRole? = when {
         profile.noTextModel -> null
-        profile.kind == FieldKind.PASSWORD -> FieldRole.PASSWORD
+        profile.kind == FieldKind.PASSWORD ->
+            if (!profile.ambiguousPassword || continued) FieldRole.PASSWORD else FieldRole.USERNAME
         profile.kind == FieldKind.URI -> null
         else -> FieldRole.USERNAME
     }
+
+    private fun roleOf(field: VaultEditor): FieldRole? = roleFor(field.profile, continued = next != null)
 
     /** The panel opens for [field] (the Passwords tile, or a resumed unlock or continuation). */
     fun open(field: VaultEditor) {
@@ -161,6 +193,7 @@ class VaultPanelController(
         notice = null
         busy = false
         typing = false
+        showAll = false
         state = VaultPanelState.Loading
         onChanged()
         load()
@@ -175,6 +208,7 @@ class VaultPanelController(
         busy = false
         typing = false
         next = null
+        showAll = false
         searchCount = null
         seq++
         searchField.clear()
@@ -212,11 +246,12 @@ class VaultPanelController(
         val field = editor ?: return
         val query = searchField.text.trim()
         val wanted = next
+        val all = showAll
         val my = ++seq
         background(
             Runnable {
                 val result = try {
-                    compute(field, query, wanted)
+                    compute(field, query, wanted, all)
                 } catch (e: Exception) {
                     VaultPanelState.Failed
                 }
@@ -232,29 +267,37 @@ class VaultPanelController(
         )
     }
 
-    private fun compute(field: VaultEditor, query: String, wanted: String?): VaultPanelState {
+    private fun compute(field: VaultEditor, query: String, wanted: String?, all: Boolean): VaultPanelState {
         val p = port() ?: return VaultPanelState.Unavailable
         listenOnce(p)
         val requester = p.requester(field.packageName)
         if (requester == VaultRequester.OWN_APP) return VaultPanelState.OwnApp
-        val role = roleFor(field.profile) ?: return VaultPanelState.NoTextField
+        val role = roleFor(field.profile, continued = wanted != null) ?: return VaultPanelState.NoTextField
         return when (p.state()) {
             VaultState.NO_VAULT -> VaultPanelState.NoVault
             VaultState.LOCKED -> VaultPanelState.Locked
+            VaultState.DEVICE_LOCKED -> VaultPanelState.DeviceLocked
             VaultState.UNLOCKED -> {
                 val browser = requester == VaultRequester.BROWSER
                 val matches = if (browser) emptyList() else p.matches(field.packageName)
+                // An unlinked app or a browser is never shown the whole vault by default (V2 H1).
                 val (items, mode) = when {
                     query.isNotEmpty() -> p.search(query) to ListMode.SEARCH
+                    all -> p.search("") to ListMode.ALL
                     matches.isNotEmpty() -> matches to ListMode.MATCHES
-                    else -> p.search("") to ListMode.ALL
+                    else -> emptyList<VaultLabel>() to ListMode.UNLINKED
                 }
                 // The login whose username was just filled comes first, so its password is one tap away.
                 val ordered = if (wanted == null) items else {
                     val hit = items.firstOrNull { it.id == wanted } ?: p.search("").firstOrNull { it.id == wanted }
                     if (hit == null) items else listOf(hit) + items.filter { it.id != wanted }
                 }
-                VaultPanelState.Ready(ordered.take(MAX_ITEMS), mode, browser, query, role, wanted)
+                VaultPanelState.Ready(
+                    ordered.take(MAX_ITEMS), mode, browser, query, role, wanted,
+                    requester = p.identity(field.packageName),
+                    linked = matches.map { it.id }.toSet(),
+                    ambiguous = field.profile.kind == FieldKind.PASSWORD && role == FieldRole.USERNAME,
+                )
             }
         }
     }
@@ -265,11 +308,15 @@ class VaultPanelController(
         post(Runnable { listenerHandle = handle })
     }
 
-    /** The person tapped [label]: its value for the field goes in, if that field still has focus. */
+    /**
+     * The person tapped [label]: its value for the field goes in, if that field still has focus. A password of a login
+     * that is not linked to the app (every login, in a browser) waits for [confirmFill] on a line that names the app.
+     */
     fun choose(label: VaultLabel) {
+        val ready = state as? VaultPanelState.Ready ?: return
         val field = editor ?: return
         if (busy) return
-        val role = roleFor(field.profile) ?: return
+        val role = roleOf(field) ?: return
         if (host.currentEditor() != field) {
             show(VaultNotice.FIELD_CHANGED)
             return
@@ -278,6 +325,48 @@ class VaultPanelController(
             show(VaultNotice.NOTHING_TO_FILL)
             return
         }
+        if (role == FieldRole.PASSWORD && label.id !in ready.linked) {
+            notice = null
+            state = ready.copy(confirm = label)
+            onChanged()
+            return
+        }
+        fill(field, label, role, ready.browser, unlinkedConfirmed = false)
+    }
+
+    /** "Fill password" on the confirmation line: the unlinked login's password goes into the app it named. */
+    fun confirmFill() {
+        val ready = state as? VaultPanelState.Ready ?: return
+        val label = ready.confirm ?: return
+        val field = editor ?: return
+        if (busy) return
+        val role = roleOf(field) ?: return
+        state = ready.copy(confirm = null)
+        if (host.currentEditor() != field) {
+            show(VaultNotice.FIELD_CHANGED)
+            return
+        }
+        fill(field, label, role, ready.browser, unlinkedConfirmed = true)
+    }
+
+    /** "Cancel" on the confirmation line: back to the list, nothing filled. */
+    fun cancelConfirm() {
+        val ready = state as? VaultPanelState.Ready ?: return
+        if (ready.confirm == null) return
+        state = ready.copy(confirm = null)
+        onChanged()
+    }
+
+    /** "Show all logins": every login is listed (the person asked for it; a password still needs the confirmation). */
+    fun showAll() {
+        if (!isOpen || showAll) return
+        showAll = true
+        state = VaultPanelState.Loading
+        onChanged()
+        load()
+    }
+
+    private fun fill(field: VaultEditor, label: VaultLabel, role: FieldRole, browser: Boolean, unlinkedConfirmed: Boolean) {
         busy = true
         notice = null
         onChanged()
@@ -285,7 +374,7 @@ class VaultPanelController(
             Runnable {
                 val p = port()
                 val chars = try {
-                    p?.release(label.id, field.packageName, role)
+                    p?.release(label.id, field.packageName, role, unlinkedConfirmed)
                 } catch (e: Exception) {
                     null
                 }
@@ -294,12 +383,12 @@ class VaultPanelController(
                 } catch (e: Exception) {
                     false
                 }
-                post(Runnable { deliver(field, label, role, chars, unlocked) })
+                post(Runnable { deliver(field, label, role, chars, unlocked, browser) })
             },
         )
     }
 
-    private fun deliver(field: VaultEditor, label: VaultLabel, role: FieldRole, chars: CharArray?, unlocked: Boolean) {
+    private fun deliver(field: VaultEditor, label: VaultLabel, role: FieldRole, chars: CharArray?, unlocked: Boolean, browser: Boolean) {
         busy = false
         if (chars == null) {
             if (editor == field) {
@@ -322,8 +411,9 @@ class VaultPanelController(
             chars.fill('\u0000')
         }
         if (role == FieldRole.USERNAME && label.hasPassword) {
-            // The password field that comes next opens the panel on this login again (a tap still fills it).
-            resume = Resume(field.packageName, null, label.id, clock() + CONTINUE_MS)
+            // The password field that comes next opens the panel on this login again (a tap still fills it). Not in a
+            // browser (V2 L3): every web field has the same id there, and the next one may belong to another site.
+            resume = if (browser) null else Resume(field.packageName, null, label.id, clock() + CONTINUE_MS)
             host.closePanel()
             if (field.profile.enterAction == EnterAction.Editor(EditorInfo.IME_ACTION_NEXT)) host.nextField()
         } else {

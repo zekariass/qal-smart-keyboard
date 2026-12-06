@@ -33,4 +33,15 @@
     <string name="vault_notice_nothing">Seensi kun asitti waan guutamu hin qabu.</string>
     <string name="vault_notice_failed">Dirree kana guutuun hin danda\'amne.</string>
     <string name="vault_notice_unlock_failed">Vault ammallee cufaa dha.</string>
+    <!-- V2 H1, M1, L2 (DRAFT) -->
+    <string name="vault_for_app">%1$s keessatti · %2$s</string>
+    <string name="vault_not_from_play">Play Store irraa hin fe\'amne. Appiin kun isa ati yaaddu ta\'uu isaa mirkaneeffadhu.</string>
+    <string name="vault_unlinked_body">Seensi %1$s waliin walqabate hin jiru. Seensa barbaaddu barbaadi ykn seensota hunda agarsiisi.</string>
+    <string name="vault_browser_body">Kiiboordiin marsariitii %1$s agarsiisu arguu hin danda\'u. Seensa barbaaddu barbaadi ykn seensota hunda agarsiisi.</string>
+    <string name="vault_show_all">Seensota hunda agarsiisi</string>
+    <string name="vault_confirm_app">Jecha darbaa %1$s %2$s (%3$s) keessatti haa guutu? Seensi kun appii kana waliin hin walqabanne.</string>
+    <string name="vault_confirm_browser">Jecha darbaa %1$s %2$s keessatti haa guutu? Sararri teessoo marsariitii seensa kanaa agarsiisuu isaa mirkaneeffadhu.</string>
+    <string name="vault_cancel">Haqi</string>
+    <string name="vault_ambiguous_banner">Kun dirree jecha darbaa ta\'uu dhiisuu danda\'a, kanaaf Zekey asitti jecha darbaa osoo hin taane seensa guuta.</string>
+    <string name="vault_device_locked_body">Jechoota darbaa kee fayyadamuuf bilbila kee bani.</string>
 </resources>

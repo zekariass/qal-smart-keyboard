@@ -34,4 +34,15 @@
     <string name="vault_notice_nothing">This login has nothing to fill here.</string>
     <string name="vault_notice_failed">Could not fill this field.</string>
     <string name="vault_notice_unlock_failed">The vault is still locked.</string>
+    <!-- V2 H1, M1, L2: who the panel fills for, unlinked logins, ambiguous fields, the locked phone. -->
+    <string name="vault_for_app">In %1$s · %2$s</string>
+    <string name="vault_not_from_play">Not installed from Play Store. Make sure this is the app you think it is.</string>
+    <string name="vault_unlinked_body">No login is linked to %1$s. Search for the login you need, or show all logins.</string>
+    <string name="vault_browser_body">The keyboard cannot see which site %1$s shows. Search for the login you need, or show all logins.</string>
+    <string name="vault_show_all">Show all logins</string>
+    <string name="vault_confirm_app">Fill the password for %1$s into %2$s (%3$s)? This login is not linked to this app.</string>
+    <string name="vault_confirm_browser">Fill the password for %1$s into %2$s? Check that the address bar shows this login\'s site.</string>
+    <string name="vault_cancel">Cancel</string>
+    <string name="vault_ambiguous_banner">This may not be a password field, so Zekey fills the login here, not the password.</string>
+    <string name="vault_device_locked_body">Unlock your phone to use your passwords.</string>
 </resources>
