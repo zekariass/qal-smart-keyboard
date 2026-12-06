@@ -556,7 +556,7 @@
     <string name="settings_key_layout_note">Furtuulee Laatinii afaan kanaa hundaaf, Phonetic fi Ingiliffaa dabalatee.</string>
     <string name="settings_fidel_layout_title">Furtuulee Fidel</string>
     <string name="settings_number_row">Sarara lakkoofsaa</string>
-    <string name="settings_number_row_summary">Lakkoofsota qubee olii. Yoo dhaame, lakkoofsaaf furtuu sarara olii qabadhaa.</string>
+    <string name="settings_number_row_summary">Lakkoofsota qubee olii. Yoo dhaame, akkasumas bilbilli gama cinaachaan yoo qabame, lakkoofsaaf furtuu sarara olii qabadhaa.</string>
     <!-- Plans, paywall and checkout (ADR 0047). DRAFT (N9). -->
     <string name="pay_loading">Paakeejiiwwan fe\'amaa jiru</string>
     <string name="pay_current_header">Paakeejii kee</string>

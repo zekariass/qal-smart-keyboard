@@ -18,8 +18,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.customview.widget.ExploreByTouchHelper
-import com.qalsmartkeyboard.ime.CandidateStripView
 import com.qalsmartkeyboard.ime.KeyboardController
+import com.qalsmartkeyboard.ime.KeyboardMetrics
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
@@ -81,7 +81,8 @@ class EmojiSearchBar(context: Context) : View(context) {
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        setMeasuredDimension(resolveSize(suggestedMinimumWidth, widthMeasureSpec), (CandidateStripView.HEIGHT_DP * d).toInt())
+        val bar = with(resources.configuration) { KeyboardMetrics.barHeightDp(screenWidthDp, screenHeightDp) }
+        setMeasuredDimension(resolveSize(suggestedMinimumWidth, widthMeasureSpec), (bar * d).toInt())
     }
 
     private fun layoutPill() {

@@ -195,6 +195,24 @@ class UtilityPanelsTest {
 
     // ---- behaviour through the views ------------------------------------------------------------------------------
 
+    @Test fun qrOutputsWaitUntilThereIsACode() {
+        val qrC = QrController()
+        val qr = QrPanelView(ctx).apply { controller = qrC }.opened()
+        fun copy() = qr.controls.first { it.contentDescription.toString() == ctx.getString(R.string.qr_copy_text) }
+        assertFalse(copy().isEnabled)
+        assertTrue(copy().alpha < 1f)
+        assertTrue(qr.emptyNoteShown)
+        qrC.setSource("hello")
+        qr.refresh()
+        assertTrue(copy().isEnabled)
+        assertEquals(1f, copy().alpha, 0f)
+        assertFalse(qr.emptyNoteShown)
+        qrC.setSource("")
+        qr.refresh()
+        assertFalse(copy().isEnabled)
+        assertTrue(qr.emptyNoteShown)
+    }
+
     private fun View.tap(label: String) {
         val v = (this as UtilityPanelView).controls.first { (it.contentDescription ?: (it as TextView).text).toString() == label }
         assertTrue(v.performClick())

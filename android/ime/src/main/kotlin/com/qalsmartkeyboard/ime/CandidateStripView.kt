@@ -170,7 +170,8 @@ class CandidateStripView(context: Context) : View(context) {
     private var geo: Geometry? = null
 
     private val d = resources.displayMetrics.density
-    private val barHeight get() = HEIGHT_DP * d
+    private val barHeight
+        get() = with(resources.configuration) { KeyboardMetrics.barHeightDp(screenWidthDp, screenHeightDp) } * d
 
     /** The colours to draw with. Set by the service when the chosen theme changes; the next draw uses it. */
     var theme: KeyboardTheme = ThemeCatalog.classic(
@@ -335,19 +336,23 @@ class CandidateStripView(context: Context) : View(context) {
                 }
             }
             else -> {
-                // The pinned shortcuts, in priority order, evenly spread (at most 72 dp apart) and centred when they
-                // all fit. When they do not (e.g. beside the am/ti mode pill or the microphone) every one stays a
-                // 48 dp slot and the middle scrolls sideways on a drag: nothing drops off the bar. The touch target
-                // is clipped to the middle so a scrolled-off icon cannot be tapped or drawn outside it.
+                // The pinned shortcuts, in priority order. When they all fit, every icon on the bar is the same distance
+                // from its neighbours: from the tools button (or past the pill) to the microphone, or to the place the
+                // microphone would take. When they do not (e.g. beside the am/ti mode pill or the microphone) every
+                // one stays a 48 dp slot and the middle scrolls sideways on a drag: nothing drops off the bar. The
+                // touch target is clipped to the middle so a scrolled-off icon cannot be tapped or drawn outside it.
                 val room = end - x
                 val n = shortcuts.size
                 if (n > 0) {
                     val fits = n * target <= room
-                    val sw = if (fits) min(room / n, MAX_SHORTCUT_DP * d) else target
+                    // Centres: [left] is where an icon just before the middle would sit, [right] the microphone's place.
+                    val left = x - target / 2
+                    val right = w - target / 2
+                    val sw = if (fits) (right - left) / (if (mic != null) n + 1 else n) else target
                     scrollable = !fits
-                    maxScrollX = (sw * n - room).coerceAtLeast(0f)
+                    maxScrollX = if (fits) 0f else sw * n - room
                     scrollX = scrollX.coerceIn(0f, maxScrollX)
-                    val sx0 = if (scrollable) x - scrollX else x + (room - sw * n) / 2
+                    val sx0 = if (scrollable) x - scrollX else left + sw / 2
                     shortcuts.forEachIndexed { i, e ->
                         val sx = sx0 + i * sw
                         val shapeRect = RectF(sx, 0f, sx + sw, h)
@@ -703,11 +708,11 @@ class CandidateStripView(context: Context) : View(context) {
         /** The bar's height (ADR 0035: 44 dp, up from 40, so 22 dp icons sit in Gboard-like room). */
         const val HEIGHT_DP = 44f
 
+        /** The bar's height on a phone held sideways ([KeyboardMetrics.isShortLandscape]). */
+        const val COMPACT_HEIGHT_DP = 40f
+
         /** The touch target of every icon button (tools, back chevron, shortcuts, mic): 48 dp wide, the bar's full height. */
         const val TARGET_DP = 48f
-
-        /** Shortcuts never spread further apart than this, so a few of them stay a group. */
-        const val MAX_SHORTCUT_DP = 72f
 
         /** The icon size (dp) of the bar's buttons. */
         const val ICON_DP = 22f

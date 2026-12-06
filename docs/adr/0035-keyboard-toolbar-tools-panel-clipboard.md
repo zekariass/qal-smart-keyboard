@@ -59,7 +59,8 @@ keyboard as a whole is 4 dp taller than before).
 | sensitive field | tools button | only the shortcuts the field allows (§5) | mic where allowed |
 
 - **Shortcuts**, in priority order: Translate, AI, Clipboard, then Settings, Theme, Emoji. As many as fit at 48 dp are
-  shown, evenly spread (never more than 72 dp apart, the group centred): at 411 dp with the pill and the mic that is
+  shown. When all fit, every icon on the bar is the same distance from its neighbours, from the tools button (or the
+  mode pill) to the microphone or the place it would take (amended 2026-12): at 411 dp with the pill and the mic that is
   Translate, AI, Clipboard, Settings; at 360 dp Translate, AI, Clipboard. Every one is also a tile (§4). Voice is never
   a shortcut: the mic has its own place.
 - **States.** Active (its panel or row is open: emoji panel, AI panels, voice typing listening) = the icon in the
@@ -190,3 +191,9 @@ they already say it (Translate, Voice typing, Word Art, Emoji, "Back to keyboard
   haptics, TalkBack order through the bar and the tools grid, every theme in light and dark, 360 dp and landscape
   (tools grid scrolls), the navigation-bar inset under the new bottom row, and the Languages / Theme links returning to
   the app after Back.
+
+## Amendment (2026-12): a phone held sideways
+
+When the screen is wider than tall and under 500 dp high, the letter layouts leave out the number row (its digits
+are a long press on the top letter row, as with the setting off; letting go without sliding types the digit), no key row is taller than 35 dp and the bar is
+40 dp tall instead of 44 dp. Tablets and portrait are unchanged. The key-height setting still applies.

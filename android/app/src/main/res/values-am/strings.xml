@@ -554,7 +554,7 @@
     <string name="settings_key_layout_note">ለዚህ ቋንቋ የላቲን ቁልፎች ሁሉ፣ ፎነቲክና እንግሊዝኛን ጨምሮ።</string>
     <string name="settings_fidel_layout_title">የፊደል ቁልፎች</string>
     <string name="settings_number_row">የቁጥር ረድፍ</string>
-    <string name="settings_number_row_summary">ከፊደላቱ በላይ ቁጥሮች። ሲጠፋ ቁጥሩን ለማግኘት የላይኛውን ረድፍ ቁልፍ ይያዙ።</string>
+    <string name="settings_number_row_summary">ከፊደላቱ በላይ ቁጥሮች። ሲጠፋ፣ እንዲሁም ስልኩ በጎን ሲያዝ፣ ቁጥሩን ለማግኘት የላይኛውን ረድፍ ቁልፍ ይያዙ።</string>
     <!-- Plans, paywall and checkout (ADR 0047). DRAFT (N9). -->
     <string name="pay_loading">ጥቅሎች በመጫን ላይ</string>
     <string name="pay_current_header">የእርስዎ ጥቅል</string>

@@ -408,10 +408,12 @@ class KeyboardSurface(context: Context) : View(context) {
         popupCols = cols
         popupCellW = cw
         popupCellH = ch
-        popupSel = -1
+        popupSel = defaultSelection(p.key)
         popupOpen = true
         pushPopup()
     }
+
+    private fun defaultSelection(key: Key): Int = if (key.popupDefault in key.popup.indices) key.popupDefault else -1
 
     /** Hands the popup state to the overlay, converting from surface to overlay coordinates. */
     private fun pushPopup() {
@@ -512,7 +514,10 @@ class KeyboardSurface(context: Context) : View(context) {
                     val x = e.getX(i)
                     val y = e.getY(i)
                     if (popupOpen) {
-                        val sel = popupIndexAt(x, y)
+                        var sel = popupIndexAt(x, y)
+                        // A finger still resting on the key keeps its preselected item.
+                        val held = lpKey
+                        if (sel < 0 && held != null && held.rect.contains(x, y)) sel = defaultSelection(held.key)
                         if (sel != popupSel) {
                             popupSel = sel
                             pushPopup()

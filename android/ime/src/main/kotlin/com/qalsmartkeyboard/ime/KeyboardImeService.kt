@@ -299,7 +299,10 @@ class KeyboardImeService : InputMethodService() {
             adapter, settingsPrefs, settingsPrefs, userDictionary,
             SettingsEmojiStore({ snapshot.current }, { change -> snapshot.launchUpdate(change) }), emojiLoader, emojiExecutor,
             clipboard = ::copyToClipboard,
-        ) { refreshViews() }.also { it.onTyped = ::onFieldTyped }
+        ) { refreshViews() }.also {
+            it.onTyped = ::onFieldTyped
+            it.compactHeight = { with(resources.configuration) { KeyboardMetrics.isShortLandscape(screenWidthDp, screenHeightDp) } }
+        }
     }
 
     /**

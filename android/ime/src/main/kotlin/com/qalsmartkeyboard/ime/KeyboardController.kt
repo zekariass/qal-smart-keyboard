@@ -366,6 +366,9 @@ class KeyboardController(
     private fun grid(lang: String): FidelGrid? =
         if (gridCache.containsKey(lang)) gridCache[lang] else composer.fidelGrid(lang).also { gridCache[lang] = it }
 
+    /** A phone held sideways ([KeyboardMetrics.isShortLandscape]): the letter layouts leave out the number row. */
+    var compactHeight: () -> Boolean = { false }
+
     private data class LayoutKey(
         val page: Page, val profile: InputProfile, val mode: TypingMode, val langs: List<String>,
         val ethiopicNumerals: Boolean, val heightScale: Float,
@@ -379,13 +382,14 @@ class KeyboardController(
             val m = effectiveMode
             val latin = prefs.latinLayout(m.language)
             val fidel = prefs.fidelVariant(m.language)
-            val key = LayoutKey(page, profile, m, availableLanguages(), prefs.ethiopicNumerals, prefs.keyHeightScale, latin, fidel, prefs.numberRow)
+            val numberRow = prefs.numberRow && !compactHeight()
+            val key = LayoutKey(page, profile, m, availableLanguages(), prefs.ethiopicNumerals, prefs.keyHeightScale, latin, fidel, numberRow)
             cachedLayout?.takeIf { it.first == key }?.let { return it.second }
             val hints = if (m.kind == LayoutKind.PHONETIC) composer.phoneticHints(m.language) else null
             val grid = grid(m.language)?.let { KeyLayouts.apply(it, fidel) }
             val ctx = LayoutContext(
                 m, grid, indicator, languagePicker(), prefs.ethiopicNumerals, hints,
-                latinLayout = latin, numberRow = prefs.numberRow,
+                latinLayout = latin, numberRow = numberRow,
             )
             val base = Layouts.forPage(page, profile, ctx)
             val scaled = KeyboardLayout(base.page, base.rows, base.rowHeightDp * prefs.keyHeightScale)

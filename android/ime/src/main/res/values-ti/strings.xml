@@ -710,6 +710,7 @@
     <string name="qr_hint_text">ጽሑፍኩም ኣብ መሕለፊ ጽሓፉ፣ ድሕሪኡ ጽሑፍ ናይ መሕለፊ ተጠቐሙ ተንከፉ።</string>
     <string name="qr_hint_wifi">ስም መርበብ ኣብ ቀዳማይ መስመር፣ ቃል ምስጢር ኣብ ካልኣይ።</string>
     <string name="qr_too_long">ን QR ኮድ ብዙሕ ነዊሕ እዩ</string>
+    <string name="qr_empty_preview">ናይ QR ኮድኩም ኣብዚ ይርአ</string>
     <string name="qr_copy_text">ጽሑፍ ቅዳሕ</string>
     <string name="qr_image_description">QR ኮድ</string>
     <string name="qr_write_hint">ኽብለት ጸሓፍ…</string>
