@@ -167,7 +167,8 @@ provider call each time, and any body could be sent under an old key to get an u
    |---|---|---|---|
    | RESERVED | any | — | 409 `REQUEST_IN_PROGRESS`, `Retry-After: 2` |
    | SETTLED | matches | live entry | the original response, `replayed: true`, same `requestId` and `usage`; no provider call, no charge, no `ai_requests` row |
-   | SETTLED | matches | none / expired / unreadable | recompute, `usageSource UNMETERED`; never cached (only `onCompleted` of a reserving request writes the cache) |
+   | SETTLED | matches | none / unreadable, within the cache lifetime (counted from the fingerprint) | recompute, `usageSource UNMETERED`; never cached (only `onCompleted` of a reserving request writes the cache) |
+   | SETTLED | matches | expired (past the cache lifetime) | 409 `IDEMPOTENCY_KEY_REUSED` ("no longer kept; use a new key"): the key is spent (AI-03, 2026-12: recomputing here gave uncharged provider calls for 24 h) |
    | SETTLED | absent (older than 24 h, or never written) | — | 409 `IDEMPOTENCY_KEY_REUSED` ("no longer recognised; use a new key") |
    | RELEASED | matches / absent | live entry | the cached response (the original succeeded uncharged after the sweep released it) |
    | RELEASED | matches / absent | none | the original failure (D25, `ReplayWithoutCache`) |

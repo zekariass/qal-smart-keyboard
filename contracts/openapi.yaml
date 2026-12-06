@@ -5469,8 +5469,10 @@ components:
         - **At-most-once charging:** usage, credits, orders, attempts, mandates and store fulfilment
           are applied at most once per key.
         - **AI results:** a retry with the same key and body returns the original result from an
-          encrypted ephemeral cache (≤ 10 min, `replayed: true`). After cache expiry the request is
-          recomputed **without a second charge**. PostgreSQL never stores AI text.
+          encrypted ephemeral cache (≤ 10 min, `replayed: true`). If that entry is lost within those
+          10 minutes the request is recomputed **without a second charge**; after them the key is spent
+          and answers 409 `IDEMPOTENCY_KEY_REUSED` (no provider call, no charge): use a new key for a new
+          request. PostgreSQL never stores AI text.
         - Reusing a key with a different body returns 409 `IDEMPOTENCY_KEY_REUSED`; an in-flight
           duplicate returns 409 `REQUEST_IN_PROGRESS` with `Retry-After`.
         - **Keys older than 24 h** may be refused with 409 `IDEMPOTENCY_KEY_REUSED`: the server keeps the
