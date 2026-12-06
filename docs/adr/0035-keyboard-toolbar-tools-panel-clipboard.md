@@ -12,7 +12,8 @@ direction), ADR 0032 (UI localisation), ADR 0034 (Arabic), ADR 0036 (settings) Â
 
 > **Amended by ADR 0051:** the Passwords tile opens the vault panel in place of the keys (it fills the focused field from
 > the vault; the app opens from its "Open vault"), and in password fields Passwords is the first bar shortcut (Passwords,
-> Settings, Theme). The bar's middle also hosts inline autofill chips (Android 11+).
+> Settings, Theme). The bar's middle also hosts inline autofill chips (Android 11+). V2 review: not in a visible-password
+> or number-password field whose hint does not say "password" (apps use those for ids and codes); the tile stays there.
 
 ## Context
 The bar above the keys (D45) had grown one feature at a time: the writing-mode pill, a text "âœ¦ AI" chip, the middle,
