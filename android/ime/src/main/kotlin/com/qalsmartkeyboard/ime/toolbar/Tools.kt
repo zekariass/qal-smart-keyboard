@@ -43,7 +43,10 @@ enum class Tool(val icon: ToolIcon) {
     LANGUAGES(ToolIcon.LANGUAGES),
     THEME(ToolIcon.THEME),
 
-    /** The Zekey password manager, opened in the companion app (zero-knowledge vault unlock happens there). */
+    /**
+     * The Zekey password manager (ADR 0051): the vault panel ([ToolPanel.PASSWORDS]) in place of the keys, which fills the
+     * focused field from the vault; it also opens the app. Offered in every field, password fields first among them.
+     */
     PASSWORD_MANAGER(ToolIcon.LOCK),
     SETTINGS(ToolIcon.SETTINGS),
 }
@@ -121,9 +124,10 @@ object ToolSet {
     /**
      * The bar's pinned shortcuts in priority order: Translate, AI, Clipboard, Settings, Theme, Emoji — all of them,
      * the middle scrolling sideways when they do not fit. Voice is not here: the microphone has its own place at the
-     * bar's right end.
+     * bar's right end. In a password field Passwords comes first (ADR 0051): that is where the vault is needed.
      */
     fun shortcutCandidates(c: ToolContext): List<ToolEntry> = buildList {
+        if (c.profile.kind == FieldKind.PASSWORD) add(ToolEntry(Tool.PASSWORD_MANAGER))
         if (c.aiReady) {
             add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked))
             add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked))
@@ -156,7 +160,7 @@ interface ToolHost {
     fun openTheme()
     fun openSettings()
 
-    /** The tools panel's Passwords tile: opens the Zekey password manager in the companion app. */
+    /** The vault panel's "Open vault": the Zekey password manager in the companion app. */
     fun openPasswordManager() {}
 
     /**
@@ -171,9 +175,10 @@ interface ToolHost {
 
 /**
  * Which tool panel replaces the key area: the tools grid, the clipboard, the AI tools grid (ADR 0041), the current
- * language's key layouts (ADR 0043), or one of the T8.3 utilities (calculator, unit and currency converter, calendar, QR), Draw & Sketch (T8.4) and the Sticker maker (T8.7).
+ * language's key layouts (ADR 0043), or one of the T8.3 utilities (calculator, unit and currency converter, calendar, QR), Draw & Sketch (T8.4), the Sticker maker (T8.7)
+ * and the vault panel (ADR 0051).
  */
-enum class ToolPanel { NONE, TOOLS, CLIPBOARD, AI, LAYOUT, CALCULATOR, CONVERTER, CALENDAR, QR, DRAW, STICKERS }
+enum class ToolPanel { NONE, TOOLS, CLIPBOARD, AI, LAYOUT, CALCULATOR, CONVERTER, CALENDAR, QR, DRAW, STICKERS, PASSWORDS }
 
 /**
  * The tools, clipboard and AI tools panels' open state, free of Views (JVM-tested). Only one is open at a time; any
@@ -218,6 +223,12 @@ class ToolsController(
         panel = p
         onChanged()
     }
+
+    /**
+     * The vault panel opens again by itself (ADR 0051): after Zekey's unlock screen closed, or on the password field that
+     * follows a filled login. Like a tap on the Passwords tile.
+     */
+    fun openPasswords() = activate(Tool.PASSWORD_MANAGER)
 
     /** Back to the keys (the bar's back arrow, a new field, the keyboard hidden). */
     fun close() {
@@ -279,6 +290,10 @@ class ToolsController(
                 open(ToolPanel.STICKERS)
                 return
             }
+            Tool.PASSWORD_MANAGER -> {
+                open(ToolPanel.PASSWORDS)
+                return
+            }
             else -> Unit
         }
         close()
@@ -290,9 +305,9 @@ class ToolsController(
             Tool.WRITING_MODE -> host.cycleWritingMode()
             Tool.LANGUAGES -> host.openLanguages()
             Tool.THEME -> host.openTheme()
-            Tool.PASSWORD_MANAGER -> host.openPasswordManager()
             Tool.SETTINGS -> host.openSettings()
-            Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS -> Unit
+            Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS,
+            Tool.PASSWORD_MANAGER -> Unit
         }
     }
 

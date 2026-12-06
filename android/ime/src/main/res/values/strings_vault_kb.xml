@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The keyboard's vault panel (ADR 0051): labels only, never a password. -->
+<resources>
+    <string name="vault_search_field">Search logins</string>
+    <string name="vault_search_hint">Name, app or website</string>
+    <string name="vault_search_count">%1$d found</string>
+    <string name="vault_search">Search</string>
+    <string name="vault_clear_search">Clear search</string>
+    <string name="vault_matches_heading">Logins for this app</string>
+    <string name="vault_all_heading">All logins</string>
+    <string name="vault_results_heading">Results for “%1$s”</string>
+    <string name="vault_open_app">Open vault</string>
+    <string name="vault_unlock">Unlock</string>
+    <string name="vault_loading">Loading your logins…</string>
+    <string name="vault_locked_body">Your vault is locked. Unlock it to fill a login here.</string>
+    <string name="vault_no_vault_body">You have no password vault yet. Open Zekey to set one up.</string>
+    <string name="vault_unavailable_body">The vault cannot be reached from the keyboard. Open Zekey to see your logins.</string>
+    <string name="vault_own_app_body">Zekey does not fill its own screens from the vault.</string>
+    <string name="vault_no_text_body">This field does not take a login.</string>
+    <string name="vault_failed_body">The vault could not be read. Try again or open Zekey.</string>
+    <string name="vault_browser_banner">The keyboard cannot see which site is open. Check the address bar before you fill.</string>
+    <string name="vault_unlinked_banner">No login is linked to this app. Make sure you fill the right one.</string>
+    <string name="vault_empty">No logins found.</string>
+    <string name="vault_fill_password">Fill password</string>
+    <string name="vault_fill_username">Fill username</string>
+    <string name="vault_next_password">Fill password next</string>
+    <!-- Accessibility: one login row. %1$s name, %2$s masked login, %3$s what a tap fills. -->
+    <string name="vault_item_description">%1$s, %2$s. %3$s</string>
+    <string name="vault_notice_field_changed">The field changed. Go back to it and try again.</string>
+    <string name="vault_notice_locked">The vault locked. Unlock it to fill.</string>
+    <string name="vault_notice_nothing">This login has nothing to fill here.</string>
+    <string name="vault_notice_failed">Could not fill this field.</string>
+    <string name="vault_notice_unlock_failed">The vault is still locked.</string>
+</resources>

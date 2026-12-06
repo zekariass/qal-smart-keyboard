@@ -434,6 +434,22 @@ class KeyboardController(
     /** The field's auto-capitalisation would capitalise a letter at the cursor now (voice typing capitalises English there). */
     fun wantsCapitalAtCursor(): Boolean = profile.capsFlags != 0 && sink.wantsAutoCapital(profile.capsFlags)
 
+    /**
+     * A value from the password vault went into the field outside the keys ([SecretCommitter], ADR 0051): the word
+     * learner forgets the open word and the word before it, the candidates go, and no text around the cursor is read for
+     * predictions, so the value is never learned or suggested from.
+     */
+    fun onSecretCommitted() {
+        composer.reset()
+        learner.reset()
+        candidates = emptyList()
+        autocorrectIndex = -1
+        composing = false
+        pendingSeries = null
+        refreshAutoCapital()
+        onChanged()
+    }
+
     /** The composition was given up (field change, cursor moved, keyboard hidden). */
     fun onCompositionAbandoned() {
         composer.reset()

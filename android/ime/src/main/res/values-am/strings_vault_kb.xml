@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package F, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="vault_search_field">መግቢያዎችን ፈልግ</string>
+    <string name="vault_search_hint">ስም፣ መተግበሪያ ወይም ድረ-ገጽ</string>
+    <string name="vault_search_count">%1$d ተገኝቷል</string>
+    <string name="vault_search">ፈልግ</string>
+    <string name="vault_clear_search">ፍለጋ አጽዳ</string>
+    <string name="vault_matches_heading">ለዚህ መተግበሪያ መግቢያዎች</string>
+    <string name="vault_all_heading">ሁሉም መግቢያዎች</string>
+    <string name="vault_results_heading">ለ“%1$s” ውጤቶች</string>
+    <string name="vault_open_app">vault ክፈት</string>
+    <string name="vault_unlock">ክፈት</string>
+    <string name="vault_loading">መግቢያዎችዎ በመጫን ላይ…</string>
+    <string name="vault_locked_body">vault ተቆልፏል። እዚህ መግቢያ ለመሙላት ይክፈቱት።</string>
+    <string name="vault_no_vault_body">እስካሁን የይለፍ ቃል vault የለዎትም። ለማዘጋጀት Zekeyን ይክፈቱ።</string>
+    <string name="vault_unavailable_body">vault ከቁልፍ ሰሌዳው ሊደረስበት አይችልም። መግቢያዎችዎን ለማየት Zekeyን ይክፈቱ።</string>
+    <string name="vault_own_app_body">Zekey የራሱን ገጾች ከ vault አይሞላም።</string>
+    <string name="vault_no_text_body">ይህ መስክ መግቢያ አይቀበልም።</string>
+    <string name="vault_failed_body">vault ሊነበብ አልቻለም። እንደገና ይሞክሩ ወይም Zekeyን ይክፈቱ።</string>
+    <string name="vault_browser_banner">ቁልፍ ሰሌዳው የተከፈተውን ድረ-ገጽ ማየት አይችልም። ከመሙላትዎ በፊት የአድራሻ አሞሌውን ያረጋግጡ።</string>
+    <string name="vault_unlinked_banner">ከዚህ መተግበሪያ ጋር የተገናኘ መግቢያ የለም። ትክክለኛውን መሙላትዎን ያረጋግጡ።</string>
+    <string name="vault_empty">ምንም መግቢያ አልተገኘም።</string>
+    <string name="vault_fill_password">የይለፍ ቃል ሙላ</string>
+    <string name="vault_fill_username">የተጠቃሚ ስም ሙላ</string>
+    <string name="vault_next_password">ቀጥሎ የይለፍ ቃል ሙላ</string>
+    <string name="vault_item_description">%1$s፣ %2$s። %3$s</string>
+    <string name="vault_notice_field_changed">መስኩ ተቀይሯል። ወደ እሱ ተመልሰው እንደገና ይሞክሩ።</string>
+    <string name="vault_notice_locked">vault ተቆልፏል። ለመሙላት ይክፈቱት።</string>
+    <string name="vault_notice_nothing">ይህ መግቢያ እዚህ የሚሞላ ነገር የለውም።</string>
+    <string name="vault_notice_failed">ይህን መስክ መሙላት አልተቻለም።</string>
+    <string name="vault_notice_unlock_failed">vault አሁንም ተቆልፏል።</string>
+</resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package F, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="vault_search_field">Seensota barbaadi</string>
+    <string name="vault_search_hint">Maqaa, appii ykn marsariitii</string>
+    <string name="vault_search_count">%1$d argame</string>
+    <string name="vault_search">Barbaadi</string>
+    <string name="vault_clear_search">Barbaacha qulqulleessi</string>
+    <string name="vault_matches_heading">Seensota appii kanaa</string>
+    <string name="vault_all_heading">Seensota hunda</string>
+    <string name="vault_results_heading">Bu\'aa “%1$s”</string>
+    <string name="vault_open_app">Vault bani</string>
+    <string name="vault_unlock">Banaa</string>
+    <string name="vault_loading">Seensonni kee fe\'amaa jiru…</string>
+    <string name="vault_locked_body">Vault kee cufameera. Seensa asitti guutuuf bani.</string>
+    <string name="vault_no_vault_body">Ammallee vault jecha darbaa hin qabdu. Qopheessuuf Zekey bani.</string>
+    <string name="vault_unavailable_body">Vault kiiboordii irraa hin argamu. Seensota kee ilaaluuf Zekey bani.</string>
+    <string name="vault_own_app_body">Zekey fuulota ofii isaa vault irraa hin guutu.</string>
+    <string name="vault_no_text_body">Dirreen kun seensa hin fudhatu.</string>
+    <string name="vault_failed_body">Vault dubbisuun hin danda\'amne. Irra deebi\'ii yaali ykn Zekey bani.</string>
+    <string name="vault_browser_banner">Kiiboordiin marsariitii banamee jiru arguu hin danda\'u. Osoo hin guutin dura sarara teessoo mirkaneeffadhu.</string>
+    <string name="vault_unlinked_banner">Seensi appii kana waliin walqabate hin jiru. Isa sirrii guutuu kee mirkaneeffadhu.</string>
+    <string name="vault_empty">Seensi tokkollee hin argamne.</string>
+    <string name="vault_fill_password">Jecha darbaa guuti</string>
+    <string name="vault_fill_username">Maqaa fayyadamaa guuti</string>
+    <string name="vault_next_password">Itti aansuun jecha darbaa guuti</string>
+    <string name="vault_item_description">%1$s, %2$s. %3$s</string>
+    <string name="vault_notice_field_changed">Dirreen jijjiirameera. Itti deebi\'ii irra deebi\'ii yaali.</string>
+    <string name="vault_notice_locked">Vault cufameera. Guutuuf bani.</string>
+    <string name="vault_notice_nothing">Seensi kun asitti waan guutamu hin qabu.</string>
+    <string name="vault_notice_failed">Dirree kana guutuun hin danda\'amne.</string>
+    <string name="vault_notice_unlock_failed">Vault ammallee cufaa dha.</string>
+</resources>

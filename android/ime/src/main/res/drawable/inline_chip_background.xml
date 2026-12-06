@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ADR 0051: the background of an inline autofill chip in the keyboard bar. White, tinted with the keyboard theme's key
+     colour by the request's style (InlineSuggestionsSupport). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="16dp" />
+</shape>

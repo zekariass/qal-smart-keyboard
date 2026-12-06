@@ -126,6 +126,7 @@ dependencies {
     implementation(project(":data"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.customview) // ExploreByTouchHelper: accessibility nodes of the drawn bar and keys
+    implementation(libs.androidx.autofill) // InlineSuggestionUi: the style of inline autofill chips in the bar (ADR 0051); no network
     testImplementation(libs.junit)
     testImplementation(libs.jna.jvm)
     testImplementation(libs.robolectric)
