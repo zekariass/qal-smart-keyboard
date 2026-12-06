@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.initializer
@@ -94,8 +95,11 @@ class PasswordManagerHostTransferTest {
     /** Answers every picker with [answer] (changeable) and records what each launch was given. */
     private class FakePicker(var answer: Uri?) : ActivityResultRegistry() {
         val launched = mutableListOf<Any?>()
+        /** Runs while the picker is "open", before it answers (a lock while the app is in the background). */
+        var whileOpen: () -> Unit = {}
         override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
             launched += input
+            whileOpen()
             dispatchResult(requestCode, answer)
         }
     }
@@ -275,6 +279,21 @@ class PasswordManagerHostTransferTest {
         val stored = runBlocking { repository.entries() }.map { it.payload }.associateBy { it.websiteName }
         assertEquals(exported[0], stored.getValue("Mail"))
         assertEquals(exported[1], stored.getValue("Bank"))
+    }
+
+    @Test fun aFileChosenWhileTheVaultLockedContinuesAfterTheNextUnlock() {
+        val repository = openVaultWith(login("Shop"))
+        val picker = startImportFrom(repository, tempFile(chrome))
+        picker.whileOpen = { repository.lock() }
+        click(str(R.string.pm_import_choose))
+        waitText(str(R.string.pm_unlock_title))
+        assertNull("nothing is read while locked", vaultViewModel().import?.plan)
+        assertTrue("only the address waits", vaultViewModel().pendingImportUri != null)
+
+        field(0).performTextReplacement(pw)
+        field(0).performImeAction()
+        waitText(str(R.string.pm_import_preview_title))
+        assertNull(vaultViewModel().pendingImportUri)
     }
 
     @Test fun theEmptyListOffersTheImportToo() {
