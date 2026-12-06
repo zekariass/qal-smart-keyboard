@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package E2, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_save_prompt_description">Zekey ዝኾነ ነገር ቅድሚ ምእካቡ ሓንሳብ ደጊሙ ይሓትት።</string>
+    <string name="pm_save_title">እዚ መእተዊ ይቀመጥ?</string>
+    <string name="pm_save_update_title">እቲ ዝተቐመጠ ይለፍ ቃል ይሓድስ?</string>
+    <string name="pm_save_add_username_title">ስም ተጠቃሚ ይውሰኽ?</string>
+    <string name="pm_save_create_body">Zekey እዚ መእተዊ ኣብ vault የቐምጦ።</string>
+    <string name="pm_save_update_body">Zekey ን%1$s ዝተቐመጠ ይለፍ ቃል ይትክእ። እቲ ዝነበረ ይለፍ ቃል ኣብ ታሪኽ እቲ መእተዊ ይጸንሕ።</string>
+    <string name="pm_save_add_username_body">Zekey እዚ ስም ተጠቃሚ ን%1$s ኣብ ዝፈጠሮ መእተዊ ይውስኽ።</string>
+    <string name="pm_save_name_label">ስም</string>
+    <string name="pm_save_username_label">ስም ተጠቃሚ</string>
+    <string name="pm_save_no_username">የለን</string>
+    <string name="pm_save_password_label">ይለፍ ቃል</string>
+    <string name="pm_save_update_confirm">ሓድስ</string>
+    <string name="pm_save_add_username_confirm">ስም ተጠቃሚ ወስኽ</string>
+    <string name="pm_save_not_now">ሕጂ ኣይኮነን</string>
+    <string name="pm_save_close">ዓጽው</string>
+    <string name="pm_save_done">ኣብ Zekey ተቐሚጡ።</string>
+    <string name="pm_save_updated">ይለፍ ቃል ኣብ Zekey ተሓዲሱ።</string>
+    <string name="pm_save_already">እዚ መእተዊ ኣብ Zekey ድሮ ተቐሚጡ ኣሎ።</string>
+    <string name="pm_save_gone">እዚ ምቕማጥ ደጊም የለን። ካብ ኣፕ ወይ መርበብ ደጊምካ ፈትን።</string>
+    <string name="pm_save_unlock_for">ን%1$s መእተዊ ንምቕማጥ ክፈት</string>
+    <string name="pm_suggest_password">ጽኑዕ ይለፍ ቃል ሕብር</string>
+    <string name="pm_suggest_password_subtitle">Zekey ይፈጥሮን ን%1$s የቐምጦን</string>
+    <string name="pm_gen_title">ጽኑዕ ይለፍ ቃል</string>
+    <string name="pm_gen_body">Zekey እዚ ይለፍ ቃል ቅድም ኣብ vault የቐምጦ፣ ድሕሪኡ የመልኦ። ናብ ክሊፕቦርድ ኣይኸይድን።</string>
+    <string name="pm_gen_use">እዚ ይለፍ ቃል ተጠቐም</string>
+    <string name="pm_gen_note">ብ Zekey ዝተፈጥረ ይለፍ ቃል</string>
+    <string name="pm_cm_create_description">እዚ ይለፍ ቃል ኣብ Zekey vault ኣቐምጦ።</string>
+</resources>

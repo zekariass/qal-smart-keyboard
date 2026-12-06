@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package E2: saving logins from other apps and sites (autofill save, generator, Credential Manager create). -->
+<resources>
+    <string name="pm_save_prompt_description">Zekey asks once more before it saves anything.</string>
+    <string name="pm_save_title">Save this login?</string>
+    <string name="pm_save_update_title">Update the saved password?</string>
+    <string name="pm_save_add_username_title">Add the username?</string>
+    <string name="pm_save_create_body">Zekey will save this login in your vault.</string>
+    <string name="pm_save_update_body">Zekey will replace the saved password for %1$s. The old password stays in the history of that login.</string>
+    <string name="pm_save_add_username_body">Zekey will add this username to the login it created for %1$s.</string>
+    <string name="pm_save_name_label">Name</string>
+    <string name="pm_save_username_label">Username</string>
+    <string name="pm_save_no_username">None</string>
+    <string name="pm_save_password_label">Password</string>
+    <string name="pm_save_update_confirm">Update</string>
+    <string name="pm_save_add_username_confirm">Add username</string>
+    <string name="pm_save_not_now">Not now</string>
+    <string name="pm_save_close">Close</string>
+    <string name="pm_save_done">Saved in Zekey.</string>
+    <string name="pm_save_updated">Password updated in Zekey.</string>
+    <string name="pm_save_already">This login is already saved in Zekey.</string>
+    <string name="pm_save_gone">This save is no longer available. Try again from the app or site.</string>
+    <string name="pm_save_unlock_for">Unlock to save a login for %1$s</string>
+    <string name="pm_suggest_password">Suggest strong password</string>
+    <string name="pm_suggest_password_subtitle">Zekey creates it and saves it for %1$s</string>
+    <string name="pm_gen_title">Strong password</string>
+    <string name="pm_gen_body">Zekey saves this password in your vault first, then fills it in. It does not go to the clipboard.</string>
+    <string name="pm_gen_use">Use this password</string>
+    <string name="pm_gen_note">Created by Zekey generator</string>
+    <string name="pm_cm_create_description">Save this password in your Zekey vault.</string>
+</resources>
