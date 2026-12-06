@@ -209,6 +209,7 @@ dependencies {
     "playImplementation"(libs.revenuecat.purchases.ui)
     "directImplementation"(project(":billing-direct"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.autofill) // InlineSuggestionUi: inline autofill chips in the keyboard (ADR 0051)
     implementation(libs.androidx.browser)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)

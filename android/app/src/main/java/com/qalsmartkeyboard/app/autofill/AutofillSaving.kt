@@ -112,14 +112,24 @@ internal object AutofillSaving {
         PendingIntent.getActivity(context, requestId, Intent(context, AutofillSaveActivity::class.java).setAction(ACTION_GENERATE),
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
 
-    /** The dataset that asks for a generated password; it holds no value, the generator screen returns the real one. */
+    /**
+     * The dataset that asks for a generated password; it holds no value, the generator screen returns the real one.
+     * [decorate] adds what the caller needs on top (an inline chip, ADR 0051).
+     */
     @Suppress("DEPRECATION")
-    fun generatorDataset(context: Context, form: AutofillForm, requester: String, requestId: Int): Dataset {
+    fun generatorDataset(
+        context: Context,
+        form: AutofillForm,
+        requester: String,
+        requestId: Int,
+        decorate: (Dataset.Builder) -> Unit = {},
+    ): Dataset {
         val dataset = Dataset.Builder(
             AutofillResponses.presentation(context, context.getString(R.string.pm_suggest_password), context.getString(R.string.pm_suggest_password_subtitle, requester)),
         )
         form.newPasswordIds.forEach { dataset.setValue(it, null) }
         dataset.setAuthentication(generatorIntent(context, requestId).intentSender)
+        decorate(dataset)
         return dataset.build()
     }
 

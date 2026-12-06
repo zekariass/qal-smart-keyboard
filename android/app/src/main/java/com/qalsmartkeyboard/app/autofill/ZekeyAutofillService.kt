@@ -41,6 +41,8 @@ class ZekeyAutofillService : AutofillService() {
             // A sign-up form has nothing to fill but can still be saved and get a generated password (P2).
             if (!form.canFill && !form.hasPasswordField) return run { answer.send(null) }
             val manual = request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0
+            // A keyboard that shows inline suggestions (API 30+, Zekey's own among them) asks for chips (ADR 0051).
+            val inline: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) request.inlineSuggestionsRequest else null
             val repository = PasswordVaultRepositoryProvider.get(this)
             val clientState = request.clientState
             val job = scope.launch {
@@ -58,14 +60,14 @@ class ZekeyAutofillService : AutofillService() {
                             if (!repository.isUnlocked()) {
                                 // The locked chip needs something to fill; a sign-up form gets the generator and the save offer.
                                 if (form.canFill) {
-                                    AutofillResponses.authentication(this@ZekeyAutofillService, form, request.id, manual, save)
+                                    AutofillResponses.authentication(this@ZekeyAutofillService, form, request.id, manual, save, inline)
                                 } else {
-                                    AutofillResponses.fillResponse(this@ZekeyAutofillService, form, origin, emptyList(), request.id, manual, save, canWrite)
+                                    AutofillResponses.fillResponse(this@ZekeyAutofillService, form, origin, emptyList(), request.id, manual, save, canWrite, inline)
                                 }
                             } else {
                                 val entries = runCatching { repository.entries() }.getOrDefault(emptyList())
                                 ensureActive()
-                                AutofillResponses.fillResponse(this@ZekeyAutofillService, form, origin, entries, request.id, manual, save, canWrite)
+                                AutofillResponses.fillResponse(this@ZekeyAutofillService, form, origin, entries, request.id, manual, save, canWrite, inline)
                             }
                         }
                     }

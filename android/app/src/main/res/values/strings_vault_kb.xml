@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The unlock screen of the keyboard's vault panel (ADR 0051). -->
+<resources>
+    <string name="pm_kb_unlock_subtitle">Unlock your vault to fill logins from the keyboard. The app you are typing in stays open.</string>
+</resources>

@@ -1,3 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- supportsInlineSuggestions: chips in a keyboard that asks for them (API 30+, ADR 0051). -->
 <autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="com.qalsmartkeyboard.app.MainActivity" />
+    xmlns:tools="http://schemas.android.com/tools"
+    android:settingsActivity="com.qalsmartkeyboard.app.MainActivity"
+    android:supportsInlineSuggestions="true"
+    tools:targetApi="r" />

@@ -129,6 +129,13 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:noHistory="true" />
+        <!-- "Unlock" in the keyboard's vault panel (ADR 0051): started from the keyboard, so its own empty task affinity. -->
+        <activity
+            android:name=".passwordmanager.KeyboardVaultUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="" />
         <!-- "Search Zekey" (autofill dataset authentication and the Credential Manager action): pick and link a login. -->
         <activity
             android:name=".autofill.VaultSearchActivity"
