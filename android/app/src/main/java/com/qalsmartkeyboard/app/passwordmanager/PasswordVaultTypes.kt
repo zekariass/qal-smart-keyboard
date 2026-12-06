@@ -98,6 +98,8 @@ data class VaultSyncState(
      * puts this device's copy back.
      */
     val serverKeyMaterialChanged: Boolean = false,
+    /** The entries whose latest change is not on the server yet (the list says "Not yet backed up" for them, R3-08). */
+    val pendingIds: Set<UUID> = emptySet(),
 ) {
     /** Saving, deleting, importing and linking are refused while the server does not hold this vault. */
     val readOnly: Boolean get() = serverVault == ServerVaultStatus.MISSING || serverVault == ServerVaultStatus.OTHER_VAULT

@@ -189,6 +189,31 @@ class PasswordVaultRepository(
         get() = prefs.getBoolean("autofillPromptShown", false)
         set(value) = prefs.edit().putBoolean("autofillPromptShown", value).apply()
 
+    /**
+     * The password generator's last settings (length and character classes; nothing secret), so the dialog opens the way
+     * the user left it (R3-19). Values outside the generator's bounds fall back to the defaults.
+     */
+    var generatorOptions: PasswordGenerator.Options
+        get() {
+            val d = PasswordGenerator.Options()
+            return PasswordGenerator.Options(
+                length = prefs.getInt("gen.length", d.length).coerceIn(12, 64),
+                uppercase = prefs.getBoolean("gen.upper", d.uppercase),
+                lowercase = prefs.getBoolean("gen.lower", d.lowercase),
+                numbers = prefs.getBoolean("gen.numbers", d.numbers),
+                symbols = prefs.getBoolean("gen.symbols", d.symbols),
+                excludeAmbiguous = prefs.getBoolean("gen.noambiguous", d.excludeAmbiguous),
+            )
+        }
+        set(value) = prefs.edit()
+            .putInt("gen.length", value.length.coerceIn(12, 64))
+            .putBoolean("gen.upper", value.uppercase)
+            .putBoolean("gen.lower", value.lowercase)
+            .putBoolean("gen.numbers", value.numbers)
+            .putBoolean("gen.symbols", value.symbols)
+            .putBoolean("gen.noambiguous", value.excludeAmbiguous)
+            .apply()
+
     // ------------------------------------------------------------------------------------------ lock lifecycle
 
     /**
@@ -1808,6 +1833,22 @@ class PasswordVaultRepository(
         }
     }
 
+    /** The catalogue kept on this device, without any network call, so a list can show at once and refresh behind it (R3-10). */
+    suspend fun cachedCatalogue(): List<CachedWebsite> = withContext(Dispatchers.IO) { store.readCatalogue()?.websites.orEmpty() }
+
+    /**
+     * Whether the signed-in account already has a vault on the server: true, false (none, 404), or null when that cannot
+     * be told (offline, server trouble, signed out), so the start screen shows only the action that fits (R3-09).
+     */
+    suspend fun accountVaultExists(): Boolean? = try {
+        apiCall { vaultApi.getPasswordVault() }
+        true
+    } catch (e: ApiError.Http) {
+        if (e.status == 404) false else null
+    } catch (e: ApiError) {
+        null
+    }
+
     suspend fun exportEncrypted() = apiCall { vaultApi.exportPasswordVault() }
     suspend fun devices() = apiCall { vaultApi.listPasswordVaultDevices() }.devices
 
@@ -1903,6 +1944,7 @@ class PasswordVaultRepository(
         syncStateFlow.update {
             it.copy(
                 pendingCount = local?.pendingUploads?.size ?: 0,
+                pendingIds = local?.pendingUploads.orEmpty().mapNotNull { r -> runCatching { UUID.fromString(r.entryId) }.getOrNull() }.toSet(),
                 rejected = local?.rejectedUploads.orEmpty().map { r -> RejectedEntry(UUID.fromString(r.entry.entryId), r.reason, r.rejectedAt) },
             )
         }
