@@ -304,6 +304,29 @@ class TamperTest {
     }
 
     @Test
+    fun loadsThatRanToCompletionWithoutTheKeyboardBeingShownAreNotCrashes() {
+        val rt = h.runtime()
+        installAndConfirm(rt, "1.1.0")
+        h.clearOffers()
+        h.publish(h.pack("1.2.0"), "1.2.0")
+        h.run()
+
+        // The IME is started in the background (and reclaimed) again and again: each load completes, nothing is shown.
+        repeat(4) {
+            val l = load(rt)
+            assertEquals("1.2.0", l.version())
+            rt.survived(l)
+        }
+        assertFalse(h.journal.isBlacklisted(ID_A, "1.2.0"))
+        assertEquals(0, h.journal.pending().single().attempts) // still unconfirmed: .prev is kept
+        // Loads that then die before completing still roll it back.
+        load(rt)
+        load(rt)
+        assertEquals("1.1.0", load(rt).version())
+        assertTrue(h.journal.isBlacklisted(ID_A, "1.2.0"))
+    }
+
+    @Test
     fun rollbackWithoutAPreviousPackFallsBackToTheBundledOne() {
         val rt = h.runtime()
         h.publish(h.pack("1.1.0"), "1.1.0")

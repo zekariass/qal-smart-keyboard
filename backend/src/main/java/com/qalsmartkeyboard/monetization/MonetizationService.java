@@ -127,6 +127,9 @@ class MonetizationService {
 		String adUnit = null;
 		Integer dailyLimit = integer(p, "daily_limit");
 		Integer cooldown = integer(p, "cooldown_seconds");
+		UUID themeId = null;
+		Integer themeDailyLimit = null;
+		Integer themeCooldown = null;
 		if ("CREDITS".equals(rewardType)) {
 			Map<String, Object> rule = resolveCreditRule(country);
 			if (rule == null) {
@@ -154,8 +157,9 @@ class MonetizationService {
 			if (themeKey != null) {
 				Map<String, Object> trc = themeRewardConfig(themeKey);
 				if (trc != null) {
-					dailyLimit = integer(trc, "daily_limit");
-					cooldown = integer(trc, "cooldown_seconds");
+					themeId = uuid(trc, "theme_id");
+					themeDailyLimit = integer(trc, "daily_limit");
+					themeCooldown = integer(trc, "cooldown_seconds");
 					Map<String, Object> themedProfile = profileById(uuid(trc, "ad_unit_profile_id"));
 					if (themedProfile != null) {
 						adUnit = str(themedProfile, "ad_unit_id");
@@ -163,12 +167,25 @@ class MonetizationService {
 				}
 			}
 		}
+		// The placement's limit and cooldown count every reward of the placement; a theme's own limit and cooldown
+		// count only that theme's rewards (A2-07), so unlocking one theme never uses up another theme's allowance.
 		int used = rewardedSinceStartOfDay(userId, code, null);
 		int remaining = dailyLimit == null ? 0 : Math.max(0, dailyLimit - used);
+		Instant cooldownUntil = cooldownUntil(userId, code, null, cooldown == null ? 0 : cooldown);
+		if (themeId != null) {
+			int themeRemaining = themeDailyLimit == null ? 0
+					: Math.max(0, themeDailyLimit - rewardedSinceStartOfDay(userId, code, themeId));
+			remaining = Math.min(remaining, themeRemaining);
+			Instant themeUntil = cooldownUntil(userId, code, themeId, themeCooldown == null ? 0 : themeCooldown);
+			if (themeUntil != null && (cooldownUntil == null || themeUntil.isAfter(cooldownUntil))) {
+				cooldownUntil = themeUntil;
+			}
+			dailyLimit = themeDailyLimit;
+			cooldown = themeCooldown;
+		}
 		if (unavailable == null && remaining <= 0) {
 			unavailable = "DAILY_LIMIT_REACHED";
 		}
-		Instant cooldownUntil = cooldownUntil(userId, code, cooldown == null ? 0 : cooldown);
 		if (unavailable == null && cooldownUntil != null) {
 			unavailable = "COOLDOWN_ACTIVE";
 		}
@@ -215,7 +232,12 @@ class MonetizationService {
 			if (pending != null) {
 				throw MonetizationErrors.conflict("A rewarded-ad session is already pending");
 			}
-			int dailyLimit = availability.dailyLimit() == null ? 0 : availability.dailyLimit();
+			// the placement-wide re-check below uses the placement's (or credit rule's) own limit and cooldown; the
+			// theme's own limit is re-checked per theme further down (A2-07)
+			boolean themed = "THEME".equals(rewardType);
+			Integer placementLimit = themed ? integer(placement, "daily_limit") : availability.dailyLimit();
+			Integer placementCooldown = themed ? integer(placement, "cooldown_seconds") : availability.cooldownSeconds();
+			int dailyLimit = placementLimit == null ? 0 : placementLimit;
 			UUID themeId = null;
 			Integer rewardCredits = null;
 			Boolean permanent = null;
@@ -266,6 +288,10 @@ class MonetizationService {
 				if (integer(cfg, "daily_limit") != null && themeToday >= integer(cfg, "daily_limit")) {
 					throw MonetizationErrors.rewardLimit();
 				}
+				if (cooldownUntil(userId, placementCode, themeId,
+						integer(cfg, "cooldown_seconds") == null ? 0 : integer(cfg, "cooldown_seconds")) != null) {
+					throw MonetizationErrors.rewardLimit();
+				}
 				if (!bool(cfg, "repeat_activation") && hasThemeEntitlement(userId, themeId)) {
 					throw new ApiException(ApiErrorCode.REWARD_SESSION_INVALID, HttpStatus.CONFLICT,
 							"Theme activation cannot be repeated");
@@ -276,8 +302,8 @@ class MonetizationService {
 			if (dailyLimit >= 0 && rewardedSinceStartOfDay(userId, placementCode, null) >= dailyLimit) {
 				throw MonetizationErrors.rewardLimit();
 			}
-			Instant cooldownUntil = cooldownUntil(userId, placementCode,
-					availability.cooldownSeconds() == null ? 0 : availability.cooldownSeconds());
+			Instant cooldownUntil = cooldownUntil(userId, placementCode, null,
+					placementCooldown == null ? 0 : placementCooldown);
 			if (cooldownUntil != null) {
 				throw MonetizationErrors.rewardLimit();
 			}
@@ -288,7 +314,7 @@ class MonetizationService {
 			snapshot.put("placement", placementCode);
 			snapshot.put("platform", platform);
 			snapshot.put("dailyLimit", dailyLimit);
-			snapshot.put("cooldownSeconds", availability.cooldownSeconds());
+			snapshot.put("cooldownSeconds", placementCooldown);
 			snapshot.put("settingsVersion", asInstant(settings.get("updated_at")));
 			snapshot.put("createdAt", now);
 			jdbc.update("""
@@ -634,13 +660,17 @@ class MonetizationService {
 		return count == null ? 0 : count;
 	}
 
-	private Instant cooldownUntil(UUID userId, String placement, int cooldownSeconds) {
+	/** @param themeId null for the whole placement, else only that theme's rewards */
+	private Instant cooldownUntil(UUID userId, String placement, UUID themeId, int cooldownSeconds) {
 		if (cooldownSeconds <= 0) {
 			return null;
 		}
-		Map<String, Object> r = row("""
+		Map<String, Object> r = themeId == null ? row("""
 				SELECT rewarded_at FROM reward_sessions WHERE user_id=? AND placement_code=? AND session_status='REWARDED'
-				ORDER BY rewarded_at DESC LIMIT 1""", userId, placement);
+				ORDER BY rewarded_at DESC LIMIT 1""", userId, placement) : row("""
+				SELECT rewarded_at FROM reward_sessions WHERE user_id=? AND placement_code=? AND session_status='REWARDED'
+				  AND theme_id=?
+				ORDER BY rewarded_at DESC LIMIT 1""", userId, placement, themeId);
 		if (r == null || r.get("rewarded_at") == null) {
 			return null;
 		}

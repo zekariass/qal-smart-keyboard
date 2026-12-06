@@ -53,6 +53,20 @@ class FakeDictionary : LocalDictionary {
         return words[language]?.remove(word) ?: false
     }
 
+    private val lost = HashSet<String>()
+
+    /** The stored file of [language] became unreadable: the keyboard starts empty and says so (A4-03). */
+    @Synchronized fun lose(language: String) {
+        words.remove(language)
+        lost += language
+    }
+
+    @Synchronized override fun lostLanguages(): Set<String> = lost.toSet()
+
+    @Synchronized override fun lossHandled(language: String) {
+        lost -= language
+    }
+
     @Synchronized fun all(language: String): Set<String> = words[language].orEmpty().toSet()
 }
 

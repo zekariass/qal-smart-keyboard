@@ -59,6 +59,10 @@ class MonetizationIT {
 	Credits credits;
 	@Autowired
 	JdbcTemplate jdbc;
+	@Autowired
+	MonetizationGuestMerge guestMerge;
+	@Autowired
+	org.springframework.transaction.PlatformTransactionManager txManager;
 
 	@BeforeEach
 	void resetMonetization() {
@@ -251,6 +255,62 @@ class MonetizationIT {
 				assertThat(item.access().reason()).isEqualTo("REWARD_REQUIRED");
 			}
 		});
+	}
+
+	@Test
+	void eachThemeHasItsOwnDailyLimitAndCooldownUnderThePlacementLimit() {
+		// A2-07: theme A's limit (1 a day) and cooldown must not block theme B; the placement limit still applies
+		jdbc.update("UPDATE advertising_placements SET daily_limit=2, cooldown_seconds=0 WHERE placement_code='REWARDED_THEME'");
+		String a = theme("it_limit_a", true, null, true, 1, 3600);
+		String b = theme("it_limit_b", true, null, true, 1, 3600);
+		String c = theme("it_limit_c", true, null, true, 1, 3600);
+		AuthenticatedUser user = user();
+
+		ssv(themeSession(user, a), "tx-limit-a", 1, "theme");
+		assertThatThrownBy(() -> themeSession(user, a)).isInstanceOf(ApiException.class); // already permanent
+		RewardSessionDto second = themeSession(user, b);
+		ssv(second, "tx-limit-b", 1, "theme");
+		assertThat(count("SELECT count(*) FROM user_theme_entitlements WHERE user_id=? AND entitlement_status='ACTIVE'",
+				user.userId())).isEqualTo(2);
+		// two rewards today exhaust the placement's own limit of 2 for every theme
+		assertThatThrownBy(() -> themeSession(user, c)).isInstanceOf(ApiException.class);
+	}
+
+	@Test
+	void guestMergeMovesThemeUnlocksAndPendingRewardsToTheTarget() {
+		// A2-04 / A4-08
+		jdbc.update("UPDATE advertising_placements SET eligibility='{}'::jsonb");
+		String permanent = theme("it_merge_perm", true, null, true, 5, 0);
+		String shared = theme("it_merge_shared", true, null, true, 5, 0);
+		AuthenticatedUser guest = guestUser();
+		AuthenticatedUser target = user();
+		ssv(themeSession(guest, permanent), "tx-merge-perm", 1, "theme");
+		ssv(themeSession(guest, shared), "tx-merge-shared-guest", 1, "theme");
+		ssv(themeSession(target, shared), "tx-merge-shared-target", 1, "theme");
+		RewardSessionDto pending = creditSession(guest);
+
+		new org.springframework.transaction.support.TransactionTemplate(txManager)
+				.executeWithoutResult(s -> guestMerge.mergeGuest(guest.userId(), target.userId(), Instant.now()));
+
+		assertThat(service.myThemes(target).items()).extracting(item -> item.themeId()).contains(permanent, shared);
+		assertThat(count("SELECT count(*) FROM user_theme_entitlements WHERE user_id=?", guest.userId())).isZero();
+		assertThat(count("SELECT count(*) FROM user_theme_entitlements e JOIN themes t ON t.id=e.theme_id "
+				+ "WHERE e.user_id=? AND t.theme_key=?", target.userId(), shared)).isOne();
+		// the callback for the guest's pending ad now rewards the target, who can poll it
+		ssv(pending, "tx-merge-pending", 1, "credits");
+		assertThat(balance(target)).isEqualByComparingTo("1");
+		assertThat(service.sessionStatus(target, pending.sessionId()).status()).isEqualTo("REWARDED");
+	}
+
+	private RewardSessionDto themeSession(AuthenticatedUser user, String themeKey) {
+		return service.createSession(user, new CreateRewardSessionRequest("REWARDED_THEME", themeKey), "ANDROID",
+				"1.0.0", request(null, null, null));
+	}
+
+	private AuthenticatedUser guestUser() {
+		UUID id = jdbc.queryForObject("INSERT INTO users (account_type, account_status) VALUES ('GUEST', 'ACTIVE') "
+				+ "RETURNING id", UUID.class);
+		return new AuthenticatedUser(id, UUID.randomUUID(), null, AuthenticatedUser.GUEST);
 	}
 
 	@Test

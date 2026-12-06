@@ -25,6 +25,10 @@ qal:
       key-name: ${QAL_CLOUD_KMS_KEY_NAME:}
   # Phone OTP (B2.1, ADR 0006). Startup fails without a secret (base64 of >= 32 random bytes).
   identity:
+    # Browser access to /admin/v1 from the admin console (audit A5-03): exact origins, comma separated, no wildcard.
+    # Empty (the default) sends no CORS headers, so no browser on another origin can call the API.
+    admin-cors:
+      allowed-origins: ${QAL_ADMIN_CORS_ALLOWED_ORIGINS:}
     otp:
       secret-key: ${QAL_OTP_SECRET_KEY:}
     # Access tokens (B2.4, ADR 0006): ES256 key pair as PEM. Startup fails without it.

@@ -384,18 +384,19 @@ class AiPipelineIT {
 	}
 
 	@Test
-	void aFeatureOutsideThePlanIsNotEntitled() {
+	void aFeatureOutsideThePlanIsPayPerUseAndUnfundedItIsQuotaExceeded() {
+		// TIME_BASED_V3 (V35): FREE includes no TONE_ADJUST, so every unit is charged to credits; this user has none
 		UUID user = user("ACTIVE");
 		int calls = mock.callCount();
 		AiCommand.Transform tone = new AiCommand.Transform(Caller.of(user, key()), AiFeature.TONE_ADJUST,
 				UserText.of(SECRET), "en", null, "POLITE", null, null, null);
 		assertThatThrownBy(() -> pipeline.execute(tone)).isInstanceOfSatisfying(ApiException.class,
-				e -> assertThat(e.code()).isEqualTo(ApiErrorCode.FEATURE_NOT_ENTITLED)); // FREE has no TONE_ADJUST
+				e -> assertThat(e.code()).isEqualTo(ApiErrorCode.QUOTA_EXCEEDED));
 		assertThat(mock.callCount()).isEqualTo(calls);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM usage_reservations WHERE user_id = ?", Long.class, user))
 				.isZero();
 		assertThat(requests(user)).singleElement()
-				.satisfies(row -> assertThat(row.get("error_code")).isEqualTo("FEATURE_NOT_ENTITLED"));
+				.satisfies(row -> assertThat(row.get("error_code")).isEqualTo("QUOTA_EXCEEDED"));
 	}
 
 	@Test

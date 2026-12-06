@@ -3,14 +3,19 @@ package com.qalsmartkeyboard.data.passwordvault
 import android.content.Context
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * Atomic file storage for the local encrypted vault and catalogue cache. Vault rows are already client-encrypted;
  * no plaintext credential or plaintext DEK is ever passed to this store. Files live in noBackupFilesDir so Android
  * backup/device-transfer cannot copy synchronisation state to another installation.
+ *
+ * A write goes to `<name>.tmp`, is flushed to the disk and then renamed over the target. POSIX rename replaces the target
+ * atomically, so a reader (the autofill service reads without the repository lock) always sees either the old or the new
+ * complete file, and a process killed mid-write leaves the previous file intact.
  */
-class LocalVaultStore(context: Context) {
-    private val dir = File(context.noBackupFilesDir, "password-vault")
+class LocalVaultStore internal constructor(private val dir: File) {
+    constructor(context: Context) : this(File(context.noBackupFilesDir, "password-vault"))
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val vaultFile = File(dir, "vault.json")
     private val catalogueFile = File(dir, "website-catalogue.json")
@@ -60,18 +65,33 @@ class LocalVaultStore(context: Context) {
     }
 
     private fun read(file: File): String? = try {
-        if (file.isFile) file.readText(Charsets.UTF_8) else null
+        if (file.isFile) file.readText(Charsets.UTF_8) else recoverInterruptedWrite(file)
     } catch (_: Exception) { null }
+
+    /**
+     * Earlier versions deleted the target before renaming the temporary file, so a process killed in between left only
+     * `<name>.tmp`. A complete, parseable temporary file is moved into place; a partial one is ignored.
+     */
+    private fun recoverInterruptedWrite(file: File): String? {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        if (!tmp.isFile) return null
+        val content = tmp.readText(Charsets.UTF_8)
+        if (runCatching { json.parseToJsonElement(content) }.isFailure) return null
+        tmp.renameTo(file) // best effort: the recovered content is returned either way
+        return content
+    }
 
     private fun write(file: File, content: String) {
         dir.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(content, Charsets.UTF_8)
-        if (file.exists() && !file.delete()) {
-            tmp.delete()
-            throw java.io.IOException("unable to replace ${file.name}")
+        FileOutputStream(tmp).use { out ->
+            out.write(content.toByteArray(Charsets.UTF_8))
+            out.flush()
+            out.fd.sync()
         }
         if (!tmp.renameTo(file)) {
+            // Only file systems whose rename cannot replace an existing file (the JVM unit tests on Windows) get here;
+            // Android's rename(2) replaces atomically. Overwrite in place rather than delete-then-rename.
             file.writeText(content, Charsets.UTF_8)
             tmp.delete()
         }

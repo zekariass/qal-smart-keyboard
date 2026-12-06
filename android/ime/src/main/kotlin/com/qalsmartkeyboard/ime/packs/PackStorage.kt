@@ -85,6 +85,9 @@ class PackRuntime(val manager: PackManager, val journal: PackJournal, private va
         return Loaded(result, after.awaitingConfirmation)
     }
 
+    /** The engine of [loaded] was built, probed and installed without the process dying ([PackJournal.loadSurvived]). */
+    fun survived(loaded: Loaded) = journal.loadSurvived(loaded.awaitingConfirmation)
+
     /** The engine built by [loaded] was used successfully: the update is healthy, `.prev` can go. */
     fun confirm(loaded: Loaded) = journal.confirm(loaded.awaitingConfirmation)
 }

@@ -132,14 +132,32 @@ class PasswordManagerIT {
 		mvc.perform(delete(VAULT + "/entries/" + entry + "?deviceId=" + device + "&baseRevision=1")
 			.header("Authorization", bearer(user))).andExpect(status().isNoContent());
 		mvc.perform(get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0").header("Authorization", bearer(user)))
-			.andExpect(status().isOk()).andExpect(jsonPath("$.entries.length()").value(2))
-			.andExpect(jsonPath("$.entries[1].deleted").value(true))
-			.andExpect(jsonPath("$.entries[1].ciphertext").doesNotExist());
+			// One row per entry at its latest revision: the tombstone (revision 2) replaces the earlier write.
+			.andExpect(status().isOk()).andExpect(jsonPath("$.entries.length()").value(1))
+			.andExpect(jsonPath("$.entries[0].revision").value(2))
+			.andExpect(jsonPath("$.entries[0].deleted").value(true))
+			.andExpect(jsonPath("$.entries[0].ciphertext").doesNotExist());
 
 		mvc.perform(post(VAULT + "/devices/" + device + "/revoke").header("Authorization", bearer(user)))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("REVOKED"));
 		mvc.perform(get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0").header("Authorization", bearer(user)))
 			.andExpect(status().isForbidden());
+		// Registering the revoked device id again does not re-activate it (the client syncs before every unlock).
+		mvc.perform(post(VAULT + "/devices").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"deviceId\":\"" + device + "\",\"deviceName\":\"Pixel\",\"platform\":\"ANDROID\"}"))
+			.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+		mvc.perform(get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0").header("Authorization", bearer(user)))
+			.andExpect(status().isForbidden());
+		mvc.perform(post(VAULT + "/entries/batch").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"deviceId\":\"" + device + "\",\"mutations\":[{\"entryId\":\"" + UUID.randomUUID()
+				+ "\",\"baseRevision\":0,\"nonce\":\"" + b64(12, 9) + "\",\"ciphertext\":\"" + b64(48, 70) + "\",\"cryptoVersion\":1}]}"))
+			.andExpect(status().isForbidden());
+		// An active device re-registering (every sync does) stays active; a new device id enrols normally.
+		UUID fresh = registerDevice(user);
+		mvc.perform(post(VAULT + "/devices").header("Authorization", bearer(user)).contentType(MediaType.APPLICATION_JSON)
+			.content("{\"deviceId\":\"" + fresh + "\",\"deviceName\":\"Pixel 9\",\"platform\":\"ANDROID\"}"))
+			.andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("ACTIVE"))
+			.andExpect(jsonPath("$.deviceName").value("Pixel 9"));
 
 		String dbCipher = jdbc.queryForObject("SELECT encode(ciphertext, 'escape') FROM password_vault_entries WHERE vault_id=?", String.class, vault);
 		assertThat(dbCipher).isNull(); // deletion tombstoned the ciphertext
@@ -170,7 +188,7 @@ class PasswordManagerIT {
 			.andExpect(status().isCreated()).andExpect(jsonPath("$.slug").value("example-bank"))
 			.andExpect(jsonPath("$.catalogVersion").value(2));
 		// New administrator data is visible through the ordinary client catalogue without an app release.
-		mvc.perform(get(CATALOG + "?query=Example%20Bank").header("Authorization", bearer(user)))
+		mvc.perform(get(CATALOG).queryParam("query", "Example Bank").header("Authorization", bearer(user)))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.websites[0].slug").value("example-bank"))
 			.andExpect(jsonPath("$.catalogVersion").value(2));
 
@@ -178,10 +196,14 @@ class PasswordManagerIT {
 		mvc.perform(patch(ADMIN + "/" + id + "/status").header("Authorization", bearer(admin))
 			.contentType(MediaType.APPLICATION_JSON).content("{\"active\":false}"))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.isActive").value(false));
-		mvc.perform(get(CATALOG + "?query=Example%20Bank").header("Authorization", bearer(user)))
+		mvc.perform(get(CATALOG).queryParam("query", "Example Bank").header("Authorization", bearer(user)))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.websites.length()").value(0));
 		mvc.perform(get(CATALOG + "/changes?sinceVersion=1").header("Authorization", bearer(user)))
-			.andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(2));
+			.andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(1))
+			// One row per website carrying its latest state: created and then deactivated is one inactive row.
+			.andExpect(jsonPath("$.changes[0].website.slug").value("example-bank"))
+			.andExpect(jsonPath("$.changes[0].website.isActive").value(false))
+			.andExpect(jsonPath("$.changes[0].deleted").value(false));
 
 		// Unsafe or unvalidated associations are rejected.
 		String bad = create.replace("https://www.example-bank.com", "javascript:alert(1)");

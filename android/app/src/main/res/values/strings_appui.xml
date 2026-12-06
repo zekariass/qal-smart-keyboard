@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ads consent and rewarded themes. -->
+<resources>
+    <string name="ad_privacy_title">Ads</string>
+    <string name="ad_privacy_body">You can change or withdraw your advertising consent at any time.</string>
+    <string name="ad_privacy_button">Change ad choices</string>
+    <string name="ad_privacy_failed">The ad choices could not be opened. Check your connection and try again.</string>
+    <string name="themes_reward_success">Theme unlocked.</string>
+    <string name="themes_rewarded_disclosure_limited">Watch one advertisement to use this theme for a limited time.</string>
+    <string name="themes_rewarded_locked_title">%1$s is locked</string>
+    <plurals name="themes_reward_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="themes_reward_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+</resources>

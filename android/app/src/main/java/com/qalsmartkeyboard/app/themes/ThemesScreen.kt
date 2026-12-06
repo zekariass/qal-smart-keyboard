@@ -39,12 +39,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.qalsmartkeyboard.app.monetization.rewardStateTextRes
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.monetization.MonetizationApi
@@ -54,6 +56,7 @@ import com.qalsmartkeyboard.app.monetization.ThemeCatalogSync
 import com.qalsmartkeyboard.app.settings.SettingsScaffold
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
+import com.qalsmartkeyboard.ime.theme.ThemeAccess
 import com.qalsmartkeyboard.ime.theme.ThemeAccessHolder
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import com.qalsmartkeyboard.ime.theme.ThemeNames
@@ -91,6 +94,19 @@ fun rememberPremiumThemeAccess(): State<PremiumThemeAccess> {
     return state
 }
 
+/** A rewarded theme that neither a verified reward nor (where the backend allows it) a premium plan opens. */
+internal fun isRewardLocked(theme: KeyboardTheme, access: PremiumThemeAccess, rewardedAccess: (String) -> Boolean): Boolean =
+    theme.isRewardedAd && !rewardedAccess(theme.id) && !(theme.premiumAccessEnabled && access == PremiumThemeAccess.ALLOWED)
+
+/** The cached rewarded unlocks through the same port the keyboard asks; nothing is allowed until it is built. */
+@Composable
+fun rememberRewardedThemeAccess(): (String) -> Boolean {
+    var port by remember { mutableStateOf<ThemeAccess?>(null) }
+    LaunchedEffect(Unit) { port = withContext(Dispatchers.IO) { runCatching { ThemeAccessHolder.create() }.getOrNull() } }
+    val current = port
+    return { id -> current?.rewardedThemeAllowed(id) == true }
+}
+
 /** The theme picker host: remembers the preview across rotation, stores the choice, opens the plans. */
 @Composable
 fun ThemesHost(
@@ -120,14 +136,15 @@ fun ThemesHost(
                 val api = MonetizationApi(appContext)
                 val sync = ThemeCatalogSync(appContext, api, graph.rewardedThemeStore)
                 sync.loadCached()
-                sync.refresh()
-                RewardedThemeController(appContext, scope, api, graph.rewardedThemeStore) to graph.rewardedThemeStore
+                Triple(sync, RewardedThemeController(appContext, scope, api, graph.rewardedThemeStore), graph.rewardedThemeStore)
             }.getOrNull()
-        }
-        if (created != null) {
-            rewardController = created.first
-            rewardedAccess = created.second::isAllowed
-        }
+        } ?: return@LaunchedEffect
+        val (sync, controller, unlocks) = created
+        // What the device already knows is usable at once; the network only improves it.
+        rewardController = controller
+        rewardedAccess = { id -> unlocks.isAllowed(id) }
+        sync.refresh()
+        rewardedAccess = { id -> unlocks.isAllowed(id) } // a new instance: the cards are drawn again
     }
 
     val rewardState = rewardController?.state
@@ -183,7 +200,16 @@ fun ThemesScreen(
     SettingsScaffold(stringResource(R.string.themes_title), onBack, modifier) {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (applied != null && applied.isPremium && access != PremiumThemeAccess.ALLOWED) {
-                LockedBanner(themeName(applied), applied.isLight, access, onUnlock)
+                LockedBanner(
+                    stringResource(R.string.themes_locked_title, themeName(applied)), applied.isLight, accessReason(access),
+                    stringResource(R.string.themes_unlock), onUnlock,
+                )
+            } else if (applied != null && isRewardLocked(applied, access, rewardedAccess)) {
+                // Never unlocked, or a temporary reward ran out: the keyboard fell back to Classic.
+                LockedBanner(
+                    stringResource(R.string.themes_rewarded_locked_title, themeName(applied)), applied.isLight,
+                    stringResource(R.string.themes_rewarded_locked), stringResource(R.string.themes_watch_ad_to_unlock),
+                ) { onPreview(applied.id) }
             }
             for (group in ThemeGroup.entries) {
                 val ids = ThemePickerModel.idsIn(group)
@@ -317,13 +343,13 @@ private fun accessReason(access: PremiumThemeAccess): String = stringResource(
 
 /** Tells why the chosen premium theme is not drawn: the keyboard shows Classic Light or Dark instead. */
 @Composable
-private fun LockedBanner(name: String, isLight: Boolean, access: PremiumThemeAccess, onUnlock: () -> Unit) {
+private fun LockedBanner(title: String, isLight: Boolean, reason: String, action: String, onAction: () -> Unit) {
     val fallback = themeName(if (isLight) ThemeCatalog.classicLight else ThemeCatalog.classicDark)
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.themes_locked_title, name), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-            Text(stringResource(R.string.themes_locked_body, fallback, accessReason(access)), color = MaterialTheme.colorScheme.onErrorContainer)
-            OutlinedButton(onClick = onUnlock) { Text(stringResource(R.string.themes_unlock)) }
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(stringResource(R.string.themes_locked_body, fallback, reason), color = MaterialTheme.colorScheme.onErrorContainer)
+            OutlinedButton(onClick = onAction) { Text(action) }
         }
     }
 }
@@ -367,8 +393,7 @@ private fun ThemeDetail(
             Text(stringResource(R.string.themes_preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (rewarded && theme.rewardEnabled) {
                 Text(
-                    if (theme.rewardPermanent) stringResource(R.string.themes_rewarded_disclosure_permanent)
-                    else stringResource(R.string.themes_rewarded_disclosure_temporary, rewardDurationText(theme.rewardDurationSeconds)),
+                    rewardDisclosure(theme.rewardPermanent, theme.rewardDurationSeconds),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -376,8 +401,12 @@ private fun ThemeDetail(
                 Text(stringResource(R.string.themes_rewarded_premium_option), style = MaterialTheme.typography.bodyMedium)
             }
             if (premium && locked) Text(accessReason(access))
-            rewardedState?.message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-            rewardedState?.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            rewardedState?.message?.let {
+                // The shared success text speaks of credits; here the reward is the theme.
+                val res = if (it == "REWARDED") R.string.themes_reward_success else rewardStateTextRes(it)
+                Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
+            rewardedState?.error?.let { Text(stringResource(rewardStateTextRes(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Spacer(Modifier.height(4.dp))
             when {
                 isApplied -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_applied)) }
@@ -405,10 +434,19 @@ private fun ThemeDetail(
     }
 }
 
-private fun rewardDurationText(seconds: Int?): String {
-    val value = seconds ?: return ""
-    val hours = (value + 3599) / 3600
-    return if (hours < 24) "$hours h" else "${(hours + 23) / 24} d"
+/** What watching the ad gives, with the duration in whole hours below a day and whole days from there, rounded up. */
+@Composable
+private fun rewardDisclosure(permanent: Boolean, seconds: Int?): String {
+    if (permanent) return stringResource(R.string.themes_rewarded_disclosure_permanent)
+    if (seconds == null || seconds <= 0) return stringResource(R.string.themes_rewarded_disclosure_limited)
+    val hours = (seconds + 3599) / 3600
+    val duration = if (hours < 24) {
+        pluralStringResource(R.plurals.themes_reward_hours, hours, hours)
+    } else {
+        val days = (hours + 23) / 24
+        pluralStringResource(R.plurals.themes_reward_days, days, days)
+    }
+    return stringResource(R.string.themes_rewarded_disclosure_temporary, duration)
 }
 
 /** The theme's name in the UI language (ADR 0032). */

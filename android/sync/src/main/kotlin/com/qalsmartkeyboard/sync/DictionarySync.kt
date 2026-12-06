@@ -24,6 +24,15 @@ interface LocalDictionary {
     fun add(language: String, word: String): Boolean
 
     fun forget(language: String, word: String): Boolean
+
+    /**
+     * The languages whose stored words could not be read back (damaged file, lost key, no encrypted storage). Words
+     * missing there were not deleted by the user, so they must not be synced as deletions.
+     */
+    fun lostLanguages(): Set<String>
+
+    /** Sync has forgotten what it knew about [language]; the loss is dealt with. */
+    fun lossHandled(language: String)
 }
 
 enum class DictionaryStatus {
@@ -50,7 +59,10 @@ data class DictionaryResult(val status: DictionaryStatus, val pushed: Int = 0, v
  * *snapshot* (per language, the words known to be on the server after the last sync) in the
  * encrypted sync state. A change set is the difference between the local words and the snapshot:
  * words not in the snapshot are `ADD`, snapshot words no longer local are `DELETE` (the user
- * removed or cleared them). Each change gets a `clientChangeId` (UUID) that is stored with the
+ * removed or cleared them). A change that was sent but never acknowledged may have arrived: when
+ * the word was since forgotten (or added back), the opposite change is sent too. A language whose
+ * local store was lost ([LocalDictionary.lostLanguages]) is never diffed: its snapshot and the
+ * cursor are dropped and the dictionary is downloaded again. Each change gets a `clientChangeId` (UUID) that is stored with the
  * change until the server acknowledged it, so a retry after a lost response, a crash or a
  * network error sends the same ids and the server's idempotency makes it harmless. Words are
  * NFC; words the server would reject (empty, over 64 characters, whitespace or control characters)
@@ -68,9 +80,9 @@ data class DictionaryResult(val status: DictionaryStatus, val pushed: Int = 0, v
  * A remote word that cannot be added locally is left out of the snapshot (never pushed back as a
  * deletion).
  *
- * **Resync (D31).** Tombstones are kept 180 days. When the server answers the cursor with
- * resync-required (HTTP 410, a code containing `RESYNC`, or 400 for a cursor that is no longer
- * known) the cursor is dropped and the dictionary is downloaded in full: remote words that are
+ * **Resync (D31, D37).** Tombstones are kept 180 days. When the server answers the cursor with
+ * resync-required (HTTP 410 `SYNC_CURSOR_EXPIRED`, a code containing `RESYNC`, or a 400 whose
+ * field error names `since`: a cursor the server did not issue) the cursor is dropped and the dictionary is downloaded in full: remote words that are
  * missing locally are added, and words that were in the snapshot but are gone from the server are
  * removed locally (they were deleted elsewhere); local words never synced stay and are pushed on
  * the next run. The first sync is the same full download with an empty snapshot.
@@ -103,7 +115,18 @@ class DictionarySync(
         }
     }
 
+    /** Drops what sync knows about languages whose local words were lost, so the next pull is a full download. */
+    private fun forgetLostLanguages() {
+        val lost = local.lostLanguages().filter { it in languages }.toSet()
+        if (lost.isEmpty()) return
+        val s = DictState.read(state)
+        s.copy(cursor = null, snapshot = s.snapshot - lost, ids = s.ids.filterKeys { it.split('|', limit = 3).getOrNull(1) !in lost })
+            .write(state)
+        lost.forEach(local::lossHandled)
+    }
+
     private suspend fun runInternal(): DictionaryResult {
+        forgetLostLanguages()
         var s = DictState.read(state)
         // ---- push
         val pushedCount = push(s).also { s = DictState.read(state) }
@@ -117,6 +140,7 @@ class DictionarySync(
         if (cursor == null) full = true
         val remote = HashMap<String, MutableSet<String>>() // full download only
         var pages = 0
+        var complete = false
         while (pages++ < MAX_PAGES) {
             val page = try {
                 http.get("/me/dictionary/changes", buildMap { cursor?.let { put("since", it) }; put("limit", PAGE.toString()) }) as? JsonObject
@@ -146,10 +170,13 @@ class DictionarySync(
             cursor = (page["syncToken"] as? JsonPrimitive)?.contentOrNull ?: cursor
             val more = (page["hasMore"] as? JsonPrimitive)?.booleanOrNull ?: false
             if (!full) DictState.read(state).copy(cursor = cursor).write(state)
-            if (!more) break
+            if (!more) {
+                complete = true
+                break
+            }
         }
         if (full) {
-            val (a, r) = applyFull(remote)
+            val (a, r) = applyFull(remote, complete)
             added += a
             removed += r
             DictState.read(state).copy(cursor = cursor).write(state)
@@ -162,20 +189,21 @@ class DictionarySync(
 
     private suspend fun push(initial: DictState): Int {
         val localSets = languages.associateWith { l -> local.words(l).map(::nfc).filter(::valid).toSet() }
+        val known = assumeUndoneChangesArrived(initial, localSets)
         val ops = ArrayList<Op>()
         for (l in languages) {
-            val snap = initial.snapshot[l].orEmpty()
+            val snap = known.snapshot[l].orEmpty()
             val now = localSets.getValue(l)
             for (w in (now - snap).sorted()) ops += Op(true, l, w)
             for (w in (snap - now).sorted()) ops += Op(false, l, w)
         }
         if (ops.isEmpty()) {
-            if (initial.ids.isNotEmpty()) initial.copy(ids = emptyMap()).write(state)
+            if (known.ids.isNotEmpty()) known.copy(ids = emptyMap()).write(state)
             return 0
         }
         // Stable ids: the same pending change keeps its id across retries.
-        val ids = ops.associate { it.key to (initial.ids[it.key] ?: newId()) }
-        var s = initial.copy(ids = ids).also { it.write(state) }
+        val ids = ops.associate { it.key to (known.ids[it.key] ?: newId()) }
+        var s = known.copy(ids = ids).also { it.write(state) }
         var pushed = 0
         for (batch in ops.chunked(BATCH)) {
             val body = JsonObject(
@@ -204,6 +232,25 @@ class DictionarySync(
             pushed += batch.size
         }
         return pushed
+    }
+
+    /**
+     * A change with a stored id was not acknowledged, but may have reached the server (a lost response). If the word was
+     * forgotten (a pending ADD) or added back (a pending DELETE) since, the snapshot assumes it did arrive, so the
+     * difference produces the opposite change. Where it never arrived, that change is a no-op on the server.
+     */
+    private fun assumeUndoneChangesArrived(s: DictState, localSets: Map<String, Set<String>>): DictState {
+        if (s.ids.isEmpty()) return s
+        val snap = s.snapshot.mapValues { it.value.toMutableSet() }.toMutableMap()
+        for (key in s.ids.keys) {
+            val parts = key.split('|', limit = 3)
+            if (parts.size != 3) continue
+            val (op, language, word) = parts
+            val now = localSets[language] ?: continue
+            if (op == "A" && word !in now) snap.getOrPut(language) { HashSet() } += word
+            if (op == "D" && word in now) snap[language]?.remove(word)
+        }
+        return s.copy(snapshot = snap)
     }
 
     // ------------------------------------------------------------------ pull
@@ -255,7 +302,8 @@ class DictionarySync(
         return added to removed
     }
 
-    private fun applyFull(remote: Map<String, Set<String>>): Pair<Int, Int> {
+    /** [complete] false: the page limit cut the download short, so a word missing from [remote] proves nothing. */
+    private fun applyFull(remote: Map<String, Set<String>>, complete: Boolean): Pair<Int, Int> {
         val s = DictState.read(state)
         val skip = pendingLocal(s.snapshot)
         val snap = HashMap<String, MutableSet<String>>()
@@ -273,7 +321,8 @@ class DictionarySync(
                     next += w
                 }
             }
-            for (w in previous - onServer) {
+            if (!complete) next += previous
+            for (w in if (complete) previous - onServer else emptySet()) {
                 // Synced before, gone from the server: deleted elsewhere (unless changed here meanwhile).
                 if ("$l|$w" in skip) continue
                 if (local.forget(l, w)) removed++
@@ -285,7 +334,8 @@ class DictionarySync(
     }
 
     private fun isResyncRequired(e: ApiError.Http): Boolean =
-        e.status == 410 || e.code.contains("RESYNC", ignoreCase = true) || e.status == 400
+        e.status == 410 || e.code == "SYNC_CURSOR_EXPIRED" || e.code.contains("RESYNC", ignoreCase = true) ||
+            (e.status == 400 && e.fieldErrors.any { it.field == "since" })
 
     // ------------------------------------------------------------------ helpers
 
@@ -301,9 +351,11 @@ class DictionarySync(
     companion object {
         val LANGUAGES = listOf("am", "ti", "om", "en")
         const val BATCH = 500
-        const val PAGE = 500
+
+        /** The contract's `Limit` maximum for a pull page; a larger `limit` is a 400. */
+        const val PAGE = 100
         const val MAX_WORD = 64
-        private const val MAX_PAGES = 400
+        private const val MAX_PAGES = 2_000
     }
 }
 

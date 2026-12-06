@@ -13,8 +13,6 @@ import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
-import com.google.android.ump.ConsentRequestParameters
-import com.google.android.ump.UserMessagingPlatform
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -41,6 +39,8 @@ class RewardedThemeController(
     var state by mutableStateOf(RewardedThemeState())
         private set
 
+    private var owner: String? = null
+
     fun show(activity: Activity, themeId: String) {
         if (state.busy) return
         state = RewardedThemeState(busy = true)
@@ -49,6 +49,8 @@ class RewardedThemeController(
                 state = state.copy(busy = false, error = "CONSENT_REQUIRED")
                 return@prepareConsent
             }
+            // The reward belongs to the account that asked for it, whatever happens to the session while the ad plays.
+            owner = rewardedThemes.currentAccount()
             scope.launch {
                 try {
                     val session = withContext(Dispatchers.IO) { api.createThemeSession(themeId) }
@@ -64,15 +66,10 @@ class RewardedThemeController(
     }
 
     private fun prepareConsent(activity: Activity, done: (Boolean) -> Unit) {
-        val consent = UserMessagingPlatform.getConsentInformation(activity)
-        consent.requestConsentInfoUpdate(activity, ConsentRequestParameters.Builder().build(), {
-            UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
-                if (consent.canRequestAds()) MobileAds.initialize(context) {}
-                done(consent.canRequestAds())
-            }
-        }, {
-            done(false)
-        })
+        AdConsent.gather(UmpConsentPort(activity), { AdConsentMarker.mark(context) }) { allowed ->
+            if (allowed) MobileAds.initialize(context) {}
+            done(allowed)
+        }
     }
 
     private fun loadAndShow(activity: Activity, adUnit: String, token: String, sessionId: UUID, themeId: String) {
@@ -133,15 +130,13 @@ class RewardedThemeController(
             durationSeconds != null && durationSeconds > 0 -> rewardedAt.plusSeconds(durationSeconds.toLong()).toEpochMilli()
             else -> return
         }
-        rewardedThemes.put(themeId, expiresAt)
+        rewardedThemes.put(owner, themeId, expiresAt)
     }
 
     private suspend fun refreshEntitlements(unlockedThemeId: String) {
         try {
             val mine = withContext(Dispatchers.IO) { api.myThemes() }
-            rewardedThemes.replace(mine.filter { it.accessType == "REWARDED_AD" }.map {
-                it.themeId to it.expiresAt?.let { value -> runCatching { Instant.parse(value).toEpochMilli() }.getOrNull() }
-            })
+            rewardedThemes.replace(owner, ThemeCatalogSync.rewardedRows(mine))
         } catch (_: Exception) {
             // The backend has already granted the entitlement. A later catalogue sync repairs the offline cache.
         }

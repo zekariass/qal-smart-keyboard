@@ -34,7 +34,7 @@ Tiles are exactly the AI features that work today, in this order:
 | Tiles | Flow | Backend |
 |---|---|---|
 | Translate | translate mode (ADR 0037) | `/ai/translate` |
-| Fix grammar, Rewrite, Simplify | quick action on the selection or the sentence before the cursor; review panel above the bar (Replace / Insert / Copy / Retry) | `/ai/transform` `GRAMMAR_CORRECTION`, `REWRITE`, `REWRITE`+`SIMPLIFY` |
+| Fix grammar, Rewrite, Simplify | quick action on the selection, else the whole field (the sentence before the cursor when the editor does not report the whole field); review panel above the bar (Replace / Insert / Copy / Retry) | `/ai/transform` `GRAMMAR_CORRECTION`, `REWRITE`, `REWRITE`+`SIMPLIFY` |
 | Reply, Explain, Summarise | AI Assist opened on that action (they read a received or selected text; the result is inserted) | `/ai/replies`, `/ai/transform` `EXPLAIN_TEXT`, `SUMMARIZE` |
 | Write Email | the Write Email panel | `/ai/drafts` |
 | Professional, Friendly, Polite, Concise, Apologetic, Honorific | quick action, `TONE_ADJUST` with that tone | `/ai/transform` |

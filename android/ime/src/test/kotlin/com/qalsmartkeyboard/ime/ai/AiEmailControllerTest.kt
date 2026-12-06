@@ -204,6 +204,26 @@ class AiEmailControllerTest {
         assertEquals(listOf("[date]", "[time]"), h.c.placeholders)
     }
 
+    /** A4-04: an improved selection replaces that selection; it is not appended after the original. */
+    @Test fun anImprovedSelectionReplacesTheSelection() {
+        val h = H(selection = "i want leave", field = "Hello. i want leave Bye.")
+        h.c.open()
+        assertEquals("i want leave", h.c.draft.text)
+        h.c.generate()
+        h.actions.answer(0, draftAnswer(null, "I would like to take leave."))
+        assertEquals(AiApplied.REPLACED, h.c.insert())
+        assertEquals(listOf("i want leave" to "I would like to take leave."), h.editor.replaced)
+        assertTrue(h.editor.inserted.isEmpty())
+
+        val moved = H(selection = "i want leave", field = "Hello. i want leave Bye.")
+        moved.c.open()
+        moved.c.generate()
+        moved.actions.answer(0, draftAnswer(null, "Better."))
+        moved.editor.selection = "something else"
+        assertEquals(AiApplied.INSERTED_ORIGINAL_CHANGED, moved.c.insert())
+        assertEquals(listOf("Better."), moved.editor.inserted)
+    }
+
     @Test fun insertPutsOnlyTheBodyUnlessTheSubjectIsTurnedOn() {
         val h = H()
         h.c.open()

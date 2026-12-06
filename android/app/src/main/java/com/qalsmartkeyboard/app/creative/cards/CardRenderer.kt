@@ -363,6 +363,7 @@ class CardRenderer {
             CardTextAlign.CENTER -> Layout.Alignment.ALIGN_CENTER
             CardTextAlign.END -> Layout.Alignment.ALIGN_OPPOSITE
         }
+        @android.annotation.SuppressLint("WrongConstant") // Layout.BREAK_STRATEGY_* hold the LineBreaker values and exist from API 23
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, width)
             .setAlignment(a)
             .setLineSpacing(0f, spacing)

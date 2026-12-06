@@ -1,8 +1,8 @@
 package com.qalsmartkeyboard.ime.wordart
 
 /** FSI ... PDI: keeps right-to-left text from reordering the ornaments around it (and the ornaments from reordering it). */
-internal const val FSI = "⁨"
-internal const val PDI = "⁩"
+internal const val FSI = "\u2068"
+internal const val PDI = "\u2069"
 
 internal fun isolate(line: String, info: ScriptInfo): String = if (info.hasRtl && line.isNotEmpty()) "$FSI$line$PDI" else line
 

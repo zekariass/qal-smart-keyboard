@@ -63,16 +63,6 @@ class SuggestionDiagnosticTest {
         s.typeRaw("مرح", "pass3 prefix — expect completion")
     }
 
-    @Test fun englishAutocorrectNowFires() {
-        val s = learningSession(TypingMode("en", LayoutKind.ENGLISH), CoreTestEnv.freshEngine())
-        println("=== 'teh'+space: expect committed 'the ' ===")
-        for (ch in "teh ") s.tap(if (ch == ' ') s.key(KeyKind.SPACE) else Key(KeyKind.CHAR, ch.toString(), ch.toString()))
-        println("  field='${s.ed.text}' (want 'the ')")
-        println("=== 'thnak'+space: expect 'thank ' ===")
-        for (ch in "thnak ") s.tap(if (ch == ' ') s.key(KeyKind.SPACE) else Key(KeyKind.CHAR, ch.toString(), ch.toString()))
-        println("  field='${s.ed.text}'")
-    }
-
     @Test fun correctionNoiseGone() {
         val s = learningSession(TypingMode("en", LayoutKind.ENGLISH), CoreTestEnv.freshEngine())
         println("=== 'z' and 'ze': expect NO junk corrections ===")

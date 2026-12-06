@@ -297,7 +297,8 @@ enum class AiLink {
 
 /**
  * Every way a request ends without a result. [retrySameKey]: a retry should reuse the
- * `Idempotency-Key` (the first attempt may have reached the server).
+ * `Idempotency-Key`. Only true when no final answer arrived (the first attempt may have reached the server, or is still
+ * running there). Once the server answered with a failure, it replays that failure for the same key (ADR 0007 D25).
  */
 sealed interface AiFailure {
     val retrySameKey: Boolean get() = false
@@ -372,8 +373,11 @@ sealed interface AiFailure {
     /** 426: the app is below the platform minimum. */
     data object UpdateRequired : AiFailure { override val link get() = AiLink.UPDATE_APP }
 
-    /** 5xx, `PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`. */
-    data object ServiceUnavailable : AiFailure { override val retrySameKey get() = true }
+    /**
+     * 5xx, `PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`: a final answer (the server released the reservation and charged
+     * nothing), so a retry is a new attempt with a new key (ADR 0007 D25).
+     */
+    data object ServiceUnavailable : AiFailure
 
     /** 400 `INPUT_TOO_LONG` from the server; [field] is the request field it names (`text`, `originalEmail`, ...), if any. */
     data class InputTooLong(val field: String?) : AiFailure

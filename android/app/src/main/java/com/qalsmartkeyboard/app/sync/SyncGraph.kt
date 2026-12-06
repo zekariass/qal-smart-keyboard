@@ -55,4 +55,8 @@ class UserDictionaryPort(private val dictionary: UserDictionary) : LocalDictiona
     override fun add(language: String, word: String): Boolean = dictionary.add(language, word)
 
     override fun forget(language: String, word: String): Boolean = dictionary.forget(language, word)
+
+    override fun lostLanguages(): Set<String> = dictionary.lostLanguages()
+
+    override fun lossHandled(language: String) = dictionary.acknowledgeLoss(language)
 }

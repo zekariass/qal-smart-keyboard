@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Amharic, not yet reviewed by native speakers. -->
+<resources>
+    <string name="ad_privacy_title">ማስታወቂያዎች</string>
+    <string name="ad_privacy_body">የማስታወቂያ ፈቃድዎን በማንኛውም ጊዜ መቀየር ወይም መሰረዝ ይችላሉ።</string>
+    <string name="ad_privacy_button">የማስታወቂያ ምርጫዎችን ይቀይሩ</string>
+    <string name="ad_privacy_failed">የማስታወቂያ ምርጫዎች ሊከፈቱ አልቻሉም። ግንኙነትዎን አረጋግጠው እንደገና ይሞክሩ።</string>
+    <string name="themes_reward_success">ገጽታው ተከፍቷል።</string>
+    <string name="themes_rewarded_disclosure_limited">ይህን ገጽታ ለተወሰነ ጊዜ ለመጠቀም አንድ ማስታወቂያ ይመልከቱ።</string>
+    <string name="themes_rewarded_locked_title">%1$s ተቆልፏል</string>
+    <plurals name="themes_reward_hours">
+        <item quantity="one">%1$d ሰዓት</item>
+        <item quantity="other">%1$d ሰዓታት</item>
+    </plurals>
+    <plurals name="themes_reward_days">
+        <item quantity="one">%1$d ቀን</item>
+        <item quantity="other">%1$d ቀናት</item>
+    </plurals>
+</resources>

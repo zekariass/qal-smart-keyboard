@@ -68,7 +68,8 @@ Result** (or an error). Created on first open only; nothing new on the keyboard'
 - **States:** Working shows a small spinner, "Summarising…", "This can take up to 20 seconds." for the long-form actions,
   and **Cancel** (cancels the OkHttp call; the server handles client cancellation, ADR 0017); every failure has a message
   (`AiMessages`), its link (Sign in, See plans, Open settings, Update), Retry when it can help (same `Idempotency-Key` after
-  network errors, timeouts, 503 and `REQUEST_IN_PROGRESS`; a new one otherwise) and Edit. Offline / signed out / update
+  network errors, timeouts and `REQUEST_IN_PROGRESS`; a new one otherwise, including after a 5xx or `PROVIDER_*` answer,
+  which the server would only replay: ADR 0007 D25) and Edit. Offline / signed out / update
   needed show a banner and no call is made. State changes are announced (live regions + `announceForAccessibility`).
 - **Plan locks:** the cached plan state (D40: refreshed when the AI row or a panel opens) now carries the features with
   `accessEnabled` (`AiAvailability.entitled`, null = unknown = nothing locked). A locked action keeps its chip with a lock

@@ -39,25 +39,37 @@ class UsageConfiguration {
 				properties.creditExpiryBatchSize());
 	}
 
+	/**
+	 * The free daily credit grant (V35): used lazily by metering and the read side (always on) and by the optional
+	 * recurring pre-funding job below.
+	 */
+	@Bean
+	DailyCreditGrant dailyCreditGrant(JdbcClient jdbc, Credits credits, UsageProperties properties,
+			ObjectProvider<Clock> clock) {
+		return new DailyCreditGrant(jdbc, credits, properties, clock.getIfAvailable(Clock::systemUTC));
+	}
+
 	/** Read side: {@code /me/entitlements} and {@code /me/usage} (B4.5). */
 	@Bean
 	UsageReadService usageReadService(JdbcClient jdbc, EntitlementResolver entitlements, Credits credits,
-			UsageProperties properties, ObjectProvider<Clock> clock) {
-		return new UsageReadService(jdbc, entitlements, credits, properties, clock.getIfAvailable(Clock::systemUTC));
+			DailyCreditGrant dailyGrant, UsageProperties properties, ObjectProvider<Clock> clock) {
+		return new UsageReadService(jdbc, entitlements, credits, dailyGrant, properties,
+				clock.getIfAvailable(Clock::systemUTC));
 	}
 
 	/** {@code /me/credits} and {@code /me/credits/transactions} (T8.10). */
 	@Bean
-	CreditReadService creditReadService(JdbcClient jdbc, Credits credits, ObjectProvider<Clock> clock) {
-		return new CreditReadService(jdbc, credits, clock.getIfAvailable(Clock::systemUTC));
+	CreditReadService creditReadService(JdbcClient jdbc, Credits credits, DailyCreditGrant dailyGrant,
+			ObjectProvider<Clock> clock) {
+		return new CreditReadService(jdbc, credits, dailyGrant, clock.getIfAvailable(Clock::systemUTC));
 	}
 
 	@Bean
 	JdbcMetering metering(JdbcClient jdbc, PlatformTransactionManager transactionManager,
-			EntitlementResolver entitlements, CreditWallet wallet, UsageProperties properties,
-			ObjectProvider<Clock> clock, ObjectProvider<MeterRegistry> meters) {
-		return new JdbcMetering(jdbc, new TransactionTemplate(transactionManager), entitlements, wallet, properties,
-				clock.getIfAvailable(Clock::systemUTC), meters.getIfAvailable());
+			EntitlementResolver entitlements, CreditWallet wallet, DailyCreditGrant dailyGrant,
+			UsageProperties properties, ObjectProvider<Clock> clock, ObjectProvider<MeterRegistry> meters) {
+		return new JdbcMetering(jdbc, new TransactionTemplate(transactionManager), entitlements, wallet, dailyGrant,
+				properties, clock.getIfAvailable(Clock::systemUTC), meters.getIfAvailable());
 	}
 
 	/**
@@ -91,10 +103,7 @@ class UsageConfiguration {
 	@Bean
 	@ConditionalOnProperty(prefix = "qal.usage", name = "daily-grant-enabled", havingValue = "true",
 			matchIfMissing = true)
-	RecurringTask<Void> usageDailyCreditGrant(JdbcClient jdbc, Credits credits, UsageProperties properties,
-			ObjectProvider<Clock> clock) {
-		DailyCreditGrant grant = new DailyCreditGrant(jdbc, credits, properties,
-				clock.getIfAvailable(Clock::systemUTC));
+	RecurringTask<Void> usageDailyCreditGrant(DailyCreditGrant grant, UsageProperties properties) {
 		return Tasks.recurring(DAILY_GRANT_TASK, FixedDelay.of(properties.dailyGrantInterval()))
 				.execute((instance, context) -> grant.grantDue());
 	}

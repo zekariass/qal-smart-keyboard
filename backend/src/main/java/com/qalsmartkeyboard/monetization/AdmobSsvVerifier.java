@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -42,20 +43,51 @@ class AdmobSsvVerifier {
 	private static final Logger log = LoggerFactory.getLogger(AdmobSsvVerifier.class);
 	private static final URI KEYS_URI = URI.create("https://gstatic.com/admob/reward/verifier-keys.json");
 	private static final Duration KEY_CACHE_TTL = Duration.ofHours(12);
+	/**
+	 * Minimum time between two fetches forced by an unknown key id (A2-09): Google may sign with a key that was not
+	 * published at the last fetch, and waiting for the 12 h cache would refuse every genuine callback until then. The
+	 * limit stops forged key ids from turning each callback into a request to Google.
+	 */
+	static final Duration FORCED_REFRESH_INTERVAL = Duration.ofMinutes(1);
+
+	/** Source of the verifier-keys JSON document (Google's key server in production). */
+	@FunctionalInterface
+	interface KeySource {
+		String fetch() throws Exception;
+	}
 
 	private record ParsedQuery(String signedContent, String signature, long keyId) {
 	}
 
 
-	private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 	private final JsonMapper json;
 	private final Clock clock;
+	private final KeySource keySource;
 	private final Map<Long, CachedKey> keys = new ConcurrentHashMap<>();
 	private volatile Instant keysFetchedAt = Instant.EPOCH;
+	private volatile Instant lastFetchAttemptAt = Instant.EPOCH;
 
+	@Autowired
 	AdmobSsvVerifier(JsonMapper json, ObjectProvider<Clock> clock) {
+		this(json, clock.getIfAvailable(Clock::systemUTC), googleKeySource());
+	}
+
+	AdmobSsvVerifier(JsonMapper json, Clock clock, KeySource keySource) {
 		this.json = json;
-		this.clock = clock.getIfAvailable(Clock::systemUTC);
+		this.clock = clock;
+		this.keySource = keySource;
+	}
+
+	private static KeySource googleKeySource() {
+		HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+		return () -> {
+			HttpResponse<String> response = http.send(HttpRequest.newBuilder(KEYS_URI).GET()
+					.timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString());
+			if (response.statusCode() != 200) {
+				throw new IllegalStateException("verifier keys HTTP " + response.statusCode());
+			}
+			return response.body();
+		};
 	}
 
 	private record CachedKey(PublicKey key, Instant fetchedAt) {
@@ -133,7 +165,8 @@ class AdmobSsvVerifier {
 		if (cached != null && cached.fetchedAt().plus(KEY_CACHE_TTL).isAfter(clock.instant())) {
 			return cached.key();
 		}
-		refreshKeys();
+		// an unknown key id forces a refetch (rate limited); a known but stale key refetches once the cache is old
+		refreshKeys(cached == null);
 		cached = keys.get(keyId);
 		if (cached == null) {
 			throw invalid();
@@ -141,17 +174,16 @@ class AdmobSsvVerifier {
 		return cached.key();
 	}
 
-	private synchronized void refreshKeys() {
-		if (keysFetchedAt.plus(KEY_CACHE_TTL).isAfter(clock.instant())) {
+	private synchronized void refreshKeys(boolean unknownKey) {
+		Instant now = clock.instant();
+		boolean cacheFresh = keysFetchedAt.plus(KEY_CACHE_TTL).isAfter(now);
+		boolean recentlyTried = lastFetchAttemptAt.plus(FORCED_REFRESH_INTERVAL).isAfter(now);
+		if (cacheFresh && (!unknownKey || recentlyTried)) {
 			return;
 		}
+		lastFetchAttemptAt = now;
 		try {
-			HttpResponse<String> response = http.send(HttpRequest.newBuilder(KEYS_URI).GET()
-					.timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofString());
-			if (response.statusCode() != 200) {
-				throw new IllegalStateException("verifier keys HTTP " + response.statusCode());
-			}
-			JsonNode root = json.readTree(response.body());
+			JsonNode root = json.readTree(keySource.fetch());
 			Map<Long, CachedKey> fresh = new HashMap<>();
 			for (JsonNode key : root.path("keys")) {
 				long id = key.path("keyId").asLong();

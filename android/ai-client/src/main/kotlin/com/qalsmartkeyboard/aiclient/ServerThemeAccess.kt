@@ -29,7 +29,7 @@ class ServerThemeAccess(
             }
         }
 
-    override fun rewardedThemeAllowed(themeId: String): Boolean = rewardedThemes(themeId)
+    override fun rewardedThemeAllowed(themeId: String): Boolean = session.signedIn() && rewardedThemes(themeId)
 
     override fun addListener(listener: () -> Unit): AutoCloseable = changes(listener)
 }

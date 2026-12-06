@@ -24,7 +24,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -121,38 +120,70 @@ class AiController {
 
 	// The bodies arrive as bytes and are read by AiRequestParser: a framework binding error would quote the value.
 
+	/**
+	 * Upper bound of an AI request body (A4-14). The largest valid request (a chat of {@code MAX_CHAT_MESSAGES} turns
+	 * at the text limit, fully JSON-escaped) stays well below it; anything larger is refused after reading at most this
+	 * many bytes, instead of being buffered whole before validation.
+	 */
+	static final int MAX_BODY_BYTES = 1024 * 1024;
+
+	static byte[] body(HttpServletRequest request) {
+		long declared = request.getContentLengthLong();
+		byte[] body;
+		if (declared > MAX_BODY_BYTES) {
+			throw bodyTooLarge();
+		}
+		try (java.io.InputStream in = request.getInputStream()) {
+			body = in.readNBytes(MAX_BODY_BYTES + 1);
+		}
+		catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		if (body.length > MAX_BODY_BYTES) {
+			throw bodyTooLarge();
+		}
+		return body;
+	}
+
+	private static ApiException bodyTooLarge() {
+		return new ApiException(ApiErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, null,
+				List.of(new ApiFieldError(null, "REQUEST_BODY_TOO_LARGE",
+						"The request body is larger than " + MAX_BODY_BYTES + " bytes.")),
+				Map.of());
+	}
+
 	@PostMapping(path = "/api/v1/ai/translate", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<AiResult> translateText(@AuthenticationPrincipal AuthenticatedUser caller,
 			@RequestHeader(name = "Idempotency-Key") String idempotencyKey,
-			@RequestHeader(name = "X-Client-Surface", required = false) String surface, @RequestBody byte[] body) {
+			@RequestHeader(name = "X-Client-Surface", required = false) String surface, HttpServletRequest request) {
 		RateLimitDecision limit = limiter.tryConsume(TRANSLATE_PER_USER, caller.userId().toString()).orThrow();
-		return run(parser.translate(body, caller(caller, key(idempotencyKey), surface)), limit);
+		return run(parser.translate(body(request), caller(caller, key(idempotencyKey), surface)), limit);
 	}
 
 	@PostMapping(path = "/api/v1/ai/transform", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<AiResult> transformText(@AuthenticationPrincipal AuthenticatedUser caller,
 			@RequestHeader(name = "Idempotency-Key") String idempotencyKey,
-			@RequestHeader(name = "X-Client-Surface", required = false) String surface, @RequestBody byte[] body) {
+			@RequestHeader(name = "X-Client-Surface", required = false) String surface, HttpServletRequest request) {
 		RateLimitDecision limit = limiter.tryConsume(TRANSFORM_PER_USER, caller.userId().toString()).orThrow();
-		return run(parser.transform(body, caller(caller, key(idempotencyKey), surface), AiController::task), limit);
+		return run(parser.transform(body(request), caller(caller, key(idempotencyKey), surface), AiController::task), limit);
 	}
 
 	/** ADR 0027: reply suggestions (SMART_REPLY) to a message the user pasted, selected or shared. */
 	@PostMapping(path = "/api/v1/ai/replies", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<AiResult> suggestReplies(@AuthenticationPrincipal AuthenticatedUser caller,
 			@RequestHeader(name = "Idempotency-Key") String idempotencyKey,
-			@RequestHeader(name = "X-Client-Surface", required = false) String surface, @RequestBody byte[] body) {
+			@RequestHeader(name = "X-Client-Surface", required = false) String surface, HttpServletRequest request) {
 		RateLimitDecision limit = limiter.tryConsume(REPLIES_PER_USER, caller.userId().toString()).orThrow();
-		return run(parser.replies(body, caller(caller, key(idempotencyKey), surface)), limit);
+		return run(parser.replies(body(request), caller(caller, key(idempotencyKey), surface)), limit);
 	}
 
 	/** ADR 0027: write a new e-mail, a reply to a pasted e-mail or an improved draft (DRAFT_DOCUMENT). */
 	@PostMapping(path = "/api/v1/ai/drafts", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<AiResult> draftDocument(@AuthenticationPrincipal AuthenticatedUser caller,
 			@RequestHeader(name = "Idempotency-Key") String idempotencyKey,
-			@RequestHeader(name = "X-Client-Surface", required = false) String surface, @RequestBody byte[] body) {
+			@RequestHeader(name = "X-Client-Surface", required = false) String surface, HttpServletRequest request) {
 		RateLimitDecision limit = limiter.tryConsume(DRAFTS_PER_USER, caller.userId().toString()).orThrow();
-		return run(parser.drafts(body, caller(caller, key(idempotencyKey), surface)), limit);
+		return run(parser.drafts(body(request), caller(caller, key(idempotencyKey), surface)), limit);
 	}
 
 	/**
@@ -162,24 +193,24 @@ class AiController {
 	@PostMapping(path = "/api/v1/ai/chat", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<AiResult> aiChat(@AuthenticationPrincipal AuthenticatedUser caller,
 			@RequestHeader(name = "Idempotency-Key") String idempotencyKey,
-			@RequestHeader(name = "X-Client-Surface", required = false) String surface, @RequestBody byte[] body) {
+			@RequestHeader(name = "X-Client-Surface", required = false) String surface, HttpServletRequest request) {
 		RateLimitDecision limit = limiter.tryConsume(CHAT_PER_USER, caller.userId().toString()).orThrow();
-		return run(parser.chat(body, caller(caller, key(idempotencyKey), surface)), limit);
+		return run(parser.chat(body(request), caller(caller, key(idempotencyKey), surface)), limit);
 	}
 
 	@PostMapping(path = "/api/v1/ai/detect-language", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<AiResult> detectLanguage(@AuthenticationPrincipal AuthenticatedUser caller,
-			@RequestHeader(name = "X-Client-Surface", required = false) String surface, @RequestBody byte[] body) {
+			@RequestHeader(name = "X-Client-Surface", required = false) String surface, HttpServletRequest request) {
 		limiter.tryConsume(DETECT_PER_USER, caller.userId().toString()).orThrow();
-		return run(parser.detect(body, caller(caller, null, surface)), null);
+		return run(parser.detect(body(request), caller(caller, null, surface)), null);
 	}
 
 	/** B5.6 {@code submitAiFeedback}: see {@link AiFeedback}. 202 without a body. */
 	@PostMapping(path = "/api/v1/ai/feedback", consumes = MediaType.APPLICATION_JSON_VALUE)
 	ResponseEntity<Void> submitAiFeedback(@AuthenticationPrincipal AuthenticatedUser caller,
-			@RequestBody byte[] body) {
+			HttpServletRequest request) {
 		limiter.tryConsume(FEEDBACK_PER_USER, caller.userId().toString()).orThrow();
-		feedback.submit(caller.userId(), body);
+		feedback.submit(caller.userId(), body(request));
 		return ResponseEntity.accepted().cacheControl(CacheControl.noStore()).build();
 	}
 

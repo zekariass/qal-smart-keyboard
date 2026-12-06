@@ -58,8 +58,13 @@ class KeyboardBar(context: Context, val strip: CandidateStripView, val ai: AiToo
         )
     }
 
-    /** Re-derives the strip's shortcuts from the field and the AI client (cheap; the strip ignores an unchanged list). */
+    private var synced: ToolContext? = null
+
+    /** Re-derives the strip's shortcuts from the field and the AI client; called on every key, so only on a change. */
     fun sync() {
-        strip.setShortcuts(ToolSet.shortcutCandidates(toolContext()))
+        val context = toolContext()
+        if (context == synced) return
+        synced = context
+        strip.setShortcuts(ToolSet.shortcutCandidates(context))
     }
 }

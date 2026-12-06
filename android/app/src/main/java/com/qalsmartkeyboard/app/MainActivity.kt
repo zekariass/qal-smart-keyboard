@@ -71,7 +71,6 @@ import com.qalsmartkeyboard.api.SessionState
 import com.qalsmartkeyboard.api.generated.apis.PasswordVaultApi
 import com.qalsmartkeyboard.api.generated.apis.PasswordWebsiteCatalogApi
 import com.qalsmartkeyboard.app.passwordmanager.PasswordManagerHost
-import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.onboarding.OnboardingScreen
 import com.qalsmartkeyboard.app.onboarding.OnboardingStep
@@ -81,6 +80,7 @@ import com.qalsmartkeyboard.core.CoreSmoke
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
 import com.qalsmartkeyboard.app.themes.ThemesHost
+import com.qalsmartkeyboard.app.themes.ThemePickerModel
 import com.qalsmartkeyboard.app.themes.rememberPremiumThemeAccess
 import com.qalsmartkeyboard.app.creative.CreativeStudioRoute
 import com.qalsmartkeyboard.app.creative.backup.BackupAccount
@@ -89,7 +89,6 @@ import com.qalsmartkeyboard.app.voice.rememberDictation
 import com.qalsmartkeyboard.app.email.EmailWriterModel
 import com.qalsmartkeyboard.app.email.EmailWriterRoute
 import com.qalsmartkeyboard.app.themes.themeStore
-import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import com.qalsmartkeyboard.ime.ai.AiLink
 import com.qalsmartkeyboard.ime.AppLanguage
 import com.qalsmartkeyboard.ime.KeyboardLabels
@@ -231,6 +230,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The vault repository installs its process-wide auto-lock (foreground tracking) and sign-out hooks on first use;
+        // creating it before onStart lets the tracker see this activity start.
+        PasswordVaultRepositoryProvider.get(applicationContext)
         KeyboardLabels.load(this) // language names shared with the keyboard (AI panels, settings) in the UI language
         firstLaunchOfInstall = markFirstLaunchOfInstall() && !isUpgradeInstall()
         observeImeSettings()
@@ -314,16 +316,22 @@ class MainActivity : FragmentActivity() {
             var creativeOpen by rememberSaveable { mutableStateOf(false) }
             // Zekey Password Manager: a full-screen surface like the creative studio; its vault stays separate from keyboard input.
             var passwordManagerOpen by rememberSaveable { mutableStateOf(false) }
+            // Opened from the keyboard's Passwords tile: leaving it returns to the app the user was typing in.
+            var passwordManagerFromKeyboard by rememberSaveable { mutableStateOf(false) }
             // Write Email with AI (ADR 0031); opened from the keyboard, Back returns to the app the user was writing in.
             var emailOpen by rememberSaveable { mutableStateOf(false) }
             var emailFromKeyboard by rememberSaveable { mutableStateOf(false) }
             val passwordVaultRepository = remember { PasswordVaultRepositoryProvider.get(applicationContext) }
-            passwordVaultRepositoryForLifecycle = passwordVaultRepository
             val link = pendingLink
             LaunchedEffect(link, completed) {
                 if (link == null || completed == null) return@LaunchedEffect // wait until the stored flag is read
                 pendingLink = null
-                when (DeepLinks.route(link, graph.repository.currentStatus(), completed == true)) {
+                val action = DeepLinks.route(link, graph.repository.currentStatus(), completed == true)
+                if (action != DeepLinkAction.NONE && action != DeepLinkAction.OPEN_STORE) {
+                    // A new keyboard destination: nothing of an earlier one stays on top or keeps "return to typing".
+                    passwordManagerOpen = false; passwordManagerFromKeyboard = false; emailFromKeyboard = false
+                }
+                when (action) {
                     DeepLinkAction.NONE -> Unit
                     DeepLinkAction.SHOW_PRIVACY -> { showSignIn = false; showPlans = false; plansFromKeyboard = false; rerun = false; privacyRoute = PrivacyRoute.DASHBOARD.name }
                     // ADR 0035: the keyboard's "Sign in to use AI": the sign-in pane over the keyboard settings ("Back to typing").
@@ -364,6 +372,7 @@ class MainActivity : FragmentActivity() {
                     DeepLinkAction.SHOW_PASSWORD_MANAGER -> {
                         showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
                         passwordManagerOpen = true
+                        passwordManagerFromKeyboard = true
                     }
                     DeepLinkAction.SHOW_EMAIL_WRITER -> {
                         showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; rerun = false
@@ -401,7 +410,8 @@ class MainActivity : FragmentActivity() {
             )
             val hasGuest = accountStatus == AccountStatus.Guest
             val systemDark = isSystemInDarkTheme()
-            val dark = ThemeCatalog.find(settings.theme)?.let { !it.isLight } ?: systemDark
+            // Published (remote) themes first, as the keyboard resolves them.
+            val dark = ThemePickerModel.findTheme(settings.theme)?.let { !it.isLight } ?: systemDark
             // First install on this device always starts in setup, even when Android backup restored an
             // onboarding-completion flag from another installation. A re-run from settings also stays until finished.
             val firstInstallSetup = remember { needsFirstInstallSetup() }
@@ -412,10 +422,11 @@ class MainActivity : FragmentActivity() {
                     rerun = false
                 }
             }
-            // The app follows the keyboard theme's lightness, except onboarding: that flow is always the branded
-            // dark charcoal surface, so its system bars must use light icons even when the keyboard theme is light.
-            LaunchedEffect(dark, showFlow) {
-                val style = if (dark || showFlow) {
+            // The app follows the keyboard theme's lightness, except onboarding, sign-in and the paywall: those are always
+            // branded dark surfaces, so their system bars must use light icons even when the keyboard theme is light.
+            val darkSurface = showFlow || showSignIn || showPlans
+            LaunchedEffect(dark, darkSurface) {
+                val style = if (dark || darkSurface) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -510,12 +521,17 @@ class MainActivity : FragmentActivity() {
                             onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
                         )
                         passwordManagerOpen && !showFlow -> {
-                            BackHandler { passwordManagerOpen = false }
+                            val closePasswordManager = {
+                                if (passwordManagerFromKeyboard) finishAndRemoveTask()
+                                passwordManagerOpen = false
+                                passwordManagerFromKeyboard = false
+                            }
+                            BackHandler(onBack = closePasswordManager)
                             PasswordManagerHost(
                                 passwordVaultRepository,
                                 account = accountStatus,
                                 onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                                onBack = { passwordManagerOpen = false },
+                                onBack = closePasswordManager,
                             )
                         }
                         emailOpen && !showFlow -> {
@@ -606,9 +622,6 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    @Volatile
-    private var passwordVaultRepositoryForLifecycle: PasswordVaultRepository? = null
-
     private companion object {
         const val SETTINGS_DEBOUNCE_MS = 2_000L
         const val IME_SETUP_POLL_MS = 500L
@@ -625,18 +638,6 @@ class MainActivity : FragmentActivity() {
         imeSettingsObserver?.let { contentResolver.unregisterContentObserver(it) }
         imeSettingsObserver = null
         super.onDestroy()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        // Defence in depth: leaving the companion app arms the vault auto-lock (or locks at once in immediate mode).
-        // The repository reference exists only after setContent composes; the nullable holder is set there.
-        passwordVaultRepositoryForLifecycle?.onBackground()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        passwordVaultRepositoryForLifecycle?.onForeground()
     }
 
     override fun onResume() {

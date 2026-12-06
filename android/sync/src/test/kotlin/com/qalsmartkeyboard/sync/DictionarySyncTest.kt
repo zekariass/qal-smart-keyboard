@@ -164,6 +164,80 @@ class DictionarySyncTest {
         assertTrue("en|local-only" in backend.dictionaryWords)
     }
 
+    /** A4-02: a second device downloads everything with page sizes the server accepts. */
+    @Test fun aDownloadLargerThanOnePageArrivesWhole() = runBlocking {
+        backend.consentGranted = true
+        repeat(DictionarySync.PAGE * 2 + 5) { backend.serverWrite("en", "w$it", add = true) }
+        val a = device().also { it.enableDictionary() }
+        assertEquals(StepResult.Synced, dict(a.sync()))
+        assertEquals(DictionarySync.PAGE * 2 + 5, a.dictionary.all("en").size)
+    }
+
+    /** A4-02: the client's page and batch sizes stay within the published contract. */
+    @Test fun pageAndBatchSizesFitTheContract() {
+        val contract = java.io.File("../../contracts/openapi.yaml").readText().replace("\r\n", "\n")
+        fun maximum(after: String, key: String) =
+            Regex("$key: (\\d+)").find(contract.substring(contract.indexOf(after).also { check(it >= 0) }))!!.groupValues[1].toInt()
+        assertTrue(DictionarySync.PAGE <= maximum("\n    Limit:\n", "maximum"))
+        assertTrue(DictionarySync.BATCH <= maximum("\n    DictionaryChangesRequest:\n", "maxItems"))
+    }
+
+    /** A4-03: an unreadable local file is not "the user deleted everything"; the server copy restores it. */
+    @Test fun aLostLocalDictionaryIsDownloadedAgainAndNothingIsDeleted() = runBlocking {
+        val a = device().also { it.enableDictionary() }
+        a.dictionary.typeLearned("am", "አንድ")
+        a.dictionary.typeLearned("am", "ሁለት")
+        a.dictionary.typeLearned("en", "kept")
+        a.sync()
+        a.dictionary.lose("am")
+        a.dictionary.typeLearned("am", "ሦስት") // typed after the loss
+        assertEquals(StepResult.Synced, dict(a.sync()))
+        assertTrue(backend.tombstones.isEmpty())
+        assertEquals(setOf("አንድ", "ሁለት", "ሦስት"), a.dictionary.all("am"))
+        assertEquals(setOf("am|አንድ", "am|ሁለት", "am|ሦስት", "en|kept"), backend.dictionaryWords)
+        assertTrue(a.dictionary.lostLanguages().isEmpty())
+        // A real deletion afterwards still travels.
+        a.dictionary.userDelete("am", "አንድ")
+        a.sync()
+        assertEquals(setOf("am|አንድ"), backend.tombstones)
+    }
+
+    /** A4-11: the ADD arrived but its answer did not, then the user forgot the word. */
+    @Test fun aWordForgottenAfterALostPushResponseIsDeletedOnTheServer() = runBlocking {
+        val a = device().also { it.enableDictionary() }
+        a.dictionary.typeLearned("en", "oops")
+        backend.dropPushResponses = 2
+        dict(a.sync())
+        assertEquals(setOf("en|oops"), backend.dictionaryWords)
+        a.dictionary.userDelete("en", "oops")
+        backend.dropPushResponses = 2 // the DELETE's answer is lost too: it must survive for the next run
+        dict(a.sync())
+        a.sync()
+        assertTrue(backend.dictionaryWords.isEmpty())
+        assertTrue(a.dictionary.all("en").isEmpty())
+        // And the reverse: added back after the unacknowledged DELETE.
+        a.dictionary.typeLearned("en", "back")
+        a.sync()
+        a.dictionary.userDelete("en", "back")
+        backend.dropPushResponses = 2
+        dict(a.sync())
+        a.dictionary.typeLearned("en", "back")
+        a.sync()
+        assertEquals(setOf("en|back"), backend.dictionaryWords)
+        assertEquals(setOf("back"), a.dictionary.all("en"))
+    }
+
+    /** A4-02: only a refused cursor starts over; any other 400 is an error. */
+    @Test fun onlyACursorProblemRestartsTheDownload() = runBlocking {
+        val a = device().also { it.enableDictionary() }
+        a.dictionary.typeLearned("en", "kept")
+        a.sync()
+        DictState.read(a.state).copy(cursor = "not-a-token").write(a.state)
+        val r = DictionarySync(a.http, a.state, a.dictionary).run()
+        assertTrue(r.fullResync)
+        assertEquals(setOf("kept"), a.dictionary.all("en"))
+    }
+
     @Test fun invalidWordsAreNeverSent() = runBlocking {
         val a = device().also { it.enableDictionary() }
         a.dictionary.typeLearned("en", "two words")

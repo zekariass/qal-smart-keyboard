@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.qalsmartkeyboard.ime.ai.AiActions
 import com.qalsmartkeyboard.ime.ai.AiCall
+import com.qalsmartkeyboard.ime.ai.AiDocumentType
 import com.qalsmartkeyboard.ime.ai.AiEmailMode
 import com.qalsmartkeyboard.ime.ai.AiEmailProblem
 import com.qalsmartkeyboard.ime.ai.AiEmailRules
@@ -41,6 +42,7 @@ class EmailWriterModel(
     private val newKey: () -> String = { UUID.randomUUID().toString() },
 ) : ViewModel() {
     var mode by mutableStateOf(AiEmailMode.NEW)
+    var documentType by mutableStateOf(AiDocumentType.EMAIL)
     var instructions by mutableStateOf("")
     var originalEmail by mutableStateOf("")
     var draft by mutableStateOf("")
@@ -86,6 +88,7 @@ class EmailWriterModel(
         if (senderName.isBlank()) senderName = sender
         if (handoff != null) {
             mode = handoff.mode
+            documentType = handoff.documentType
             language = handoff.language.takeIf { it in AiLanguages.ALL } ?: "en"
             tone = handoff.tone
             length = handoff.length
@@ -100,6 +103,7 @@ class EmailWriterModel(
 
     fun spec(variation: Int = 0) = AiEmailSpec(
         mode = mode,
+        documentType = documentType,
         language = language,
         instructions = instructions.trim(),
         originalEmail = if (mode == AiEmailMode.REPLY) originalEmail.trim() else "",

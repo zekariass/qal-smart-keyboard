@@ -49,6 +49,7 @@ import com.qalsmartkeyboard.app.voice.DictationModel
 import com.qalsmartkeyboard.app.voice.DictationPermission
 import com.qalsmartkeyboard.app.voice.VoiceTextField
 import com.qalsmartkeyboard.ime.R as ImeR
+import com.qalsmartkeyboard.ime.ai.AiDocumentType
 import com.qalsmartkeyboard.ime.ai.AiEmailMode
 import com.qalsmartkeyboard.ime.ai.AiEmailRules
 import com.qalsmartkeyboard.ime.ai.AiEmailTone
@@ -124,6 +125,11 @@ fun EmailWriterScreen(
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AiEmailMode.entries.forEach { m ->
                 FilterChip(selected = model.mode == m, onClick = { model.mode = m; model.clearProblem() }, label = { Text(AiMessagesCompat.mode(m)) })
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AiDocumentType.entries.forEach { t ->
+                FilterChip(selected = model.documentType == t, onClick = { model.documentType = t; model.clearProblem() }, label = { Text(AiMessagesCompat.documentType(t)) })
             }
         }
         when (model.mode) {
@@ -303,6 +309,7 @@ class PlaceholderHighlight(private val background: Color) : VisualTransformation
 /** [AiMessages] for Compose (the same wording as the keyboard). */
 private object AiMessagesCompat {
     @Composable fun mode(m: AiEmailMode) = AiMessages.mode(LocalContext.current, m)
+    @Composable fun documentType(t: AiDocumentType) = AiMessages.documentType(LocalContext.current, t)
     @Composable fun tone(t: AiEmailTone) = AiMessages.tone(LocalContext.current, t)
     @Composable fun toneHint(t: AiEmailTone) = AiMessages.toneHint(LocalContext.current, t)
     @Composable fun length(l: AiLength) = AiMessages.length(LocalContext.current, l)

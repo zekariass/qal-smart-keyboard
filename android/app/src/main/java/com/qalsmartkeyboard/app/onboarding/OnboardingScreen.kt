@@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -154,9 +155,11 @@ fun OnboardingScreen(
 
         SegmentedProgress(position, total)
 
+        // One scroll position per step: the next step starts at the top, not where the previous one was scrolled to.
+        val stepScroll = key(state.step) { rememberScrollState() }
         Column(
             Modifier.weight(1f).fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(stepScroll)
                 .padding(horizontal = 22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

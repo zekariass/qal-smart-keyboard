@@ -4,11 +4,14 @@ package com.qalsmartkeyboard.ime.ai
  * What an AI action works on (A2.5), decided only when the user taps an action:
  *
  * 1. **The selection**, if the host has a non-empty one.
- * 2. Otherwise **the sentence before the cursor** (the open composition is committed first, so it
- *    is part of the text before the cursor): from just after the previous sentence terminator
- *    (`. ! ? … ። ፧ ፨ ؟` or a line break) to the cursor. If the cursor sits right after a terminator
- *    ("How are you?|"), that finished sentence is the target. Whitespace after the sentence is
- *    kept as it is. Text after the cursor is never read.
+ * 2. For the quick actions and the AI panels, otherwise **the whole field** ([AiSource.Field]),
+ *    including text after the cursor, when the editor reports all of it.
+ * 3. Otherwise (and for Translate's "Use last sentence") **the sentence before the cursor** (the open
+ *    composition is committed first, so it is part of the text before the cursor): from just after
+ *    the previous sentence terminator (`. ! ? … ። ፧ ፨ ؟` or a line break) to the cursor. If the
+ *    cursor sits right after a terminator ("How are you?|"), that finished sentence is the target.
+ *    Whitespace after the sentence is kept as it is. [sentenceBeforeCursor] reads nothing after the
+ *    cursor.
  *
  * At most [MAX_CHARS] UTF-16 units (the contract's `TransformRequest.text` limit); a longer
  * selection is refused ([AiFailure.TooLong]) rather than cut.

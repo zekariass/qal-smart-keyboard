@@ -34,7 +34,9 @@ import uniffi.qal_keyboard_core.Ranker
  * - Persistence: one encrypted file per language ([EncryptedFileStore], AES-256-GCM, Keystore key).
  *   Changes are saved after [debounceMs] in the background, on [saveSoon] (field finished) and
  *   on [flush] (service destroyed). A missing file starts empty; an unreadable or undecryptable
- *   one also starts empty and only its reason code is logged (never any word).
+ *   one also starts empty and only its reason code is logged (never any word). That language is
+ *   reported by [lostLanguages] (kept in a marker file across restarts) until [acknowledgeLoss],
+ *   so sync does not mistake the missing words for deletions.
  * - A typed word is learned on its second sighting, not its first (ADR 0007 D18). Until then it is
  *   a pending entry: a per-language count of sightings, bounded to [MAX_PENDING] words (oldest
  *   evicted), kept in the same encrypted file so a sighting before a restart still counts after it.
@@ -60,6 +62,12 @@ class UserDictionary(
     private val lock = Any()
     private val overlays = HashMap<String, Overlay>()
     private val dirty = HashSet<String>()
+
+    /** Languages whose stored words were lost and not yet acknowledged. */
+    private val lost = HashSet<String>()
+
+    /** The part of [lost] whose marker file is not written yet; it is written before the damaged file is replaced. */
+    private val unmarked = HashSet<String>()
     private var loaded = false
     private var engine: KeyboardEngine? = null
     private var pending: ScheduledFuture<*>? = null
@@ -75,21 +83,47 @@ class UserDictionary(
             for (lang in LANGUAGES) {
                 val overlay = Overlay()
                 overlays[lang] = overlay
-                val s = store ?: continue
+                val s = store
+                if (s == null) {
+                    lost += lang // nothing can be kept: every start is a start without the stored words
+                    continue
+                }
+                if (s.read(lostName(lang)) != StoreRead.Missing) lost += lang
                 when (val r = s.read(fileName(lang))) {
                     StoreRead.Missing -> {}
                     is StoreRead.Corrupt -> {
                         log("user dictionary $lang unusable: ${r.reason}; starting empty")
+                        markLost(lang)
                         dirty += lang // overwrite the bad file with the (empty) state on the next save
                     }
                     is StoreRead.Ok -> if (!decodeInto(overlay, r.bytes)) {
                         log("user dictionary $lang unusable: INVALID_DATA; starting empty")
                         overlays[lang] = Overlay()
+                        markLost(lang)
                         dirty += lang
                     }
                 }
             }
             loaded = true
+        }
+    }
+
+    private fun markLost(language: String) {
+        lost += language
+        unmarked += language
+    }
+
+    /** The languages whose stored words could not be read back and that [acknowledgeLoss] has not cleared. */
+    fun lostLanguages(): Set<String> = synchronized(lock) { lost.toSet() }
+
+    /** Whoever tracked the words of [language] elsewhere (sync) has reset what it knew. Call off the main thread. */
+    fun acknowledgeLoss(language: String) {
+        synchronized(saveLock) {
+            synchronized(lock) {
+                lost -= language
+                unmarked -= language
+            }
+            store?.delete(lostName(language))
         }
     }
 
@@ -238,6 +272,10 @@ class UserDictionary(
             }
             for ((lang, bytes) in snapshot) {
                 try {
+                    if (synchronized(lock) { lang in unmarked }) {
+                        s.write(lostName(lang), ByteArray(0))
+                        synchronized(lock) { unmarked -= lang }
+                    }
                     s.write(fileName(lang), bytes)
                 } catch (e: Exception) {
                     // IOException or a cipher/Keystore failure: keep the change and try again later.
@@ -335,6 +373,8 @@ class UserDictionary(
         private const val TAG = "QalUserDict"
 
         fun fileName(language: String) = "userdict-$language"
+
+        private fun lostName(language: String) = "userdict-$language-lost"
 
         @Volatile
         private var instance: UserDictionary? = null

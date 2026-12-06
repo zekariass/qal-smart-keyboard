@@ -69,8 +69,8 @@ class PasswordWebsiteCatalogService {
 		String pattern = query == null || query.isBlank() ? null : "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
 		List<PasswordWebsite> rows = jdbc.sql("SELECT " + COLUMNS + " FROM password_website_catalog "
 				+ "WHERE is_active AND deleted_at IS NULL "
-				+ "AND (:category IS NULL OR category = :category) "
-				+ "AND (:pattern IS NULL OR lower(name) LIKE :pattern OR EXISTS ("
+				+ "AND (CAST(:category AS text) IS NULL OR category = :category) "
+				+ "AND (CAST(:pattern AS text) IS NULL OR lower(name) LIKE :pattern OR EXISTS ("
 				+ "SELECT 1 FROM unnest(domains) d WHERE lower(d) LIKE :pattern)) "
 				+ "ORDER BY category, sort_order, name, id LIMIT :limit OFFSET :offset")
 				.param("category", category).param("pattern", pattern).param("limit", limit + 1)
@@ -136,9 +136,9 @@ class PasswordWebsiteCatalogService {
 		int offset = cursor(cursor);
 		String pattern = query == null || query.isBlank() ? null : "%" + query.trim().toLowerCase(Locale.ROOT) + "%";
 		List<PasswordWebsite> rows = jdbc.sql("SELECT " + COLUMNS + " FROM password_website_catalog "
-				+ "WHERE (:category IS NULL OR category = :category) "
-				+ "AND (:active IS NULL OR is_active = :active) "
-				+ "AND (:pattern IS NULL OR lower(name) LIKE :pattern OR lower(slug) LIKE :pattern OR EXISTS ("
+				+ "WHERE (CAST(:category AS text) IS NULL OR category = :category) "
+				+ "AND (CAST(:active AS boolean) IS NULL OR is_active = :active) "
+				+ "AND (CAST(:pattern AS text) IS NULL OR lower(name) LIKE :pattern OR lower(slug) LIKE :pattern OR EXISTS ("
 				+ "SELECT 1 FROM unnest(domains) d WHERE lower(d) LIKE :pattern)) "
 				+ "ORDER BY sort_order, name, id LIMIT :limit OFFSET :offset")
 				.param("category", category).param("active", active).param("pattern", pattern)

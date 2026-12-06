@@ -862,6 +862,8 @@ class PlansModel(
                 else -> PlansMessage.STORE_FAILED
             }
             _state.update { it.copy(restoring = false, message = resultMessage) }
+            // The keyboard's gates read the cached entitlement token: fetched again now, not when it nears expiry.
+            if (confirmed) withContext(Dispatchers.IO) { runCatching { refresher.planChanged() } }
             load()
             // load() deliberately clears transient checkout errors at its start; restore feedback is the result of
             // this user action and must survive the entitlement refresh it triggered.

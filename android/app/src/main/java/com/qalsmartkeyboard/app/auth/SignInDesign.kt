@@ -111,6 +111,7 @@ fun SignInRoute(
     modifier: Modifier = Modifier,
     guestFirst: Boolean = false,
 ) {
+    SignInStepBackHandler(state.step, actions)
     AuthBackground(modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()

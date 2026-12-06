@@ -1,6 +1,19 @@
 package com.qalsmartkeyboard.app.autofill
 
+import android.app.assist.AssistStructure
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import android.view.autofill.AutofillManager
+import androidx.annotation.RequiresApi
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.PasswordCredential
+import androidx.credentials.provider.PendingIntentHandler
+import androidx.lifecycle.lifecycleScope
+import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Arrangement
@@ -40,17 +53,25 @@ import com.qalsmartkeyboard.app.passwordmanager.VaultShieldBadge
 import kotlinx.coroutines.launch
 
 /**
- * Authentication handoff for the Autofill/Credential Manager flows. Unlocks the process-shared vault session in place
- * and finishes; the operating system then re-issues the fill request, which finds the vault unlocked. The master
- * password is never written to persistence here and never leaves the device. Biometric unlock is optional and only
- * offered when the user previously enrolled it in the vault's security settings.
+ * Authentication handoff for the Autofill and Credential Manager flows. It unlocks the process-shared vault session
+ * (or finds it unlocked) and then hands the platform its answer as the activity result:
+ * - autofill: the matching FillResponse in [AutofillManager.EXTRA_AUTHENTICATION_RESULT], built from the
+ *   [AutofillManager.EXTRA_ASSIST_STRUCTURE] the framework attached; the framework does not re-issue the request;
+ * - Credential Manager authentication action: the matching entries as a BeginGetCredentialResponse;
+ * - Credential Manager entry: the selected PasswordCredential, after re-checking that it matches the caller.
+ * The master password is never written to persistence here and never leaves the device. Biometric unlock is optional
+ * and only offered when the user previously enrolled it in the vault's security settings.
  */
 class AutofillUnlockActivity : FragmentActivity() {
+    private var completing = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The master password and unlock screen never appear in screenshots, recordings, casts or Recents.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val repository = PasswordVaultRepositoryProvider.get(this)
         if (repository.isUnlocked()) {
-            finish()
+            complete(repository)
             return
         }
         setContent {
@@ -64,11 +85,68 @@ class AutofillUnlockActivity : FragmentActivity() {
                     unlockWithBiometric = { cipher ->
                         runCatching { repository.unlockWithBiometricCipher(cipher) }.getOrDefault(false)
                     },
-                    onUnlocked = { finish() },
-                    onCancel = { finish() },
+                    onUnlocked = { complete(repository) },
+                    onCancel = { setResult(RESULT_CANCELED); finish() },
                 )
             }
         }
+    }
+
+    private fun complete(repository: PasswordVaultRepository) {
+        if (completing) return
+        completing = true
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.Default) { runCatching { resultFor(repository) }.getOrNull() }
+            if (result != null) setResult(RESULT_OK, result) else setResult(RESULT_CANCELED)
+            finish()
+        }
+    }
+
+    @android.annotation.SuppressLint("NewApi", "InlinedApi") // only compile-time constants of CredentialRequests are read before the version check
+    private suspend fun resultFor(repository: PasswordVaultRepository): Intent? {
+        val mode = intent.getStringExtra(CredentialRequests.EXTRA_MODE)
+        if (mode != null) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+            return credentialResult(repository, mode)
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        return autofillResult(repository)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private suspend fun autofillResult(repository: PasswordVaultRepository): Intent? {
+        @Suppress("DEPRECATION")
+        val structure = intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE) ?: return null
+        val form = AutofillForm.parse(structure)
+        val origin = AutofillResponses.originOf(this, form)
+        val response = AutofillResponses.datasets(this, form, origin, repository.entries()) ?: return null
+        return Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private suspend fun credentialResult(repository: PasswordVaultRepository, mode: String): Intent? = when (mode) {
+        CredentialRequests.MODE_CREDENTIAL_UNLOCK -> {
+            val request = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)
+            val origin = request?.callingAppInfo?.let { CredentialRequests.originOf(this, it) }
+            if (request == null || origin == null || !origin.canMatch) null else {
+                val response = CredentialRequests.entries(this, request, origin, repository.entries())
+                Intent().also { PendingIntentHandler.setBeginGetCredentialResponse(it, response) }
+            }
+        }
+        CredentialRequests.MODE_CREDENTIAL_SELECT -> {
+            val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
+            val origin = request?.let { CredentialRequests.originOf(this, it.callingAppInfo) }
+            val entryId = intent.getStringExtra(CredentialRequests.EXTRA_ENTRY_ID)
+            // Re-check the caller: the entry was listed for it, but the selection intent is answered on its own.
+            val entry = repository.entries().firstOrNull { it.id.toString() == entryId }
+                ?.takeIf { origin != null && origin.matches(it.payload) && it.payload.password.isNotEmpty() }
+            val login = entry?.let(CredentialRequests::loginOf)
+            if (entry == null || login.isNullOrBlank()) null else {
+                val response = GetCredentialResponse(PasswordCredential(login, entry.payload.password))
+                Intent().also { PendingIntentHandler.setGetCredentialResponse(it, response) }
+            }
+        }
+        else -> null
     }
 }
 

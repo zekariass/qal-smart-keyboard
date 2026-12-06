@@ -115,7 +115,7 @@ class EntitlementTokenIT {
 		assertThat(p.features()).containsExactly(Map.entry("ON_DEVICE_AI_MODELS", true), Map.entry("PREMIUM_THEMES", true),
 				Map.entry("STICKER_MAKER", true), Map.entry("CARD_MAKER", true), Map.entry("IMAGE_ANNOTATOR", true));
 		assertThat(p.allows("PREMIUM_THEMES", false)).isTrue();
-		assertThat(p.policyVersion()).isEqualTo("PROVISIONAL_V2");
+		assertThat(p.policyVersion()).isEqualTo("TIME_BASED_V3");
 		assertThat(p.allows("ON_DEVICE_AI_MODELS", false)).isTrue();
 
 		User free = registered();

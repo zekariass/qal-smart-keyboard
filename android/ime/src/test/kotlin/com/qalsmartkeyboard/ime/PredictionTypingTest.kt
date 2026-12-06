@@ -1,10 +1,21 @@
 package com.qalsmartkeyboard.ime
 
 import android.text.InputType
+import com.qalsmartkeyboard.ime.packs.PackFile
+import com.qalsmartkeyboard.ime.packs.PackManager
+import com.qalsmartkeyboard.ime.packs.PackOrigin
+import com.qalsmartkeyboard.ime.packs.PackTrust
+import com.qalsmartkeyboard.ime.packs.TestPacks
+import com.qalsmartkeyboard.ime.packs.TestSigner
+import com.qalsmartkeyboard.ime.packs.VersionStore
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import uniffi.qal_keyboard_core.Lexicon
+import uniffi.qal_keyboard_core.WordEntry
 
 /**
  * ADR 0039 end to end on the JVM: the real core with the bundled seed packs, the real controller and adapter, and a
@@ -13,6 +24,19 @@ import org.junit.Test
  */
 class PredictionTypingTest {
     private val all = EnabledLanguages { listOf("am", "ti", "om", "en", "ar") }
+
+    private companion object {
+        val signer = TestSigner("test-covering")
+
+        val coveringDictionary: ByteArray by lazy {
+            val seed = Lexicon.fromBytes(TestPacks.artifactOf(File("src/main/assets/packs/en-dictionary.pack").readBytes()))
+            val words = seed.suggest("", 100_000u).map { WordEntry(it.word, it.score) }
+            val filler = (0 until 20_000).map { i ->
+                WordEntry("qqzzqq" + (0..3).joinToString("") { d -> ('a' + (i / Math.pow(26.0, d.toDouble()).toInt() % 26)).toString() }, 1u)
+            }
+            signer.pack("en", "DICTIONARY", "9.0.0", Lexicon.fromEntries(words + filler).toBytes())
+        }
+    }
 
     private class Prefs(
         val next: Boolean = true,
@@ -47,9 +71,34 @@ class PredictionTypingTest {
 
     private fun CoreTestEnv.Session.backspace() = tap(key(KeyKind.BACKSPACE))
 
-    /** An engine where the user has used "keyboard" often: a confident autocorrection target with seed data. */
-    private fun engineKnowingKeyboard() = CoreTestEnv.freshEngine().also { e ->
+    /**
+     * An engine whose English dictionary is large enough for autocorrection (the seed words plus unrelated filler, in a
+     * test-signed pack) and where the user has used "keyboard" often: a confident autocorrection target.
+     */
+    private fun engineKnowingKeyboard() = coveringEngine().also { e ->
         repeat(12) { assertTrue(e.learnUserWord("en", "keyboard", null)) }
+    }
+
+    private fun coveringEngine(): uniffi.qal_keyboard_core.KeyboardEngine {
+        val tmp = Files.createTempDirectory("qal-covering").toFile().also { it.deleteOnExit() }
+        return PackManager(
+            trust = PackTrust.configured() + signer.trust,
+            bundled = {
+                CoreTestEnv.bundledFiles().filter { it.name != "en-dictionary.pack" } +
+                    PackFile("en-dictionary.pack", PackOrigin.BUNDLED, { coveringDictionary })
+            },
+            installedDir = null,
+            versions = VersionStore(File(tmp, "versions.txt")),
+            log = {},
+        ).load().engine
+    }
+
+    /** The shipped DRAFT dictionaries cannot tell a typo from a word they lack, so nothing typed is rewritten. */
+    @Test fun theBundledSeedDictionaryNeverRewritesATypedWord() {
+        val s = session(engine = CoreTestEnv.freshEngine())
+        val typed = "cant thats whats thee dont god dad cat bag bus cell hell teh thnak "
+        s.typeRaw(typed)
+        assertEquals(typed, s.ed.text.toString())
     }
 
     @Test fun englishSuggestsAndAPickReplacesTheCurrentWordWithOneSpace() {

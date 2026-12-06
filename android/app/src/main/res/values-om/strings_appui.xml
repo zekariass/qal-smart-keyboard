@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Afaan Oromoo, not yet reviewed by native speakers. -->
+<resources>
+    <string name="ad_privacy_title">Beeksisa</string>
+    <string name="ad_privacy_body">Hayyama beeksisaa keessan yeroo barbaaddanitti jijjiiruu ykn haquu dandeessu.</string>
+    <string name="ad_privacy_button">Filannoo beeksisaa jijjiiraa</string>
+    <string name="ad_privacy_failed">Filannoon beeksisaa banamuu hin dandeenye. Quunnamtii keessan mirkaneeffadhaa irra deebi\'aa yaalaa.</string>
+    <string name="themes_reward_success">Bifni banameera.</string>
+    <string name="themes_rewarded_disclosure_limited">Bifa kana yeroo murtaa\'eef fayyadamuuf beeksisa tokko ilaalaa.</string>
+    <string name="themes_rewarded_locked_title">%1$s cufameera</string>
+    <plurals name="themes_reward_hours">
+        <item quantity="one">sa\'aatii %1$d</item>
+        <item quantity="other">sa\'aatii %1$d</item>
+    </plurals>
+    <plurals name="themes_reward_days">
+        <item quantity="one">guyyaa %1$d</item>
+        <item quantity="other">guyyaa %1$d</item>
+    </plurals>
+</resources>

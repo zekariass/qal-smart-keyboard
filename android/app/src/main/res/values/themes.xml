@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.QalSmartKeyboard" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- AppCompat parent: below Android 9 androidx.biometric draws its fingerprint dialog with AppCompat's AlertDialog,
+         which crashes in an activity whose theme does not descend from Theme.AppCompat. -->
+    <style name="Theme.QalSmartKeyboard" parent="Theme.AppCompat.Light.NoActionBar" />
 </resources>

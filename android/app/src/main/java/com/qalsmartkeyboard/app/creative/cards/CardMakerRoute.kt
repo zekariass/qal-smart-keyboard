@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.creative.cards
 
+import androidx.compose.ui.platform.LocalResources
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -37,8 +38,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun CardMakerRoute(host: CreativeToolHost, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val vm = activityViewModel(CardMakerViewModel.create)
-    val resolve = remember(context) { { id: Int -> context.getString(id) } }
+    val resolve = remember(resources) { { id: Int -> resources.getString(id) } }
     LaunchedEffect(Unit) { vm.ensureStarted(resolve) }
     val access by rememberCardMakerAccess()
     val editor = vm.editor

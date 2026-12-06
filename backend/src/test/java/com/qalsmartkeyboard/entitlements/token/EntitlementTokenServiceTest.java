@@ -136,7 +136,10 @@ class EntitlementTokenServiceTest {
 		// TRANSLATE is metered (a server allowance), OFFLINE_TYPING is never gated, NOT_A_FEATURE is unknown
 		assertThat(verifier.verify(token.jws(), T0).features()).containsExactly(Map.entry("ON_DEVICE_AI_MODELS", true),
 				Map.entry("HISTORY_SYNC", true));
-		assertThat(SignedJWT.parse(token.jws()).getJWTClaimsSet().toString()).doesNotContain("TRANSLATE", "600");
+		var claims = new java.util.HashMap<>(SignedJWT.parse(token.jws()).getJWTClaimsSet().getClaims());
+		// Random ids and timestamps can contain any digits ("b600..."), so they are not part of the search.
+		claims.keySet().removeAll(List.of("sub", "jti", "deviceId", "iat", "exp", "offlineGraceUntil"));
+		assertThat(claims.toString()).doesNotContain("TRANSLATE", "600");
 	}
 
 	@Test

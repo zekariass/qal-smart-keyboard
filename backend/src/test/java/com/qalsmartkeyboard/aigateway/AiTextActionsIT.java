@@ -377,7 +377,7 @@ class AiTextActionsIT {
 	}
 
 	@Test
-	void theFreePlanExplainsThreeTimesADayAndHasNoReplyOrEmailWriter() throws Exception {
+	void theFreePlanExplainsThreeTimesADayAndPaysPerUseForRepliesAndTheEmailWriter() throws Exception {
 		UUID free = user(null);
 		for (int i = 0; i < 3; i++) {
 			send(free, "transform", key(), "{\"task\":\"EXPLAIN_TEXT\",\"text\":\"Selam\",\"outputLanguage\":\"en\"}")
@@ -386,17 +386,19 @@ class AiTextActionsIT {
 		send(free, "transform", key(), "{\"task\":\"EXPLAIN_TEXT\",\"text\":\"Selam\",\"outputLanguage\":\"en\"}")
 				.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"))
 				.andExpect(jsonPath("$.featureCode").value("EXPLAIN_TEXT"));
+		// TIME_BASED_V3 (V35): replies and the e-mail writer are not included in FREE, so they are pay-per-use; this
+		// user holds no credits
 		send(free, "replies", key(), "{\"contextText\":\"Hi\",\"replyLanguage\":\"en\"}")
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FEATURE_NOT_ENTITLED"));
+				.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 		send(free, "drafts", key(), "{\"language\":\"en\",\"instructions\":\"ask for leave\"}")
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FEATURE_NOT_ENTITLED"));
+				.andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
 		assertThat(used(free, "SMART_REPLY") + used(free, "DRAFT_DOCUMENT")).isZero();
-		// capabilities follow the plan
+		// capabilities follow the plan's access: under pay-per-use every metered feature is open to FREE
 		mvc.perform(get("/api/v1/ai/capabilities").header("Authorization",
 				"Bearer " + tokens.issue(free, UUID.randomUUID(), null, "REGISTERED").value()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[?(@.featureCode=='EXPLAIN_TEXT')]").isNotEmpty())
-				.andExpect(jsonPath("$.items[?(@.featureCode=='DRAFT_DOCUMENT')]").isEmpty());
+				.andExpect(jsonPath("$.items[?(@.featureCode=='DRAFT_DOCUMENT')]").isNotEmpty());
 		mvc.perform(get("/api/v1/ai/capabilities")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.items[?(@.featureCode=='DRAFT_DOCUMENT' && @.sourceLanguage=='am')]"
 						+ ".maxInputCharacters").value(8000))

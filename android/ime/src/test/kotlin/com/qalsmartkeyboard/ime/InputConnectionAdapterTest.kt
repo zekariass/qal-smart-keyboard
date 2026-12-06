@@ -9,6 +9,23 @@ import org.junit.Test
 
 /** Update application, grapheme deletion, the direct-commit fallback and selection handling. */
 class InputConnectionAdapterTest {
+    /** A4-07: only a window that provably is the whole field may be replaced as "the field". */
+    @Test fun aWindowOfALongDocumentIsNotTheWholeField() {
+        val document = "first paragraph. second paragraph. third paragraph."
+        fun read(start: Int, end: Int, cursor: Int): CharSequence? = wholeFieldText(
+            document.substring(start, end), start, cursor - start, cursor - start,
+            { document.substring(maxOf(0, cursor - it), cursor) }, { document.substring(cursor, minOf(document.length, cursor + it)) },
+        )
+        assertEquals(document, read(0, document.length, 10).toString())
+        assertEquals(document, read(0, document.length, document.length).toString())
+        assertNull("a window in the middle", read(17, 34, 20))
+        assertNull("cut at the end", read(0, 34, 10))
+        assertNull("cut at the end, cursor at the cut", read(0, 34, 34))
+        assertNull("an offset window", read(17, document.length, 20))
+        assertNull("no selection known", wholeFieldText("abc", 0, -1, -1, { "" }, { "" }))
+        assertNull("the editor does not answer", wholeFieldText("abc", 0, 0, 0, { null }, { null }))
+    }
+
     private class Setup(initial: String = "", typeNull: Boolean = false) {
         val ed = FakeEditor(initial)
         val a = InputConnectionAdapter { ed }
@@ -299,5 +316,17 @@ class InputConnectionAdapterTest {
         a.startSession(false, 0, 0)
         a.apply(comp("ሰ"))
         assertNull(a.fallbackReason)
+    }
+
+    @Test fun aRestartWithoutAFinishKeepsTheComposingWord() {
+        val s = Setup("x ")
+        s.apply(comp("hel"))
+        // A configuration change restarts input on the same editor, its composing span still active.
+        s.a.startSession(false, s.ed.selStart, s.ed.selEnd)
+        s.ed.deliver(s.a)
+        s.apply(comp("l"))
+        assertEquals("x hell", s.ed.text.toString())
+        assertEquals("l", s.ed.composing)
+        assertEquals(0, s.abandoned)
     }
 }

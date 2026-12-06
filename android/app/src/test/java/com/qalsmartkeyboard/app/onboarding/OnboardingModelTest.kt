@@ -283,6 +283,20 @@ class OnboardingModelTest {
         assertEquals(KeyboardSettings.DEFAULT, repo.current()) // still a draft until the language step commits it
     }
 
+    @Test fun aRestoredPickerStepFallsBackWhenTheKeyboardIsStillOff() = runBlocking {
+        val first = OnboardingModel(open())
+        first.start()
+        advanceTo(first, OnboardingStep.ENABLE)
+        first.onSystemState(ImeStatus(enabled = true))
+        advanceTo(first, OnboardingStep.SELECT)
+        restart()
+        val second = OnboardingModel(open())
+        second.start()
+        assertEquals(OnboardingStep.SELECT, second.state.value.step)
+        second.onSystemState(ImeStatus()) // disabled meanwhile: the same value as before anything was read
+        assertEquals(OnboardingStep.ENABLE, second.state.value.step)
+    }
+
     @Test fun explicitRerunIgnoresInterruptedProgress() = runBlocking {
         var repo = open()
         var m = OnboardingModel(repo)

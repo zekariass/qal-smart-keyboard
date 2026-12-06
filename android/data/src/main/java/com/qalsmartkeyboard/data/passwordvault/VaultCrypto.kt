@@ -36,6 +36,10 @@ object VaultCrypto {
      *  shortening keep their 256-bit secret: [decodeRecoveryKey] accepts both lengths. */
     const val RECOVERY_SECRET_BYTES = 16
     const val RECOVERY_SECRET_BYTES_LEGACY = 32
+    const val MIN_KDF_MEMORY_KIB = 8192
+    const val MAX_KDF_MEMORY_KIB = 262144
+    const val MAX_KDF_ITERATIONS = 20
+    const val MAX_KDF_PARALLELISM = 8
     private const val GCM_TAG_BITS = 128
     private val DEK_AAD = "QPM1-DEK".toByteArray(Charsets.US_ASCII)
     private val RECOVERY_HKDF_SALT = "zekey-password-manager-recovery-v1".toByteArray(Charsets.US_ASCII)
@@ -43,7 +47,17 @@ object VaultCrypto {
 
     private val random = SecureRandom()
 
-    data class KdfParameters(val memoryKiB: Int = 32768, val iterations: Int = 3, val parallelism: Int = 1)
+    data class KdfParameters(val memoryKiB: Int = 32768, val iterations: Int = 3, val parallelism: Int = 1) {
+        /**
+         * Parameters arrive from the server (or its cache) before anything authenticates them. Bounds keep a hostile or
+         * broken server from making Argon2 allocate more memory than a phone has (an out-of-memory crash on unlock).
+         */
+        fun isWithinClientBounds(): Boolean =
+            memoryKiB in MIN_KDF_MEMORY_KIB..MAX_KDF_MEMORY_KIB && iterations in 1..MAX_KDF_ITERATIONS &&
+                parallelism in 1..MAX_KDF_PARALLELISM
+    }
+    /** A DEK wrapped under a master-password KEK only (the recovery wrap is kept unchanged). */
+    data class MasterWrap(val kdfParameters: KdfParameters, val salt: ByteArray, val wrappedDek: SealedBytes)
     data class VaultSecrets(
         val kdfParameters: KdfParameters,
         val salt: ByteArray,
@@ -113,6 +127,20 @@ object VaultCrypto {
         } finally {
             Arrays.fill(kek, 0)
             Arrays.fill(recoveryKey, 0)
+        }
+    }
+
+    /**
+     * Re-wraps [dek] under a new master password and leaves the recovery wrap alone, so the recovery key the user already
+     * keeps stays valid. Used by recovery: rotating the recovery secret there would silently invalidate the printed key.
+     */
+    fun rewrapDekMasterOnly(dek: ByteArray, newMasterPassword: CharArray, parameters: KdfParameters = KdfParameters()): MasterWrap {
+        val salt = randomBytes(SALT_BYTES)
+        val kek = deriveKek(newMasterPassword, salt, parameters)
+        try {
+            return MasterWrap(parameters, salt, encryptAesGcm(kek, dek, DEK_AAD))
+        } finally {
+            Arrays.fill(kek, 0)
         }
     }
 

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "isLight": false,
+    "bgTop": "FF111827",
+    "bgBottom": "FF030712",
+    "key": "FF1F2937",
+    "special": "FF374151",
+    "pressed": "FF4B5563",
+    "accent": "FF7C3AED",
+    "onAccent": "FFFFFFFF",
+    "accentText": "FFDDD6FE",
+    "keyText": "FFFFFFFF",
+    "specialText": "FFE5E7EB",
+    "hintText": "FF9CA3AF",
+    "border": "00000000",
+    "shadow": "00000000",
+    "stripBg": "FF111827",
+    "stripText": "FFE5E7EB",
+    "stripDivider": "FF374151",
+    "warn": "FFF59E0B",
+    "popupBg": "FF1F2937",
+    "popupText": "FFFFFFFF",
+    "popupBorder": "FF4B5563",
+    "borderWidthDp": 0,
+    "shadowDyDp": 0,
+    "cornerRadiusDp": 6
+  }
+}

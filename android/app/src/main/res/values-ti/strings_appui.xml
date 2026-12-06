@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Tigrinya, not yet reviewed by native speakers. -->
+<resources>
+    <string name="ad_privacy_title">መወዓውዒታት</string>
+    <string name="ad_privacy_body">ናይ መወዓውዒ ፍቓድኩም ኣብ ዝኾነ ግዜ ክትቕይሩ ወይ ክትስሕቡ ትኽእሉ ኢኹም።</string>
+    <string name="ad_privacy_button">ናይ መወዓውዒ ምርጫታት ቀይሩ</string>
+    <string name="ad_privacy_failed">ናይ መወዓውዒ ምርጫታት ክኽፈት ኣይከኣለን። ርክብኩም ኣረጋጊጽኩም እንደገና ፈትኑ።</string>
+    <string name="themes_reward_success">ገጽታ ተኸፊቱ።</string>
+    <string name="themes_rewarded_disclosure_limited">ነዚ ገጽታ ንዝተወሰነ ግዜ ንምጥቃም ሓደ መወዓውዒ ርአዩ።</string>
+    <string name="themes_rewarded_locked_title">%1$s ተዓጽዩ ኣሎ</string>
+    <plurals name="themes_reward_hours">
+        <item quantity="one">%1$d ሰዓት</item>
+        <item quantity="other">%1$d ሰዓታት</item>
+    </plurals>
+    <plurals name="themes_reward_days">
+        <item quantity="one">%1$d መዓልቲ</item>
+        <item quantity="other">%1$d መዓልታት</item>
+    </plurals>
+</resources>

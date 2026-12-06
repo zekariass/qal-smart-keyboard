@@ -970,6 +970,7 @@ class BillingCreditPacksIT {
 		UUID guest = transactions.execute(s -> accounts.createGuest(Instant.now()).id());
 		mvc.perform(get("/api/v1/me/credits").header("Authorization",
 				"Bearer " + accessTokens.issue(guest, UUID.randomUUID(), null, "GUEST").value()))
-				.andExpect(status().isOk()).andExpect(jsonPath("$.balanceUnits").value(0));
+				// a guest holds no purchased credits; it sees the free daily grant (V35), funded when first read (A2-01)
+				.andExpect(status().isOk()).andExpect(jsonPath("$.balanceUnits").value(5));
 	}
 }

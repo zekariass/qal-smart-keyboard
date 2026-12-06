@@ -107,6 +107,16 @@ class KeyboardController(
             onChanged()
         }
 
+    /**
+     * Swaps the engine behind the keys while the keyboard may be in use (a pack reload, A2.3). An open composition is
+     * first committed by the old composer, so the next key cannot overwrite it.
+     */
+    fun replaceComposer(next: Composer) {
+        if (composing) commitComposition()
+        composer.reset()
+        composer = next
+    }
+
     /** The language being typed (first run: the first enabled language). */
     var language: String = languages.enabled().firstOrNull() ?: "en"
         private set
@@ -233,15 +243,36 @@ class KeyboardController(
     val candidatesAreDraft: Boolean
         get() = composer.isDraft(effectiveMode)
 
+    // The values below are read on every key (the bar and the keys re-check them): each is rebuilt only when what it
+    // is derived from changes.
+    private class Spoken(val mode: TypingMode, val latin: LatinLayout, val labels: KeyboardLabels, val text: String)
+
+    private class ModeOptions(val composer: Composer, val language: String, val allowed: Boolean, val list: List<LayoutKind>)
+
+    private class LayoutChoices(val composer: Composer, val mode: TypingMode, val several: Boolean)
+
+    private class Available(val composer: Composer, val enabled: List<String>, val list: List<String>)
+
+    private var spoken: Spoken? = null
+    private var modeOptions: ModeOptions? = null
+    private var layoutChoices: LayoutChoices? = null
+    private var available: Available? = null
+
     /** Spoken form of the current language and layout, announced to accessibility services on a switch. */
     val modeDescription: String
-        get() = effectiveMode.let {
+        get() {
+            val m = effectiveMode
+            val latin = prefs.latinLayout(m.language)
+            val labels = KeyboardLabels.current
+            spoken?.takeIf { it.mode == m && it.latin == latin && it.labels === labels }?.let { return it.text }
             val kindName = when {
-                LanguageCatalog.isEthiopic(it.language) -> LanguageCatalog.spokenWritingMode(it.kind)
-                it.kind == LayoutKind.ENGLISH -> prefs.latinLayout(it.language).label // ADR 0043: QWERTY, Dvorak, ...
-                else -> LanguageCatalog.spokenKind(it.kind)
+                LanguageCatalog.isEthiopic(m.language) -> LanguageCatalog.spokenWritingMode(m.kind)
+                m.kind == LayoutKind.ENGLISH -> latin.label // ADR 0043: QWERTY, Dvorak, ...
+                else -> LanguageCatalog.spokenKind(m.kind)
             }
-            KeyboardLabels.current.modeDescription.format(LanguageCatalog.spokenName(it.language), kindName)
+            val text = labels.modeDescription.format(LanguageCatalog.spokenName(m.language), kindName)
+            spoken = Spoken(m, latin, labels, text)
+            return text
         }
 
     /**
@@ -251,9 +282,26 @@ class KeyboardController(
      */
     val writingModeOptions: List<LayoutKind>
         get() {
-            if (!profile.allowsTransliteration) return emptyList()
-            val all = LanguageCatalog.writingModes(language).filter { it == LayoutKind.ABC || composer.supports(TypingMode(language, it)) }
-            return if (all.size >= 2) all else emptyList()
+            val allowed = profile.allowsTransliteration
+            modeOptions?.takeIf { it.composer === composer && it.language == language && it.allowed == allowed }?.let { return it.list }
+            val all = if (!allowed) {
+                emptyList()
+            } else {
+                LanguageCatalog.writingModes(language).filter { it == LayoutKind.ABC || composer.supports(TypingMode(language, it)) }
+            }
+            val list = if (all.size >= 2) all else emptyList()
+            modeOptions = ModeOptions(composer, language, allowed, list)
+            return list
+        }
+
+    /** The Layout panel has something to choose between here ([layoutOptions] has two or more entries). */
+    val hasLayoutChoices: Boolean
+        get() {
+            val m = effectiveMode
+            layoutChoices?.takeIf { it.composer === composer && it.mode == m }?.let { return it.several }
+            val several = layoutOptions().size >= 2
+            layoutChoices = LayoutChoices(composer, m, several)
+            return several
         }
 
     /** The active writing mode (what the selector shows as selected). */
@@ -487,8 +535,12 @@ class KeyboardController(
     // ------------------------------------------------------------------ language and layout switching
 
     /** Enabled languages that have at least one layout whose data is loaded, in switching order. */
-    fun availableLanguages(): List<String> = languages.enabled().filter { l ->
-        LanguageCatalog.nativeKinds(l).any { composer.supports(TypingMode(l, it)) }
+    fun availableLanguages(): List<String> {
+        val enabled = languages.enabled()
+        available?.takeIf { it.composer === composer && it.enabled == enabled }?.let { return it.list }
+        val list = enabled.filter { l -> LanguageCatalog.nativeKinds(l).any { composer.supports(TypingMode(l, it)) } }
+        available = Available(composer, enabled.toList(), list)
+        return list
     }
 
     /** The space-bar language picker: one entry per available language. */

@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.privacy
 
+import android.app.Activity
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -10,9 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.qalsmartkeyboard.app.auth.AccountStatus
+import com.qalsmartkeyboard.app.monetization.AdConsentMarker
+import com.qalsmartkeyboard.app.monetization.UmpConsentPort
 
 /**
  * Hosts the privacy area (A2.6): picks the screen of [route], loads what it shows, handles Back
@@ -71,6 +75,11 @@ fun PrivacyHost(
             account, consents, deletion, history.enabled && history.consentGranted == true, onRoute, onSignIn, onClose, modifier,
             crashReportsOn = crashReportsOn,
             onCrashReports = onCrashReports,
+            adPrivacy = {
+                (context as? Activity)?.let { activity ->
+                    AdPrivacySection(remember(activity) { UmpConsentPort(activity) }, AdConsentMarker.isMarked(activity))
+                }
+            },
         )
         PrivacyRoute.CONSENTS -> ConsentsScreen(
             account, consents,

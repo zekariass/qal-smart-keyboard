@@ -189,14 +189,11 @@ class OnboardingModel(
     suspend fun onSystemState(ime: ImeStatus) {
         val before = _state.value.step
         _state.update { s ->
-            if (s.ime == ime) {
-                s
-            } else {
-                // Stay on the setup step being shown: the status card and Continue button update in place when the
-                // user returns from Android's settings/picker. Forward skipping is only applied while advancing.
-                val fallback = if (s.step == OnboardingStep.SELECT && !ime.enabled) OnboardingStep.ENABLE else s.step
-                s.copy(ime = ime, step = fallback)
-            }
+            // Stay on the setup step being shown: the status card and Continue button update in place when the
+            // user returns from Android's settings/picker. Forward skipping is only applied while advancing. The fallback
+            // also applies when the status did not change: a restored SELECT step with the keyboard off equals the default.
+            val fallback = if (s.step == OnboardingStep.SELECT && !ime.enabled) OnboardingStep.ENABLE else s.step
+            if (s.ime == ime && s.step == fallback) s else s.copy(ime = ime, step = fallback)
         }
         if (_state.value.step != before) saveProgress()
     }
