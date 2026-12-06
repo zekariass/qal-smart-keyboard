@@ -166,7 +166,7 @@ class RetentionIT {
 				"user-history-items", "ai-requests", "ai-feedback", "usage-reservations", "user-consents-deleted-accounts",
 				"merged-guest-accounts", "deleted-account-tombstones", "data-export-requests", "payment-webhook-events",
 				"audit-events-security", "audit-events-financial", "operational-logs", "audio-objects",
-				"financial-records", "usage-events", "ai-credit-ledger");
+				"financial-records", "usage-events", "ai-credit-ledger", "deleted-password-vaults");
 		assertThat(policy.rules()).allSatisfy(r -> {
 			assertThat(r.ownerModule()).isNotBlank();
 			assertThat(r.reference()).isNotBlank();
@@ -182,6 +182,7 @@ class RetentionIT {
 		assertThat(period("dictionary-applied-changes")).isEqualTo(Duration.ofDays(30));
 		assertThat(period("user-consents-deleted-accounts")).isEqualTo(Duration.ofDays(30));
 		assertThat(period("deleted-account-tombstones")).isEqualTo(Duration.ofDays(30));
+		assertThat(period("deleted-password-vaults")).isEqualTo(Duration.ofDays(30));
 		assertThat(period("audit-events-security")).isEqualTo(Duration.ofDays(730));
 		assertThat(period("audit-events-financial")).isEqualTo(Duration.ofDays(2557));
 		assertThat(period("ai-requests")).isEqualTo(Duration.ofDays(396));
