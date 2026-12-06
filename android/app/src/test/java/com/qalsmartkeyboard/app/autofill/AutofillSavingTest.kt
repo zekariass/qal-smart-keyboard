@@ -96,6 +96,11 @@ class AutofillSavingTest {
         assertEquals(SaveStep.LOGIN, AutofillSaving.decide(login, bank, own, sdk = 28))
     }
 
+    @Test fun theUsernameFirstPostponementNeedsAndroid10() {
+        assertEquals("FLAG_DELAY_SAVE does not exist on 9", SaveStep.NONE, AutofillSaving.decide(usernameFirst, bank, own, sdk = 28))
+        assertEquals(SaveStep.USERNAME_FIRST, AutofillSaving.decide(usernameFirst, bank, own, sdk = 29))
+    }
+
     // ------------------------------------------------------------------ the SaveInfo
 
     private fun ids(info: SaveInfo, getter: String): List<AutofillId> =

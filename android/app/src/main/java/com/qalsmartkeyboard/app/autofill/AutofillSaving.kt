@@ -35,7 +35,8 @@ internal class SaveOffer(val saveInfo: SaveInfo, val clientState: Bundle)
  * A save is offered only on Android 9 and later (`SaveCallback.onSuccess(IntentSender)` does not exist before), only for
  * a requester that "Search Zekey" would also accept ([RequestOrigin.searchable]: an app whose certificate was read or an
  * https page of a verified browser, never Zekey itself, never an unverified browser), and only when the form is a login
- * the classifier recognised: a password or new-password field, or the username screen of a username-first login. A lone
+ * the classifier recognised: a password or new-password field, or (Android 10 and later, where the prompt can be
+ * postponed) the username screen of a username-first login. A lone
  * e-mail box, an OTP field or a search box never gets a prompt.
  */
 @RequiresApi(Build.VERSION_CODES.O)
@@ -51,7 +52,8 @@ internal object AutofillSaving {
         sdk < Build.VERSION_CODES.P -> SaveStep.NONE
         !origin.searchable(ownPackage) || origin.linkTarget(ownPackage) == null -> SaveStep.NONE
         form.hasPasswordField -> SaveStep.LOGIN
-        form.isUsernameOnly -> SaveStep.USERNAME_FIRST
+        // FLAG_DELAY_SAVE exists from Android 10; on 9 the username page alone would prompt a save without a password.
+        form.isUsernameOnly -> if (sdk >= Build.VERSION_CODES.Q) SaveStep.USERNAME_FIRST else SaveStep.NONE
         else -> SaveStep.NONE
     }
 
@@ -59,6 +61,7 @@ internal object AutofillSaving {
      * The SaveInfo for [form], or null for no prompt. [previousState] is the client state of the request, which on the
      * password screen of a username-first login names the username field of the earlier screen.
      */
+    @android.annotation.SuppressLint("InlinedApi") // FLAG_DELAY_SAVE is only used when decide() says USERNAME_FIRST (API 29+)
     fun offer(context: Context, form: AutofillForm, origin: RequestOrigin, previousState: Bundle?): SaveOffer? {
         val state = Bundle()
         val info = when (decide(form, origin, context.packageName)) {
