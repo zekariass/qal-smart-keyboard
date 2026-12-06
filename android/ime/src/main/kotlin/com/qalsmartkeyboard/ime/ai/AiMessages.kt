@@ -12,7 +12,7 @@ object AiMessages {
         AiFailure.Offline -> c.getString(R.string.ai_err_offline)
         AiFailure.Timeout -> c.getString(R.string.ai_err_timeout)
         AiFailure.Unreachable -> c.getString(R.string.ai_err_unreachable)
-        AiFailure.Busy -> c.getString(R.string.ai_err_busy)
+        is AiFailure.Busy -> f.waitSeconds().let { w -> if (w > 0) c.getString(R.string.ai_err_busy_wait, w) else c.getString(R.string.ai_err_busy) }
         is AiFailure.QuotaExceeded -> {
             val reset = f.resetAtMs?.let { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)) }
             val base = if (reset != null) c.getString(R.string.ai_err_quota_reset, reset) else c.getString(R.string.ai_err_quota)
@@ -23,7 +23,7 @@ object AiMessages {
                 else -> base
             }
         }
-        is AiFailure.RateLimited -> c.getString(R.string.ai_err_rate_limited)
+        is AiFailure.RateLimited -> f.waitSeconds().let { w -> if (w > 0) c.getString(R.string.ai_err_rate_limited_wait, w) else c.getString(R.string.ai_err_rate_limited) }
         AiFailure.NotEntitled -> c.getString(R.string.ai_err_not_entitled)
         AiFailure.OnDeviceOnly -> c.getString(R.string.ai_err_on_device_only)
         is AiFailure.ConsentRequired -> c.getString(R.string.ai_err_consent)
@@ -36,10 +36,20 @@ object AiMessages {
         AiFailure.ServiceUnavailable -> c.getString(R.string.ai_err_unavailable)
         AiFailure.Other -> c.getString(R.string.ai_err_other)
         AiFailure.NothingToProcess -> c.getString(R.string.ai_err_nothing)
-        AiFailure.TooLong -> c.getString(R.string.ai_err_too_long)
+        AiFailure.TooLong -> c.getString(R.string.ai_err_too_long, NumberFormat.getIntegerInstance().format(AiTextTarget.MAX_CHARS))
+        AiFailure.SameLanguage -> c.getString(R.string.ai_err_same_language)
+        AiFailure.DestinationGone -> c.getString(R.string.ai_err_destination_gone)
+        AiFailure.ResultExpired -> c.getString(R.string.ai_err_result_expired)
         is AiFailure.InputTooLong -> c.getString(R.string.ai_err_input_too_long, fieldName(c, f.field))
-        is AiFailure.Invalid -> if (f.field == "outputLanguage") c.getString(R.string.ai_err_invalid_output) else c.getString(R.string.ai_err_invalid)
+        is AiFailure.Invalid -> when {
+            f.field == "outputLanguage" -> c.getString(R.string.ai_err_invalid_output)
+            f.field in NAMED_FIELDS -> c.getString(R.string.ai_err_invalid_field, fieldName(c, f.field))
+            else -> c.getString(R.string.ai_err_invalid)
+        }
     }
+
+    /** Request fields a validation error can name in the user's words (the rest read "Check the inputs"). */
+    private val NAMED_FIELDS = setOf("instructions", "originalEmail", "draft", "senderName", "recipient.name", "recipient", "text", "sourceLanguage", "destinationLanguage")
 
     /** The name of a request field the server named in an error ("The e-mail you received"). */
     fun fieldName(c: Context, field: String?): String = c.getString(
@@ -48,6 +58,7 @@ object AiMessages {
             "originalEmail" -> R.string.ai_field_name_original
             "draft" -> R.string.ai_field_name_draft
             "senderName", "recipient.name", "recipient" -> R.string.ai_field_name_name
+            "sourceLanguage", "destinationLanguage" -> R.string.ai_field_name_language
             else -> R.string.ai_field_name_text
         },
     )
@@ -83,15 +94,16 @@ object AiMessages {
     /** The Run button: the action and where its result goes ("Translate to English", "Explain in Amharic"). */
     fun run(c: Context, a: AiAssistAction, output: String?): String {
         val lang = output?.let(AiLanguages::name)
+        val fallback = AiLanguages.name("en") // never reached for these actions (their output defaults to a language), but never a literal
         return when (a) {
-            AiAssistAction.TRANSLATE -> c.getString(R.string.ai_run_translate, lang ?: "English")
-            AiAssistAction.EXPLAIN -> c.getString(R.string.ai_run_explain, lang ?: "English")
+            AiAssistAction.TRANSLATE -> c.getString(R.string.ai_run_translate, lang ?: fallback)
+            AiAssistAction.EXPLAIN -> c.getString(R.string.ai_run_explain, lang ?: fallback)
             AiAssistAction.GRAMMAR -> c.getString(R.string.ai_run_grammar)
             AiAssistAction.REWRITE -> if (lang == null) c.getString(R.string.ai_run_rewrite) else c.getString(R.string.ai_run_rewrite_in, lang)
             AiAssistAction.PROFESSIONAL -> if (lang == null) c.getString(R.string.ai_run_professional) else c.getString(R.string.ai_run_professional_in, lang)
             AiAssistAction.SIMPLIFY -> if (lang == null) c.getString(R.string.ai_run_simplify) else c.getString(R.string.ai_run_simplify_in, lang)
-            AiAssistAction.REPLY -> c.getString(R.string.ai_run_reply, lang ?: "English")
-            AiAssistAction.SUMMARIZE -> c.getString(R.string.ai_run_summarize, lang ?: "English")
+            AiAssistAction.REPLY -> c.getString(R.string.ai_run_reply, lang ?: fallback)
+            AiAssistAction.SUMMARIZE -> c.getString(R.string.ai_run_summarize, lang ?: fallback)
             AiAssistAction.FORMAT -> if (lang == null) c.getString(R.string.ai_run_format) else c.getString(R.string.ai_run_format_in, lang)
         }
     }
@@ -100,7 +112,7 @@ object AiMessages {
     fun working(c: Context, a: AiAssistAction, output: String?): String {
         val lang = output?.let(AiLanguages::name)
         return when (a) {
-            AiAssistAction.TRANSLATE -> c.getString(R.string.ai_working_translate, lang ?: "English")
+            AiAssistAction.TRANSLATE -> c.getString(R.string.ai_working_translate, lang ?: AiLanguages.name("en"))
             AiAssistAction.EXPLAIN -> c.getString(R.string.ai_working_explain)
             AiAssistAction.GRAMMAR -> c.getString(R.string.ai_working_grammar)
             AiAssistAction.REWRITE, AiAssistAction.PROFESSIONAL, AiAssistAction.SIMPLIFY -> c.getString(R.string.ai_working_rewrite)
@@ -212,6 +224,7 @@ object AiMessages {
         AiNotice.COPY_FAILED -> c.getString(R.string.ai_copy_failed)
         AiNotice.CLIPBOARD_EMPTY -> c.getString(R.string.ai_clipboard_empty)
         AiNotice.INSERT_FAILED -> c.getString(R.string.ai_apply_failed)
+        AiNotice.REPLACE_REFUSED -> c.getString(R.string.ai_replace_refused)
         AiNotice.FIELD_EMPTY -> c.getString(R.string.chat_field_empty)
     }
 

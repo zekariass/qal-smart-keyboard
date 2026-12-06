@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.ime.ai
 import android.content.Context
 import android.graphics.Typeface
 import android.text.SpannableString
+import android.text.TextUtils
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.StyleSpan
@@ -180,7 +181,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         return box
     }
 
-    private fun working(ui: AiUi, line: String, hint: String?, onCancel: () -> Unit, buttons: MutableList<View>) {
+    private fun working(ui: AiUi, line: String, hint: String?, onCancel: () -> Unit, buttons: MutableList<View>, cue: String? = null) {
         val box = ui.column(0f, 24f).apply { gravity = Gravity.CENTER_HORIZONTAL }
         box.addView(ProgressBar(context).apply { isIndeterminate = true; contentDescription = line }, LayoutParams((36f * d).toInt(), (36f * d).toInt()))
         box.addView(
@@ -191,6 +192,17 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             },
         )
         if (hint != null) box.addView(ui.label(hint, 13f, secondary = true).apply { gravity = Gravity.CENTER })
+        // The text taken from the field without a selection: its first words, and Cancel below is the way out (AI-16).
+        if (cue != null) {
+            box.addView(
+                ui.label(context.getString(R.string.ai_using_cue, cue), 13f, secondary = true).apply {
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, (6f * d).toInt(), 0, 0)
+                },
+            )
+        }
         body.addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         buttons += ui.button(context.getString(R.string.ai_cancel), AiIcons.CLOSE) { onCancel() }
     }
@@ -232,7 +244,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             }
             is AiAssistStep.Working -> {
                 val line = AiMessages.working(context, s.action, s.output)
-                working(ui, line, AiMessages.waitHint(context, s.action.kind), { a.cancel() }, buttons)
+                working(ui, line, AiMessages.waitHint(context, s.action.kind), { a.cancel() }, buttons, a.sourceCue)
                 "working" to line
             }
             is AiAssistStep.Result -> {
@@ -254,6 +266,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 when (a.sourceKind) {
                     AiSourceKind.SELECTION -> R.string.ai_source_selection
                     AiSourceKind.FIELD -> R.string.ai_source_field
+                    AiSourceKind.BEFORE_CURSOR -> R.string.ai_source_before_cursor
                     AiSourceKind.CLIPBOARD -> R.string.ai_source_clipboard
                     else -> R.string.ai_source_typed
                 },
@@ -394,8 +407,8 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         }
         s.result.notes.take(3).forEach { body.addView(ui.label(it, 12f, secondary = true).apply { setPadding(0, (4f * d).toInt(), 0, 0) }) }
         notice(ui, a.notice)
-        if (a.canReplaceSelection || a.canReplaceField) {
-            val replaceLabel = if (a.canReplaceField) R.string.ai_replace else R.string.ai_replace_selection
+        if (a.canReplaceSelection || a.canReplaceField || a.canReplaceBeforeCursor) {
+            val replaceLabel = if (a.canReplaceSelection) R.string.ai_replace_selection else R.string.ai_replace
             buttons += ui.button(context.getString(replaceLabel), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = true)) }
             buttons += ui.button(context.getString(R.string.ai_insert_after)) { onApplied(a.insert(replace = false)) }
         } else {

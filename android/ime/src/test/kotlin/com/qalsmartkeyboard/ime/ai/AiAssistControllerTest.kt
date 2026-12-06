@@ -64,8 +64,11 @@ class AiAssistControllerTest {
         changed.c.openPinned(AiAssistAction.EXPLAIN)
         changed.actions.answer(0, FakeAiActions.ok("The draft."))
         changed.editor.fieldText = "teh draft and more"
-        assertEquals(AiApplied.INSERTED_ORIGINAL_CHANGED, changed.c.insert(replace = true))
+        assertEquals(AiApplied.ORIGINAL_CHANGED, changed.c.insert(replace = true))
         assertEquals("teh draft and more", changed.editor.fieldText)
+        assertTrue("never inserted next to the original on its own", changed.editor.inserted.isEmpty())
+        assertEquals(AiNotice.REPLACE_REFUSED, changed.c.notice)
+        assertEquals(AiApplied.INSERTED, changed.c.insert(replace = false)) // Insert stays the user's choice
         assertEquals(listOf("The draft."), changed.editor.inserted)
     }
 
@@ -428,7 +431,7 @@ class AiAssistControllerTest {
 
     @Test fun everyFailureEndsInTheFailedStep() {
         val failures = listOf(
-            AiFailure.Offline, AiFailure.Timeout, AiFailure.Busy, AiFailure.QuotaExceeded(null, true), AiFailure.RateLimited(5),
+            AiFailure.Offline, AiFailure.Timeout, AiFailure.Busy(), AiFailure.QuotaExceeded(null, true), AiFailure.RateLimited(5),
             AiFailure.NotEntitled, AiFailure.OnDeviceOnly, AiFailure.ConsentRequired(null), AiFailure.GuardrailFailed,
             AiFailure.ContentRejected, AiFailure.LanguageUnsupported, AiFailure.SignInRequired, AiFailure.AccountBlocked,
             AiFailure.UpdateRequired, AiFailure.ServiceUnavailable, AiFailure.InputTooLong("text"), AiFailure.Invalid("outputLanguage"),
@@ -566,5 +569,68 @@ class AiAssistControllerTest {
         h.c.open()
         h.c.pasteFromClipboard()
         assertEquals(AiAssistAction.TRANSLATE, h.c.action)
+    }
+
+    // ------------------------------------------------------------ AI-02, AI-16, AI-17
+
+    /** AI-02: an editor that cannot prove its whole text is labelled and replaced as the text before the cursor, never as the field. */
+    @Test fun anUnprovenFieldIsTheTextBeforeTheCursorAndOnlyThatIsReplaced() {
+        val h = H(field = "Keep this. teh draft")
+        h.editor.wholeFieldKnown = false
+        h.c.open()
+        assertEquals(AiSourceKind.BEFORE_CURSOR, h.c.sourceKind)
+        assertFalse(h.c.canReplaceField)
+        assertTrue(h.c.canReplaceBeforeCursor)
+        h.c.selectAction(AiAssistAction.REWRITE)
+        h.c.run()
+        h.actions.answer(0, FakeAiActions.ok("Keep this. The draft."))
+        assertEquals(AiApplied.REPLACED, h.c.insert(replace = true))
+        assertEquals("Keep this. The draft.", h.editor.fieldText) // the text that was sent is replaced, not duplicated next to it
+        assertTrue(h.editor.inserted.isEmpty())
+
+        val moved = H(field = "teh draft")
+        moved.editor.wholeFieldKnown = false
+        moved.c.open()
+        moved.c.selectAction(AiAssistAction.REWRITE)
+        moved.c.run()
+        moved.actions.answer(0, FakeAiActions.ok("The draft."))
+        moved.editor.fieldText = "teh draft!!"
+        assertEquals(AiApplied.ORIGINAL_CHANGED, moved.c.insert(replace = true))
+        assertTrue("never a silent duplicate", moved.editor.inserted.isEmpty())
+        assertEquals("teh draft!!", moved.editor.fieldText)
+    }
+
+    @Test fun theUsingCueNamesTheFieldTextButNotASelectionOrAPaste() {
+        val field = H(field = "The quarterly numbers look fine to me, please send them on today")
+        field.c.openPinned(AiAssistAction.SUMMARIZE)
+        assertEquals("The quarterly numbers look fine to me,…", field.c.sourceCue)
+        val selected = H(selection = "just this part")
+        selected.c.open()
+        assertNull(selected.c.sourceCue)
+    }
+
+    @Test fun regenerateCyclesTheVariationAndACopyIsAnAiResultCopy() {
+        val h = H(selection = "hello there")
+        h.c.open()
+        h.c.selectAction(AiAssistAction.REWRITE)
+        h.c.run()
+        h.actions.answer(0, FakeAiActions.ok("Hi there"))
+        h.c.copy()
+        assertEquals(listOf("Hi there"), h.clipboard.resultCopies)
+        h.c.regenerate()
+        assertEquals(AiTask.Rewrite(null, null, 1), h.sent().task)
+    }
+
+    @Test fun aBusyAnswerHoldsRetryUntilItsRetryAfter() {
+        val h = H(selection = "hello there")
+        h.c.open()
+        h.c.selectAction(AiAssistAction.GRAMMAR)
+        h.c.run()
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.RateLimited(1)))
+        h.c.retry()
+        assertEquals("held: the wait of one second has not passed", 1, h.actions.submitted.size)
+        Thread.sleep(1100)
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
     }
 }

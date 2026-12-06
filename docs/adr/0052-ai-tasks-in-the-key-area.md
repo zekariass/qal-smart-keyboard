@@ -84,3 +84,23 @@ text or context. A review of every AI surface found:
 - Needs a device pass: the compact strip's caret and selection handles with real touch, the feel of the key-area
   panels with a gesture navigation bar, TalkBack order in the header, and a real am / ti / om read-through of the DRAFT
   strings.
+
+## Amendment: client fixes from the AI audit (2026-12)
+- **Cancel is real.** `ServerAiActions` sends `POST /ai/requests/{key}/cancel` (best effort, on its own thread, never the
+  UI) when a call that reached a connection is aborted: Cancel, a field change, hiding the keyboard. `NOT_FOUND` is asked
+  once more after a second. When the answer was `COMPLETED` the request was charged, so the next identical request (same
+  path and body, within 10 minutes) goes out with the cancelled request's key and the server replays it. A run queued
+  behind a cancel still in flight waits for it (same thread, in order).
+- **Replace never duplicates.** `EditorAiAccess.allText` is only text the editor provably reports whole; otherwise the
+  quick actions use the sentence and Assist the text before the cursor (`AiSourceKind.BEFORE_CURSOR`), and Replace
+  verifies exactly that tail. A Replace that cannot be verified returns `AiApplied.ORIGINAL_CHANGED`, changes nothing and
+  leaves Insert and Copy.
+- **Cue.** While a request runs on text taken without a selection the panel shows "Using: first words..." above Cancel.
+- **Retry.** "Another result" from a review sends the next `variation` (1..20, cycling); a same-key retry re-reads the
+  field and starts over (new key) when it changed; `Retry-After` of 429 and 409 holds Retry back and the message shows the
+  seconds left; a chat turn refused for good goes back into the input and out of the transcript.
+- **Privacy.** Voice dictation sends nothing for translation and offers no strip where `InputProfile.allowsAi` is false.
+  Every AI result is copied as a sensitive clip (`AiClipboard.copyResult`).
+- **Codes.** `SAME_LANGUAGE`, a gone destination profile (`NOT_FOUND` / `PROFILE_NOT_ACTIVE`; Translate offers "Choose
+  destination") and `IDEMPOTENCY_KEY_REUSED` have their own messages; `OUTPUT_GUARDRAIL_FAILED` also covers a truncated
+  answer. Deferred: a rating control for `submitAiFeedback` (AI-12).

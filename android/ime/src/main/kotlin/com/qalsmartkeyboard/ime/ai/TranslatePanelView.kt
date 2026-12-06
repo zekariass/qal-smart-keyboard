@@ -414,7 +414,10 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             is TranslateStep.Failed -> {
                 s.failure.link?.let { l -> footer.addView(footerButton(AiMessages.link(context, l), primary = !AiGate.canRetry(s.failure) || s.task == null) { onLink(l) }) }
                 s.failure.extraLink?.let { l -> footer.addView(footerButton(AiMessages.link(context, l)) { onLink(l) }) }
-                if (AiGate.canRetry(s.failure) && s.task != null) {
+                if (s.failure == AiFailure.DestinationGone) {
+                    // The profile was deleted or switched off elsewhere: the way forward is another destination (AI-09).
+                    footer.addView(footerButton(context.getString(R.string.ai_link_pick_destination), primary = true) { tap { c.openPicker(TranslatePicker.DESTINATION) } })
+                } else if (AiGate.canRetry(s.failure) && s.task != null) {
                     footer.addView(footerButton(context.getString(R.string.ai_retry), primary = s.failure.link == null) { tap { c.retry() } })
                 } else if (s.failure.link == null) {
                     addTranslateFooter(c) // a local failure (nothing to translate, too long): edit and Translate again

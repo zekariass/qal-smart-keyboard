@@ -24,9 +24,21 @@ class AiWorkspace(
     chatFieldAllowed: () -> Boolean = { true },
     chatContinueText: () -> String = { "Continue" },
     private val onChanged: () -> Unit = {},
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     var screen: AiScreen = AiScreen.CLOSED
         private set
+
+    /** When the chat last asked for a refresh (-1: never): every Send and open would otherwise reload and re-render (AI-10). */
+    private var chatRefreshedAtMs = -1L
+
+    /** The chat's refresh of the plan state, throttled like the toolbar's and Translate's (at most once per window). */
+    private fun refreshThrottled(actions: AiActions) {
+        val now = clock()
+        if (chatRefreshedAtMs >= 0 && now - chatRefreshedAtMs < AiToolbarController.REFRESH_WINDOW_MS) return
+        chatRefreshedAtMs = now
+        actions.refresh()
+    }
 
     val assist: AiAssistController by lazy {
         AiAssistController(actions, editor, clipboard, post, keyboardLanguage, translateDefault, newKey) { onChanged() }
@@ -39,7 +51,7 @@ class AiWorkspace(
     val chat: ChatController by lazy {
         ChatController(
             actions, editor, clipboard, post, keyboardLanguage, chatFieldAllowed, chatContinueText, newKey,
-            refresh = { actions.refresh() },
+            refresh = { refreshThrottled(actions) },
         ) { onChanged() }
     }
 

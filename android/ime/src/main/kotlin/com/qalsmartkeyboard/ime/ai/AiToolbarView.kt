@@ -187,6 +187,18 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
                     setPadding(0, 0, 0, (18f * d).toInt())
                 },
             )
+            // The text that left the keyboard when the user did not select it: the first words and the way out (Cancel
+            // releases the request on the server, nothing is charged).
+            c.sourceCue?.let { cue ->
+                addView(
+                    ui.label(context.getString(R.string.ai_using_cue, cue), 13f, secondary = true).apply {
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding((20f * d).toInt(), 0, (20f * d).toInt(), (12f * d).toInt())
+                    },
+                )
+            }
             addView(ui.button(context.getString(R.string.ai_cancel)) { c.cancel() })
         }
         bodyBox.addView(centered(content))
@@ -263,7 +275,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
     private fun canRetry(f: AiFailure) = when (f) {
         is AiFailure.QuotaExceeded, AiFailure.NotEntitled, AiFailure.OnDeviceOnly, is AiFailure.ConsentRequired,
         AiFailure.SignInRequired, AiFailure.AccountBlocked, AiFailure.UpdateRequired, AiFailure.LanguageUnsupported,
-        AiFailure.ContentRejected, is AiFailure.RateLimited, is AiFailure.InputTooLong, is AiFailure.Invalid,
+        AiFailure.ContentRejected, is AiFailure.InputTooLong, is AiFailure.Invalid, AiFailure.SameLanguage, AiFailure.DestinationGone,
         -> false
         else -> true
     }
@@ -327,7 +339,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
 
     private fun feedback(a: AiApplied) {
         val msg = when (a) {
-            AiApplied.INSERTED_ORIGINAL_CHANGED -> R.string.ai_inserted_instead
+            AiApplied.ORIGINAL_CHANGED -> R.string.ai_replace_refused
             AiApplied.FAILED -> R.string.ai_apply_failed
             else -> return
         }

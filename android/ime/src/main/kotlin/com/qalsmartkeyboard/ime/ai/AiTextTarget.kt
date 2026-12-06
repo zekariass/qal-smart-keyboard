@@ -37,6 +37,15 @@ object AiTextTarget {
 
     private val TERMINATORS = setOf('.', '!', '?', '…', '።', '፧', '፨', '؟', '\n', '\r') // U+061F ؟ Arabic question mark (ADR 0034)
 
+    /** The first words of [text] on one line, for the "Using: ..." cue (at most [maxChars], cut at a word, "..." when cut). */
+    fun cue(text: String, maxChars: Int = 40): String {
+        val flat = text.trim().replace(Regex("\\s+"), " ")
+        if (flat.length <= maxChars) return flat
+        val cut = flat.substring(0, maxChars)
+        val atWord = cut.lastIndexOf(' ').takeIf { it >= maxChars / 2 } ?: maxChars
+        return cut.substring(0, atWord).trimEnd() + "…"
+    }
+
     /** The sentence at the end of [before], or null if there is none. */
     fun sentenceBeforeCursor(before: String): AiSource.Sentence? {
         val core = before.trimEnd()

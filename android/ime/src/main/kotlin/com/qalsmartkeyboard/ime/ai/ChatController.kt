@@ -105,9 +105,14 @@ class ChatController(
     newKey: () -> String = AiRunner::uuid,
     /** Refreshes the cached plan state (throttled). Called when the panel opens. */
     private val refresh: () -> Unit = {},
+    clock: () -> Long = System::currentTimeMillis,
     private val onChanged: () -> Unit = {},
 ) {
     private val runner = AiRunner(actions, post, newKey)
+    private val hold = RetryHold(clock)
+
+    /** The last turn sent came from the input (not "Continue"): a refused one goes back into the input (AI-05). */
+    private var sentFromInput = false
     private var nextId = 1
 
     /** The message being written. Its limit is one turn's. */
@@ -322,6 +327,7 @@ class ChatController(
             else -> {
                 append(ChatRole.USER, text)
                 input.set("")
+                sentFromInput = true
                 dispatch(runner.key(), makeRequest())
             }
         }
@@ -332,6 +338,7 @@ class ChatController(
         if (!canContinue) return
         blocker?.let { return fail(it) }
         append(ChatRole.USER, continueText())
+        sentFromInput = false
         dispatch(runner.key(), makeRequest())
     }
 
@@ -344,6 +351,11 @@ class ChatController(
         val prev = lastRequest
         if (busy || prev == null || !f.retryable) return
         blocker?.let { return fail(it) }
+        hold.early(f.failure)?.let { // Retry-After is not over yet: nothing is sent, the banner shows the seconds left
+            step = ChatStep.Failed(it, retryable = true)
+            onChanged()
+            return
+        }
         dispatch(if (f.failure.retrySameKey) prev.requestId else runner.key(), prev)
     }
 
@@ -384,6 +396,7 @@ class ChatController(
     private fun dispatch(key: String, template: AiRequest) {
         val request = AiRequest(key, template.task, template.text)
         lastRequest = request
+        hold.clear()
         step = ChatStep.Sending
         languagePickerOpen = false
         onChanged()
@@ -395,12 +408,27 @@ class ChatController(
                     lastRequest = null
                 }
                 is AiOutcome.Failure -> {
+                    hold.note(outcome.failure)
                     if (outcome.failure == AiFailure.NotEntitled) sessionLocks += availability.accountGeneration
-                    step = ChatStep.Failed(outcome.failure, retryable = AiGate.canRetry(outcome.failure))
+                    val retryable = AiGate.canRetry(outcome.failure)
+                    if (!retryable) takeBackLastTurn()
+                    step = ChatStep.Failed(outcome.failure, retryable = retryable)
                 }
             }
             onChanged()
         }
+    }
+
+    /**
+     * A failure no retry can fix (rejected text, over the plan, too long, ...): the refused turn leaves the transcript, so
+     * it is not resent with every later question, and the typed message goes back into the input (when that is empty),
+     * so nothing has to be retyped (AI-05).
+     */
+    private fun takeBackLastTurn() {
+        val last = items.lastOrNull()?.takeIf { it.role == ChatRole.USER } ?: return
+        items = items.dropLast(1)
+        if (sentFromInput && input.isBlank) input.set(last.text)
+        lastRequest = null
     }
 
     // ------------------------------------------------------------------ applying
@@ -417,10 +445,10 @@ class ChatController(
         return applied
     }
 
-    /** Copies the message [id] (a plain clip: the user asked for it). */
+    /** Copies the message [id] (a sensitive clip, like every AI result). */
     fun copy(id: Int): Boolean {
         val entry = items.firstOrNull { it.id == id } ?: return false
-        val ok = clipboard.copy(entry.text)
+        val ok = clipboard.copyResult(entry.text)
         notice = if (ok) AiNotice.COPIED else AiNotice.COPY_FAILED
         onChanged()
         return ok

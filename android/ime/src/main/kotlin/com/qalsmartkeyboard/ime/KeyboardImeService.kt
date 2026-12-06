@@ -462,6 +462,7 @@ class KeyboardImeService : InputMethodService() {
             ai = { aiActions },
             packageName = { currentInputEditorInfo?.packageName },
             runOnMain = { block -> if (Looper.myLooper() === Looper.getMainLooper()) block() else main.post(block) },
+            aiAllowed = { controller.profile.allowsAi },
         ) {
             if (!voice.isOpen) voiceHost.target = null
             refreshViews()
@@ -1107,8 +1108,7 @@ class KeyboardImeService : InputMethodService() {
      * takes the key area, so the user goes back to the keys to see the text and carry on; the box is already cleared).
      */
     private fun onTranslateApplied(applied: AiApplied) {
-        if (applied == AiApplied.FAILED) return
-        if (applied == AiApplied.INSERTED_ORIGINAL_CHANGED) Toast.makeText(ui, R.string.ai_inserted_instead, Toast.LENGTH_SHORT).show()
+        if (applied == AiApplied.FAILED || applied == AiApplied.ORIGINAL_CHANGED) return
         closeTranslate()
         refreshViews()
     }
@@ -1410,8 +1410,7 @@ class KeyboardImeService : InputMethodService() {
 
     private fun onAiApplied(applied: AiApplied) {
         when (applied) {
-            AiApplied.FAILED -> return // the panel shows why and stays open
-            AiApplied.INSERTED_ORIGINAL_CHANGED -> Toast.makeText(ui, R.string.ai_inserted_instead, Toast.LENGTH_SHORT).show()
+            AiApplied.FAILED, AiApplied.ORIGINAL_CHANGED -> return // the panel shows why and stays open (Insert and Copy remain)
             else -> Unit
         }
         closeAiPanels()

@@ -80,5 +80,17 @@ object AiEmailRules {
     fun fullText(subject: String?, body: String): String =
         if (subject.isNullOrBlank()) body else "${subject.trim()}\n\n$body"
 
-    fun nextVariation(v: Int): Int = (v + 1).coerceAtMost(MAX_VARIATION)
+    /** The next `variation` for "another result" (1..[MAX_VARIATION]); past the last one it starts again at 1, never repeating the first prompt. */
+    fun nextVariation(v: Int): Int = if (v >= MAX_VARIATION) 1 else v + 1
+}
+
+/** The same task with the next `variation` (a different prompt for "another result"); tasks without one are returned as they are. */
+fun AiTask.withNextVariation(): AiTask = when (this) {
+    is AiTask.Reply -> copy(variation = AiEmailRules.nextVariation(variation))
+    is AiTask.Rewrite -> copy(variation = AiEmailRules.nextVariation(variation))
+    is AiTask.Simplify -> copy(variation = AiEmailRules.nextVariation(variation))
+    is AiTask.Format -> copy(variation = AiEmailRules.nextVariation(variation))
+    is AiTask.Explain -> copy(variation = AiEmailRules.nextVariation(variation))
+    is AiTask.Summarize -> copy(variation = AiEmailRules.nextVariation(variation))
+    else -> this
 }

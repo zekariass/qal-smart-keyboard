@@ -545,7 +545,7 @@ class TranslateControllerTest {
     }
 
     @Test fun retryAfterANetworkErrorReusesTheKeyAndText() {
-        for (f in listOf(AiFailure.Timeout, AiFailure.Offline, AiFailure.Busy)) {
+        for (f in listOf(AiFailure.Timeout, AiFailure.Offline, AiFailure.Busy())) {
             val h = H()
             h.c.open()
             h.type("Hello")

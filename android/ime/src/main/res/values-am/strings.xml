@@ -122,7 +122,7 @@
     <string name="ai_err_not_entitled">ይህ ባህሪ በጥቅልዎ ውስጥ አልተካተተም።</string>
     <string name="ai_err_on_device_only">በስልኩ ላይ ብቻ የሚሠራ AI ስለመረጡ ምንም አልተላከም። ይህን በAI ቅንብሮች ውስጥ ይቀይሩ።</string>
     <string name="ai_err_consent">AI መጀመሪያ የእርስዎን ፈቃድ ይፈልጋል። በቅንብሮች ውስጥ ይመልከቱት።</string>
-    <string name="ai_err_guardrail">ለዚህ ጽሑፍ ደኅንነቱ የተጠበቀ ውጤት ማዘጋጀት አልተቻለም።</string>
+    <string name="ai_err_guardrail">ለዚህ ጽሑፍ ጥቅም ላይ የሚውል ውጤት ማዘጋጀት አልተቻለም። አጠር ያለ ጽሑፍ ወይም ሌላ አገላለጽ ይሞክሩ።</string>
     <string name="ai_err_content_rejected">ይህ ጽሑፍ ሊሠራበት አይችልም።</string>
     <string name="ai_err_language">ይህ ቋንቋ ለዚህ ተግባር ገና አይደገፍም።</string>
     <string name="ai_err_sign_in">የAI ባሕሪያትን በነጻ ይሞክሩ፦ መለያ አያስፈልግም።</string>
@@ -131,7 +131,7 @@
     <string name="ai_err_unavailable">የAI አገልግሎቱ አሁን አይገኝም። ቆየት ብለው እንደገና ይሞክሩ።</string>
     <string name="ai_err_other">የሆነ ችግር ተፈጥሯል። እንደገና ይሞክሩ።</string>
     <string name="ai_err_nothing">ጽሑፍ ይምረጡ፣ ወይም ጠቋሚውን ከአንድ ዓረፍተ ነገር በኋላ ያድርጉ።</string>
-    <string name="ai_err_too_long">የመረጡት ጽሑፍ በጣም ረጅም ነው። ከ5000 ያነሱ ቁምፊዎችን ይምረጡ።</string>
+    <string name="ai_err_too_long">የመረጡት ጽሑፍ በጣም ረጅም ነው። ከ%1$s ያነሱ ቁምፊዎችን ይምረጡ።</string>
     <string name="ai_link_sign_in">ይሞክሩ</string>
     <string name="ai_link_settings">ቅንብሮችን ይክፈቱ</string>
     <string name="ai_link_upgrade">ጥቅሎችን ይመልከቱ</string>
@@ -980,4 +980,15 @@
     <string name="ai_email_pick_tone">ቃና ይምረጡ</string>
     <!-- ADR 0052: AI tasks in the key area. DRAFT (N9). -->
     <string name="ai_tile_in_progress">%1$s፣ በሂደት ላይ</string>
+    <string name="ai_err_rate_limited_wait">በጣም ብዙ ጥያቄዎች። ከ%1$d ሰከንድ በኋላ እንደገና ይሞክሩ።</string>
+    <string name="ai_err_busy_wait">ይህ ጥያቄ አሁንም በሂደት ላይ ነው። ከ%1$d ሰከንድ በኋላ እንደገና ይሞክሩ።</string>
+    <string name="ai_err_same_language">ጽሑፉ አስቀድሞ በመረጡት ቋንቋ ነው።</string>
+    <string name="ai_err_destination_gone">ይህ መድረሻ ከአሁን በኋላ የለም። ሌላ ይምረጡ።</string>
+    <string name="ai_err_result_expired">የቀድሞው ውጤት ከአሁን በኋላ አይገኝም። አዲስ ለማግኘት እንደገና ይሞክሩ።</string>
+    <string name="ai_err_invalid_field">ይህ ጥያቄ ሊሳካ አይችልም። %1$s ይፈትሹ።</string>
+    <string name="ai_field_name_language">ቋንቋውን</string>
+    <string name="ai_link_pick_destination">መድረሻ ይምረጡ</string>
+    <string name="ai_replace_refused">እዚህ ያለው ጽሑፍ ስለተቀየረ ምንም አልተተካም። በምትኩ ያስገቡ ወይም ይቅዱ።</string>
+    <string name="ai_source_before_cursor">ከጠቋሚው በፊት ያለው ጽሑፍ</string>
+    <string name="ai_using_cue">በመጠቀም ላይ፦ %1$s</string>
 </resources>

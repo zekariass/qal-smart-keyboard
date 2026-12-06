@@ -27,9 +27,10 @@ class AiWorkspaceTest {
     private class H {
         val host = Host()
         val actions = FakeAiActions()
+        var now = 1_000_000L
         val ws = AiWorkspace(
             actions, FakeAiEditor(), FakeClipboard(), AiLanguagePrefs.InMemory(), post = { it() },
-            keyboardLanguage = { "en" }, translateDefault = { "am" },
+            keyboardLanguage = { "en" }, translateDefault = { "am" }, clock = { now },
         )
         val kc = KeyboardController(host) {}.also { it.fieldTyping = { ws.fieldTyping() } }
 
@@ -299,5 +300,22 @@ class AiWorkspaceTest {
         assertFalse(h.ws.hasSession(AiScreen.CHAT))
         assertEquals("", h.ws.email.instructions.text)
         assertEquals("", h.ws.chat.input.text)
+    }
+
+    /** AI-10: every chat open and Send used to reload the destinations and re-render; now it is throttled like the toolbar's. */
+    @Test fun theChatsRefreshIsThrottled() {
+        val h = H()
+        h.ws.openChat()
+        h.ws.chat.input.set("one")
+        h.ws.chat.send()
+        h.actions.answer(0, FakeAiActions.ok("a"))
+        h.ws.chat.input.set("two")
+        h.ws.chat.send()
+        assertEquals(1, h.actions.refreshCount)
+        h.now += AiToolbarController.REFRESH_WINDOW_MS + 1
+        h.actions.answer(1, FakeAiActions.ok("b"))
+        h.ws.chat.input.set("three")
+        h.ws.chat.send()
+        assertEquals(2, h.actions.refreshCount)
     }
 }

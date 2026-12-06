@@ -58,7 +58,13 @@ enum class AiAssistAction(val kind: AiTaskKind, val output: AiOutputRule, val re
 }
 
 /** Where the Assist panel's text came from. */
-enum class AiSourceKind { NONE, SELECTION, FIELD, CLIPBOARD, TYPED }
+enum class AiSourceKind {
+    NONE, SELECTION, FIELD,
+
+    /** The text before the cursor, taken when the editor does not provably report its whole text (never labelled "whole field"). */
+    BEFORE_CURSOR,
+    CLIPBOARD, TYPED,
+}
 
 /** The Assist panel's text fields that the keys can type into. */
 enum class AiAssistField { SOURCE, NOTE }
@@ -67,7 +73,7 @@ enum class AiAssistField { SOURCE, NOTE }
 enum class AiAssistProblem { NO_TEXT, TEXT_TOO_LONG, NOTE_TOO_LONG }
 
 /** A short confirmation shown in the panel after an action. */
-enum class AiNotice { NONE, COPIED, COPY_FAILED, CLIPBOARD_EMPTY, INSERT_FAILED, FIELD_EMPTY }
+enum class AiNotice { NONE, COPIED, COPY_FAILED, CLIPBOARD_EMPTY, INSERT_FAILED, FIELD_EMPTY, REPLACE_REFUSED }
 
 /** The step of the Assist panel. */
 sealed interface AiAssistStep {
@@ -119,6 +125,7 @@ class AiAssistController(
     private val onChanged: () -> Unit = {},
 ) {
     private val runner = AiRunner(actions, post, newKey)
+    private val hold = RetryHold()
 
     val source = AiTextField(MAX_TEXT) { onChanged() }
     val note = AiTextField(MAX_NOTE) { onChanged() }
@@ -167,12 +174,22 @@ class AiAssistController(
 
     /** The whole field text captured on open ([AiSourceKind.FIELD]). */
     private var fieldText: String? = null
+
+    /** The text before the cursor captured on open ([AiSourceKind.BEFORE_CURSOR]). */
+    private var beforeCursor: String? = null
     private var lastRequest: AiRequest? = null
     private var lastAction: AiAssistAction? = null
     private var lastOutput: String? = null
 
     val availability: AiAvailability get() = actions.availability
     val busy: Boolean get() = runner.busy
+
+    /**
+     * The first words of the text that was taken from the field without the user selecting it (AI-16), for the one-line
+     * "Using: ..." cue while the request runs; null for a selection, a paste or typed text.
+     */
+    val sourceCue: String?
+        get() = if (sourceKind == AiSourceKind.FIELD || sourceKind == AiSourceKind.BEFORE_CURSOR) AiTextTarget.cue(source.text) else null
 
     /**
      * Something the user would lose by dropping the panel: a text, a note, a chosen action or a step past the inputs
@@ -200,6 +217,15 @@ class AiAssistController(
                 source.set(field)
                 fieldText = field
                 sourceKind = AiSourceKind.FIELD
+            } else {
+                // The editor does not provably report its whole text: what is before the cursor is used and labelled so,
+                // and Replace verifies exactly that tail (AI-02).
+                val before = editor.textBeforeCursor(MAX_TEXT * 2)?.takeIf { it.isNotBlank() }
+                if (before != null) {
+                    source.set(before)
+                    beforeCursor = before
+                    sourceKind = AiSourceKind.BEFORE_CURSOR
+                }
             }
         }
         clip = clipboard.availability()
@@ -235,6 +261,8 @@ class AiAssistController(
         sourceKind = AiSourceKind.NONE
         selection = null
         fieldText = null
+        beforeCursor = null
+        hold.clear()
         step = AiAssistStep.Compose
         typing = null
         previewExpanded = false
@@ -264,6 +292,7 @@ class AiAssistController(
             source.set(text)
             sourceKind = AiSourceKind.CLIPBOARD
             selection = null
+            beforeCursor = null
             notice = AiNotice.NONE
             // A pasted clip is usually a received message: Reply (with its intent chips) unless an action was chosen.
             if (!actionChosen && !isLocked(AiAssistAction.REPLY)) action = AiAssistAction.REPLY
@@ -276,6 +305,7 @@ class AiAssistController(
         source.clear()
         sourceKind = AiSourceKind.NONE
         selection = null
+        beforeCursor = null
         previewExpanded = false
         clip = clipboard.availability()
         notice = AiNotice.NONE
@@ -458,12 +488,14 @@ class AiAssistController(
         notice = AiNotice.NONE
         outputPickerOpen = false
         intentPickerOpen = false
+        hold.clear()
         step = AiAssistStep.Working(a, output)
         onChanged()
         runner.start(request) { outcome ->
             step = when (outcome) {
                 is AiOutcome.Success -> AiAssistStep.Result(a, output, outcome.result)
                 is AiOutcome.Failure -> {
+                    hold.note(outcome.failure)
                     if (outcome.failure == AiFailure.NotEntitled) {
                         val generation = availability.accountGeneration
                         if (generation != locksGeneration) sessionLocks.clear()
@@ -487,15 +519,7 @@ class AiAssistController(
             onChanged()
             return
         }
-        val task = when (val t = prev.task) {
-            is AiTask.Reply -> t.copy(variation = AiEmailRules.nextVariation(t.variation))
-            is AiTask.Rewrite -> t.copy(variation = AiEmailRules.nextVariation(t.variation))
-            is AiTask.Simplify -> t.copy(variation = AiEmailRules.nextVariation(t.variation))
-            is AiTask.Format -> t.copy(variation = AiEmailRules.nextVariation(t.variation))
-            is AiTask.Explain -> t.copy(variation = AiEmailRules.nextVariation(t.variation))
-            is AiTask.Summarize -> t.copy(variation = AiEmailRules.nextVariation(t.variation))
-            else -> t
-        }
+        val task = prev.task.withNextVariation()
         send(r.action, r.output, AiRequest(runner.key(), task, prev.text))
     }
 
@@ -511,6 +535,11 @@ class AiAssistController(
             return
         }
         AiGate.block(availability)?.let {
+            step = AiAssistStep.Failed(a, it)
+            onChanged()
+            return
+        }
+        hold.early(f.failure)?.let { // Retry-After is not over yet
             step = AiAssistStep.Failed(a, it)
             onChanged()
             return
@@ -550,36 +579,46 @@ class AiAssistController(
     val canReplaceField: Boolean
         get() = sourceKind == AiSourceKind.FIELD && fieldText != null && source.text == fieldText
 
+    /** The source is the text before the cursor, unchanged in the box: "Replace" verifies exactly that tail. */
+    val canReplaceBeforeCursor: Boolean
+        get() = sourceKind == AiSourceKind.BEFORE_CURSOR && beforeCursor != null && source.text == beforeCursor
+
     /**
-     * Commits the shown result: with [replace] it replaces the selection or the field text it came from (if it still reads
-     * the same), else it is inserted at the cursor (after the selection, if any).
+     * Commits the shown result: with [replace] it replaces the selection, the field text or the text before the cursor
+     * it came from, if it still reads the same; if not, nothing is changed and [AiApplied.ORIGINAL_CHANGED] says so (the
+     * result is never inserted next to the original on its own, AI-02). Without [replace] it is inserted at the cursor
+     * (after the selection, if any).
      */
     fun insert(replace: Boolean): AiApplied {
         val r = step as? AiAssistStep.Result ?: return AiApplied.FAILED
         val text = r.shownText
         editor.commitComposition()
-        val applied = if (replace && canReplaceSelection) {
-            val sel = selection ?: return AiApplied.FAILED
-            if (editor.replaceSelection(sel, text)) AiApplied.REPLACED
-            else if (editor.insertAtCursor(text)) AiApplied.INSERTED_ORIGINAL_CHANGED else AiApplied.FAILED
-        } else if (replace && canReplaceField) {
-            val whole = fieldText ?: return AiApplied.FAILED
-            if (editor.replaceAll(whole, text)) AiApplied.REPLACED
-            else if (editor.insertAtCursor(text)) AiApplied.INSERTED_ORIGINAL_CHANGED else AiApplied.FAILED
-        } else {
-            if (editor.insertAtCursor(text)) AiApplied.INSERTED else AiApplied.FAILED
+        val applied = when {
+            replace && canReplaceSelection -> {
+                val sel = selection ?: return AiApplied.FAILED
+                if (editor.replaceSelection(sel, text)) AiApplied.REPLACED else AiApplied.ORIGINAL_CHANGED
+            }
+            replace && canReplaceField -> {
+                val whole = fieldText ?: return AiApplied.FAILED
+                if (editor.replaceAll(whole, text)) AiApplied.REPLACED else AiApplied.ORIGINAL_CHANGED
+            }
+            replace && canReplaceBeforeCursor -> {
+                val before = beforeCursor ?: return AiApplied.FAILED
+                if (editor.replaceBeforeCursor(before, text)) AiApplied.REPLACED else AiApplied.ORIGINAL_CHANGED
+            }
+            else -> if (editor.insertAtCursor(text)) AiApplied.INSERTED else AiApplied.FAILED
         }
-        if (applied == AiApplied.FAILED) {
-            notice = AiNotice.INSERT_FAILED
+        if (applied == AiApplied.FAILED || applied == AiApplied.ORIGINAL_CHANGED) {
+            notice = if (applied == AiApplied.FAILED) AiNotice.INSERT_FAILED else AiNotice.REPLACE_REFUSED
             onChanged()
         }
         return applied
     }
 
-    /** Copies the shown result (a plain clip: the user asked for it). */
+    /** Copies the shown result (a sensitive clip, like every AI result). */
     fun copy(): Boolean {
         val r = step as? AiAssistStep.Result ?: return false
-        val ok = clipboard.copy(r.shownText)
+        val ok = clipboard.copyResult(r.shownText)
         notice = if (ok) AiNotice.COPIED else AiNotice.COPY_FAILED
         onChanged()
         return ok

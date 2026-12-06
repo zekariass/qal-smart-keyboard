@@ -87,6 +87,7 @@ class TranslateController(
     private val onInputChanged: () -> Unit = {},
 ) {
     private val runner = AiRunner(actions, post, newKey)
+    private val hold = RetryHold()
 
     /** The translation language catalogue (ADR 0040): the server's when fetched, else the five keyboard languages. */
     val catalog: TranslationCatalog get() = actions.translationCatalog()
@@ -532,6 +533,7 @@ class TranslateController(
     private fun send(request: AiRequest) {
         val task = request.task as AiTask.Translate
         lastRequest = request
+        hold.clear()
         step = TranslateStep.Working(task)
         onChanged()
         runner.start(request) { outcome ->
@@ -540,7 +542,10 @@ class TranslateController(
                     if (direction.isAuto) detected = outcome.result.sourceLanguage?.takeIf { catalog.isKnown(it) }
                     TranslateStep.Result(task, outcome.result)
                 }
-                is AiOutcome.Failure -> TranslateStep.Failed(task, outcome.failure)
+                is AiOutcome.Failure -> {
+                    hold.note(outcome.failure)
+                    TranslateStep.Failed(task, outcome.failure)
+                }
             }
             onChanged()
         }
@@ -556,6 +561,11 @@ class TranslateController(
             return
         }
         blocker?.let {
+            step = TranslateStep.Failed(prev.task as AiTask.Translate, it)
+            onChanged()
+            return
+        }
+        hold.early(f.failure)?.let { // Retry-After is not over yet
             step = TranslateStep.Failed(prev.task as AiTask.Translate, it)
             onChanged()
             return

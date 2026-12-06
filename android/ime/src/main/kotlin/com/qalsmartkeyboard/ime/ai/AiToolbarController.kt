@@ -20,8 +20,12 @@ sealed interface AiPanel {
     class Failed(val task: AiTask?, val failure: AiFailure) : AiPanel
 }
 
-/** What a Replace or Insert did, for the user's feedback. */
-enum class AiApplied { REPLACED, INSERTED, INSERTED_ORIGINAL_CHANGED, FAILED }
+/**
+ * What a Replace or Insert did, for the user's feedback. [ORIGINAL_CHANGED]: Replace found the original no longer reading
+ * the same (or could not be proven) and changed nothing: the result is never inserted next to the original on its own
+ * (AI-02); the panel stays open for Insert or Copy.
+ */
+enum class AiApplied { REPLACED, INSERTED, ORIGINAL_CHANGED, FAILED }
 
 /** The editor operations of the toolbar. Implemented over the adapter by [EditorAiAccess]; faked in tests. */
 interface AiEditor {
@@ -40,7 +44,11 @@ interface AiEditor {
     /** Inserts at the cursor (after a selection, if any), with a leading space when the text before is not whitespace. */
     fun insertAtCursor(text: String): Boolean
 
-    /** The whole text of the field (up to [max] characters), read only on an explicit tap ("Use text from this field"); null when unknown. */
+    /**
+     * The whole text of the field (up to [max] characters), read only on an explicit tap ("Use text from this field");
+     * null unless the editor provably reports all of it (never "what is before the cursor": that would be labelled and
+     * replaced as the whole field, AI-02).
+     */
     fun allText(max: Int): String? = null
 
     /** Replaces the whole field text with [replacement] if it still reads [expected]; false otherwise. */
@@ -77,6 +85,8 @@ class AiToolbarController(
     private val onChanged: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val hold = RetryHold(clock)
+
     var visible: Boolean = false
         private set
     var panel: AiPanel = AiPanel.Closed
@@ -91,6 +101,12 @@ class AiToolbarController(
 
     /** The panel is shown in the key area now: there is something in it and it was not left. */
     val showing: Boolean get() = visible && panel !is AiPanel.Closed && !parked
+
+    /**
+     * The first words of the text a request works on when the user did not select it (the whole field or the sentence
+     * before the cursor), for the one-line "Using: ..." cue while it runs (AI-16); null for a selection.
+     */
+    val sourceCue: String? get() = source?.takeIf { it !is AiSource.Selection }?.let { AiTextTarget.cue(it.text) }
 
     /** The action of the request kept (running, answered or failed), or null. */
     val activeAction: AiQuickAction? get() = lastAction.takeIf { panel !is AiPanel.Closed }
@@ -232,6 +248,7 @@ class AiToolbarController(
         val id = ++generation
         val f = Flight(id, request)
         flight = f
+        hold.clear()
         panel = AiPanel.Working(request.task)
         onChanged()
         val call = actions.submit(request) { outcome -> post { onOutcome(id, outcome) } }
@@ -247,7 +264,10 @@ class AiToolbarController(
                 panel = AiPanel.Review(f.request.task, f.request.text, outcome.result)
                 onChanged()
             }
-            is AiOutcome.Failure -> fail(f.request.task, outcome.failure)
+            is AiOutcome.Failure -> {
+                hold.note(outcome.failure)
+                fail(f.request.task, outcome.failure)
+            }
         }
     }
 
@@ -256,7 +276,11 @@ class AiToolbarController(
         onChanged()
     }
 
-    /** Retry after a failure (same key when the first attempt may have arrived) or "another result" from a review. */
+    /**
+     * Retry after a failure (same key when the first attempt may have arrived, and the field still reads the same) or
+     * "another result" from a review: a new key and the next `variation`, so the model does not answer the same prompt
+     * again for another unit of quota (AI-06).
+     */
     fun retry() {
         if (flight != null) return
         val prev = lastRequest
@@ -271,8 +295,20 @@ class AiToolbarController(
             fail(prev.task, block)
             return
         }
+        if (p is AiPanel.Failed) hold.early(p.failure)?.let { return fail(prev.task, it) } // Retry-After not over yet
         val sameKey = p is AiPanel.Failed && p.failure.retrySameKey
-        start(AiRequest(if (sameKey) prev.requestId else newKey(), prev.task, prev.text))
+        if (sameKey) {
+            // The same key replays the first request, so it must still be that request: a field edited meanwhile starts over.
+            editor.commitComposition()
+            val now = capture()
+            if (now == null || now.text != prev.text) {
+                lastAction?.let(::run)
+                return
+            }
+            source = now
+        }
+        val task = if (p is AiPanel.Review) prev.task.withNextVariation() else prev.task
+        start(AiRequest(if (sameKey) prev.requestId else newKey(), task, prev.text))
     }
 
     /** Cancel: aborts the call and closes the panel. */
@@ -292,7 +328,11 @@ class AiToolbarController(
         copyToClipboard(p.shownText)
     }
 
-    /** Replace the original with the shown text. If the text changed meanwhile it is inserted at the cursor instead. */
+    /**
+     * Replace the original with the shown text. When the original no longer reads the same (or cannot be proven) nothing
+     * is changed and [AiApplied.ORIGINAL_CHANGED] is returned: the result is never inserted next to the original on its
+     * own (AI-02); Insert and Copy stay available.
+     */
     fun replace(): AiApplied {
         val p = panel as? AiPanel.Review ?: return AiApplied.FAILED
         val src = source ?: return AiApplied.FAILED
@@ -303,9 +343,9 @@ class AiToolbarController(
             is AiSource.Field -> editor.replaceAll(src.text, text)
             is AiSource.Sentence -> editor.replaceBeforeCursor(src.text + src.trailing, text + src.trailing)
         }
-        val applied = if (replaced) AiApplied.REPLACED else if (editor.insertAtCursor(text)) AiApplied.INSERTED_ORIGINAL_CHANGED else AiApplied.FAILED
-        if (applied != AiApplied.FAILED) close()
-        return applied
+        if (!replaced) return AiApplied.ORIGINAL_CHANGED
+        close()
+        return AiApplied.REPLACED
     }
 
     /** Insert the shown text at the cursor, keeping the original. */
@@ -383,12 +423,8 @@ class EditorAiAccess(private val adapter: InputConnectionAdapter, private val co
         return true
     }
 
-    override fun allText(max: Int): String? {
-        val e = ed ?: return null
-        e.getAllText(max)?.toString()?.let { return it }
-        // The editor does not report its whole text: what is before the cursor is the best we can read.
-        return e.getTextBeforeCursor(max)?.toString()
-    }
+    /** Only text the editor provably reports in full ([EditorOps.getAllText]); null otherwise, so callers fall back to the sentence. */
+    override fun allText(max: Int): String? = ed?.getAllText(max)?.toString()
 
     override fun replaceAll(expected: String, replacement: String): Boolean {
         val e = ed ?: return false

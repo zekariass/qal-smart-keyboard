@@ -123,7 +123,7 @@
     <string name="ai_err_not_entitled">This feature is not part of your plan.</string>
     <string name="ai_err_on_device_only">You chose on-device AI only, so nothing was sent. Change this in AI settings.</string>
     <string name="ai_err_consent">AI needs your consent first. Review it in settings.</string>
-    <string name="ai_err_guardrail">Could not produce a safe result for this text.</string>
+    <string name="ai_err_guardrail">Could not produce a usable result for this text. Try a shorter text or other wording.</string>
     <string name="ai_err_content_rejected">This text cannot be processed.</string>
     <string name="ai_err_language">This language is not supported for this action yet.</string>
     <string name="ai_err_sign_in">Try AI free — no account needed.</string>
@@ -132,7 +132,7 @@
     <string name="ai_err_unavailable">The AI service is not available right now. Try again soon.</string>
     <string name="ai_err_other">Something went wrong. Try again.</string>
     <string name="ai_err_nothing">Select some text, or place the cursor after a sentence.</string>
-    <string name="ai_err_too_long">That selection is too long. Select less than 5000 characters.</string>
+    <string name="ai_err_too_long">That selection is too long. Select less than %1$s characters.</string>
     <string name="ai_link_sign_in">Try now</string>
     <string name="ai_link_settings">Open settings</string>
     <string name="ai_link_upgrade">See plans</string>
@@ -993,4 +993,15 @@
     <string name="ai_email_pick_tone">Choose the tone</string>
     <!-- ADR 0052: AI tasks in the key area. -->
     <string name="ai_tile_in_progress">%1$s, in progress</string>
+    <string name="ai_err_rate_limited_wait">Too many requests. Try again in %1$d seconds.</string>
+    <string name="ai_err_busy_wait">This request is still running. Try again in %1$d seconds.</string>
+    <string name="ai_err_same_language">The text is already in the language you chose.</string>
+    <string name="ai_err_destination_gone">This destination no longer exists. Pick another one.</string>
+    <string name="ai_err_result_expired">The earlier answer is no longer available. Try again to get a new one.</string>
+    <string name="ai_err_invalid_field">This request is not possible. Check %1$s.</string>
+    <string name="ai_field_name_language">The language</string>
+    <string name="ai_link_pick_destination">Choose destination</string>
+    <string name="ai_replace_refused">The text here changed, so nothing was replaced. Use Insert or Copy.</string>
+    <string name="ai_source_before_cursor">Text before the cursor</string>
+    <string name="ai_using_cue">Using: %1$s</string>
 </resources>
