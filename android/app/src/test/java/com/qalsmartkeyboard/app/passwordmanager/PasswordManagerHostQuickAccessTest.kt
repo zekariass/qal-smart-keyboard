@@ -116,6 +116,15 @@ class PasswordManagerHostQuickAccessTest {
     private fun waitText(text: String) = waitFor { shown(text) }
     private fun waitGone(text: String) = waitFor { !shown(text) }
     private fun waitDescription(text: String) = waitFor { hasDescription(text) }
+
+    /**
+     * The edit form is gone. Waiting for the entry's "Show password" alone is not enough: the form's password field has a
+     * toggle with the same description. The form closes only after a save was written; while it runs the button reads
+     * "Saving…", so neither label nor the form's header may be left.
+     */
+    private fun waitForTheEditFormToClose() = waitFor {
+        !shown(str(R.string.pm_edit_credential)) && !shown(str(R.string.pm_save)) && !shown(str(R.string.pm_saving))
+    }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
     private fun field(index: Int) = compose.onAllNodes(hasSetTextAction())[index]
     private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -301,6 +310,7 @@ class PasswordManagerHostQuickAccessTest {
         compose.onNodeWithContentDescription(str(R.string.pm_edit)).performClick()
         waitText(str(R.string.pm_edit_credential))
         back()
+        waitForTheEditFormToClose()
         waitDescription(str(R.string.pm_reveal_password))
         assertFalse("back from an edit goes to the entry, not the list", shown(str(R.string.pm_edit_credential)))
 
@@ -308,6 +318,7 @@ class PasswordManagerHostQuickAccessTest {
         waitText(str(R.string.pm_edit_credential))
         field(4).performTextReplacement("changed-secret")
         click(str(R.string.pm_save))
+        waitForTheEditFormToClose()
         waitDescription(str(R.string.pm_reveal_password))
         assertEquals("changed-secret", runBlocking { repository.entries() }.single().payload.password)
         assertNull("saving clears the sealed copy", runBlocking { repository.openDraft(ENTRY_DRAFT_NAME) })

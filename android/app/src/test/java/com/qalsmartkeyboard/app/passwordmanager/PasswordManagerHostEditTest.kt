@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /** The save path through the real host and repository: an edit keeps the catalogue domains, a double tap stores one entry. */
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +46,28 @@ class PasswordManagerHostEditTest {
     }
 
     private fun str(id: Int) = compose.activity.getString(id)
+    private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    /**
+     * Polls [condition] and runs the main looper and a frame each round: the host's save resumes on the main thread
+     * after the repository's background work, and Robolectric's paused looper only runs it when told to.
+     */
+    private fun waitFor(timeoutMs: Long = 30_000, condition: () -> Boolean) {
+        val end = System.nanoTime() + timeoutMs * 1_000_000
+        while (!condition()) {
+            ShadowLooper.idleMainLooper()
+            compose.mainClock.advanceTimeByFrame()
+            if (condition()) return
+            Thread.sleep(10)
+            if (System.nanoTime() > end) throw AssertionError("Condition still not satisfied after $timeoutMs ms")
+        }
+    }
+
+    /**
+     * The form closes only after the save was written (the host saves, reloads, then navigates). While the save runs the
+     * button reads "Saving…" instead of "Save", so the form is gone only when neither label is shown.
+     */
+    private fun waitForTheFormToClose() = waitFor { !shown(str(R.string.pm_save)) && !shown(str(R.string.pm_saving)) }
 
     private fun openHostWithMicrosoft(): PasswordVaultRepository {
         val repo = PasswordVaultRepository(compose.activity, rig.clients.api(::PasswordVaultApi),
@@ -56,19 +79,21 @@ class PasswordManagerHostEditTest {
                 signingCertificates = listOf("AA".repeat(32)), username = "alice", password = "secret-1", createdAt = 1, updatedAt = 1))
         }
         compose.setContent { PasswordManagerHost(repo, AccountStatus.Registered, onSignIn = {}, onBack = {}) }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Microsoft").fetchSemanticsNodes().isNotEmpty() }
+        waitFor { shown("Microsoft") }
         return repo
     }
 
     @Test fun changingAPasswordInTheEditorKeepsTheLoginsDomains() {
         val repo = openHostWithMicrosoft()
         compose.onNodeWithText("Microsoft").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(str(R.string.pm_delete)).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { shown(str(R.string.pm_delete)) }
         compose.onNodeWithContentDescription(str(R.string.pm_edit)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 5 }
+        waitFor { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 5 }
         compose.onAllNodes(hasSetTextAction())[4].performTextReplacement("secret-2")
         compose.onNodeWithText(str(R.string.pm_save)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(str(R.string.pm_save)).fetchSemanticsNodes().isEmpty() }
+        waitForTheFormToClose()
+        // An edit returns to the entry.
+        waitFor { shown(str(R.string.pm_delete)) }
 
         val stored = runBlocking { repo.entries() }.single().payload
         assertEquals("secret-2", stored.password)
@@ -81,15 +106,17 @@ class PasswordManagerHostEditTest {
     @Test fun tappingSaveTwiceOnANewLoginStoresItOnce() {
         val repo = openHostWithMicrosoft()
         compose.onNodeWithContentDescription(str(R.string.pm_add_password)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(str(R.string.pm_add_custom_website)).fetchSemanticsNodes().isNotEmpty() }
+        waitFor { shown(str(R.string.pm_add_custom_website)) }
         compose.onNodeWithText(str(R.string.pm_add_custom_website)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 5 }
+        waitFor { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size >= 5 }
         compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Router")
         compose.onAllNodes(hasSetTextAction())[1].performTextReplacement("router.example")
         compose.onAllNodes(hasSetTextAction())[4].performTextReplacement("pw-router")
         compose.onNodeWithText(str(R.string.pm_save)).performClick()
         runCatching { compose.onNodeWithText(str(R.string.pm_save)).performClick() }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(str(R.string.pm_save)).fetchSemanticsNodes().isEmpty() }
+        waitForTheFormToClose()
+        // A new entry returns to the list, which now shows it.
+        waitFor { shown("Router") }
 
         val entries = runBlocking { repo.entries() }
         assertEquals(listOf("Microsoft", "Router"), entries.map { it.payload.websiteName }.sorted())

@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText as hasTextMatcher
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -113,6 +115,12 @@ class PasswordManagerHostScreensTest {
     private fun waitText(text: String) = waitFor { hasText(text) }
     private fun waitGone(text: String) = waitFor { !hasText(text) }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
+
+    /**
+     * Waits until a button with [text] can be pressed. A sync started in the background (each save asks for one) shows
+     * "Syncing…" on the sync screen's button, and the host's busy flag disables the buttons until its action has finished.
+     */
+    private fun waitEnabled(text: String) = waitFor { compose.onAllNodes(hasTextMatcher(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
     private fun field(index: Int) = compose.onAllNodes(hasSetTextAction())[index]
 
     /** The start screen first checks the account (R3-09); the unlock button appears once that is answered. */
@@ -489,12 +497,13 @@ class PasswordManagerHostScreensTest {
         compose.onNodeWithText("BigSite").assertExists()
         compose.onNodeWithText(str(R.string.pm_sync_reason_too_large)).assertExists()
 
+        // The save above asked for a background sync, which may still run; "Sync now" is offered once it is done.
+        waitEnabled(str(R.string.pm_sync_now))
         val before = server.calls["GET /me/password-vault"] ?: 0
         click(str(R.string.pm_sync_now))
         waitFor { (server.calls["GET /me/password-vault"] ?: 0) > before }
-        // The retry button is disabled while a sync runs, so let this one finish first.
-        waitFor { !repository.syncState.value.running }
-
+        // The retry button is disabled while a sync runs (and while the host is busy), so let this one finish first.
+        waitEnabled(str(R.string.pm_sync_retry_rejected))
         click(str(R.string.pm_sync_retry_rejected))
         waitFor { repository.syncState.value.rejected.isEmpty() }
         // The retry queues the entry and syncs in the background; the upload lands a moment later.
