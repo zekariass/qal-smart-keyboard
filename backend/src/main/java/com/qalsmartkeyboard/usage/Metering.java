@@ -1,5 +1,7 @@
 package com.qalsmartkeyboard.usage;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -47,7 +49,24 @@ public interface Metering {
 	 * @throws IllegalArgumentException                   unknown or unmetered feature (typing, DETECT_LANGUAGE, boolean
 	 *                                                    features), bad arguments
 	 */
-	Reservation reserve(UUID userId, String featureCode, long estimatedUnits, String idempotencyKey);
+	default Reservation reserve(UUID userId, String featureCode, long estimatedUnits, String idempotencyKey) {
+		return reserve(userId, featureCode, estimatedUnits, idempotencyKey, null);
+	}
+
+	/**
+	 * {@link #reserve(UUID, String, long, String)} with the caller's own reservation lifetime: a caller that knows its
+	 * operation ends within a deadline (the AI pipeline: the feature's deadline) passes that plus a margin, so a
+	 * reservation whose request died with its instance stops holding the allowance and the key soon after, instead of
+	 * for the default {@code qal.usage.reservation-ttl} (15 min). The sweeper releases it after {@code expiresAt}.
+	 *
+	 * @param ttl how long the reservation lives before the sweeper may release it; null = the configured default
+	 */
+	Reservation reserve(UUID userId, String featureCode, long estimatedUnits, String idempotencyKey, Duration ttl);
+
+	/**
+	 * The user's reservation made with this idempotency key, with its current status, if any. Reads only.
+	 */
+	Optional<Reservation> findByKey(UUID userId, String idempotencyKey);
 
 	/**
 	 * Charges the actual usage and closes the reservation. Units up to the reservation are taken from what it holds,

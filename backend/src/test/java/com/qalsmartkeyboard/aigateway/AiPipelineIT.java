@@ -23,6 +23,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -33,6 +34,7 @@ import com.atlassian.oai.validator.model.SimpleResponse;
 import com.atlassian.oai.validator.report.ValidationReport;
 import com.qalsmartkeyboard.aigateway.AiCommand.Caller;
 import com.qalsmartkeyboard.aigateway.adapter.MockAiProvider;
+import com.qalsmartkeyboard.aigateway.pipeline.AiUserContext;
 import com.qalsmartkeyboard.aigateway.adapter.MockAiProvider.Behavior;
 import com.qalsmartkeyboard.aigateway.adapter.MockAiProvider.FailureMode;
 import com.qalsmartkeyboard.aigateway.routing.CircuitBreakers;
@@ -151,6 +153,8 @@ class AiPipelineIT {
 	MockAiProvider mock;
 	@Autowired
 	ScriptedProvider fallback;
+	@MockitoSpyBean
+	AiUserContext users;
 
 	UUID translateAnyTemplate;
 	UUID translateAmTemplate;
@@ -594,6 +598,41 @@ class AiPipelineIT {
 		assertThat(res.get("release_reason")).isEqualTo("CANCELLED");
 		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
 		assertThat(request((UUID) res.get("id")).get("request_status")).isEqualTo("CANCELLED");
+	}
+
+	/** AI-14: the user's preference defaults are read once per request, not again by every validation step. */
+	@Test
+	void thePreferenceDefaultsAreReadOncePerRequest() {
+		UUID user = user("ACTIVE");
+		AiCommand[] commands = { AiCommand.Translate.of(Caller.of(user, key()), "Are you coming tomorrow?", "en", "om"),
+				AiCommand.Transform.of(Caller.of(user, key()), AiFeature.GRAMMAR_CORRECTION, "Are you coming tomorrow?",
+						"en") };
+		for (AiCommand c : commands) {
+			org.mockito.Mockito.clearInvocations(users);
+			pipeline.execute(c);
+			org.mockito.Mockito.verify(users, org.mockito.Mockito.times(1)).defaults(user);
+		}
+	}
+
+	/** AI-15: a reservation lives the feature's deadline plus a margin, not the 15-minute metering default. */
+	@Test
+	void theReservationLivesTheFeaturesDeadlinePlusAMargin() {
+		UUID user = user("ACTIVE");
+		String translateKey = key();
+		pipeline.execute(AiCommand.Translate.of(Caller.of(user, translateKey), SECRET, "en", "om"));
+		String grammarKey = key();
+		pipeline.execute(AiCommand.Transform.of(Caller.of(user, grammarKey), AiFeature.GRAMMAR_CORRECTION,
+				"Are you coming tomorrow?", "en"));
+		for (var c : List.of(Map.entry(translateKey, AiFeature.TRANSLATE),
+				Map.entry(grammarKey, AiFeature.GRAMMAR_CORRECTION))) {
+			Double seconds = jdbc.queryForObject("SELECT EXTRACT(EPOCH FROM expires_at - created_at)::float8 "
+					+ "FROM usage_reservations WHERE user_id = ? AND idempotency_key = ?", Double.class, user, c.getKey());
+			Duration expected = pipeline.reservationTtl(c.getValue());
+			assertThat(expected).isLessThanOrEqualTo(Duration.ofMinutes(1));
+			assertThat(seconds).isEqualTo(expected.toMillis() / 1000.0);
+		}
+		assertThat(pipeline.reservationTtl(AiFeature.DRAFT_DOCUMENT)).isEqualTo(Duration.ofSeconds(60));
+		assertThat(pipeline.reservationTtl(AiFeature.TRANSLATE)).isEqualTo(Duration.ofSeconds(42));
 	}
 
 	// ======================================================================================= idempotency seam

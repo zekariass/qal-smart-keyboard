@@ -167,6 +167,11 @@ public class AiPipeline {
 	public static final int MAX_CHAT_MESSAGE_CHARACTERS = 4000;
 	public static final int MAX_CHAT_TOTAL_CHARACTERS = 10000;
 	public static final int MAX_CHAT_FIELD_TEXT_CHARACTERS = 4000;
+	/**
+	 * Added to the feature's deadline for its reservation lifetime: the work before and after the provider calls
+	 * (fingerprint, prompts, guardrails, settle), with room for a slow database or key service.
+	 */
+	public static final Duration RESERVATION_MARGIN = Duration.ofSeconds(30);
 	public static final int DEFAULT_REPLY_COUNT = 3;
 	public static final int MAX_REPLY_COUNT = 5;
 
@@ -315,7 +320,9 @@ public class AiPipeline {
 			throw denied(resolved.access());
 		}
 		// D33: the user's ON_DEVICE_ONLY preference is also enforced here: server AI is never called for them.
-		if (users.defaults(user).aiProcessingPreference().equals(ON_DEVICE_ONLY)) {
+		// AI-14: one preferences read per request, shared with the validation below
+		AiUserContext.Defaults defaults = users.defaults(user);
+		if (defaults.aiProcessingPreference().equals(ON_DEVICE_ONLY)) {
 			count(feature, ApiErrorCode.ON_DEVICE_ONLY_PREFERRED.name());
 			throw new ApiException(ApiErrorCode.ON_DEVICE_ONLY_PREFERRED, HttpStatus.FORBIDDEN,
 					"Server AI is turned off in the AI processing settings of this account.");
@@ -332,7 +339,7 @@ public class AiPipeline {
 		// validation and context: nothing is reserved yet, so a bad request costs nothing
 		Prepared p;
 		try {
-			p = prepare(command);
+			p = prepare(command, defaults);
 		} catch (ApiException e) {
 			count(feature, e.code().name());
 			throw e;
@@ -357,7 +364,8 @@ public class AiPipeline {
 		}
 		Reservation reservation;
 		try {
-			reservation = metering.reserve(user, feature.name(), estimate(entitlement.unit(), p), key);
+			reservation = metering.reserve(user, feature.name(), estimate(entitlement.unit(), p), key,
+					reservationTtl(feature));
 		} catch (QuotaExceededException e) {
 			reject(p, started, ApiErrorCode.QUOTA_EXCEEDED);
 			throw e;
@@ -434,16 +442,16 @@ public class AiPipeline {
 		}
 	}
 
-	private Prepared prepare(AiCommand command) {
+	private Prepared prepare(AiCommand command, AiUserContext.Defaults defaults) {
 		switch (command) {
 			case AiCommand.Reply r -> {
-				return prepareReply(r);
+				return prepareReply(r, defaults);
 			}
 			case AiCommand.Draft d -> {
-				return prepareDraft(d);
+				return prepareDraft(d, defaults);
 			}
 			case AiCommand.Chat c -> {
-				return prepareChat(c);
+				return prepareChat(c, defaults);
 			}
 			default -> {
 			}
@@ -458,16 +466,16 @@ public class AiPipeline {
 					"The text is longer than " + max + " characters.");
 		}
 		return switch (command) {
-			case AiCommand.Translate t -> prepareTranslate(t);
-			case AiCommand.Transform t -> prepareTransform(t);
+			case AiCommand.Translate t -> prepareTranslate(t, defaults);
+			case AiCommand.Transform t -> prepareTransform(t, defaults);
 			case AiCommand.Detect d -> prepareDetect(d);
-			case AiCommand.Reply r -> prepareReply(r);
-			case AiCommand.Draft d -> prepareDraft(d);
-			case AiCommand.Chat c -> prepareChat(c);
+			case AiCommand.Reply r -> prepareReply(r, defaults);
+			case AiCommand.Draft d -> prepareDraft(d, defaults);
+			case AiCommand.Chat c -> prepareChat(c, defaults);
 		};
 	}
 
-	private Prepared prepareTranslate(AiCommand.Translate t) {
+	private Prepared prepareTranslate(AiCommand.Translate t, AiUserContext.Defaults defaults) {
 		UUID user = t.caller().userId();
 		AiUserContext.DestinationProfile profile = null;
 		if (t.destinationProfileId() != null) {
@@ -485,7 +493,6 @@ public class AiPipeline {
 			throw validation("destinationLanguage", "SAME_LANGUAGE",
 					"The destination language must differ from the source language.");
 		}
-		AiUserContext.Defaults defaults = users.defaults(user);
 		String style = first(t.style(), profile == null ? null : profile.style(), defaults.translationStyle());
 		check(style, STYLES, "style");
 		Addressee addressee = addressee(t.addressee(), profile, defaults);
@@ -511,7 +518,7 @@ public class AiPipeline {
 				values, Extras.of(t.text()));
 	}
 
-	private Prepared prepareTransform(AiCommand.Transform t) {
+	private Prepared prepareTransform(AiCommand.Transform t, AiUserContext.Defaults defaults) {
 		if (!TRANSFORM_TASKS.contains(t.task())) {
 			throw validation("task", "NOT_AVAILABLE", "This task is not available.");
 		}
@@ -549,7 +556,6 @@ public class AiPipeline {
 			throw validation("options.format", "NOT_ALLOWED", "This task takes no format.");
 		}
 		check(t.targetLength(), LENGTHS, "options.targetLength");
-		AiUserContext.Defaults defaults = users.defaults(t.caller().userId());
 		Addressee addressee = addressee(t.addressee(), null, defaults);
 		UnicodeScript inputScript = lang != null ? lang.script() : dominantScript(t.text().value());
 		boolean cross = out != null && differs(lang, inputScript, out);
@@ -575,7 +581,7 @@ public class AiPipeline {
 				addressee, t.mode(), t.tone(), t.targetLength(), conversions, values, extras);
 	}
 
-	private Prepared prepareReply(AiCommand.Reply r) {
+	private Prepared prepareReply(AiCommand.Reply r, AiUserContext.Defaults defaults) {
 		UserText context = r.text();
 		if (context.value().isBlank()) {
 			throw validation("contextText", "REQUIRED", "contextText must not be empty.");
@@ -596,7 +602,6 @@ public class AiPipeline {
 		int variation = variation(r.variation());
 		check(r.tone(), TONES, "tone");
 		check(r.intent(), INTENTS, "intent");
-		AiUserContext.Defaults defaults = users.defaults(r.caller().userId());
 		Addressee addressee = addressee(r.addressee(), null, defaults);
 		UnicodeScript inputScript = ctx != null ? ctx.script() : dominantScript(context.value());
 		boolean cross = differs(ctx, inputScript, out);
@@ -617,7 +622,7 @@ public class AiPipeline {
 				r.tone(), null, false, values, extras);
 	}
 
-	private Prepared prepareDraft(AiCommand.Draft d) {
+	private Prepared prepareDraft(AiCommand.Draft d, AiUserContext.Defaults defaults) {
 		String type = d.documentType() == null ? "EMAIL" : d.documentType();
 		check(type, DOCUMENT_TYPES, "documentType");
 		if (!SERVED_DOCUMENT_TYPES.contains(type)) {
@@ -660,7 +665,6 @@ public class AiPipeline {
 		String length = d.length() == null ? "MEDIUM" : d.length();
 		check(length, LENGTHS, "length");
 		int variation = variation(d.variation());
-		AiUserContext.Defaults defaults = users.defaults(d.caller().userId());
 		Addressee addressee = addressee(d.addressee(), null, defaults);
 		AiCommand.CulturalOptions c = d.culturalOptions();
 		String calendar = first(c.calendar(), defaults.calendar());
@@ -712,7 +716,7 @@ public class AiPipeline {
 	 * USER and ASSISTANT only (no client-supplied system role), the last turn is the user's, lengths are bounded per
 	 * turn, in total and for the field text. Nothing here reaches the instructions but the validated language code.
 	 */
-	private Prepared prepareChat(AiCommand.Chat c) {
+	private Prepared prepareChat(AiCommand.Chat c, AiUserContext.Defaults defaults) {
 		if (c.saveToHistory()) {
 			throw validation("saveToHistory", "NOT_AVAILABLE", "Chat is never saved to history.");
 		}
@@ -761,7 +765,6 @@ public class AiPipeline {
 		UserText input = UserText.of(all.toString().strip());
 		UnicodeScript inputScript = dominantScript(input.value());
 		boolean cross = out != null && differs(null, inputScript, out);
-		AiUserContext.Defaults defaults = users.defaults(c.caller().userId());
 		LocalDate today = LocalDate.now(clock.withZone(defaults.timeZone()));
 		Map<String, String> values = PromptValues.of(new PromptValues.Inputs(AiFeature.AI_CHAT, null, null, null, null,
 				null, null, null, null, null, null, null, null, null, null, null, true, true, today,
@@ -874,6 +877,16 @@ public class AiPipeline {
 	private static ApiException validation(String field, String code, String message) {
 		return new ApiException(ApiErrorCode.VALIDATION_FAILED, HttpStatus.BAD_REQUEST, message,
 				List.of(new ApiFieldError(field, code, message)), Map.of());
+	}
+
+	/**
+	 * AI-15: a request settles or releases within its feature's deadline, so its reservation lives that long plus
+	 * {@link #RESERVATION_MARGIN}, not the metering default (15 min): when the instance dies mid-request, the sweeper
+	 * frees the allowance and the key (a retry with it answers {@code REQUEST_IN_PROGRESS} meanwhile) about a minute
+	 * later.
+	 */
+	Duration reservationTtl(AiFeature feature) {
+		return settings.deadlineFor(feature).plus(RESERVATION_MARGIN);
 	}
 
 	private static long estimate(MeteringUnit unit, Prepared p) {

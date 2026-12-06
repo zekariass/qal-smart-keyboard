@@ -30,7 +30,11 @@ takes, so B5.4 (replay cache) and B5.5 (endpoints) only add a cache and HTTP map
 | 10 | `ai_requests` insert | own, short | logged, never changes the outcome |
 
 Validation runs before the entitlement check and before reserving, so a malformed request never holds allowance.
-`release` failures are logged; the expiry sweep releases within 15 min, so a failure is still never charged.
+`release` failures are logged; the expiry sweep releases them, so a failure is still never charged. An AI reservation
+lives the feature's deadline plus `AiPipeline.RESERVATION_MARGIN` (30 s), not the general `qal.usage.reservation-ttl`
+(15 min): a request whose instance died is swept, and its key stops answering `REQUEST_IN_PROGRESS`, about a minute
+after its deadline (AI-15, 2026-12). Preference defaults are read once per request and shared by the consent check and
+step 2 (AI-14).
 
 ### Consent
 SD 19.3 lists `AI_PROCESSING`, but no SD section requires it for an explicit server action; SD 17 makes server fallback
