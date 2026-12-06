@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.ime
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -100,6 +101,21 @@ class KeyboardInsetsTest {
         assertTrue("landscape row $h", h < 50f * KeyboardMetrics.LANDSCAPE_FACTOR + 0.01f)
         assertTrue("keys use at most their share of the height", h * 5 <= 411 * KeyboardMetrics.LANDSCAPE_SHARE + 0.01f)
         assertTrue(h >= KeyboardMetrics.MIN_ROW_DP)
+    }
+
+    @Test fun aPhoneHeldSidewaysGetsCompactRowsAndBar() {
+        assertTrue(KeyboardMetrics.isShortLandscape(914, 411))
+        // Four letter rows (no number row) stay as short as five were; the freed height goes to the app.
+        assertEquals(KeyboardMetrics.SHORT_LANDSCAPE_ROW_DP, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 914, 411), 0.01f)
+        assertEquals(CandidateStripView.COMPACT_HEIGHT_DP, KeyboardMetrics.barHeightDp(914, 411), 0.01f)
+    }
+
+    @Test fun portraitAndTabletsKeepTheFullSizeRowsAndBar() {
+        for ((w, h) in listOf(411 to 914, 1280 to 800, 360 to 480)) {
+            assertFalse("$w x $h", KeyboardMetrics.isShortLandscape(w, h))
+            assertEquals(CandidateStripView.HEIGHT_DP, KeyboardMetrics.barHeightDp(w, h), 0.01f)
+        }
+        assertEquals(37.5f, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 1280, 800), 0.01f)
     }
 
     @Test fun keyHeightSettingIsHonouredInBothOrientations() {

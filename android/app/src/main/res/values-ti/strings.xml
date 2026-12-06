@@ -556,7 +556,7 @@
     <string name="settings_key_layout_note">ንኹሎም ናይዚ ቋንቋ ላቲን መጠወቅታት፣ ፎነቲክን እንግሊዝኛን ሓዊሱ።</string>
     <string name="settings_fidel_layout_title">መጠወቅታት ፊደል</string>
     <string name="settings_number_row">መስርዕ ቁጽሪ</string>
-    <string name="settings_number_row_summary">ልዕሊ ፊደላት ቁጽርታት። ምስ ጠፍአ፣ ቁጽሪ ንምርካብ መጠወቂ ላዕለዋይ መስርዕ ሓዙ።</string>
+    <string name="settings_number_row_summary">ልዕሊ ፊደላት ቁጽርታት። ምስ ጠፍአ፣ ከምኡውን ስልኪ ብጎድኒ ምስ ዝተሓዝ፣ ቁጽሪ ንምርካብ መጠወቂ ላዕለዋይ መስርዕ ሓዙ።</string>
     <!-- Plans, paywall and checkout (ADR 0047). DRAFT (N9). -->
     <string name="pay_loading">ጥቕልታት ይጽዓን ኣሎ</string>
     <string name="pay_current_header">ጥቕልኹም</string>

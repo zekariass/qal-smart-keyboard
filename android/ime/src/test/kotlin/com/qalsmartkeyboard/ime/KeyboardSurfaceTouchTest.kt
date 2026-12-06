@@ -1,17 +1,22 @@
 package com.qalsmartkeyboard.ime
 
+import android.app.Activity
 import android.graphics.RectF
 import android.os.SystemClock
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 /**
  * Repeated-key bug (owner report): fast typing with two thumbs rolls over (the next key goes down before the previous
@@ -83,6 +88,35 @@ class KeyboardSurfaceTouchTest {
         // Alef acts on release (popup), ب on press: the alef went down first, so it must come first.
         tapRolledOver(rect("ا"), rect("ب"))
         assertEquals("اب", sink.text.toString())
+    }
+
+    /** Holds [at] until the long press fires, then lets go there. */
+    private fun holdAndRelease(at: RectF) {
+        surface.onTouchEvent(event(MotionEvent.ACTION_DOWN, listOf(0 to at)))
+        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout() + 50L, TimeUnit.MILLISECONDS)
+        surface.onTouchEvent(event(MotionEvent.ACTION_MOVE, listOf(0 to at)))
+        surface.onTouchEvent(event(MotionEvent.ACTION_UP, listOf(0 to at)))
+    }
+
+    /** Long presses are posted callbacks: they only run on a view that is in a window. */
+    private fun attach() = Robolectric.buildActivity(Activity::class.java).setup().get().setContentView(surface)
+
+    @Test fun withoutTheNumberRowHoldingATopRowKeyAndLettingGoTypesItsDigit() {
+        controller.compactHeight = { true } // a phone held sideways
+        surface.onLayoutChanged()
+        attach()
+        surface.measure(View.MeasureSpec.makeMeasureSpec(surface.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        surface.layout(0, 0, surface.measuredWidth, surface.measuredHeight)
+        holdAndRelease(rect("ض"))
+        assertEquals("1", sink.text.toString())
+    }
+
+    @Test fun holdingAKeyWithOnlyAlternativesAndLettingGoTypesNothing() {
+        attach()
+        surface.measure(View.MeasureSpec.makeMeasureSpec(surface.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        surface.layout(0, 0, surface.measuredWidth, surface.measuredHeight)
+        holdAndRelease(rect("ا"))
+        assertEquals("", sink.text.toString())
     }
 
     @Test fun plainRepeatedTapsAndDoubleTapsAllType() {

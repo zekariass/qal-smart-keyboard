@@ -52,6 +52,8 @@ data class Key(
     val shiftHint: String? = null,
     val order: Int = 0,
     val description: String = "",
+    /** The popup item already selected when a long press opens the popup, so releasing types it; -1: releasing cancels. */
+    val popupDefault: Int = -1,
 ) {
     val isLetter: Boolean get() = kind == KeyKind.CHAR && text.length == 1 && text[0].isLetter()
     val isSpacer: Boolean get() = kind == KeyKind.CHAR && text.isEmpty()
@@ -465,7 +467,8 @@ object Layouts {
 
     /**
      * ADR 0043, number row off: the top letter row's first ten keys also offer the digits 1…0 (the digit key's choices
-     * first in the long-press popup, as Gboard does); the digit is the corner hint unless the key shows a phonetic hint.
+     * first in the long-press popup, as Gboard does, and already selected, so holding the key and letting go types it);
+     * the digit is the corner hint unless the key shows a phonetic hint.
      */
     private fun withDigits(row: List<Key>, ctx: LayoutContext): List<Key> {
         var i = 0
@@ -473,7 +476,10 @@ object Layouts {
             if (k.isSpacer || i >= DIGITS.length) return@map k
             val dk = digitKey(DIGITS[i++], ctx)
             val items = listOf(PopupItem(dk.label, dk.text, description = dk.spoken)) + dk.popup
-            k.copy(popup = items + k.popup, popupColumns = maxOf(k.popupColumns, items.size).coerceAtMost(5), hint = k.hint.ifEmpty { dk.label })
+            k.copy(
+                popup = items + k.popup, popupColumns = maxOf(k.popupColumns, items.size).coerceAtMost(5),
+                hint = k.hint.ifEmpty { dk.label }, popupDefault = 0,
+            )
         }
     }
 

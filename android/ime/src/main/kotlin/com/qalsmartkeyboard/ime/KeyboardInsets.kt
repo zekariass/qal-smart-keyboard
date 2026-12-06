@@ -80,6 +80,19 @@ object KeyboardMetrics {
     const val PORTRAIT_SHARE = 0.48f
     const val LANDSCAPE_SHARE = 0.42f
 
+    /** A landscape screen shorter than this (dp) is a phone held sideways, so the keyboard goes compact. Tablets are taller. */
+    const val SHORT_LANDSCAPE_MAX_DP = 500
+
+    /** Compact keyboard: no row is taller than this (dp), so leaving out the number row gives its height back to the app. */
+    const val SHORT_LANDSCAPE_ROW_DP = 35f
+
+    fun isShortLandscape(screenWidthDp: Int, screenHeightDp: Int): Boolean =
+        screenWidthDp > screenHeightDp && screenHeightDp in 1 until SHORT_LANDSCAPE_MAX_DP
+
+    /** Height (dp) of the bar above the keys. */
+    fun barHeightDp(screenWidthDp: Int, screenHeightDp: Int): Float =
+        if (isShortLandscape(screenWidthDp, screenHeightDp)) CandidateStripView.COMPACT_HEIGHT_DP else CandidateStripView.HEIGHT_DP
+
     /**
      * Height (dp) of one key row. [rowDp] is the layout's row height already multiplied by the
      * user's key-height [scale]; the fit to the screen is computed on the unscaled height and the
@@ -94,6 +107,7 @@ object KeyboardMetrics {
             val budget = screenHeightDp * (if (landscape) LANDSCAPE_SHARE else PORTRAIT_SHARE)
             base = min(base, budget / rows)
         }
+        if (isShortLandscape(screenWidthDp, screenHeightDp)) base = min(base, SHORT_LANDSCAPE_ROW_DP)
         return max(base * s, MIN_ROW_DP)
     }
 
@@ -131,7 +145,7 @@ object KeyboardMetrics {
 
     /**
      * [aiPanelHeightPx] for the input view in a [windowWidthPx] x [windowHeightPx] window: landscape when wider than tall,
-     * the chrome being the bar ([CandidateStripView.HEIGHT_DP]), the column's inset padding [insetPaddingPx] (navigation
+     * the chrome being the bar ([KeyboardMetrics.barHeightDp]), the column's inset padding [insetPaddingPx] (navigation
      * bar, cutout and the bottom gap, [KeyboardInsets.padding]) and the visible strip above the bar [stripPx] (the
      * monetisation row, 0 when hidden), so the panel never pushes the keyboard past the cap.
      */
@@ -139,11 +153,14 @@ object KeyboardMetrics {
         keyAreaPx: Int, density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int, stripPx: Int = 0,
     ): Int = aiPanelHeightPx(
         keyAreaPx, density, windowHeightPx, landscape = windowWidthPx > windowHeightPx,
-        chromePx = chromePx(density, insetPaddingPx, stripPx),
+        chromePx = chromePx(density, windowWidthPx, windowHeightPx, insetPaddingPx, stripPx),
     )
 
-    private fun chromePx(density: Float, insetPaddingPx: Int, stripPx: Int): Int =
-        Math.round(CandidateStripView.HEIGHT_DP * density) + insetPaddingPx.coerceAtLeast(0) + stripPx.coerceAtLeast(0)
+    private fun chromePx(density: Float, windowWidthPx: Int, windowHeightPx: Int, insetPaddingPx: Int, stripPx: Int): Int {
+        val dens = if (density > 0f) density else 1f
+        val bar = KeyboardMetrics.barHeightDp((windowWidthPx / dens).toInt(), (windowHeightPx / dens).toInt())
+        return Math.round(bar * dens) + insetPaddingPx.coerceAtLeast(0) + stripPx.coerceAtLeast(0)
+    }
 
     /** The draw canvas grows by this share of what the AI-panel height would hold (1.875 = half again plus a quarter more). */
     const val DRAW_CANVAS_BOOST = 0.875f
@@ -176,6 +193,6 @@ object KeyboardMetrics {
         stripPx: Int = 0,
     ): Int = drawPanelHeightPx(
         aiPanelPx, Math.round(canvasChromeDp * density), windowHeightPx, landscape = windowWidthPx > windowHeightPx,
-        chromePx = chromePx(density, insetPaddingPx, stripPx),
+        chromePx = chromePx(density, windowWidthPx, windowHeightPx, insetPaddingPx, stripPx),
     )
 }

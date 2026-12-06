@@ -708,6 +708,7 @@
     <string name="qr_hint_text">ጽሑፍዎን በመስኩ ላይ ይጻፉ፣ ከዚያ የመስኩን ጽሑፍ ይጠቀሙ ይንኩ።</string>
     <string name="qr_hint_wifi">የአውታረ መረቡ ስም በመጀመሪያው መስመር፣ የይለፍ ቃሉ በሁለተኛው።</string>
     <string name="qr_too_long">ለQR ኮድ በጣም ረጅም ነው</string>
+    <string name="qr_empty_preview">የQR ኮድዎ እዚህ ይታያል</string>
     <string name="qr_copy_text">ጽሑፉን ይቅዱ</string>
     <string name="qr_image_description">QR ኮድ</string>
     <string name="qr_write_hint">ጽሐፍት ለመጻፍ ንክተት አድርግ…</string>

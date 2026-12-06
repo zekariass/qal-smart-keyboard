@@ -2,9 +2,11 @@ package com.qalsmartkeyboard.ime.toolbar
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -54,6 +56,8 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
     var onImageInserted: () -> Unit = {}
 
     private var image: ImageView? = null
+    private var placeholder: TextView? = null
+    private var outputs: List<View> = emptyList()
     private var contentButton: TextView? = null
     private var hint: TextView? = null
     private var bitmap: Bitmap? = null
@@ -61,6 +65,9 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
     /** The state shown last (tests). */
     var shownState: QrState = QrState.Empty
         private set
+
+    /** Whether the empty code square shows its note (tests). */
+    val emptyNoteShown: Boolean get() = placeholder?.visibility == View.VISIBLE
 
     /** The text of the content field button (tests): the source, or the write-text hint when empty. */
     val sourceText: CharSequence get() = contentButton?.text ?: ""
@@ -115,6 +122,20 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
             actions += button(s(R.string.draw_insert), s(R.string.qr_insert_image), PadStyle.ACCENT, sp = 12f) { sendImage(insert = true) }
             actions += button(s(R.string.draw_share), s(R.string.qr_share_image), sp = 12f) { sendImage(insert = false) }
         }
+        outputs = actions
+        // The empty square says what will appear there.
+        val note = TextView(context).apply {
+            text = s(R.string.qr_empty_preview)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(PLACEHOLDER_TEXT)
+            gravity = Gravity.CENTER
+            setPadding(dp(10f), dp(10f), dp(10f), dp(10f))
+        }
+        placeholder = note
+        val code = FrameLayout(context).apply {
+            addView(img, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(note, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
         val side = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             actions.forEachIndexed { i, b ->
@@ -127,7 +148,7 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.TOP
-            addView(img, LinearLayout.LayoutParams(dp(CODE_DP), dp(CODE_DP)))
+            addView(code, LinearLayout.LayoutParams(dp(CODE_DP), dp(CODE_DP)))
             addView(side, LinearLayout.LayoutParams(0, dp(CODE_DP), 1f).apply { marginStart = dp(8f) })
         }
         column.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
@@ -159,6 +180,15 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
                 img.visibility = View.VISIBLE // keeps the layout still; the white square is the empty code area
             }
         }
+        val ready = state is QrState.Ready
+        // Copy, Insert and Share have nothing to act on until there is a code.
+        outputs.forEach {
+            it.isEnabled = ready
+            it.alpha = if (ready) 1f else DISABLED_ALPHA
+        }
+        placeholder?.visibility = if (state is QrState.Empty) View.VISIBLE else View.GONE
+        // A blank square is not a QR code to TalkBack.
+        img.importantForAccessibility = if (ready) IMPORTANT_FOR_ACCESSIBILITY_YES else IMPORTANT_FOR_ACCESSIBILITY_NO
         val src = maskedSource()
         contentButton?.text = src.ifEmpty {
             context.getString(if (controller.kind == QrKind.WIFI) R.string.qr_write_hint_wifi else R.string.qr_write_hint)
@@ -213,6 +243,12 @@ class QrPanelView(context: Context) : UtilityPanelView(context) {
     companion object {
         /** The code's square, in dp: sized so the three actions beside it are full 48dp rows (152 less the gaps). */
         const val CODE_DP = 154f
+
+        /** How faint an output button is while there is no code. */
+        const val DISABLED_ALPHA = 0.4f
+
+        /** On the code's white square, whatever the theme. */
+        private const val PLACEHOLDER_TEXT = 0xFF5F6368.toInt()
 
         /** The exported image's side, in pixels (whole pixels per module, so scanners read it). */
         const val EXPORT_PX = 512

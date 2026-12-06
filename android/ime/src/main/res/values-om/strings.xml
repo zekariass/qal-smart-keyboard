@@ -709,6 +709,7 @@
     <string name="qr_hint_text">Barreeffama kee bakka barreessuu irratti barreessi, achii booda Barreeffama bakka barreessuu fayyadami tuqi.</string>
     <string name="qr_hint_wifi">Maqaan network sarara jalqabaarratti, jecha iccitii sarara lammaffaarratti.</string>
     <string name="qr_too_long">Koodii QR tiif baay\'ee dheeraa dha</string>
+    <string name="qr_empty_preview">Koodiin QR keessan asitti mul\'ata</string>
     <string name="qr_copy_text">Barreeffama garagalchi</string>
     <string name="qr_image_description">Koodii QR</string>
     <string name="qr_write_hint">Barreessuuf tuqi…</string>

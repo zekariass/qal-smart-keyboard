@@ -721,6 +721,7 @@
     <string name="qr_hint_text">Type your text in the field, then tap Use text in field.</string>
     <string name="qr_hint_wifi">Network name on the first line, password on the second.</string>
     <string name="qr_too_long">Too long for a QR code</string>
+    <string name="qr_empty_preview">Your QR code appears here</string>
     <string name="qr_copy_text">Copy text</string>
     <string name="qr_image_description">QR code</string>
     <string name="qr_write_hint">Tap to write the text…</string>

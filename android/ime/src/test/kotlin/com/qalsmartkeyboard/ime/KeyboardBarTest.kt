@@ -16,6 +16,7 @@ import com.qalsmartkeyboard.ime.ai.EditorAiAccess
 import com.qalsmartkeyboard.ime.ai.FakeAiActions
 import com.qalsmartkeyboard.ime.toolbar.Tool
 import com.qalsmartkeyboard.ime.toolbar.ToolContext
+import com.qalsmartkeyboard.ime.toolbar.ToolEntry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -96,16 +97,35 @@ class KeyboardBarTest {
             assertTrue("${s.target} ${s.hit.width() / d} dp", s.hit.width() >= 48f * d - 0.5f)
             assertEquals(barPx.toFloat(), s.hit.height(), 1f)
         }
-        // Shortcuts are evenly spaced 48 dp slots; their (clipped) targets never overlap the mic at the right end.
+        // Shortcuts are equal slots of at least 48 dp; their (clipped) targets never overlap the mic at the right end.
         val shortcuts = h.strip.slots().filter { it.target is Target.Shortcut }
         val widths = shortcuts.map { it.shape.width() }
         assertTrue(widths.max() - widths.min() < 0.5f)
-        assertTrue(widths.first() >= 48f * d - 0.5f && widths.first() <= CandidateStripView.MAX_SHORTCUT_DP * d + 0.5f)
+        assertTrue(widths.first() >= 48f * d - 0.5f)
         for (s in shortcuts) assertEquals("${s.target} height", barPx.toFloat(), s.hit.height(), 1f)
         val mic = h.strip.slots().last()
         assertEquals(Target.Mic, mic.target)
         assertEquals(widthPx.toFloat(), mic.hit.right, 0.5f)
         assertTrue(shortcuts.last().hit.right <= mic.hit.left + 0.5f)
+    }
+
+    @Test fun iconsThatFitAreEquallySpacedAcrossTheWholeBar() {
+        fun check(mic: Boolean, tools: Int, widthDp: Int) {
+            val h = H()
+            h.strip.micShown = mic
+            h.strip.setShortcuts(listOf(Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME).take(tools).map { ToolEntry(it) })
+            h.strip.setModes(emptyList(), LayoutKind.ABC)
+            val w = (widthDp * d).toInt()
+            h.bar.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            h.bar.layout(0, 0, w, h.bar.measuredHeight)
+            val centres = h.strip.slots().map { it.shape.centerX() }
+            val gaps = centres.zipWithNext { a, b -> b - a }
+            assertTrue("mic=$mic tools=$tools width=$widthDp: $gaps", gaps.max() - gaps.min() < 1f)
+            // The last icon sits where the microphone sits, with or without one.
+            assertEquals(w - 24f * d, centres.last(), 1f)
+            assertEquals(24f * d, centres.first(), 1f)
+        }
+        for (widthDp in listOf(360, 411, 914)) for (mic in listOf(true, false)) check(mic, 3, widthDp)
     }
 
     /** Owner request: nothing drops off the bar when it does not fit — the middle scrolls sideways on a drag. */

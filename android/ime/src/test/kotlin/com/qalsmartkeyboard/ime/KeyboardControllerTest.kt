@@ -90,6 +90,19 @@ class KeyboardControllerTest {
         return c to f
     }
 
+    @Test fun aPhoneHeldSidewaysLeavesOutTheNumberRowAndTurningBackRestoresIt() {
+        val (c, _) = setup()
+        var sideways = false
+        c.compactHeight = { sideways }
+        val upright = c.layout.rows.size
+        sideways = true
+        assertEquals(upright - 1, c.layout.rows.size)
+        // The digits move to a long press on the top letter row.
+        assertEquals("1", c.layout.rows[0].first { !it.isSpacer }.popup.first().text)
+        sideways = false
+        assertEquals(upright, c.layout.rows.size)
+    }
+
     private fun phonetic(type: Int = T.TYPE_CLASS_TEXT): Triple<KeyboardController, Fake, FakeComposer> {
         val (c, f) = setup(type)
         val fc = FakeComposer()
