@@ -51,8 +51,10 @@ import com.qalsmartkeyboard.api.generated.models.PasswordVaultDevice
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.autofill.AutofillEnablement
+import com.qalsmartkeyboard.app.autofill.RequesterVerifier
 import com.qalsmartkeyboard.app.creative.activityViewModel
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
+import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -757,6 +759,14 @@ fun PasswordManagerHost(
                         }
                     },
                     readOnly = syncState.readOnly,
+                    onUnlinkApp = { pkg ->
+                        if (!vm.busy) run {
+                            val certificateOf = { p: String -> RequesterVerifier.signingCertificateSha256(context.packageManager, p) }
+                            val updated = withContext(Dispatchers.Default) { CredentialLinkPolicy.withoutApp(editing.payload, pkg, certificateOf) }
+                            repository.saveEntry(updated.copy(updatedAt = System.currentTimeMillis()), editing.id)
+                            reloadEntries()
+                        }
+                    },
                 )
                 screen == "detail" -> Unit
                 else -> VaultDashboard(

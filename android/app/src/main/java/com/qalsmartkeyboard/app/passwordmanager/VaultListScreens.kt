@@ -260,6 +260,8 @@ internal fun CredentialDetailScreen(
     onDelete: () -> Unit,
     onToggleFavourite: () -> Unit,
     readOnly: Boolean = false,
+    /** Removes the link to an app package (R2-01: linked apps are listed and removable here). */
+    onUnlinkApp: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val copy = rememberVaultCopier()
@@ -267,7 +269,21 @@ internal fun CredentialDetailScreen(
     var revealNotes by remember { mutableStateOf(false) }
     var revealSecureNote by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmUnlink by remember { mutableStateOf<String?>(null) }
     val isNote = entry.payload.kind == VaultEntryPayload.Kind.SECURE_NOTE
+    val linkedApps = entry.payload.androidPackageNames
+    val appLabels = remember(linkedApps) { linkedApps.associateWith { appLabel(context, it) } }
+
+    confirmUnlink?.let { pkg ->
+        VaultConfirmDialog(
+            title = stringResource(R.string.pm_linked_app_remove_title),
+            body = stringResource(R.string.pm_linked_app_remove_body, appLabels[pkg] ?: pkg),
+            confirmLabel = stringResource(R.string.pm_linked_app_remove_confirm),
+            destructive = true,
+            onConfirm = { confirmUnlink = null; onUnlinkApp(pkg) },
+            onDismiss = { confirmUnlink = null },
+        )
+    }
 
     if (confirmDelete) {
         VaultConfirmDialog(
@@ -381,6 +397,26 @@ internal fun CredentialDetailScreen(
                 }
             }
 
+            if (!isNote && linkedApps.isNotEmpty()) {
+                VaultSectionCard {
+                    Text(stringResource(R.string.pm_linked_apps_title), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
+                    Text(stringResource(R.string.pm_linked_apps_body), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                    linkedApps.forEach { pkg ->
+                        val label = appLabels[pkg] ?: pkg
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(label, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = 1)
+                                if (label != pkg) Text(pkg, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1)
+                            }
+                            IconButton(onClick = { confirmUnlink = pkg }, enabled = !readOnly) {
+                                Icon(painterResource(R.drawable.ic_vault_delete), stringResource(R.string.pm_linked_app_remove, label),
+                                    tint = if (readOnly) VaultColors.TextSecondary else VaultColors.Error)
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(4.dp))
             TextButton(onClick = { confirmDelete = true }, enabled = !readOnly, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -394,6 +430,12 @@ internal fun CredentialDetailScreen(
         }
     }
 }
+
+/** The installed app's name for a linked package, or the package itself when it is not installed (or not visible). */
+private fun appLabel(context: android.content.Context, packageName: String): String = runCatching {
+    val pm = context.packageManager
+    pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+}.getOrDefault(packageName)
 
 /** True when the address is one the system can open for the person (an https or http page), not free text such as "Router". */
 internal object CredentialMatcherUrl {

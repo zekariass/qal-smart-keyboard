@@ -11,6 +11,8 @@ import androidx.annotation.RequiresApi
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.CreateCredentialException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialUnknownException
+import androidx.credentials.provider.Action
 import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginCreateCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
@@ -25,6 +27,7 @@ import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.data.passwordvault.CredentialMatcher
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +36,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Android Credential Manager provider for passwords (API 34+), built on the androidx.credentials provider API.
@@ -40,40 +44,59 @@ import org.json.JSONObject
  * Locked vault: one authentication action; [AutofillUnlockActivity] unlocks and returns the matching entries as the
  * BeginGetCredentialResponse. Unlocked vault: one [PasswordCredentialEntry] per login that matches the caller (an
  * ordinary app by package + signing certificate; a verified browser by its https origin). Selecting an entry opens
- * [AutofillUnlockActivity], which re-checks the caller and returns the PasswordCredential. Nothing is listed for
- * callers that cannot be verified, and no password leaves the vault before the user picks an entry.
+ * [AutofillUnlockActivity], which re-checks the caller and returns the PasswordCredential. A "Search Zekey" action lets
+ * the person pick any login for an acceptable caller and link it (P1). Nothing is listed for callers that cannot be
+ * verified, and no password leaves the vault before the user picks an entry. A failure answers with an error instead
+ * of crashing the process the keyboard shares (R2-09).
  */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class ZekeyCredentialProviderService : CredentialProviderService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + SilentExceptionHandler)
 
     override fun onBeginGetCredentialRequest(
         request: BeginGetCredentialRequest,
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>,
     ) {
-        if (request.beginGetCredentialOptions.none { it is BeginGetPasswordOption }) {
-            callback.onResult(BeginGetCredentialResponse())
-            return
+        val answer = OnceResponder<Result<BeginGetCredentialResponse>> { r ->
+            r.fold({ callback.onResult(it) }, { callback.onError(GetCredentialUnknownException()) })
         }
-        val repository = PasswordVaultRepositoryProvider.get(this)
-        val unlocked = repository.isUnlocked()
-        val job = scope.launch {
-            val origin = request.callingAppInfo?.let { CredentialRequests.originOf(this@ZekeyCredentialProviderService, it) }
-            val response = when {
-                origin == null || !origin.canMatch -> BeginGetCredentialResponse()
-                !unlocked -> CredentialRequests.unlockAction(this@ZekeyCredentialProviderService)
-                else -> {
-                    val entries = runCatching { repository.entries() }.getOrDefault(emptyList())
-                    ensureActive()
-                    CredentialRequests.entries(this@ZekeyCredentialProviderService, request, origin, entries)
-                }
+        try {
+            if (request.beginGetCredentialOptions.none { it is BeginGetPasswordOption }) {
+                answer.send(Result.success(BeginGetCredentialResponse()))
+                return
             }
-            ensureActive()
-            callback.onResult(response)
+            val repository = PasswordVaultRepositoryProvider.get(this)
+            val context = this
+            val job = scope.launch {
+                val result = try {
+                    val origin = request.callingAppInfo?.let { CredentialRequests.originOf(context, it) }
+                    Result.success(
+                        when {
+                            origin == null || !origin.canMatch -> BeginGetCredentialResponse()
+                            // Signed out with no vault on this phone: no unlock action that could only fail (R2-06, D13).
+                            !repository.canServeAutofill() -> BeginGetCredentialResponse()
+                            !repository.isUnlocked() -> CredentialRequests.unlockAction(context, origin)
+                            else -> {
+                                val entries = runCatching { repository.entries() }.getOrDefault(emptyList())
+                                ensureActive()
+                                CredentialRequests.entries(context, request, origin, entries)
+                            }
+                        },
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                ensureActive()
+                answer.send(result)
+            }
+            cancellationSignal.setOnCancelListener { job.cancel() }
+        } catch (e: Exception) {
+            answer.send(Result.failure(e))
         }
-        cancellationSignal.setOnCancelListener { job.cancel() }
     }
 
     override fun onBeginCreateCredentialRequest(
@@ -83,7 +106,7 @@ class ZekeyCredentialProviderService : CredentialProviderService() {
     ) {
         // Credential Manager save is not supported: writes go through the explicit vault UI where the destination and
         // custom/catalogue website association are shown. An empty response makes the OS offer other providers.
-        callback.onResult(BeginCreateCredentialResponse())
+        OnceResponder<Unit> { callback.onResult(BeginCreateCredentialResponse()) }.send(Unit)
     }
 
     override fun onClearCredentialStateRequest(
@@ -91,7 +114,7 @@ class ZekeyCredentialProviderService : CredentialProviderService() {
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<Void?, ClearCredentialException>,
     ) {
-        callback.onResult(null)
+        OnceResponder<Unit> { callback.onResult(null) }.send(Unit)
     }
 
     override fun onDestroy() {
@@ -100,7 +123,7 @@ class ZekeyCredentialProviderService : CredentialProviderService() {
     }
 }
 
-/** Shared by the provider service and [AutofillUnlockActivity]. */
+/** Shared by the provider service, [AutofillUnlockActivity] and [VaultSearchActivity]. */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 internal object CredentialRequests {
 
@@ -108,9 +131,20 @@ internal object CredentialRequests {
     const val EXTRA_ENTRY_ID = "com.qalsmartkeyboard.app.autofill.ENTRY_ID"
     const val MODE_CREDENTIAL_UNLOCK = "credential-unlock"
     const val MODE_CREDENTIAL_SELECT = "credential-select"
+    const val MODE_CREDENTIAL_SEARCH = "credential-search"
 
     private const val UNLOCK_REQUEST_CODE = 2
+    private const val SEARCH_REQUEST_CODE = 3
+
+    /**
+     * Entry intents carry the entry id; a fixed code per position would let a second request's FLAG_UPDATE_CURRENT
+     * rewrite the first request's entries (the R2-13 pattern), so every entry intent gets its own code.
+     */
+    private val entryCodes = AtomicInteger(0)
     private const val ENTRY_REQUEST_CODE_BASE = 1000
+    private const val ENTRY_REQUEST_CODE_SPAN = 100_000
+
+    private fun nextEntryCode() = ENTRY_REQUEST_CODE_BASE + Math.floorMod(entryCodes.getAndIncrement(), ENTRY_REQUEST_CODE_SPAN)
 
     /**
      * The verified caller, or null. A call carrying a web origin is honoured only from a verified browser (see
@@ -141,13 +175,23 @@ internal object CredentialRequests {
         return JSONObject().put("apps", JSONArray().put(app)).toString()
     }
 
-    fun unlockAction(context: Context): BeginGetCredentialResponse {
+    fun unlockAction(context: Context, origin: RequestOrigin): BeginGetCredentialResponse {
         val intent = Intent(context, AutofillUnlockActivity::class.java).putExtra(EXTRA_MODE, MODE_CREDENTIAL_UNLOCK)
         val pending = PendingIntent.getActivity(context, UNLOCK_REQUEST_CODE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
         return BeginGetCredentialResponse.Builder()
             .addAuthenticationAction(AuthenticationAction(context.getString(R.string.pm_unlock_zekey), pending))
+            .also { b -> searchAction(context, origin)?.let(b::addAction) }
             .build()
+    }
+
+    /** "Search Zekey" for a caller the person may pick and link any login for (P1); null for anyone else. */
+    fun searchAction(context: Context, origin: RequestOrigin): Action? {
+        if (!origin.searchable(context.packageName)) return null
+        val intent = Intent(context, VaultSearchActivity::class.java).putExtra(EXTRA_MODE, MODE_CREDENTIAL_SEARCH)
+        val pending = PendingIntent.getActivity(context, SEARCH_REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+        return Action(context.getString(R.string.pm_search_zekey), pending, context.getString(R.string.pm_search_cm_subtitle))
     }
 
     fun entries(
@@ -158,7 +202,7 @@ internal object CredentialRequests {
     ): BeginGetCredentialResponse {
         val builder = BeginGetCredentialResponse.Builder()
         val matches = entries.filter { origin.matches(it.payload) && it.payload.password.isNotEmpty() && loginOf(it).isNotBlank() }
-        var code = ENTRY_REQUEST_CODE_BASE
+            .take(AutofillPlanner.MAX_DATASETS)
         for (option in request.beginGetCredentialOptions.filterIsInstance<BeginGetPasswordOption>()) {
             for (entry in matches) {
                 val login = loginOf(entry)
@@ -166,7 +210,7 @@ internal object CredentialRequests {
                 val intent = Intent(context, AutofillUnlockActivity::class.java)
                     .putExtra(EXTRA_MODE, MODE_CREDENTIAL_SELECT)
                     .putExtra(EXTRA_ENTRY_ID, entry.id.toString())
-                val pending = PendingIntent.getActivity(context, code++, intent,
+                val pending = PendingIntent.getActivity(context, nextEntryCode(), intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                 builder.addCredentialEntry(
                     PasswordCredentialEntry.Builder(context, login, pending, option)
@@ -175,6 +219,7 @@ internal object CredentialRequests {
                 )
             }
         }
+        searchAction(context, origin)?.let(builder::addAction)
         return builder.build()
     }
 

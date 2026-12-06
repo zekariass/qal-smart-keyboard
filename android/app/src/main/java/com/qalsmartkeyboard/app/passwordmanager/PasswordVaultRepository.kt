@@ -290,6 +290,13 @@ class PasswordVaultRepository(
 
     fun hasLocalVault(): Boolean = readLocal()?.let { ownedBy(it.ownerAccountId, accountId()) } == true
 
+    /**
+     * Whether autofill and Credential Manager should offer "Unlock Zekey" at all (R2-06, D13): someone is signed in (a new
+     * phone can adopt the account's vault while unlocking) or this phone holds a vault that opens locally. Signed out with
+     * no local vault, the chip could only ever fail. Reads the local file: call it off the main thread.
+     */
+    fun canServeAutofill(): Boolean = accountId() != null || hasLocalVault()
+
     fun isUnlocked(): Boolean {
         enforceAutoLock()
         return session?.isUnlocked == true

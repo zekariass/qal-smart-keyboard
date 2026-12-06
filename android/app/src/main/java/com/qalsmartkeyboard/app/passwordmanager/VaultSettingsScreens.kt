@@ -64,9 +64,11 @@ internal fun SecurityScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var reauthDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    var autofillOn by remember { mutableStateOf(AutofillEnablement.fullyEnabled(context)) }
+    // One row per system switch, each with its own status (R2-07); re-read when the system screen returns.
+    val surfaces = remember { AutofillEnablement.Surface.entries.filter { AutofillEnablement.supported(context, it) } }
+    var surfaceOn by remember { mutableStateOf(surfaces.associateWith { AutofillEnablement.enabled(context, it) }) }
     val autofillLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        autofillOn = AutofillEnablement.fullyEnabled(context)
+        surfaceOn = surfaces.associateWith { AutofillEnablement.enabled(context, it) }
     }
 
     if (confirmDelete) {
@@ -165,15 +167,20 @@ internal fun SecurityScreen(
                     icon = painterResource(R.drawable.ic_vault_open_in_new),
                     onClick = onExport,
                 )
-                HorizontalDivider(color = VaultColors.Border)
-                VaultNavRow(
-                    title = stringResource(R.string.pm_autofill_settings),
-                    subtitle = stringResource(if (autofillOn) R.string.pm_autofill_status_on else R.string.pm_autofill_status_off),
-                    icon = painterResource(R.drawable.ic_settings_tune),
-                    onClick = {
-                        AutofillEnablement.enableIntent(context)?.let { autofillLauncher.launch(it) }
-                    },
-                )
+                for (surface in surfaces) {
+                    val on = surfaceOn[surface] == true
+                    HorizontalDivider(color = VaultColors.Border)
+                    VaultNavRow(
+                        title = stringResource(
+                            if (surface == AutofillEnablement.Surface.AUTOFILL) R.string.pm_af_row_autofill else R.string.pm_af_row_credential_manager,
+                        ),
+                        subtitle = stringResource(if (on) R.string.pm_af_status_on else R.string.pm_autofill_status_off),
+                        icon = painterResource(R.drawable.ic_settings_tune),
+                        onClick = {
+                            AutofillEnablement.launch({ autofillLauncher.launch(it) }, AutofillEnablement.settingsIntent(context, surface))
+                        },
+                    )
+                }
             }
 
             Card(

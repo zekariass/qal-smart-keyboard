@@ -5,6 +5,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.os.Build
+import com.qalsmartkeyboard.app.passwordmanager.LinkTarget
+import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
 import com.qalsmartkeyboard.data.passwordvault.CredentialMatcher
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import java.security.MessageDigest
@@ -21,6 +23,22 @@ internal data class RequestOrigin(
 ) {
     /** False when nothing in the vault could ever match: a browser page that is not https or not verified. */
     val canMatch: Boolean get() = !isBrowser || verifiedWebHost != null
+
+    /**
+     * Whether the person may pick any login for this requester ("Search Zekey", P1) and link it: an app whose signing
+     * certificate was read, or an https page reported by a verified browser. Never Zekey itself.
+     */
+    fun searchable(ownPackage: String): Boolean =
+        packageName != ownPackage && if (isBrowser) verifiedWebHost != null else certificateSha256 != null
+
+    /** What a confirmed pick links the login to: the verified host in a browser, else the app with its certificate. */
+    fun linkTarget(ownPackage: String): LinkTarget? = when {
+        isBrowser -> verifiedWebHost?.takeIf { CredentialLinkPolicy.hostRefusal(it) == null }
+            ?.let { LinkTarget.Host(it) }
+        CredentialLinkPolicy.appRefusal(packageName, certificateSha256, ownPackage) == null ->
+            LinkTarget.App(packageName, certificateSha256!!)
+        else -> null
+    }
 
     fun matches(payload: VaultEntryPayload): Boolean =
         payload.kind == VaultEntryPayload.Kind.LOGIN &&
@@ -72,6 +90,9 @@ internal object RequesterVerifier {
 
     fun sha256Hex(signature: Signature): String =
         MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02X".format(it) }
+
+    /** True when Google Play installed [packageName] (shown before linking a login to it; "not from Play" is a warning). */
+    fun installedFromPlayStore(pm: PackageManager, packageName: String): Boolean = installerOf(pm, packageName) == PLAY_STORE
 
     private fun installerOf(pm: PackageManager, packageName: String): String? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

@@ -1116,10 +1116,14 @@ class KeyboardImeService : InputMethodService() {
         cm.setPrimaryClip(clip)
     }
 
-    /** Opens the companion app (sign-in, AI settings, plans, update, keyboard settings). It decides what to show from the extra. */
+    /**
+     * Opens the companion app (sign-in, AI settings, plans, update, keyboard settings). It decides what to show from the
+     * extra. SINGLE_TOP hands a running MainActivity the link in onNewIntent instead of CLEAR_TOP recreating it, which
+     * destroyed a half-finished screen (R2-12).
+     */
     private fun openCompanion(link: AiLink) {
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         launch.putExtra(EXTRA_OPEN_LINK, link.name)
         try {
             startActivity(launch)
