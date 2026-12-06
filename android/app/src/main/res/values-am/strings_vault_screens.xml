@@ -64,10 +64,10 @@
     <string name="pm_ro_other_body">እዚህ ያሉ ለውጦች ቆመዋል። የመለያውን ካዝና በዋና ይለፍ ቃሉ ይክፈቱ። በዚህ ስልክ ላይ ያስቀመጧቸው የይለፍ ቃሎች ይተላለፋሉ።</string>
     <string name="pm_ro_switch">የመለያውን ካዝና ይክፈቱ</string>
     <string name="pm_ro_switch_body">አሁን በመለያዎ ላይ ያለውን ካዝና ዋና የይለፍ ቃል ያስገቡ።</string>
-    <string name="pm_key_changed_title">የቁልፍ ቅንብሮች ከሰርቨሩ ይለያሉ</string>
-    <string name="pm_key_changed_body">በሰርቨሩ ላይ የተቀመጡት የቁልፍ ቅንብሮች ይህ ስልክ የሚያውቃቸው አይደሉም። የይለፍ ቃልዎን በሌላ መሣሪያ ላይ ካልቀየሩ የዚህን ስልክ ቅንብሮች ይመልሱ።</string>
-    <string name="pm_key_changed_action">የዚህን ስልክ ቅንብሮች መልስ</string>
-    <string name="pm_key_changed_confirm_body">ይህ በሰርቨሩ ላይ ያሉትን የቁልፍ ቅንብሮች በዚህ ስልክ ቅንብሮች ይተካል። ዋና የይለፍ ቃልዎን በሌላ መሣሪያ ላይ ከቀየሩ ያ ለውጥ ይቀለበሳል።</string>
+    <string name="pm_key_changed_title">ሰርቨሩ የተለየ ዋና የይለፍ ቃል አለው</string>
+    <string name="pm_key_changed_body">ዋና የይለፍ ቃልዎ በሌላ መሣሪያ ላይ ተቀይሮ ሊሆን ይችላል። በአዲሱ አንድ ጊዜ እስኪከፍቱት ድረስ ይህ ስልክ በቀድሞው ይከፈታል፤ ስለዚህ ካዝናውን ቆልፈው በአዲሱ የይለፍ ቃልዎ ይክፈቱት። ካልቀየሩት የዚህን ስልክ የይለፍ ቃል ይመልሱ።</string>
+    <string name="pm_key_changed_action">የዚህን ስልክ የይለፍ ቃል መልስ</string>
+    <string name="pm_key_changed_confirm_body">ይህ በሰርቨሩ ላይ ያለውን ዋና የይለፍ ቃል ይህ ስልክ በሚጠቀምበት ይተካል። ዋና የይለፍ ቃልዎን በሌላ መሣሪያ ላይ ከቀየሩ ያ ለውጥ ይቀለበሳል። የመመለሻ ቁልፍዎ አይቀየርም።</string>
     <string name="pm_sync_title">የማመሳሰል ሁኔታ</string>
     <string name="pm_sync_running">በማመሳሰል ላይ…</string>
     <string name="pm_sync_now">አሁን አመሳስል</string>

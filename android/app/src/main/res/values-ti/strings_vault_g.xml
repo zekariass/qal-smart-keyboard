@@ -65,7 +65,7 @@
     <string name="pm_export_failed">እቲ ፋይል ክቕመጥ ኣይከኣለን።</string>
     <string name="pm_export_empty">ዝለኣኽ መሕለፊ ቃል የለን።</string>
     <string name="pm_export_plain_title">ተራ CSV (ዘይተመስጠረ)</string>
-    <string name="pm_export_plain_explain">መሕለፊ ቃላትካ ናብ ካልእ ኣፕሊኬሽን ንምስግጋር። እቲ ፋይል ኩሉ መሕለፊ ቃል ብዝንበብ ጽሑፍ ይሕዝ።</string>
+    <string name="pm_export_plain_explain">መሕለፊ ቃላትካ ናብ ካልእ ኣፕሊኬሽን ንምስግጋር። እቲ ፋይል ኩሉ መሕለፊ ቃል ብዝንበብ ጽሑፍ ይሕዝ። ኣብቲ እተሰጋግረሉ ኣፕሊኬሽን ጥራይ ክፈቶ፤ ስፕሬድሽት ኣብ ኣስማት ዝተሓብኡ ፎርሙላታት ከካይድ ይኽእል።</string>
     <string name="pm_export_plain_action">ከም ተራ CSV ለኣኽ</string>
     <string name="pm_export_plain_warning">እቲ ፋይል ኩሎም መሕለፊ ቃላትካ ብዝንበብ ጽሑፍ ክሕዝ እዩ። ዝረኸቦ ዝኾነ ሰብ ክነብቦም ይኽእል። ኣገባብ ምርካብ ኣብ ትቆጻጸረሉ ቦታ ጥራይ ቀምጦ፣ ድሕሪ ምጥቃም ድማ ብቕልጡፍ ሰርዞ። ንምቕጻል ዋና መሕለፊ ቃልካ የእትው ወይ ኣሻራ ኣጻብዕካ ተጠቐም።</string>
     <string name="pm_export_plain_confirm">ዘይተመስጠረ CSV ለኣኽ</string>

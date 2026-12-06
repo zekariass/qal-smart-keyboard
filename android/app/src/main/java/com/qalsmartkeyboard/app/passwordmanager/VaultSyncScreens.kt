@@ -51,7 +51,8 @@ private fun formatTime(millis: Long): String = DateFormat.getDateTimeInstance(Da
 /**
  * What the user needs to know above any unlocked vault screen, most urgent first: the server lost the vault, the account
  * has another one, the server's key settings differ, the server is unwell (calm, nothing is lost), a new recovery key is
- * waiting for confirmation. [readOnlyActions] false (a call is running) disables the buttons.
+ * waiting for confirmation, a new recovery key was dropped for a newer one made on another device.
+ * [actionsEnabled] false (a call is running) disables the buttons.
  */
 @Composable
 internal fun VaultStatusBanners(
@@ -63,6 +64,7 @@ internal fun VaultStatusBanners(
     onReuploadKeys: () -> Unit,
     onConfirmRecovery: () -> Unit,
     onOpenSync: () -> Unit,
+    onAcknowledgeRecoveryReplaced: () -> Unit = {},
 ) {
     when {
         state.serverVault == ServerVaultStatus.MISSING -> BannerCard(
@@ -94,6 +96,12 @@ internal fun VaultStatusBanners(
         BannerCard(
             stringResource(R.string.pm_recovery_banner), stringResource(R.string.pm_recovery_banner_body),
             stringResource(R.string.pm_recovery_banner_action), actionsEnabled, onConfirmRecovery,
+        )
+    }
+    if (state.recoveryKeyReplaced) {
+        BannerCard(
+            stringResource(R.string.pm_recovery_replaced_title), stringResource(R.string.pm_recovery_replaced_body),
+            stringResource(R.string.pm_recovery_replaced_ok), true, onAcknowledgeRecoveryReplaced,
         )
     }
 }

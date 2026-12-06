@@ -748,6 +748,7 @@ fun PasswordManagerHost(
                     onReuploadKeys = { reuploadDialog = true },
                     onConfirmRecovery = { vm.afterRecovery = "dashboard"; vm.go("recovery") },
                     onOpenSync = { vm.go("sync") },
+                    onAcknowledgeRecoveryReplaced = { repository.acknowledgeRecoveryKeyReplaced() },
                 )
                 if (screen == "dashboard" && orphanAvailable && !syncState.readOnly) {
                     OrphanVaultBanner(enabled = !vm.busy) { vm.go("importold") }

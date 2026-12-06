@@ -131,7 +131,9 @@ internal class EditorDraftState(val initial: PasswordVaultRepository.EntryView?,
             state.name = str("name").orEmpty(); state.url = str("url").orEmpty()
             state.username = str("username").orEmpty(); state.email = str("email").orEmpty()
             state.password = str("password").orEmpty()
-            state.notes = str("notes").orEmpty().take(MAX_NOTES_CHARS); state.secureNote = str("secureNote").orEmpty().take(MAX_SECURE_NOTE_CHARS)
+            // Not cut to the editor's typing limits: an imported entry can hold longer notes, and the draft is the user's
+            // own text, already bounded by the repository's draft size (V1 M7).
+            state.notes = str("notes").orEmpty(); state.secureNote = str("secureNote").orEmpty()
             state.favourite = flag("favourite")
             state.category = VaultEntryPayload.Category.entries.firstOrNull { it.name == str("category") } ?: VaultEntryPayload.Category.OTHER
             return state

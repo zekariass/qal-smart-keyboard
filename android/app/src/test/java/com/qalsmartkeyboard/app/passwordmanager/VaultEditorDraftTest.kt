@@ -126,12 +126,15 @@ class VaultEditorDraftTest {
         assertNotNull(EditorDraftState.fromJson("{\"v\":1}", { null }, { null }))
     }
 
-    @Test fun overlongNotesAreCutToTheCapOnRestore() {
+    @Test fun notesLongerThanTheTypingCapComeBackWhole() {
+        // An imported entry can hold longer notes than the editor lets anyone type (V1 M7): a restored draft keeps them.
         val state = EditorDraftState(null)
         state.custom = true
-        state.notes = "x".repeat(MAX_NOTES_CHARS + 50)
+        state.notes = "n".repeat(MAX_NOTES_CHARS + 2_000)
+        state.secureNote = "s".repeat(MAX_SECURE_NOTE_CHARS + 2_000)
         val back = EditorDraftState.fromJson(state.toJson(), { null }, { null })!!
-        assertEquals(MAX_NOTES_CHARS, back.notes.length)
+        assertEquals(MAX_NOTES_CHARS + 2_000, back.notes.length)
+        assertEquals(MAX_SECURE_NOTE_CHARS + 2_000, back.secureNote.length)
     }
 
     @Test fun theSnapshotChangesWheneverTheFormDoes() {

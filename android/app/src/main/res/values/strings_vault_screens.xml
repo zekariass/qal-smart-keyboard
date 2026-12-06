@@ -64,10 +64,10 @@
     <string name="pm_ro_other_body">Changes here are paused. Open the account\'s vault with its master password. Passwords you saved on this phone are carried over.</string>
     <string name="pm_ro_switch">Open the account\'s vault</string>
     <string name="pm_ro_switch_body">Enter the master password of the vault that is now on your account.</string>
-    <string name="pm_key_changed_title">Key settings differ from the server</string>
-    <string name="pm_key_changed_body">The key settings stored on the server are not the ones this phone knows. If you did not change your password on another device, put this phone\'s settings back.</string>
-    <string name="pm_key_changed_action">Put this phone\'s settings back</string>
-    <string name="pm_key_changed_confirm_body">This replaces the key settings on the server with this phone\'s. If you changed your master password on another device, that change is undone.</string>
+    <string name="pm_key_changed_title">The server has a different master password</string>
+    <string name="pm_key_changed_body">Your master password was probably changed on another device. This phone still opens with the old one until you unlock it once with the new one, so lock the vault and unlock it with your new password. If you did not change it, put this phone\'s password back.</string>
+    <string name="pm_key_changed_action">Put this phone\'s password back</string>
+    <string name="pm_key_changed_confirm_body">This replaces the master password on the server with the one this phone uses. If you changed your master password on another device, that change is undone. Your recovery key does not change.</string>
     <string name="pm_sync_title">Sync status</string>
     <string name="pm_sync_running">Syncing…</string>
     <string name="pm_sync_now">Sync now</string>

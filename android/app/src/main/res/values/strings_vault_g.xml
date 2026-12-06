@@ -65,7 +65,7 @@
     <string name="pm_export_failed">The file could not be saved.</string>
     <string name="pm_export_empty">There are no passwords to export.</string>
     <string name="pm_export_plain_title">Plain CSV (unencrypted)</string>
-    <string name="pm_export_plain_explain">For moving your passwords to another app. The file contains every password as readable text.</string>
+    <string name="pm_export_plain_explain">For moving your passwords to another app. The file contains every password as readable text. Open it only in the app you are moving to: a spreadsheet can run formulas hidden in entry names.</string>
     <string name="pm_export_plain_action">Export as plain CSV</string>
     <string name="pm_export_plain_warning">The file will hold all your passwords as readable text. Anyone who gets it can read them. Save it only where you control access, and delete it right after use. Enter your master password or use your fingerprint to continue.</string>
     <string name="pm_export_plain_confirm">Export unencrypted CSV</string>

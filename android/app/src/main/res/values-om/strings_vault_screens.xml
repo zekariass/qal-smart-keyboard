@@ -64,10 +64,10 @@
     <string name="pm_ro_other_body">Jijjiiramni as jiru addaan citeera. Vault akkaawuntii jecha icitii guddaa isaatiin bani. Jechoonni darbii bilbila kana irratti kuusuu kee ni dabalamu.</string>
     <string name="pm_ro_switch">Vault akkaawuntii bani</string>
     <string name="pm_ro_switch_body">Jecha icitii guddaa vault amma akkaawuntii kee irra jiru galchi.</string>
-    <string name="pm_key_changed_title">Qindaa’inni furtuu seerveriirraa adda</string>
-    <string name="pm_key_changed_body">Qindaa’inni furtuu seerveriin irra jiru kanneen bilbilli kun beeku miti. Jecha darbii kee meeshaa biraan yoo hin jijjiiriin, qindaa’ina bilbila kanaa deebisi.</string>
-    <string name="pm_key_changed_action">Qindaa’ina bilbila kanaa deebisi</string>
-    <string name="pm_key_changed_confirm_body">Kun qindaa’ina furtuu seerveriin irra jiru kan bilbila kanaatiin bakka buusa. Jecha icitii guddaa meeshaa biraan yoo jijjiirte jijjiiramni sun ni haqama.</string>
+    <string name="pm_key_changed_title">Seerveriin jecha icitii guddaa adda ta’e qaba</string>
+    <string name="pm_key_changed_body">Jechi icitii guddaan kee meeshaa biraarratti jijjiirame ta’uu danda’a. Hanga jecha haaraan al tokko banattutti bilbilli kun kan duriitiin bana; kanaaf vault cufii jecha icitii haaraa keetiin bani. Yoo hin jijjiiriin, jecha icitii bilbila kanaa deebisi.</string>
+    <string name="pm_key_changed_action">Jecha icitii bilbila kanaa deebisi</string>
+    <string name="pm_key_changed_confirm_body">Kun jecha icitii guddaa seerveriirra jiru isa bilbilli kun fayyadamuun bakka buusa. Jecha icitii guddaa meeshaa biraan yoo jijjiirte jijjiiramni sun ni haqama. Furtuun deebisaa kee hin jijjiiramu.</string>
     <string name="pm_sync_title">Haala wal-simsiisuu</string>
     <string name="pm_sync_running">Wal-simsiisaa jira…</string>
     <string name="pm_sync_now">Amma wal-simsiisi</string>

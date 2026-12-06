@@ -65,7 +65,7 @@
     <string name="pm_export_failed">Faayilichi olkaa’amuu hin dandeenye.</string>
     <string name="pm_export_empty">Jechoonni icitii ergamuu hin jiru.</string>
     <string name="pm_export_plain_title">CSV salphaa (icitiidhaan hin eegamne)</string>
-    <string name="pm_export_plain_explain">Jechoota icitii kee appii biraatti dabarsuuf. Faayiliin jecha icitii hundaa barruu dubbifamuu danda’uun qaba.</string>
+    <string name="pm_export_plain_explain">Jechoota icitii kee appii biraatti dabarsuuf. Faayiliin jecha icitii hundaa barruu dubbifamuu danda’uun qaba. Appii itti geessitu qofaan bani: spreadsheet’n foormulaa maqaalee keessatti dhokatan hojjechiisuu danda’a.</string>
     <string name="pm_export_plain_action">Akka CSV salphaatti ergi</string>
     <string name="pm_export_plain_warning">Faayiliin jechoota icitii kee hunda barruu dubbifamuu danda’uun ni qaba. Namni isa argate hundi dubbisuu danda’a. Iddoo gala isaa to’attutti qofa olkaa’i, fayyadamtee erga xumurtee booda battalumatti haqi. Itti fufuuf jecha icitii guddaa kee galchi ykn mallattoo qubaa kee fayyadami.</string>
     <string name="pm_export_plain_confirm">CSV icitiidhaan hin eegamne ergi</string>

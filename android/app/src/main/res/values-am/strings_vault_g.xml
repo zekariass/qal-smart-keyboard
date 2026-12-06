@@ -65,7 +65,7 @@
     <string name="pm_export_failed">ፋይሉ ሊቀመጥ አልቻለም።</string>
     <string name="pm_export_empty">የሚላክ የይለፍ ቃል የለም።</string>
     <string name="pm_export_plain_title">ግልጽ CSV (ያልተመሰጠረ)</string>
-    <string name="pm_export_plain_explain">የይለፍ ቃሎችዎን ወደ ሌላ መተግበሪያ ለማዛወር። ፋይሉ ሁሉንም የይለፍ ቃሎች በሚነበብ ጽሑፍ ይይዛል።</string>
+    <string name="pm_export_plain_explain">የይለፍ ቃሎችዎን ወደ ሌላ መተግበሪያ ለማዛወር። ፋይሉ ሁሉንም የይለፍ ቃሎች በሚነበብ ጽሑፍ ይይዛል። በሚያዛውሩበት መተግበሪያ ብቻ ይክፈቱት፤ የተመን ሉህ በስሞች ውስጥ የተደበቁ ቀመሮችን ሊያሄድ ይችላል።</string>
     <string name="pm_export_plain_action">እንደ ግልጽ CSV ላክ</string>
     <string name="pm_export_plain_warning">ፋይሉ ሁሉንም የይለፍ ቃሎችዎን በሚነበብ ጽሑፍ ይይዛል። የያዘው ማንኛውም ሰው ሊያነባቸው ይችላል። መዳረሻውን በሚቆጣጠሩበት ቦታ ብቻ ያስቀምጡት፣ ከተጠቀሙም በኋላ ወዲያው ይሰርዙት። ለመቀጠል ዋና የይለፍ ቃልዎን ያስገቡ ወይም የጣት አሻራዎን ይጠቀሙ።</string>
     <string name="pm_export_plain_confirm">ያልተመሰጠረ CSV ላክ</string>

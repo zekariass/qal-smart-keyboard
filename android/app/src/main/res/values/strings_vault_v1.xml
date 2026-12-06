@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V1 review fixes: recovery key replaced on another device. -->
+<resources>
+    <string name="pm_recovery_replaced_title">Your new recovery key was not saved</string>
+    <string name="pm_recovery_replaced_body">Another device created a recovery key before this phone could upload yours. The key from the other device is the one that works. To use a new key, create one again.</string>
+    <string name="pm_recovery_replaced_ok">OK</string>
+</resources>

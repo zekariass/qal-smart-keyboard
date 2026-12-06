@@ -64,10 +64,10 @@
     <string name="pm_ro_other_body">ኣብዚ ዘለዉ ለውጥታት ተዓጽዮም። ናይ መለያ ካዝና ብዋና መሕለፊ ቃሉ ክፈት። ኣብዚ ተሌፎን ዝዓቀብካዮም መሕለፊ ቃላት ይሰጋገሩ።</string>
     <string name="pm_ro_switch">ናይ መለያ ካዝና ክፈት</string>
     <string name="pm_ro_switch_body">ሕጂ ኣብ መለያኻ ዘሎ ካዝና ዋና መሕለፊ ቃል ኣእቱ።</string>
-    <string name="pm_key_changed_title">ናይ መፍትሕ ቅጥዕታት ካብ ሰርቨር ይፍለዩ</string>
-    <string name="pm_key_changed_body">ኣብ ሰርቨር ዘለዉ ናይ መፍትሕ ቅጥዕታት እዚ ተሌፎን ዝፈልጦም ኣይኮኑን። መሕለፊ ቃልካ ኣብ ካልእ መሳርሒ እንተዘይቀዩርካዮ ናይዚ ተሌፎን ቅጥዕታት መልስ።</string>
-    <string name="pm_key_changed_action">ናይዚ ተሌፎን ቅጥዕታት መልስ</string>
-    <string name="pm_key_changed_confirm_body">እዚ ኣብ ሰርቨር ዘለዉ ናይ መፍትሕ ቅጥዕታት ብናይዚ ተሌፎን ይትክኦም። ዋና መሕለፊ ቃልካ ኣብ ካልእ መሳርሒ እንተቀዩርካዮ እቲ ለውጢ ይሰርዝ።</string>
+    <string name="pm_key_changed_title">ሰርቨር ዝተፈልየ ዋና መሕለፊ ቃል ኣለዎ</string>
+    <string name="pm_key_changed_body">ዋና መሕለፊ ቃልካ ኣብ ካልእ መሳርሒ ተቐይሩ ክኸውን ይኽእል። ብሓድሽ ሓንሳብ ክሳብ እትኸፍቶ እዚ ተሌፎን ብናይ ቀደም ይኽፈት፤ ስለዚ ካዝና ዓጽዩ ብሓድሽ መሕለፊ ቃልካ ክፈቶ። እንተዘይቀየርካዮ ናይዚ ተሌፎን መሕለፊ ቃል መልስ።</string>
+    <string name="pm_key_changed_action">ናይዚ ተሌፎን መሕለፊ ቃል መልስ</string>
+    <string name="pm_key_changed_confirm_body">እዚ ኣብ ሰርቨር ዘሎ ዋና መሕለፊ ቃል በቲ እዚ ተሌፎን ዝጥቀመሉ ይትክኦ። ዋና መሕለፊ ቃልካ ኣብ ካልእ መሳርሒ እንተቀየርካዮ እቲ ለውጢ ይሰርዝ። መምለሲ መፍትሕካ ኣይቅየርን።</string>
     <string name="pm_sync_title">ኩነታት ምስምማዕ</string>
     <string name="pm_sync_running">ኣብ ምስምማዕ…</string>
     <string name="pm_sync_now">ሕጂ ኣሰማምዕ</string>
