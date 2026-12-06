@@ -992,4 +992,6 @@
     <string name="ai_email_options">Options</string>
     <string name="ai_email_pick_document_type">Choose what to write</string>
     <string name="ai_email_pick_tone">Choose the tone</string>
+    <!-- ADR 0052: AI tasks in the key area. -->
+    <string name="ai_tile_in_progress">%1$s, in progress</string>
 </resources>

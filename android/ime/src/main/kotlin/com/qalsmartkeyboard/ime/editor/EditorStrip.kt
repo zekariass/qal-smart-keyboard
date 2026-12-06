@@ -27,12 +27,18 @@ import com.qalsmartkeyboard.ime.toolbar.ToolIcons
  * editable text with a caret), a microphone that dictates into the field at the cursor ([onMic], shown while [micShown]),
  * and Done. A fixed [HEIGHT_DP], so typing, selecting or dictating never resizes the keyboard.
  */
-open class EditorStrip(context: Context) : LinearLayout(context) {
+open class EditorStrip(context: Context, private val compact: Boolean = false) : LinearLayout(context) {
     val field = KeyboardTextField(context).apply {
-        fixedSlot = true
+        fixedSlot = !compact
         fillHeight = true
-        editor.maxLines = 4
+        editor.maxLines = if (compact) 1 else 4
         editor.minLines = 1
+        if (compact) {
+            // ADR 0052: one line in the bar's own height; the field's name is its hint, there is no label or action row.
+            actionsEnabled = false
+            editor.textSizeSp = 15f
+            editor.setPadding((4f * resources.displayMetrics.density).toInt(), (2f * resources.displayMetrics.density).toInt(), (4f * resources.displayMetrics.density).toInt(), (2f * resources.displayMetrics.density).toInt())
+        }
     }
 
     /** Done: the service commits the open composition into the field, then ends typing. */
@@ -69,10 +75,24 @@ open class EditorStrip(context: Context) : LinearLayout(context) {
     private val d = resources.displayMetrics.density
     private fun dp(v: Float) = (v * d).toInt()
 
+    private val count = TextView(context).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        gravity = Gravity.CENTER
+        setPadding(dp(4f), 0, dp(4f), 0)
+        visibility = GONE
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
     private val box = LinearLayout(context).apply {
         orientation = VERTICAL
         setPadding(dp(10f), 0, dp(6f), 0)
-        addView(field, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (compact) setPadding(dp(8f), 0, dp(2f), 0)
+        addView(field, LayoutParams(if (compact) 0 else LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT, if (compact) 1f else 0f))
+        if (compact) {
+            orientation = HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(count, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        }
     }
 
     private val mic = MicButton(context).apply {
@@ -83,6 +103,31 @@ open class EditorStrip(context: Context) : LinearLayout(context) {
         setOnClickListener { onMic() }
         asButton(this)
     }
+
+    /** The button's label ("Done"; the translate strip says "Translate" while there is text to send). */
+    var doneText: CharSequence
+        get() = done.text
+        set(value) {
+            if (done.text.toString() == value.toString()) return
+            done.text = value
+            done.contentDescription = value
+        }
+
+    /** A small count after the text (compact strips: shown near the limit); null hides it. */
+    var countText: CharSequence? = null
+        set(value) {
+            if (field?.toString() == value?.toString()) return
+            field = value
+            count.text = value
+            count.visibility = if (value.isNullOrEmpty()) GONE else VISIBLE
+        }
+
+    /** The count is past the limit: caution colour. */
+    var countWarn: Boolean = false
+        set(value) {
+            field = value
+            count.setTextColor(if (value) theme.warn else theme.hintText)
+        }
 
     private val done = TextView(context).apply {
         text = context.getString(R.string.wordart_done)
@@ -101,15 +146,23 @@ open class EditorStrip(context: Context) : LinearLayout(context) {
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(8f), dp(6f), dp(8f), dp(6f))
-        addView(box, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(6f) })
-        val side = LinearLayout(context).apply {
-            orientation = VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            addView(mic, LayoutParams(dp(48f), dp(44f)).apply { bottomMargin = dp(4f) })
-            addView(done, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44f)))
+        if (compact) {
+            // One row in the bar's height: the field, the microphone and the button side by side.
+            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+            addView(box, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(4f) })
+            addView(mic, LayoutParams(dp(44f), LayoutParams.MATCH_PARENT))
+            addView(done, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
+        } else {
+            setPadding(dp(8f), dp(6f), dp(8f), dp(6f))
+            addView(box, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(6f) })
+            val side = LinearLayout(context).apply {
+                orientation = VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                addView(mic, LayoutParams(dp(48f), dp(44f)).apply { bottomMargin = dp(4f) })
+                addView(done, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44f)))
+            }
+            addView(side, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         }
-        addView(side, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         restyle()
     }
 
@@ -124,13 +177,20 @@ open class EditorStrip(context: Context) : LinearLayout(context) {
         field.theme = t
         done.background = GradientDrawable().apply { setColor(t.accent); cornerRadius = 22f * d }
         done.setTextColor(t.onAccent)
+        count.setTextColor(if (countWarn) t.warn else t.hintText)
         mic.iconColor = t.stripText
         mic.activeFill = t.accent
         mic.activeColor = t.onAccent
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(dp(HEIGHT_DP), MeasureSpec.EXACTLY))
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(if (compact) compactHeightPx() else dp(HEIGHT_DP), MeasureSpec.EXACTLY))
+    }
+
+    /** The compact strip is exactly the bar's height ([KeyboardMetrics.barHeightDp]), so a field never adds height. */
+    private fun compactHeightPx(): Int {
+        val c = resources.configuration
+        return Math.round(com.qalsmartkeyboard.ime.KeyboardMetrics.barHeightDp(c.screenWidthDp, c.screenHeightDp) * d)
     }
 
     private fun asButton(v: View) = ViewCompat.setAccessibilityDelegate(
@@ -167,6 +227,7 @@ open class EditorStrip(context: Context) : LinearLayout(context) {
     }
 
     internal val doneView: View get() = done
+    internal val countView: TextView get() = count
     internal val micView: View get() = mic
     val editorView: EditorView get() = this.field.editor
 

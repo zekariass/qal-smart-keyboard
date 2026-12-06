@@ -33,29 +33,23 @@ import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 import com.qalsmartkeyboard.ime.toolbar.ToolIcons
 
 /**
- * The translate panel (ADR 0037, Gboard's translate mode as the benchmark), above the bar while translate mode is on; the
- * keys stay below it and type into its box. Three parts:
+ * The translate panel (ADR 0037, Gboard's translate mode as the benchmark; ADR 0052: in place of the keys). It takes
+ * exactly the key area ([heightProvider]), so translating never makes the keyboard taller. Three fixed-or-scrolling parts:
  *
- * - **Header:** `[Detect · Amharic ▾]  ⇄  [English ▾]  ⚙  ×`. Each side opens its language list (in place of the keys,
- *   [TranslateLanguagesView]); ⇄ swaps with a short turn of the icon (none with "Remove animations"); ⚙ opens the app's
- *   "Translate into" page; × leaves translate mode.
- * - **Box:** the text to translate ("Type to translate"), what it came from (the selection, the last sentence), a clear ×
- *   or "Use last sentence" while empty, and the Translate button (the only thing that sends; Enter on the keys too).
- *   The box is the keyboard's own text field (ADR 0038, [KeyboardTextField]): a tap anywhere in it moves the cursor
- *   (bidi-aware for Arabic), a long press or double tap selects a word with handles and the Cut/Copy/Paste/Select all
- *   row, and the keys insert and delete at the cursor.
- * - **Output:** nothing; a one-line reason with its link (signed out, update, plan, offline); the spinner with Cancel;
- *   the translation (in the destination's direction: right-to-left for Arabic) with its direction line, alternatives,
- *   Copy, Replace (what the box came from; only while it still matches) and Insert (at the cursor); or an error with
- *   its link and Retry where it helps.
- * - **Keys:** they stay under the panel while the user is entering text; once Translate sends they give way to the
- *   output ([TranslateController.keysHidden]) so the window shrinks to the translate UI. A tap in the box brings them
- *   back for the next edit ([TranslateController.startBoxEditing]).
+ * - **Header (fixed):** `[←]  [Detect · Amharic ▾]  ⇄  [English ▾]  [⌨]`. Back goes to the AI tools (the panel's state is
+ *   kept), each side opens its language list (in place of the keys, [TranslateLanguagesView]), ⇄ swaps with a short turn
+ *   of the icon (none with "Remove animations"), the keyboard button goes to the keys (state kept).
+ * - **Body (scrolls):** the box (the keyboard's own text field: a tap on it brings the keys up under a compact field strip,
+ *   [TranslateController.typing]), what it came from, a clear × or "Use last sentence" while empty, "Paste copied message",
+ *   and the output: a one-line reason with its link (signed out, update, plan, offline), the spinner, the translation (in
+ *   the destination's direction: right to left for Arabic) with its direction line, alternatives and notes, or an error.
+ * - **Footer (fixed, within thumb reach):** the primary action of the state: Translate (with the settings link), Cancel while
+ *   it works, Copy / Replace / Insert on a result, Retry (and the error's link) on a failure.
  *
  * Plain Views on the theme's contrast-checked pairs (ADR 0031 §5) and the keyboard's icon family (ADR 0035). [render] runs
- * on state changes, [renderInput] on keys (it only touches the box). The working line, the translation, "Copied" and
- * errors are announced once each (announceForAccessibility; no live regions, so nothing is read twice). Holds user text
- * only in its TextViews while open.
+ * on state changes, [renderInput] on keys (it only touches the box and the Translate button). The working line, the
+ * translation, "Copied" and errors are announced once each (announceForAccessibility; no live regions, so nothing is read
+ * twice). Holds user text only in its TextViews while open.
  */
 class TranslatePanelView(context: Context) : LinearLayout(context) {
     var controller: TranslateController? = null
@@ -63,8 +57,14 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     /** Open the companion app at [AiLink] (sign-in, plans, update, the "Translate into" page). */
     var onLink: (AiLink) -> Unit = {}
 
-    /** Leave translate mode (the × button). */
+    /** The keyboard button: back to the keys; the panel's state is kept. */
     var onClose: () -> Unit = {}
+
+    /** The back arrow: back to the AI tools (or the keys when the panel was not opened from them); the state is kept. */
+    var onBack: () -> Unit = {}
+
+    /** The panel's height: exactly the key area's (ADR 0052); 0 = as measured. */
+    var heightProvider: () -> Int = { 0 }
 
     /** The Translate button, after the service finished the open composition into the box. */
     var onTranslate: () -> Unit = { controller?.translate() }
@@ -116,7 +116,8 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     private val destChip = languageChip(null, destName, destCaret) { tap { controller?.openPicker(TranslatePicker.DESTINATION) } }
     private val swapButton = IconView(context, ToolIcon.SWAP, 22f).also { button(it, R.string.ai_direction_swap) { swap() } }
     private val settingsButton = IconView(context, ToolIcon.SETTINGS, 20f).also { button(it, R.string.translate_settings) { onLink(AiLink.TRANSLATION) } }
-    private val closeButton = IconView(context, ToolIcon.CLOSE, 20f).also { button(it, R.string.translate_close) { onClose() } }
+    private val backButton = IconView(context, ToolIcon.BACK, 22f).also { button(it, R.string.ai_panel_back) { tap { onBack() } } }
+    private val closeButton = IconView(context, ToolIcon.CLOSE, 22f, AiIcons.KEYBOARD).also { button(it, R.string.ai_panel_close) { tap { onClose() } } }
 
     // ---------------------------------------------------------------- box
     /** The text to translate: an editable field with a cursor and a selection (ADR 0038). */
@@ -125,8 +126,8 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         editor.minLines = 1
         editor.maxLines = 3
         editor.setPadding(dp(4f), dp(8f), dp(4f), dp(8f))
-        // A tap means "edit again": the keys come back after a sent request hid them.
-        editor.onTap = { controller?.startBoxEditing() }
+        // A tap means "type": the keys come up under the compact strip and the panel gives way (ADR 0052).
+        editor.onTap = { controller?.startTyping() }
     }
     private val clearButton = IconView(context, ToolIcon.CLOSE, 18f).also { button(it, R.string.ai_source_clear) { tap { controller?.clearInput() } } }
     private val sentenceChip = text(13f).apply {
@@ -178,17 +179,6 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     // ---------------------------------------------------------------- output (rebuilt per state)
     private val output = LinearLayout(context).apply { orientation = VERTICAL }
 
-    /**
-     * The output folds away while it is set (the service uses it while the box is edited on a landscape screen, where
-     * the panel plus the keys would not fit): the state is kept and the card returns when editing ends.
-     */
-    var compactOutput = false
-        set(value) {
-            if (field == value) return
-            field = value
-            output.visibility = if (!value && output.childCount > 0) VISIBLE else GONE
-        }
-
     /** The output view of the last [render] for tests: the translation text, or null. */
     internal var resultView: TextView? = null
         private set
@@ -199,30 +189,47 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
 
     private var lastAnnounced: String? = null
 
+    /** The body: the box, the paste chip and the output scroll; the header and the footer stay. */
+    private val body = LinearLayout(context).apply { orientation = VERTICAL }
+    private val bodyScroll = ScrollView(context).apply {
+        isFillViewport = false
+        isVerticalFadingEdgeEnabled = true
+        setFadingEdgeLength(dp(16f))
+        addView(body, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
+    /** The footer: the state's primary actions, rebuilt by [renderFooter]. */
+    private val footer = LinearLayout(context).apply {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(8f), dp(2f), dp(8f), dp(6f))
+    }
+
     init {
         orientation = VERTICAL
         val header = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8f), dp(4f), dp(4f), 0)
+            setPadding(dp(2f), dp(4f), dp(2f), 0)
+            addView(backButton, LayoutParams(dp(44f), dp(48f)))
             addView(sourceChip, LayoutParams(0, dp(44f), 1f))
             addView(swapButton, LayoutParams(dp(44f), dp(48f)))
             addView(destChip, LayoutParams(0, dp(44f), 1f))
-            addView(settingsButton, LayoutParams(dp(42f), dp(48f)).apply { marginStart = dp(2f) })
-            addView(closeButton, LayoutParams(dp(42f), dp(48f)))
+            addView(closeButton, LayoutParams(dp(44f), dp(48f)))
         }
-        val inputRow = LinearLayout(context).apply {
-            orientation = HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
-            addView(inputBox, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(translateButton, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48f)).apply { marginStart = dp(8f) })
-        }
+        body.setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
+        body.addView(inputBox, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        body.addView(pasteRow, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        body.addView(output, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         addView(header, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(inputRow, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(pasteRow, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        addView(output, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(bodyScroll, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        addView(footer, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         visibility = GONE
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val h = heightProvider()
+        super.onMeasure(widthMeasureSpec, if (h > 0) MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY) else heightMeasureSpec)
     }
 
     /** Fades the panel in rising a little (ADR 0035 motion); appears at once with "Remove animations". */
@@ -241,6 +248,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         renderHeader(c)
         renderInput()
         renderOutput(c)
+        renderFooter(c)
     }
 
     private fun renderHeader(c: TranslateController) {
@@ -258,7 +266,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         styleChip(destChip, picking == TranslatePicker.DESTINATION, listOf(destName), destCaret)
         sourceChip.contentDescription = context.getString(R.string.ai_direction_source, c.sourceLabel(detect))
         destChip.contentDescription = context.getString(R.string.ai_direction_destination, dest.label)
-        for (b in listOf(swapButton, settingsButton, closeButton)) {
+        for (b in listOf(backButton, swapButton, settingsButton, closeButton)) {
             b.color = theme.stripText
             b.background = pressable(0, 22f)
         }
@@ -354,20 +362,19 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
                 val working = context.getString(R.string.ai_working_translate, s.task.destination.label)
                 output.addView(
                     row().apply {
-                        setPadding(dp(12f), 0, dp(4f), dp(4f))
+                        setPadding(dp(12f), dp(12f), dp(4f), dp(4f))
                         addView(
                             ProgressBar(context).apply {
                                 isIndeterminate = true
                                 indeterminateTintList = ColorStateList.valueOf(theme.hintText)
                                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
                             },
-                            LayoutParams(dp(20f), dp(20f)),
+                            LayoutParams(dp(22f), dp(22f)),
                         )
                         addView(
                             line(working).apply { setPadding(dp(10f), 0, dp(8f), 0) },
                             LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
                         )
-                        addView(pill(context.getString(R.string.ai_cancel)) { tap { c.cancel() } })
                     },
                 )
                 announce = working
@@ -378,25 +385,84 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             }
             is TranslateStep.Failed -> {
                 val msg = AiMessages.failure(context, s.failure)
-                output.addView(
-                    row().apply {
-                        setPadding(dp(12f), 0, dp(4f), dp(4f))
-                        addView(
-                            line(msg, warn = true).apply { maxLines = 3 },
-                            LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                        )
-                        s.failure.link?.let { l -> addView(pill(AiMessages.link(context, l)) { onLink(l) }) }
-                        s.failure.extraLink?.let { l -> addView(pill(AiMessages.link(context, l)) { onLink(l) }) }
-                        if (AiGate.canRetry(s.failure) && s.task != null) addView(pill(context.getString(R.string.ai_retry)) { tap { c.retry() } })
-                    },
-                )
+                output.addView(line(msg, warn = true).apply { maxLines = 5; setPadding(dp(12f), dp(8f), dp(8f), dp(4f)) })
                 announce = msg
             }
         }
-        output.visibility = if (output.childCount > 0 && !compactOutput) VISIBLE else GONE
+        output.visibility = if (output.childCount > 0) VISIBLE else GONE
         if (announce != null && announce != lastAnnounced) announceForAccessibility(announce)
         lastAnnounced = announce
     }
+
+    /** The footer: the primary actions of the state, always in reach at the bottom of the key area (ADR 0052). */
+    private fun renderFooter(c: TranslateController) {
+        footer.removeAllViews()
+        when (val s = c.step) {
+            TranslateStep.Idle -> addTranslateFooter(c)
+            is TranslateStep.Working -> footer.addView(footerButton(context.getString(R.string.ai_cancel), icon = ToolIcon.CLOSE) { tap { c.cancel() } })
+            is TranslateStep.Result -> {
+                val copied = c.notice == AiNotice.COPIED
+                footer.addView(
+                    footerButton(context.getString(if (copied) R.string.ai_copied else R.string.ai_copy), icon = if (copied) ToolIcon.CHECK else ToolIcon.COPY) { tap { c.copy() } },
+                )
+                // Replace acts on what the box came from (the selection or the sentence); without one it only marks the slot.
+                footer.addView(
+                    footerButton(context.getString(R.string.ai_replace), enabled = c.replacesFieldText) { tap { onApplied(c.replace()) } },
+                )
+                footer.addView(footerButton(context.getString(R.string.ai_insert), primary = true) { tap { onApplied(c.insert()) } })
+            }
+            is TranslateStep.Failed -> {
+                s.failure.link?.let { l -> footer.addView(footerButton(AiMessages.link(context, l), primary = !AiGate.canRetry(s.failure) || s.task == null) { onLink(l) }) }
+                s.failure.extraLink?.let { l -> footer.addView(footerButton(AiMessages.link(context, l)) { onLink(l) }) }
+                if (AiGate.canRetry(s.failure) && s.task != null) {
+                    footer.addView(footerButton(context.getString(R.string.ai_retry), primary = s.failure.link == null) { tap { c.retry() } })
+                } else if (s.failure.link == null) {
+                    addTranslateFooter(c) // a local failure (nothing to translate, too long): edit and Translate again
+                }
+            }
+        }
+    }
+
+    private fun addTranslateFooter(c: TranslateController) {
+        footer.addView(settingsButton, LayoutParams(dp(44f), dp(48f)))
+        footer.addView(translateButton, LayoutParams(0, dp(48f), 1f).apply { marginStart = dp(6f) })
+    }
+
+    /** A 48 dp footer button sharing the row: [primary] on the accent, else on the key fill; [enabled] false dims it. */
+    private fun footerButton(label: String, primary: Boolean = false, enabled: Boolean = true, icon: ToolIcon? = null, click: () -> Unit): TextView =
+        TextView(context).apply {
+            text = label
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTypeface(typeface, Typeface.BOLD)
+            val fg = when {
+                !enabled -> theme.hintText
+                primary -> theme.onAccent
+                else -> theme.keyText
+            }
+            setTextColor(fg)
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            minHeight = dp(48f)
+            setPadding(dp(10f), 0, dp(10f), 0)
+            if (icon != null) {
+                val px = dp(18f)
+                setCompoundDrawables(ToolIconDrawable(icon, fg, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
+                compoundDrawablePadding = dp(6f)
+            }
+            background = GradientDrawable().apply {
+                cornerRadius = 24f * d
+                setColor(if (primary && enabled) theme.accent else theme.key)
+                if (!(primary && enabled) && theme.hasBorder) setStroke(dp(1f), theme.border)
+            }
+            isEnabled = enabled
+            isClickable = enabled
+            isFocusable = enabled
+            contentDescription = label
+            if (enabled) setOnClickListener { click() }
+            asButton(this)
+            layoutParams = LayoutParams(0, dp(48f), 1f).apply { setMargins(dp(3f), 0, dp(3f), 0) }
+        }
 
     /** "Sign in to use AI  [Sign in]": a blocked or plan-locked state in one line, before anything is sent. */
     private fun statusLine(f: AiFailure): View = row().apply {
@@ -414,7 +480,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     private fun resultCard(c: TranslateController, r: TranslateStep.Result): View {
         val card = LinearLayout(context).apply {
             orientation = VERTICAL
-            setPadding(dp(14f), dp(8f), dp(6f), dp(4f))
+            setPadding(dp(14f), dp(8f), dp(10f), dp(8f))
             background = GradientDrawable().apply {
                 cornerRadius = 16f * d
                 setColor(theme.key)
@@ -449,7 +515,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             setPadding(0, dp(2f), dp(8f), dp(2f))
         }
         resultView = result
-        card.addView(MaxHeightScroll(context, dp(RESULT_MAX_DP)).apply { addView(result) }, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        card.addView(result, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (r.result.alternatives.isNotEmpty()) {
             val alts = row()
             alts.addView(pill(context.getString(R.string.ai_main_result), selected = r.selected < 0, small = true) { c.selectAlternative(-1) })
@@ -462,23 +528,6 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             card.addView(TextView(context).apply { text = n; setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f); setTextColor(theme.hintText) })
         }
         if (c.notice == AiNotice.INSERT_FAILED) card.addView(line(context.getString(R.string.ai_apply_failed), warn = true))
-        val actions = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        val copied = c.notice == AiNotice.COPIED
-        actions.addView(
-            pill(context.getString(if (copied) R.string.ai_copied else R.string.ai_copy), icon = if (copied) ToolIcon.CHECK else ToolIcon.COPY, onCard = true) {
-                tap { c.copy() }
-            },
-        )
-        // Replace acts on what the box came from (the selection or the sentence); without one it only marks the slot.
-        val replace = pill(context.getString(R.string.ai_replace), onCard = true) { tap { onApplied(c.replace()) } }
-        if (!c.replacesFieldText) {
-            replace.isEnabled = false
-            replace.isClickable = false
-            replace.alpha = 0.45f
-        }
-        actions.addView(replace)
-        actions.addView(pill(context.getString(R.string.ai_insert), primary = true) { tap { onApplied(c.insert()) } })
-        card.addView(actions, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return LinearLayout(context).apply {
             orientation = VERTICAL
             setPadding(dp(8f), 0, dp(8f), dp(6f))
@@ -632,7 +681,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     }
 
     /** One icon of the keyboard's family ([ToolIcons]) centred in the view, in [color]. */
-    internal class IconView(context: Context, val icon: ToolIcon, private val sizeDp: Float) : View(context) {
+    internal class IconView(context: Context, val icon: ToolIcon, private val sizeDp: Float, private val path: String? = null) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var color: Int = 0xFF000000.toInt()
             set(value) {
@@ -642,14 +691,18 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             }
 
         override fun onDraw(canvas: Canvas) {
-            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, sizeDp * resources.displayMetrics.density, color, paint)
-        }
-    }
-
-    /** A ScrollView that never grows past [maxPx]. */
-    private class MaxHeightScroll(context: Context, private val maxPx: Int) : ScrollView(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST))
+            val size = sizeDp * resources.displayMetrics.density
+            if (path != null) {
+                // An icon of the AI panels' own set ([AiIcons]) where the keyboard's family has none (the keyboard glyph).
+                val px = size.toInt()
+                val drawable = AiIconDrawable(path, color, px)
+                val left = (width - px) / 2
+                val top = (height - px) / 2
+                drawable.setBounds(left, top, left + px, top + px)
+                drawable.draw(canvas)
+            } else {
+                ToolIcons.draw(canvas, icon, width / 2f, height / 2f, size, color, paint)
+            }
         }
     }
 
@@ -659,15 +712,12 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     internal val swapButtonView: View get() = swapButton
     internal val settingsButtonView: View get() = settingsButton
     internal val closeButtonView: View get() = closeButton
+    internal val backButtonView: View get() = backButton
+    internal val footerView: LinearLayout get() = footer
     internal val clearButtonView: View get() = clearButton
     internal val sentenceChipView: View get() = sentenceChip
     internal val inputField0: KeyboardTextField get() = inputField
     internal val inputEditor: EditorView get() = inputField.editor
     internal val inputLabelView: TextView get() = inputField.labelTextView
     internal val outputView: LinearLayout get() = output
-
-    companion object {
-        /** The translation scrolls past this height (dp), so the panel stays compact above the keys. */
-        const val RESULT_MAX_DP = 104f
-    }
 }

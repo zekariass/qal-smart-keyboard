@@ -979,4 +979,6 @@
     <string name="ai_email_options">አማራጮች</string>
     <string name="ai_email_pick_document_type">ምን እንደሚጽፉ ይምረጡ</string>
     <string name="ai_email_pick_tone">ቃና ይምረጡ</string>
+    <!-- ADR 0052: AI tasks in the key area. DRAFT (N9). -->
+    <string name="ai_tile_in_progress">%1$s፣ በሂደት ላይ</string>
 </resources>

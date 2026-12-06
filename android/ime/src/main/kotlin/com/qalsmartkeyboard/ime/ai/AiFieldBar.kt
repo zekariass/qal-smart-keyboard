@@ -5,14 +5,14 @@ import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.editor.EditorStrip
 
 /**
- * Shown in the bar's place while the keys type into an AI panel field ("Type it", ADR 0031 §4; like Word Art's strip):
- * which field and its count against the limit, the text as an editable field (ADR 0038: tap anywhere to move the cursor,
- * long press or double tap to select, Cut/Copy/Paste/Select all, the keys write at the cursor, the microphone dictates
- * at the cursor) and Done. Done, Enter on a one-line field, the emoji key and Back return to the panel. A fixed height
- * ([EditorStrip.HEIGHT_DP]), so typing never resizes the keyboard, and it sits above the keys, so it is never hidden by
- * them.
+ * Shown in the bar's place while the keys type into an AI panel field ("Type it", ADR 0031 §4): the text as an editable
+ * one-line field (ADR 0038: tap to move the cursor, long press or double tap to select, the keys write at the cursor, the
+ * microphone dictates at the cursor; its hint is the field's name), a small count near the limit, and Done. Done, Enter
+ * on a one-line field, the emoji key and Back return to the panel. ADR 0052: exactly the bar's own height (a compact
+ * [EditorStrip]), so typing into an AI field never makes the keyboard taller than the typing keyboard; the full text
+ * is in the panel, one tap back. No selection action row here (Paste is a chip of the panels).
  */
-class AiFieldBar(context: Context) : EditorStrip(context) {
+class AiFieldBar(context: Context) : EditorStrip(context, compact = true) {
     var workspace: AiWorkspace? = null
 
     /** Re-reads the field being typed into. Cheap: called on every key while typing (the editor redraws by itself). */
@@ -22,10 +22,12 @@ class AiFieldBar(context: Context) : EditorStrip(context) {
         val name = fieldLabel(w)
         val e = field.editor
         e.buffer = f.buffer
-        e.maxLines = if (w.typingMultiline) 4 else 1
-        e.hint = context.getString(R.string.ai_typing_hint)
+        e.hint = name
         e.describe = { t -> context.getString(R.string.ai_typing_field, name, t) }
-        field.label = context.getString(R.string.ai_typing_label, name, AiMessages.count(f.length, f.limit))
+        e.contentDescription = context.getString(R.string.ai_typing_label, name, AiMessages.count(f.length, f.limit))
+        // The count shows once it matters (80 % of the limit); over it, in the caution colour.
+        countWarn = f.overLimit
+        countText = if (f.length * 5 >= f.limit * 4) AiMessages.count(f.length, f.limit) else null
     }
 
     private fun fieldLabel(w: AiWorkspace): String = context.getString(

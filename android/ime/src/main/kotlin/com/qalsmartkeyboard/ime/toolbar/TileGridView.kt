@@ -35,7 +35,16 @@ data class TileColors(val background: Int, val pressed: Int, val icon: Int)
  * [description] its TalkBack name; [locked] adds a small lock (and ", locked" for TalkBack); [colors] overrides the
  * theme's tile colours (the AI grid's section colour schemes).
  */
-data class GridTile<K : Any>(val key: K, val icon: ToolIcon, val label: String, val locked: Boolean = false, val description: String = label, val colors: TileColors? = null)
+data class GridTile<K : Any>(
+    val key: K,
+    val icon: ToolIcon,
+    val label: String,
+    val locked: Boolean = false,
+    val description: String = label,
+    val colors: TileColors? = null,
+    /** The tile's task holds a kept session (ADR 0052): a dot marks it and TalkBack says "in progress"; a tap resumes it. */
+    val live: Boolean = false,
+)
 
 /**
  * A grid panel in place of the key area (ADR 0035, ADR 0041): the tools panel and the AI tools grid. It takes the
@@ -149,13 +158,17 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
             tag = e.key
             isClickable = true
             isFocusable = true
-            contentDescription = if (e.locked) context.getString(R.string.tool_locked, e.description) else e.description
+            contentDescription = when {
+                e.locked -> context.getString(R.string.tool_locked, e.description)
+                e.live -> context.getString(R.string.ai_tile_in_progress, e.description)
+                else -> e.description
+            }
             setOnClickListener {
                 if (haptics()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 onGridTile(e.key)
             }
         }
-        t.addView(IconTile(context, e.icon, e.locked, theme, e.colors), LinearLayout.LayoutParams(dp(TILE_DP), dp(TILE_DP)))
+        t.addView(IconTile(context, e.icon, e.locked, theme, e.colors, e.live), LinearLayout.LayoutParams(dp(TILE_DP), dp(TILE_DP)))
         t.addView(
             TextView(context).apply {
                 text = e.label
@@ -189,7 +202,14 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
      * The tile's icon square: [icon] on the key fill (outlined in bordered themes), pressed = the pressed fill, a small
      * lock at the corner when [locked]. [colors] overrides the fill and glyph colours (the AI grid's sections).
      */
-    internal class IconTile(context: Context, private val icon: ToolIcon, private val locked: Boolean, private val theme: KeyboardTheme, private val colors: TileColors? = null) : View(context) {
+    internal class IconTile(
+        context: Context,
+        private val icon: ToolIcon,
+        private val locked: Boolean,
+        private val theme: KeyboardTheme,
+        private val colors: TileColors? = null,
+        private val live: Boolean = false,
+    ) : View(context) {
         private val d = resources.displayMetrics.density
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -225,6 +245,16 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 canvas.drawRoundRect(hw, hw, width - hw, height - hw, radius, radius, stroke)
             }
             ToolIcons.draw(canvas, icon, width / 2f, height / 2f, ICON_DP * d, colors?.icon ?: theme.keyText, iconPaint)
+            if (live) {
+                // A kept session: an accent dot with a ring in the key fill, so it reads on any tile colour.
+                val rad = 5f * d
+                val cx = width - rad - 1f * d
+                val cy = rad + 1f * d
+                fill.color = theme.key
+                canvas.drawCircle(cx, cy, rad + 2f * d, fill)
+                fill.color = theme.accent
+                canvas.drawCircle(cx, cy, rad, fill)
+            }
             if (locked) {
                 val b = 12f * d
                 val bx = width - b * 0.9f

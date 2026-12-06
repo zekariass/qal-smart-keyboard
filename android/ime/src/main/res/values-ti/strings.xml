@@ -981,4 +981,6 @@
     <string name="ai_email_options">ኣማራጽታት</string>
     <string name="ai_email_pick_document_type">እንታይ ከም እትጽሕፍ ምረጽ</string>
     <string name="ai_email_pick_tone">ቃና ምረጽ</string>
+    <!-- ADR 0052: AI tasks in the key area. DRAFT (N9). -->
+    <string name="ai_tile_in_progress">%1$s፣ ኣብ ሒደት</string>
 </resources>

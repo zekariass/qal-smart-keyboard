@@ -61,6 +61,13 @@ class KeyboardTextField(context: Context) : LinearLayout(context) {
             updateSlot()
         }
 
+    /** False: no selection action row (a compact strip has no room for it; the panels offer their own Paste). */
+    var actionsEnabled: Boolean = true
+        set(value) {
+            field = value
+            updateSlot()
+        }
+
     var fixedSlot: Boolean = false
         set(value) {
             field = value
@@ -123,7 +130,7 @@ class KeyboardTextField(context: Context) : LinearLayout(context) {
         }
 
     private fun updateSlot() {
-        val acting = editor.actionsShown && actionRow.childCount > 0
+        val acting = actionsEnabled && editor.actionsShown && actionRow.childCount > 0
         actionScroll.visibility = if (acting) VISIBLE else GONE
         labelView.visibility = if (!acting && label.isNotEmpty()) VISIBLE else INVISIBLE
         slot.visibility = if (acting || label.isNotEmpty() || fixedSlot) VISIBLE else GONE
@@ -136,7 +143,7 @@ class KeyboardTextField(context: Context) : LinearLayout(context) {
     fun renderActions() {
         actionRow.removeAllViews()
         val b = editor.buffer
-        if (editor.actionsShown && b != null) {
+        if (actionsEnabled && editor.actionsShown && b != null) {
             for (a in EditorActions.available(b, clipboard)) actionRow.addView(pill(a))
         }
         lastFitWidth = -1

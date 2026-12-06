@@ -14,9 +14,9 @@ import com.qalsmartkeyboard.ime.toolbar.GridTile
 import com.qalsmartkeyboard.ime.toolbar.TileGridView
 
 /**
- * The AI tools grid (ADR 0041): opened by the "AI" entry (the bar's shortcut or the tools panel's tile), it takes the key
- * area, a little taller than the keys (ADR 0044: the AI panels' height, `KeyboardMetrics.aiPanelHeightPx`, given by the
- * service through [heightProvider]), the bar showing a back arrow and "AI tools".
+ * The AI tools grid (ADR 0041): opened by the "AI" entry (the bar's shortcut or the tools panel's tile), it takes exactly
+ * the key area (ADR 0052; given by the service through [heightProvider]), the bar showing a back arrow and "AI tools". A
+ * tile whose task holds a kept session carries a dot ([AiToolEntry.live]): tapping it resumes it.
  * One tile per AI feature that works today ([AiToolSet]); a tile the cached plan excludes carries the lock and still opens
  * so it can say why (ADR 0031). Signed out, offline or an update needed are one compact line with its action above the
  * tiles ([notice]); otherwise the remaining translation allowance, when the plan state knows it. Opening the grid reads only
@@ -53,7 +53,7 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
     init {
         gridTiles = {
             tiles().also { shown = it }.map {
-                GridTile(it.tool, it.tool.icon, AiMessages.tool(context, it.tool), it.locked, AiMessages.toolDescription(context, it.tool), AiSectionColors.tile(it.tool.section, theme))
+                GridTile(it.tool, it.tool.icon, AiMessages.tool(context, it.tool), it.locked, AiMessages.toolDescription(context, it.tool), AiSectionColors.tile(it.tool.section, theme), it.live)
             }
         }
         onGridTile = { onTool(it) }

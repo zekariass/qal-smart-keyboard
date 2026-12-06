@@ -38,6 +38,7 @@ class TranslatePanelViewTest {
         val links = ArrayList<AiLink>()
         val applied = ArrayList<AiApplied>()
         var closed = 0
+        var backs = 0
         val c = TranslateController(
             actions = actions,
             editor = EditorAiAccess(adapter) { adapter.finishComposition() },
@@ -57,6 +58,7 @@ class TranslatePanelViewTest {
             list.controller = c
             view.onLink = { links += it }
             view.onClose = { closed++ }
+            view.onBack = { backs++ }
             view.onApplied = { applied += it }
             view.haptics = { false }
             list.haptics = { false }
@@ -73,6 +75,7 @@ class TranslatePanelViewTest {
         fun type(t: String) = c.input.sink.apply(ComposerUpdate(commit = t))
 
         fun layout(): Int {
+            view.forceLayout()
             view.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             view.layout(0, 0, view.measuredWidth, view.measuredHeight)
             val bmp = Bitmap.createBitmap(widthPx, maxOf(1, view.measuredHeight), Bitmap.Config.ARGB_8888)
@@ -86,7 +89,10 @@ class TranslatePanelViewTest {
             else -> emptyList()
         }
         fun outputTexts() = texts(view.outputView).map { it.text.toString() }
-        fun button(label: String): TextView = texts(view.outputView).first { it.text.toString() == label }
+
+        /** The body's output and the fixed footer (ADR 0052: the state's primary actions sit there). */
+        fun shown() = (texts(view.outputView) + texts(view.footerView)).map { it.text.toString() }
+        fun button(label: String): TextView = (texts(view.outputView) + texts(view.footerView)).first { it.text.toString() == label }
     }
 
     private val button = Button::class.java.name
@@ -99,8 +105,9 @@ class TranslatePanelViewTest {
         assertEquals("Translate into English. Change", h.view.destinationChipView.contentDescription.toString())
         assertEquals("Swap languages", h.view.swapButtonView.contentDescription.toString())
         assertEquals("Translation settings", h.view.settingsButtonView.contentDescription.toString())
-        assertEquals("Close translation", h.view.closeButtonView.contentDescription.toString())
-        for (v in listOf(h.view.sourceChipView, h.view.destinationChipView, h.view.swapButtonView, h.view.settingsButtonView, h.view.closeButtonView, h.view.translateButtonView)) {
+        assertEquals("Back to keyboard", h.view.closeButtonView.contentDescription.toString())
+        assertEquals("Back", h.view.backButtonView.contentDescription.toString())
+        for (v in listOf(h.view.sourceChipView, h.view.destinationChipView, h.view.swapButtonView, h.view.settingsButtonView, h.view.closeButtonView, h.view.backButtonView, h.view.translateButtonView)) {
             assertEquals(button, roleOf(v))
             assertTrue(v.isClickable)
         }
@@ -143,15 +150,15 @@ class TranslatePanelViewTest {
         h.type("Good morning")
         h.view.translateButtonView.performClick()
         assertTrue(h.c.step is TranslateStep.Working)
-        assertTrue(h.outputTexts().contains("Cancel"))
+        assertTrue("Cancel is the footer's one action", h.shown().contains("Cancel"))
         assertTrue(h.outputTexts().contains("Translating to Amharic…"))
         h.actions.answer(0, AiOutcome.Success(AiResult("እንደምን አደርክ", sourceLanguage = "en")))
         h.layout()
         assertEquals("እንደምን አደርክ", h.view.resultView!!.text.toString())
-        assertTrue(h.outputTexts().containsAll(listOf("English → Amharic", "Copy", "Replace", "Insert")))
+        assertTrue(h.shown().containsAll(listOf("English → Amharic", "Copy", "Replace", "Insert")))
         assertFalse("typed text has no field source to replace", h.button("Replace").isEnabled)
         h.button("Copy").performClick()
-        assertTrue("Copy turns into Copied", h.outputTexts().contains("Copied"))
+        assertTrue("Copy turns into Copied", h.shown().contains("Copied"))
         h.button("Insert").performClick()
         assertEquals(listOf(AiApplied.INSERTED), h.applied)
         assertEquals("Hi እንደምን አደርክ", h.ed.text.toString())
@@ -191,16 +198,16 @@ class TranslatePanelViewTest {
         assertEquals("abc DEF", h.ed.text.toString())
     }
 
-    @Test fun aTapInTheBoxBringsTheKeysBackAfterAResult() {
+    @Test fun aTapInTheBoxBringsTheKeysUpAndSendingBringsThePanelBack() {
         val h = H().open()
+        assertFalse("the panel is shown first", h.c.typing)
+        h.view.inputEditor.performClick()
+        assertTrue("a tap in the box brings the keys up under the compact strip", h.c.typing)
         h.type("Hello")
         h.view.translateButtonView.performClick()
+        assertFalse("sent: the panel shows the output", h.c.typing)
         h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        assertTrue(h.c.keysHidden)
-        h.view.inputEditor.performClick()
-        assertFalse(h.c.keysHidden)
-        h.view.translateButtonView.performClick()
-        assertTrue("a new send hides them again", h.c.keysHidden)
+        assertTrue(h.shown().contains("Insert"))
     }
 
     @Test fun arabicResultsAreRightToLeft() {
@@ -216,18 +223,6 @@ class TranslatePanelViewTest {
         assertFalse(h.view.resultRtl)
     }
 
-    @Test fun theCardFoldsAwayWhileCompactOutputIsSet() {
-        val h = H().open()
-        h.type("Hello")
-        h.view.translateButtonView.performClick()
-        h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        assertEquals(View.VISIBLE, h.view.outputView.visibility)
-        h.view.compactOutput = true
-        assertEquals(View.GONE, h.view.outputView.visibility)
-        h.view.compactOutput = false
-        assertEquals(View.VISIBLE, h.view.outputView.visibility)
-    }
-
     @Test fun errorsShowTheMessageTheLinkAndRetryWhereItHelps() {
         val h = H().open()
         h.type("Hello")
@@ -237,7 +232,7 @@ class TranslatePanelViewTest {
         h.button("Retry").performClick()
         assertEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
         h.actions.answer(1, FakeAiActions.fail(AiFailure.QuotaExceeded(null, true)))
-        assertFalse("no Retry for a used-up allowance", h.outputTexts().contains("Retry"))
+        assertFalse("no Retry for a used-up allowance", h.shown().contains("Retry"))
         h.button("See plans").performClick()
         assertEquals(listOf(AiLink.UPGRADE), h.links)
     }
@@ -247,14 +242,14 @@ class TranslatePanelViewTest {
         h.type("Hello")
         h.view.translateButtonView.performClick()
         h.actions.answer(0, FakeAiActions.fail(AiFailure.QuotaExceeded(null, canUpgrade = true, canBuyCredits = true)))
-        assertTrue(h.outputTexts().contains("See plans"))
+        assertTrue(h.shown().contains("See plans"))
         h.button("Buy credits").performClick()
         h.button("See plans").performClick()
         assertEquals(listOf(AiLink.BUY_CREDITS, AiLink.UPGRADE), h.links)
 
         h.view.translateButtonView.performClick()
         h.actions.answer(1, FakeAiActions.fail(AiFailure.QuotaExceeded(null, canUpgrade = false, canBuyCredits = true)))
-        assertFalse(h.outputTexts().contains("See plans"))
+        assertFalse(h.shown().contains("See plans"))
         h.button("Buy credits").performClick()
         assertEquals(AiLink.BUY_CREDITS, h.links.last())
     }
@@ -270,12 +265,14 @@ class TranslatePanelViewTest {
         assertTrue(a.submitted.isEmpty())
     }
 
-    @Test fun settingsAndCloseUseTheirLinks() {
+    @Test fun settingsBackAndTheKeyboardButtonUseTheirCallbacks() {
         val h = H().open()
         h.view.settingsButtonView.performClick()
         assertEquals(listOf(AiLink.TRANSLATION), h.links)
         h.view.closeButtonView.performClick()
-        assertEquals(1, h.closed)
+        assertEquals("the keyboard button goes to the keys", 1, h.closed)
+        h.view.backButtonView.performClick()
+        assertEquals("the back arrow goes back to the AI tools", 1, h.backs)
     }
 
     @Test fun theSourceListHasDetectAndSelfNamesWithTheCurrentChecked() {
@@ -306,15 +303,35 @@ class TranslatePanelViewTest {
         assertEquals("Mum", h.c.destination.label)
     }
 
-    @Test fun thePanelStaysCompactAboveTheKeys() {
+    @Test fun thePanelIsExactlyTheKeyAreaInEveryState() {
+        val keys = (250 * d).toInt()
         val h = H().open()
-        val idle = h.layout()
-        assertTrue("idle ${idle / d} dp", idle / d <= 120)
+        h.view.heightProvider = { keys }
+        assertEquals("idle", keys, h.layout())
         h.type("A long text ".repeat(40))
+        assertEquals("a long box", keys, h.layout())
         h.view.translateButtonView.performClick()
+        assertEquals("working", keys, h.layout())
         h.actions.answer(0, FakeAiActions.ok("ረጅም ጽሑፍ ".repeat(80), AiAlternative("formal", "x")))
-        val result = h.layout()
-        assertTrue("with a result ${result / d} dp", result / d <= 330)
+        assertEquals("a long result scrolls inside the panel", keys, h.layout())
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout)) // a late answer after the result is ignored
+        h.c.translate()
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        assertEquals("an error", keys, h.layout())
+    }
+
+    @Test fun theFooterKeepsThePrimaryActionsWhileTheBodyScrolls() {
+        val keys = (250 * d).toInt()
+        val h = H().open()
+        h.view.heightProvider = { keys }
+        h.type("Hello")
+        h.view.translateButtonView.performClick()
+        h.actions.answer(0, FakeAiActions.ok("ረጅም ጽሑፍ ".repeat(200)))
+        h.layout()
+        val footer = h.view.footerView
+        assertTrue("the footer is inside the panel", footer.bottom <= h.view.measuredHeight && footer.height >= (48 * d).toInt())
+        assertEquals(listOf("Copy", "Replace", "Insert"), h.texts(footer).map { it.text.toString() })
+        for (b in h.texts(footer)) assertTrue("${b.text} is a 48 dp target", b.minHeight >= (48 * d).toInt())
     }
 
     @Test fun everyThemeDrawsEveryState() {

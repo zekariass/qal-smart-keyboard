@@ -980,4 +980,6 @@
     <string name="ai_email_options">Filannoolee</string>
     <string name="ai_email_pick_document_type">Maal barreessuu filadhu</string>
     <string name="ai_email_pick_tone">Akkataa filadhu</string>
+    <!-- ADR 0052: AI tasks in the key area. DRAFT (N9). -->
+    <string name="ai_tile_in_progress">%1$s, adeemsa irra jira</string>
 </resources>

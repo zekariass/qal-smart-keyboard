@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -15,9 +16,11 @@ import androidx.core.view.ViewCompat
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.Motion
 
 /**
- * The quick actions' panel in place of the keys (ADR 0041, 0044): shown only while there is something in it. CleverType's
+ * The quick actions' panel in place of the keys (ADR 0041, ADR 0052: exactly the key area): shown only while there is
+ * something in it and it was not left ([AiToolbarController.showing]). CleverType's
  * layout language: a fixed header (back, the action's title), then the state — the working line, an error with its
  * action, or the review (original and result, alternatives) — and the buttons centred at the bottom. The idle keyboard
  * shows no panel. The actions themselves are tiles of the AI tools grid ([AiToolsPanelView]).
@@ -32,6 +35,12 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
 
     /** Open the companion app at [AiLink] (sign-in, AI settings, upgrade, update). */
     var onLink: (AiLink) -> Unit = {}
+
+    /** The back arrow: the service parks the panel (its request is kept) and shows the AI tools (ADR 0052). */
+    var onBack: () -> Unit = { controller?.park() }
+
+    /** The keyboard button: the service parks the panel and shows the keys. */
+    var onKeys: () -> Unit = { controller?.park() }
 
     private val d = resources.displayMetrics.density
 
@@ -53,7 +62,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
         tag = BUTTONS_TAG
     }
 
-    /** The height to take while it has content: the AI panels' (the key area's plus a little, ADR 0044). */
+    /** The height to take while it has content: the key area's (ADR 0052). */
     var heightProvider: () -> Int = { 0 }
 
     /** Called after every [render] (the bar re-reads [AiToolbarController.visible] and the plan state). */
@@ -81,7 +90,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
     /** Re-reads the controller and rebuilds the panel. Call on the main thread when the controller reports a change. */
     fun render() {
         val c = controller
-        if (c == null || !c.visible) {
+        if (c == null || !c.showing) {
             header.removeAllViews()
             bodyBox.removeAllViews()
             footerBox.removeAllViews()
@@ -90,7 +99,9 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
             return
         }
         renderPanel(c)
+        val was = visibility == VISIBLE
         visibility = if (bodyBox.childCount > 0) VISIBLE else GONE
+        if (!was && visibility == VISIBLE) Motion.reveal(this, fromYPx = 8f * d) // instant with "Remove animations"
         onRendered()
     }
 
@@ -121,7 +132,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
 
     /** Back, then the action's title — the header of the AI Assist and chat panels, minus their full-editor button. */
     private fun header(ui: AiUi, title: String) {
-        header.addView(ui.iconButton(AiIcons.BACK, context.getString(R.string.ai_panel_back)) { controller?.close() })
+        header.addView(ui.iconButton(AiIcons.BACK, context.getString(R.string.ai_panel_back)) { onBack() })
         header.addView(
             ui.label(title, 16f, bold = true).apply {
                 isSingleLine = true
@@ -130,6 +141,7 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
             },
             LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),
         )
+        header.addView(ui.iconButton(AiIcons.KEYBOARD, context.getString(R.string.ai_panel_close)) { onKeys() })
     }
 
     /** The action's name as the grid's tiles speak it ("Fix grammar", "Friendly", "Shorter"). */
@@ -160,6 +172,14 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
         val content = LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            addView(
+                ProgressBar(context).apply {
+                    isIndeterminate = true
+                    contentDescription = context.getString(R.string.ai_working)
+                    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                },
+                LayoutParams((32f * d).toInt(), (32f * d).toInt()).apply { bottomMargin = (10f * d).toInt() },
+            )
             addView(
                 ui.label(context.getString(R.string.ai_working), 15f, secondary = true).apply {
                     ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)

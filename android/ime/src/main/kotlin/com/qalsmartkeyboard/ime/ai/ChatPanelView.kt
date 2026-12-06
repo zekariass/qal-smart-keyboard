@@ -23,8 +23,8 @@ import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
 /**
- * The Ask AI chat panel (plan T8.5, ADR 0048), in place of the keys at the AI panels' height ([heightProvider], the same
- * as AI Assist and the AI tools grid, so moving between them never changes the keyboard's height). Top to bottom:
+ * The Ask AI chat panel (plan T8.5, ADR 0048), in place of the keys at exactly the key area's height ([heightProvider],
+ * the same as AI Assist and the AI tools grid, ADR 0052, so moving between them never changes the keyboard's height). Top to bottom:
  *
  * - **Header:** back, the title, New chat, back to the keyboard.
  * - **Options:** the reply language ("Reply in: Same as I write ▾", the translate panel's language catalogue) and the
@@ -45,7 +45,7 @@ import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 class ChatPanelView(context: Context) : LinearLayout(context) {
     var controller: ChatController? = null
 
-    /** The panel's height: the key area plus the AI extra (ADR 0044); 0 = as measured. */
+    /** The panel's height: exactly the key area's (ADR 0052); 0 = as measured. */
     var heightProvider: () -> Int = { 0 }
 
     /** Open the companion app at [AiLink] (plans, credits, sign-in, update). */
@@ -57,7 +57,7 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
     /** The header's back arrow (the workspace's Back: it closes a language list or cancels first). */
     var onBack: () -> Unit = {}
 
-    /** "Back to keyboard": the panel closes and the chat is dropped. */
+    /** "Back to keyboard": the panel is parked and the chat is kept (ADR 0052). */
     var onClose: () -> Unit = {}
 
     /** Whether a tap gives haptic feedback (the keys' setting). */
