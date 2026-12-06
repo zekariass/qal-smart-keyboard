@@ -29,6 +29,12 @@ internal interface FormNode {
     val idEntry: String?
     val hint: String?
     val children: List<FormNode>
+
+    /**
+     * The text the field holds, read only when a save request is parsed (the values the person typed). Null for an empty
+     * or non-text field and wherever no value was captured; never read while building a fill response.
+     */
+    val textValue: String? get() = null
 }
 
 @RequiresApi(Build.VERSION_CODES.O)
@@ -47,6 +53,8 @@ internal class ViewNodeAdapter(private val node: AssistStructure.ViewNode) : For
     override val idEntry: String? get() = node.idEntry
     override val hint: String? get() = node.hint
     override val children: List<FormNode> get() = (0 until node.childCount).map { ViewNodeAdapter(node.getChildAt(it)) }
+    override val textValue: String?
+        get() = node.autofillValue?.takeIf { it.isText }?.textValue?.toString()
 }
 
 /**
@@ -78,6 +86,12 @@ internal class AutofillForm(
 
     /** The first page of a username-first login (Google, Microsoft, banks): a marked username field and no password (R2-04). */
     val isUsernameOnly: Boolean = passwordIds.isEmpty() && newPasswordIds.isEmpty() && explicitUsername && usernameIds.isNotEmpty()
+
+    /** A password or new-password field is present: the form is a login, sign-up or change-password form (P2 save). */
+    val hasPasswordField: Boolean get() = passwordIds.isNotEmpty() || newPasswordIds.isNotEmpty()
+
+    /** The form has a field marked as a new password, where a generated password can be offered (P2). */
+    val canGenerate: Boolean get() = newPasswordIds.isNotEmpty()
 
     /** Whether a stored login can be filled into this form at all. */
     val canFill: Boolean get() = fillPasswordIds.isNotEmpty() || isUsernameOnly

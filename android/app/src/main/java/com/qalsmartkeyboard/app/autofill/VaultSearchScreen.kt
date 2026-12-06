@@ -158,21 +158,7 @@ private fun LinkConfirmation(
         ) {
             Text(stringResource(R.string.pm_search_confirm_title, login, requester.label),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
-            VaultSectionCard {
-                if (requester.host != null) {
-                    Text(stringResource(R.string.pm_search_site, requester.host), color = VaultColors.TextPrimary)
-                } else {
-                    Text(stringResource(R.string.pm_search_app_package, requester.packageName), color = VaultColors.TextPrimary)
-                    Text(
-                        stringResource(if (requester.fromPlayStore) R.string.pm_search_from_play else R.string.pm_search_not_from_play),
-                        color = if (requester.fromPlayStore) VaultColors.TextSecondary else VaultColors.Error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    requester.certificatePrefix?.let {
-                        Text(stringResource(R.string.pm_search_app_cert, it), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
+            RequesterIdentityCard(requester)
             if (requester.canLink) {
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { remember = !remember },
@@ -195,6 +181,26 @@ private fun LinkConfirmation(
             error?.let { Text(stringResource(it), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall) }
             VaultPrimaryButton(stringResource(R.string.pm_search_fill), enabled = !busy) { onConfirm(remember && requester.canLink) }
             VaultSecondaryButton(stringResource(R.string.pm_back), enabled = !busy, onClick = onBack)
+        }
+    }
+}
+
+/** Who is asking, in the lines the person checks before anything is filled, linked or saved (shared with the save screens). */
+@Composable
+internal fun RequesterIdentityCard(requester: SearchRequester) {
+    VaultSectionCard {
+        if (requester.host != null) {
+            Text(stringResource(R.string.pm_search_site, requester.host), color = VaultColors.TextPrimary)
+        } else {
+            Text(stringResource(R.string.pm_search_app_package, requester.packageName), color = VaultColors.TextPrimary)
+            Text(
+                stringResource(if (requester.fromPlayStore) R.string.pm_search_from_play else R.string.pm_search_not_from_play),
+                color = if (requester.fromPlayStore) VaultColors.TextSecondary else VaultColors.Error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            requester.certificatePrefix?.let {
+                Text(stringResource(R.string.pm_search_app_cert, it), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

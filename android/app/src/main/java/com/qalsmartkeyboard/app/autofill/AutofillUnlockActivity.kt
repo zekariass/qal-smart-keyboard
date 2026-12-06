@@ -99,13 +99,17 @@ class AutofillUnlockActivity : FragmentActivity() {
         val origin = AutofillResponses.originOf(this, form)
         val entries = repository.entries()
         // The unlock came from the chip, so the person asked for Zekey: "Search Zekey" is offered even on a username page.
-        val plan = AutofillPlanner.plan(form, origin, entries, packageName, manual = true)
+        val canWrite = !repository.syncState.value.readOnly
+        val plan = AutofillPlanner.plan(form, origin, entries, packageName, manual = true, canWrite = canWrite)
             ?: return Outcome(null, nothingToFill = true)
         val requestId = intent.getIntExtra(AutofillResponses.EXTRA_REQUEST_ID, 0)
-        val response = AutofillResponses.fillResponse(this, form, origin, entries, requestId, manual = true)
+        // The unlocked response replaces the locked one, so it carries the save offer too (P2).
+        val save = AutofillSaving.offer(this, form, origin, intent.getBundleExtra(AutofillManager.EXTRA_CLIENT_STATE))
+        val response = AutofillResponses.fillResponse(this, form, origin, entries, requestId, manual = true, save = save, canWrite = canWrite)
             ?: return Outcome(null, nothingToFill = true)
-        // "Search Zekey" opens another activity after this one closed: keep an "Immediately" vault open for that tap.
-        if (plan.search) repository.grantGrace()
+        // "Search Zekey" and "Suggest strong password" open another activity after this one closed: keep an
+        // "Immediately" vault open for that tap.
+        if (plan.search || plan.generator) repository.grantGrace()
         return Outcome(Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response))
     }
 

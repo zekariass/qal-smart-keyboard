@@ -136,6 +136,16 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             tools:targetApi="26" />
+        <!-- Confirmation of a save from another app or site, of a generated password, and of a Credential Manager password
+             create (P2, P3). Started only by the system through our PendingIntents; carries no typed value in its intent.
+             The configuration changes are handled in place because the typed values live in memory, not in saved state. -->
+        <activity
+            android:name=".autofill.AutofillSaveActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            tools:targetApi="26" />
 
 
         <service

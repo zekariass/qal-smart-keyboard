@@ -10,16 +10,19 @@ import android.os.OutcomeReceiver
 import androidx.annotation.RequiresApi
 import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.CreateCredentialException
+import androidx.credentials.exceptions.CreateCredentialUnknownException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.provider.Action
 import androidx.credentials.provider.AuthenticationAction
 import androidx.credentials.provider.BeginCreateCredentialRequest
+import androidx.credentials.provider.BeginCreatePasswordCredentialRequest
 import androidx.credentials.provider.BeginCreateCredentialResponse
 import androidx.credentials.provider.BeginGetCredentialRequest
 import androidx.credentials.provider.BeginGetCredentialResponse
 import androidx.credentials.provider.BeginGetPasswordOption
 import androidx.credentials.provider.CallingAppInfo
+import androidx.credentials.provider.CreateEntry
 import androidx.credentials.provider.CredentialProviderService
 import androidx.credentials.provider.PasswordCredentialEntry
 import androidx.credentials.provider.ProviderClearCredentialStateRequest
@@ -45,7 +48,10 @@ import java.util.concurrent.atomic.AtomicInteger
  * BeginGetCredentialResponse. Unlocked vault: one [PasswordCredentialEntry] per login that matches the caller (an
  * ordinary app by package + signing certificate; a verified browser by its https origin). Selecting an entry opens
  * [AutofillUnlockActivity], which re-checks the caller and returns the PasswordCredential. A "Search Zekey" action lets
- * the person pick any login for an acceptable caller and link it (P1). Nothing is listed for callers that cannot be
+ * the person pick any login for an acceptable caller and link it (P1). A password create request (`createCredential`)
+ * gets one "save in Zekey" entry for an acceptable caller; it opens [AutofillSaveActivity], the same confirmation as the
+ * autofill save (P3). Passkeys are out of scope: a passkey create request gets no entry, so the system offers its other
+ * providers. Nothing is listed for callers that cannot be
  * verified, and no password leaves the vault before the user picks an entry. A failure answers with an error instead
  * of crashing the process the keyboard shares (R2-09).
  */
@@ -104,9 +110,40 @@ class ZekeyCredentialProviderService : CredentialProviderService() {
         cancellationSignal: CancellationSignal,
         callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>,
     ) {
-        // Credential Manager save is not supported: writes go through the explicit vault UI where the destination and
-        // custom/catalogue website association are shown. An empty response makes the OS offer other providers.
-        OnceResponder<Unit> { callback.onResult(BeginCreateCredentialResponse()) }.send(Unit)
+        val answer = OnceResponder<Result<BeginCreateCredentialResponse>> { r ->
+            r.fold({ callback.onResult(it) }, { callback.onError(CreateCredentialUnknownException()) })
+        }
+        try {
+            // Passwords only (D14). A passkey request, or any other type, gets no entry: an empty response is how a provider
+            // declines cleanly, and the system then offers its other providers.
+            if (request !is BeginCreatePasswordCredentialRequest) {
+                answer.send(Result.success(BeginCreateCredentialResponse()))
+                return
+            }
+            val repository = PasswordVaultRepositoryProvider.get(this)
+            val context = this
+            val job = scope.launch {
+                val result = try {
+                    val origin = request.callingAppInfo?.let { CredentialRequests.originOf(context, it) }
+                    // The caller must be one Zekey may save for (a verified app, an https page of a verified browser, never
+                    // Zekey itself), and there must be a vault, or one to adopt, to save into (D13).
+                    val entry = origin?.let { CredentialRequests.createEntry(context, it) }
+                    Result.success(
+                        if (entry == null || !repository.canServeAutofill()) BeginCreateCredentialResponse()
+                        else BeginCreateCredentialResponse.Builder().addCreateEntry(entry).build(),
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(e)
+                }
+                ensureActive()
+                answer.send(result)
+            }
+            cancellationSignal.setOnCancelListener { job.cancel() }
+        } catch (e: Exception) {
+            answer.send(Result.failure(e))
+        }
     }
 
     override fun onClearCredentialStateRequest(
@@ -132,6 +169,9 @@ internal object CredentialRequests {
     const val MODE_CREDENTIAL_UNLOCK = "credential-unlock"
     const val MODE_CREDENTIAL_SELECT = "credential-select"
     const val MODE_CREDENTIAL_SEARCH = "credential-search"
+
+    /** The action of the intent behind the "save to Zekey" create entry ([AutofillSaveActivity]). */
+    const val ACTION_CREATE = "com.qalsmartkeyboard.app.autofill.CREATE_CREDENTIAL"
 
     private const val UNLOCK_REQUEST_CODE = 2
     private const val SEARCH_REQUEST_CODE = 3
@@ -192,6 +232,21 @@ internal object CredentialRequests {
         val pending = PendingIntent.getActivity(context, SEARCH_REQUEST_CODE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
         return Action(context.getString(R.string.pm_search_zekey), pending, context.getString(R.string.pm_search_cm_subtitle))
+    }
+
+    /**
+     * The "save this password in Zekey" entry for a caller the person may save for (the same test as "Search Zekey":
+     * [RequestOrigin.searchable] and a link target), null for anyone else. It opens [AutofillSaveActivity], which shows who
+     * asks and saves only after a tap. Mutable so the system can attach the full request (the password), unique code per
+     * entry, not one-shot (the system may fire it again), as the Credential Manager guide asks. It carries no secret of ours.
+     */
+    fun createEntry(context: Context, origin: RequestOrigin): CreateEntry? {
+        if (!origin.searchable(context.packageName) || origin.linkTarget(context.packageName) == null) return null
+        val intent = Intent(context, AutofillSaveActivity::class.java).setAction(ACTION_CREATE)
+        val pending = PendingIntent.getActivity(context, nextEntryCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+        return CreateEntry.Builder(context.getString(R.string.pm_title), pending)
+            .setDescription(context.getString(R.string.pm_cm_create_description))
+            .build()
     }
 
     fun entries(

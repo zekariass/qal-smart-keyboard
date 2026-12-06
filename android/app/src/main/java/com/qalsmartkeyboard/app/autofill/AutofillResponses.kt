@@ -17,9 +17,12 @@ import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 @RequiresApi(Build.VERSION_CODES.O)
 internal data class PlannedDataset(val entry: PasswordVaultRepository.EntryView, val login: String, val values: List<Pair<AutofillId, String>>)
 
-/** What a fill response offers: matching logins (newest first, at most [AutofillPlanner.MAX_DATASETS]) and "Search Zekey". */
+/**
+ * What a fill response offers: matching logins (newest first, at most [AutofillPlanner.MAX_DATASETS]), "Search Zekey" and
+ * "Suggest strong password" ([generator], on a form with a new-password field).
+ */
 @RequiresApi(Build.VERSION_CODES.O)
-internal data class FillPlan(val datasets: List<PlannedDataset>, val search: Boolean)
+internal data class FillPlan(val datasets: List<PlannedDataset>, val search: Boolean, val generator: Boolean = false)
 
 /**
  * Decides what a fill request is offered, without building any framework object, so the rules are tested on the JVM.
@@ -30,6 +33,9 @@ internal data class FillPlan(val datasets: List<PlannedDataset>, val search: Boo
  * - "Search Zekey" (P1, R2-08) comes last whenever the requester is [RequestOrigin.searchable]: the person can then pick
  *   any login and link it. On a username-only page it is offered only on a manual request ("Autofill" from the field's
  *   menu), so newsletter and checkout e-mail fields do not all show a Zekey suggestion.
+ * - "Suggest strong password" (P2, D7) is offered on a form with a field marked as a new password, for a requester that
+ *   "Search Zekey" would accept, and only while the vault can store what it generates ([canWrite]); a sign-up page has
+ *   nothing to fill otherwise, so the generator may be the only dataset.
  */
 @RequiresApi(Build.VERSION_CODES.O)
 internal object AutofillPlanner {
@@ -44,10 +50,13 @@ internal object AutofillPlanner {
         entries: List<PasswordVaultRepository.EntryView>,
         ownPackage: String,
         manual: Boolean,
+        canWrite: Boolean = true,
     ): FillPlan? {
-        if (!form.canFill || !origin.canMatch) return null
+        if (!origin.canMatch) return null
+        val generator = canWrite && form.canGenerate && origin.searchable(ownPackage)
+        if (!form.canFill && !generator) return null
         val usernameOnly = form.isUsernameOnly
-        val datasets = entries.asSequence()
+        val datasets = if (!form.canFill) emptyList() else entries.asSequence()
             .filter { origin.matches(it.payload) }
             .mapNotNull { entry ->
                 val p = entry.payload
@@ -61,8 +70,8 @@ internal object AutofillPlanner {
             }
             .take(MAX_DATASETS)
             .toList()
-        val search = origin.searchable(ownPackage) && (!usernameOnly || manual)
-        return if (datasets.isEmpty() && !search) null else FillPlan(datasets, search)
+        val search = form.canFill && origin.searchable(ownPackage) && (!usernameOnly || manual)
+        return if (datasets.isEmpty() && !search && !generator) null else FillPlan(datasets, search, generator)
     }
 }
 
@@ -76,7 +85,10 @@ internal object AutofillResponses {
         RequesterVerifier.originForAutofill(context, form.packageName, form.webDomain, form.webScheme)
 
     // Dataset/FillResponse builders deprecated in API 33 are the only ones available down to API 26.
-    /** Matching datasets plus "Search Zekey", or null when there is nothing to offer (no Zekey suggestion then). */
+    /**
+     * Matching datasets plus "Search Zekey" and "Suggest strong password", and the [save] offer (P2), or null when there is
+     * nothing to offer (no Zekey suggestion then). With no dataset but a save offer the response carries only the SaveInfo.
+     */
     @Suppress("DEPRECATION")
     fun fillResponse(
         context: Context,
@@ -85,10 +97,15 @@ internal object AutofillResponses {
         entries: List<PasswordVaultRepository.EntryView>,
         requestId: Int,
         manual: Boolean,
+        save: SaveOffer? = null,
+        canWrite: Boolean = true,
     ): FillResponse? {
-        val plan = AutofillPlanner.plan(form, origin, entries, context.packageName, manual) ?: return null
-        val requester = RequesterVerifier.label(context, origin)
+        val plan = AutofillPlanner.plan(form, origin, entries, context.packageName, manual, canWrite)
         val builder = FillResponse.Builder()
+        if (plan == null) {
+            return if (save == null) null else withSave(builder, save).build()
+        }
+        val requester = RequesterVerifier.label(context, origin)
         for (d in plan.datasets) {
             val subtitle = if (d.login.isBlank()) requester else "${d.login} · $requester"
             val dataset = Dataset.Builder(presentation(context, d.entry.payload.websiteName.ifBlank { requester }, subtitle))
@@ -96,17 +113,24 @@ internal object AutofillResponses {
             builder.addDataset(dataset.build())
         }
         if (plan.search) builder.addDataset(searchDataset(context, form, requester, requestId))
-        return builder.build()
+        if (plan.generator) builder.addDataset(AutofillSaving.generatorDataset(context, form, requester, requestId))
+        return withSave(builder, save).build()
+    }
+
+    private fun withSave(builder: FillResponse.Builder, save: SaveOffer?): FillResponse.Builder {
+        if (save != null) builder.setSaveInfo(save.saveInfo).setClientState(save.clientState)
+        return builder
     }
 
     /** "Unlock Zekey"; the framework passes the structure to [AutofillUnlockActivity], which returns the datasets. */
     @Suppress("DEPRECATION")
-    fun authentication(context: Context, form: AutofillForm, requestId: Int, manual: Boolean): FillResponse {
+    fun authentication(context: Context, form: AutofillForm, requestId: Int, manual: Boolean, save: SaveOffer? = null): FillResponse {
         val presentation = presentation(
             context, context.getString(R.string.pm_unlock_zekey), context.getString(R.string.pm_autofill_unlock_subtitle),
         )
         val sender = authenticationIntent(context, requestId, manual).intentSender
-        return FillResponse.Builder().setAuthentication(form.fillIds.toTypedArray(), sender, presentation).build()
+        // The save offer rides on the locked response too: a login typed while the vault is locked is still saved (P2).
+        return withSave(FillResponse.Builder().setAuthentication(form.fillIds.toTypedArray(), sender, presentation), save).build()
     }
 
     /**
@@ -151,7 +175,7 @@ internal object AutofillResponses {
 
     private fun mutableFlag() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
 
-    private fun presentation(context: Context, title: String, subtitle: String): RemoteViews =
+    internal fun presentation(context: Context, title: String, subtitle: String): RemoteViews =
         RemoteViews(context.packageName, R.layout.autofill_dataset).apply {
             setTextViewText(R.id.autofill_title, title)
             setTextViewText(R.id.autofill_subtitle, subtitle)
