@@ -72,6 +72,7 @@ internal fun AddCredentialScreen(
     onBack: () -> Unit,
     onCancel: () -> Unit,
     onSave: (VaultEntryPayload, UUID) -> Unit,
+    saveBlockedReason: String? = null,
 ) {
     var websiteQuery by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CachedWebsite?>(null) }
@@ -129,7 +130,7 @@ internal fun AddCredentialScreen(
     }
 
     // Step 2: the credential form. Notes need a title; logins need a name, a password and a valid website.
-    val canSave = problems.isEmpty() && !busy
+    val canSave = problems.isEmpty() && !busy && saveBlockedReason == null
     fun save() {
         if (!canSave) return
         onSave(EntryPayloadBuilder.build(draft, initial?.payload, selected, System.currentTimeMillis()), initial?.id ?: newEntryId)
@@ -198,6 +199,8 @@ internal fun AddCredentialScreen(
 
             VaultSwitchRow(stringResource(R.string.pm_add_to_favourites), favourite, { favourite = it })
             Spacer(Modifier.height(2.dp))
+            // A vault the server does not hold is read-only: say why Save is off before the user types anything (R1-03).
+            saveBlockedReason?.let { Text(it, color = VaultColors.Error, style = MaterialTheme.typography.bodySmall) }
             VaultPrimaryButton(stringResource(if (busy) R.string.pm_saving else R.string.pm_save), enabled = canSave) {
                 pendingConfirm = when {
                     EntryPayloadBuilder.discardsLoginFields(draft, initial?.payload) -> SaveConfirmation.KIND_CHANGE

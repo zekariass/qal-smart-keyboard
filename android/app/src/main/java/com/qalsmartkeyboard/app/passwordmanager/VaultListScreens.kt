@@ -157,6 +157,7 @@ internal fun CredentialDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    readOnly: Boolean = false,
 ) {
     val context = LocalContext.current
     var reveal by remember { mutableStateOf(false) }
@@ -272,11 +273,14 @@ internal fun CredentialDetailScreen(
             }
 
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = { confirmDelete = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            TextButton(onClick = { confirmDelete = true }, enabled = !readOnly, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(painterResource(R.drawable.ic_vault_delete), null, tint = VaultColors.Error, modifier = Modifier.size(16.dp))
-                    Text(stringResource(R.string.pm_delete), color = VaultColors.Error)
+                    Icon(painterResource(R.drawable.ic_vault_delete), null, tint = if (readOnly) VaultColors.TextSecondary else VaultColors.Error, modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.pm_delete), color = if (readOnly) VaultColors.TextSecondary else VaultColors.Error)
                 }
+            }
+            if (readOnly) {
+                Text(stringResource(R.string.pm_ro_save_blocked), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }

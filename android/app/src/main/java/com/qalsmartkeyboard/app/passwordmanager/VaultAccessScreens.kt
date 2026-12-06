@@ -14,8 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -159,39 +157,76 @@ internal fun ConfirmMatchText(password: String, confirm: String) {
     }
 }
 
+/**
+ * Shows a recovery key and asks the user to type back its last group before anything is committed (decision 4): when a
+ * vault is created the server is not called until it matches, and a new key replaces the old one only then. Nothing here
+ * is saved or restored by the system: the typed text and the key are plain memory.
+ */
 @Composable
-internal fun RecoveryKeyScreen(key: String, onDone: () -> Unit) {
-    var confirmed by remember { mutableStateOf(false) }
+internal fun RecoveryKeyConfirmScreen(
+    title: String,
+    explain: String,
+    recoveryKey: String,
+    confirmLabel: String,
+    busy: Boolean,
+    onConfirm: (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    var typed by remember { mutableStateOf("") }
     val context = LocalContext.current
+    val matches = RecoveryKeys.matchesLastGroup(recoveryKey, typed)
+    val tooLong = typed.filter { it != '-' && !it.isWhitespace() }.length >= RecoveryKeys.lastGroup(recoveryKey).length
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        VaultHeader(stringResource(R.string.pm_recovery_title), null)
+        VaultHeader(title, onBack)
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(stringResource(R.string.pm_recovery_explain), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+            Text(explain, style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
             Surface(shape = RoundedCornerShape(14.dp), color = VaultColors.PrimarySoft, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        key,
+                        recoveryKey,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
                         color = VaultColors.TextPrimary,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { copyToClipboard(context, "recovery-key", key, sensitive = true) }) {
+                    IconButton(onClick = { copyToClipboard(context, "recovery-key", recoveryKey, sensitive = true) }) {
                         Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.Primary)
                     }
                 }
             }
             InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_safe_place))
             InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_recovery_loss_warning))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    confirmed, { confirmed = it },
-                    colors = CheckboxDefaults.colors(checkedColor = VaultColors.Primary, uncheckedColor = VaultColors.TextSecondary),
-                )
-                Text(stringResource(R.string.pm_recovery_confirmed), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
+            Text(stringResource(R.string.pm_recovery_type_prompt), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
+            // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.
+            VaultInput(typed, { typed = it }, stringResource(R.string.pm_recovery_last_group), isError = tooLong && !matches, keyboardOptions = SecretKeyboardOptions)
+            if (tooLong && !matches) {
+                Text(stringResource(R.string.pm_err_recovery_mismatch), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
             }
-            VaultPrimaryButton(stringResource(R.string.pm_continue), enabled = confirmed, onClick = onDone)
+            VaultPrimaryButton(confirmLabel, enabled = !busy && matches) { onConfirm(typed) }
+        }
+    }
+}
+
+/** Entry of "Create a new recovery key", and what the app shows after an unlock while a new key was never confirmed. */
+@Composable
+internal fun RecoveryIntroScreen(unconfirmed: Boolean, busy: Boolean, onCreate: () -> Unit, onKeepCurrent: () -> Unit, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        VaultHeader(stringResource(if (unconfirmed) R.string.pm_recovery_unconfirmed_title else R.string.pm_recovery_intro_title), onBack)
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(
+                stringResource(if (unconfirmed) R.string.pm_recovery_unconfirmed_body else R.string.pm_recovery_intro_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = VaultColors.TextSecondary,
+            )
+            InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_recovery_loss_warning))
+            VaultPrimaryButton(stringResource(R.string.pm_recovery_intro_create), enabled = !busy, onClick = onCreate)
+            if (unconfirmed) {
+                VaultSecondaryButton(stringResource(R.string.pm_recovery_keep_current), enabled = !busy, onClick = onKeepCurrent)
+                TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.pm_not_now), color = VaultColors.TextSecondary)
+                }
+            }
         }
     }
 }
@@ -212,7 +247,9 @@ internal fun UnlockVaultScreen(
     onBiometric: () -> Unit,
     onUnlock: (String) -> Unit,
     onRecover: (String, String) -> Unit,
+    onReset: () -> Unit,
 ) {
+    var showReset by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     var recovery by remember { mutableStateOf("") }
@@ -228,6 +265,12 @@ internal fun UnlockVaultScreen(
     val passwordTab = 0
     val biometricTab = if (biometricAvailable) 1 else -1
     val recoveryTab = tabs.size - 1
+
+    if (showReset) {
+        androidx.activity.compose.BackHandler { showReset = false }
+        ResetVaultScreen(busy = busy, onConfirm = { showReset = false; onReset() }, onBack = { showReset = false })
+        return
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_unlock_title), onBack)
@@ -265,6 +308,33 @@ internal fun UnlockVaultScreen(
                         enabled = !busy && recovery.isNotBlank() && MasterPasswordPolicy.accepts(newPassword) && newPassword == confirmPassword,
                     ) { onRecover(recovery, newPassword) }
                 }
+            }
+            // Forgot the password and has no recovery key: the only way on is to start over (decision 5).
+            TextButton(onClick = { showReset = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.pm_reset_vault), color = VaultColors.Error)
+            }
+        }
+    }
+}
+
+/**
+ * "Reset vault": deleting every saved password is asked for by typing a phrase, not by one more tap. A screen rather than
+ * a dialog, so the explanation and the field have room and the system keyboard never hides the button.
+ */
+@Composable
+internal fun ResetVaultScreen(busy: Boolean, onConfirm: () -> Unit, onBack: () -> Unit) {
+    val phrase = stringResource(R.string.pm_reset_phrase)
+    var typed by remember { mutableStateOf("") }
+    val matches = typed.trim().equals(phrase, ignoreCase = true)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        VaultHeader(stringResource(R.string.pm_reset_vault_title), onBack)
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_reset_vault_body))
+            Text(stringResource(R.string.pm_reset_phrase_prompt, phrase), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
+            VaultInput(typed, { typed = it }, stringResource(R.string.pm_reset_phrase_label), keyboardOptions = NoLearningKeyboardOptions)
+            VaultPrimaryButton(stringResource(R.string.pm_reset_vault_confirm), enabled = !busy && matches, onClick = onConfirm)
+            TextButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text(stringResource(R.string.pm_cancel), color = VaultColors.TextSecondary)
             }
         }
     }

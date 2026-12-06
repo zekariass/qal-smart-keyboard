@@ -54,9 +54,15 @@ internal fun SecurityScreen(
     biometricSupported: Boolean,
     onEnableBiometric: () -> Unit,
     onDisableBiometric: () -> Unit,
-    onDeleteVault: () -> Unit,
+    syncState: VaultSyncState,
+    onOpenSync: () -> Unit,
+    onOpenNewRecoveryKey: () -> Unit,
+    onOpenRecentlyDeleted: () -> Unit,
+    onDeleteVaultWithPassword: (String) -> Unit,
+    onDeleteVaultWithBiometric: () -> Unit,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
+    var reauthDelete by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var autofillOn by remember { mutableStateOf(AutofillEnablement.fullyEnabled(context)) }
     val autofillLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -69,9 +75,23 @@ internal fun SecurityScreen(
             body = stringResource(R.string.pm_delete_vault_dialog_body),
             confirmLabel = stringResource(R.string.pm_delete_vault),
             destructive = true,
-            onConfirm = { confirmDelete = false; onDeleteVault() },
+            onConfirm = { confirmDelete = false; reauthDelete = true },
             onDismiss = { confirmDelete = false },
         )
+    }
+    // Deleting the vault is not one tap on an unlocked phone: the master password or the fingerprint is asked again (decision 12).
+    if (reauthDelete) {
+        androidx.activity.compose.BackHandler { reauthDelete = false }
+        ReauthScreen(
+            title = stringResource(R.string.pm_reauth_title),
+            body = stringResource(R.string.pm_reauth_delete_body),
+            confirmLabel = stringResource(R.string.pm_delete_vault),
+            biometricAvailable = biometricEnabled,
+            onPassword = { reauthDelete = false; onDeleteVaultWithPassword(it) },
+            onBiometric = { reauthDelete = false; onDeleteVaultWithBiometric() },
+            onBack = { reauthDelete = false },
+        )
+        return
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
@@ -80,6 +100,15 @@ internal fun SecurityScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            VaultSectionCard {
+                VaultNavRow(
+                    title = stringResource(R.string.pm_sync_title),
+                    subtitle = syncSummary(syncState),
+                    icon = painterResource(R.drawable.ic_settings_tune),
+                    onClick = onOpenSync,
+                )
+            }
+
             VaultSectionCard {
                 // Without a strong biometric the toggle is hidden (it could never enrol); an existing enrolment can still be turned off.
                 if (biometricSupported || biometricEnabled) {
@@ -110,10 +139,24 @@ internal fun SecurityScreen(
                 )
                 HorizontalDivider(color = VaultColors.Border)
                 VaultNavRow(
+                    title = stringResource(R.string.pm_recovery_row_title),
+                    subtitle = stringResource(R.string.pm_recovery_row_subtitle),
+                    icon = painterResource(R.drawable.ic_vault_key),
+                    onClick = onOpenNewRecoveryKey,
+                )
+                HorizontalDivider(color = VaultColors.Border)
+                VaultNavRow(
                     title = stringResource(R.string.pm_device_access),
                     subtitle = stringResource(R.string.pm_device_access_subtitle),
                     icon = painterResource(R.drawable.ic_settings_phone),
                     onClick = onOpenDevices,
+                )
+                HorizontalDivider(color = VaultColors.Border)
+                VaultNavRow(
+                    title = stringResource(R.string.pm_recently_deleted_title),
+                    subtitle = stringResource(R.string.pm_recently_deleted_subtitle),
+                    icon = painterResource(R.drawable.ic_vault_delete),
+                    onClick = onOpenRecentlyDeleted,
                 )
                 HorizontalDivider(color = VaultColors.Border)
                 VaultNavRow(
@@ -156,6 +199,17 @@ internal fun SecurityScreen(
 
 @Composable
 internal fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: UUID, onBack: () -> Unit, onRevokeDevice: (UUID) -> Unit) {
+    var revoking by remember { mutableStateOf<PasswordVaultDevice?>(null) }
+    revoking?.let { device ->
+        VaultConfirmDialog(
+            title = stringResource(R.string.pm_revoke_title),
+            body = stringResource(R.string.pm_revoke_body, device.deviceName),
+            confirmLabel = stringResource(R.string.pm_revoke),
+            destructive = true,
+            onConfirm = { revoking = null; onRevokeDevice(device.deviceId) },
+            onDismiss = { revoking = null },
+        )
+    }
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_device_access), onBack)
         Column(
@@ -172,11 +226,11 @@ internal fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: 
                             Text(device.platform, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                         }
                         // Revocation addresses the client-generated deviceId (not the server row id); this device is
-                        // labelled instead of offering to revoke itself.
+                        // labelled instead of offering to revoke itself. Revoking asks first (decision 12).
                         if (device.deviceId == currentDeviceId) {
                             Text(stringResource(R.string.pm_this_device), style = MaterialTheme.typography.labelMedium, color = VaultColors.Primary)
                         } else {
-                            TextButton(onClick = { onRevokeDevice(device.deviceId) }) {
+                            TextButton(onClick = { revoking = device }) {
                                 Text(stringResource(R.string.pm_revoke), color = VaultColors.Error)
                             }
                         }
@@ -188,7 +242,13 @@ internal fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: 
 }
 
 @Composable
-internal fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePassword: (String, String) -> Unit) {
+internal fun ChangePasswordScreen(
+    busy: Boolean,
+    biometricEnabled: Boolean,
+    onBack: () -> Unit,
+    onForgotCurrent: () -> Unit,
+    onChangePassword: (String, String) -> Unit,
+) {
     var old by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
@@ -212,6 +272,72 @@ internal fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePas
                 stringResource(R.string.pm_change_master_password),
                 enabled = !busy && old.isNotEmpty() && MasterPasswordPolicy.accepts(new) && new == confirm,
             ) { onChangePassword(old, new) }
+            // The vault is open by fingerprint but the current password is forgotten: a fresh fingerprint check replaces it.
+            if (biometricEnabled) {
+                TextButton(onClick = onForgotCurrent, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.pm_set_new_password_link), color = VaultColors.Primary)
+                }
+            }
+        }
+    }
+}
+
+/** "Set a new master password" without the old one: the biometric prompt that follows is the fresh confirmation. */
+@Composable
+internal fun SetNewPasswordScreen(busy: Boolean, onBack: () -> Unit, onSet: (String) -> Unit) {
+    var new by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
+        VaultHeader(stringResource(R.string.pm_set_new_password_title), onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(stringResource(R.string.pm_set_new_password_body), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+            VaultPasswordInput(stringResource(R.string.pm_new_master_password), new, { new = it }, visible) { visible = !visible }
+            VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirm, { confirm = it }, visible) { visible = !visible }
+            if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
+            ConfirmMatchText(new, confirm)
+            if (new.isNotEmpty()) VaultStrengthMeter(new)
+            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
+            Spacer(Modifier.height(4.dp))
+            VaultPrimaryButton(
+                stringResource(R.string.pm_set_new_password_button),
+                enabled = !busy && MasterPasswordPolicy.accepts(new) && new == confirm,
+            ) { onSet(new) }
+        }
+    }
+}
+
+/**
+ * Asks the person at the phone to prove it with the master password or, when enrolled, the fingerprint, before a
+ * destructive action. [onPassword] gets the typed password; the caller checks it and never stores it.
+ */
+@Composable
+internal fun ReauthScreen(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    biometricAvailable: Boolean,
+    onPassword: (String) -> Unit,
+    onBiometric: () -> Unit,
+    onBack: () -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
+        VaultHeader(title, onBack)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+            VaultPasswordInput(stringResource(R.string.pm_master_password), password, { password = it }, visible) { visible = !visible }
+            VaultPrimaryButton(confirmLabel, enabled = password.isNotEmpty()) { onPassword(password) }
+            if (biometricAvailable) {
+                VaultSecondaryButton(stringResource(R.string.pm_use_fingerprint), onClick = onBiometric)
+            }
         }
     }
 }
