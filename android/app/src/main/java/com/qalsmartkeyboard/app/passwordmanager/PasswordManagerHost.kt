@@ -362,7 +362,8 @@ fun PasswordManagerHost(
                 screen == "changepw" -> ChangePasswordScreen(
                     busy = busy,
                     onBack = ::navigateBack,
-                    onChangePassword = { old, new -> run { recoveryKey = repository.changeMasterPassword(old.toCharArray(), new.toCharArray()); screen = "recovery" } },
+                    // The recovery key is not rotated any more (decision 4): it keeps working after the change.
+                    onChangePassword = { old, new -> run { repository.changeMasterPassword(old.toCharArray(), new.toCharArray()); screen = "security" } },
                 )
                 screen == "detail" && editing != null -> CredentialDetailScreen(
                     entry = editing!!,
@@ -1421,7 +1422,7 @@ private fun ChangePasswordScreen(busy: Boolean, onBack: () -> Unit, onChangePass
             ConfirmMatchText(new, confirm)
             if (new.isNotEmpty()) VaultStrengthMeter(new)
             Text(stringResource(R.string.pm_strength_guidance), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
-            InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_change_pw_recovery_warning))
+            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
             Spacer(Modifier.height(4.dp))
             VaultPrimaryButton(
                 stringResource(R.string.pm_change_master_password),

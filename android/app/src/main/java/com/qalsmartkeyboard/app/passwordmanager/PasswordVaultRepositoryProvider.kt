@@ -2,9 +2,14 @@ package com.qalsmartkeyboard.app.passwordmanager
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import androidx.core.content.ContextCompat
+import com.qalsmartkeyboard.api.SessionState
 import com.qalsmartkeyboard.api.generated.apis.PasswordVaultApi
 import com.qalsmartkeyboard.api.generated.apis.PasswordWebsiteCatalogApi
 import com.qalsmartkeyboard.app.auth.AuthGraph
@@ -19,9 +24,11 @@ import okio.ByteString.Companion.decodeBase64
  * the CredentialProviderService must share one instance: separate instances would each be locked independently and the
  * operating-system autofill flow could never observe the unlock performed in the app.
  *
- * The first [get] also wires the two process-level lock triggers: the app's foreground state (any visible activity,
- * tracked for the whole process because the keyboard keeps it alive after the app is closed) and the session listener
- * (sign-out, expiry, deletion or account switch end the vault session).
+ * The first [get] also wires the process-level lock triggers: the app's foreground state (any visible activity,
+ * tracked for the whole process because the keyboard keeps it alive after the app is closed), screen off/on (the
+ * auto-lock timer does not run in deep sleep), and the session listener (sign-out, expiry, deletion or account switch
+ * end the vault session; the end reason decides whether local files are kept). Background synchronisation runs as a
+ * unique WorkManager job ([PasswordVaultSyncWorker]).
  */
 object PasswordVaultRepositoryProvider {
     @Volatile
@@ -38,9 +45,16 @@ object PasswordVaultRepositoryProvider {
                 graph.clients.api(::PasswordWebsiteCatalogApi),
                 "${Build.MANUFACTURER} ${Build.MODEL}",
                 accountId = { session.tokens()?.accessToken?.let(::accessTokenSubject) },
+                syncRequester = { PasswordVaultSyncWorker.request(app) },
             )
-            session.addListener { repository.onAccountChanged() }
+            session.addListener { repository.onAccountChanged((session.state.value as? SessionState.SignedOut)?.reason) }
             (app as? Application)?.registerActivityLifecycleCallbacks(VaultForegroundTracker(repository))
+            ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = repository.onScreenStateChanged()
+            }, IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+            }, ContextCompat.RECEIVER_NOT_EXPORTED)
             instance = repository
             repository
         }
