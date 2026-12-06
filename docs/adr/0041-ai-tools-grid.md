@@ -5,6 +5,10 @@ grid (its patterns, not its colours or branding) · **Builds on:** ADR 0027 (tex
 locks), ADR 0035 (toolbar, tools and clipboard panels), ADR 0037 (translate panel), ADR 0038 (keyboard text fields)
 
 ## Context
+> **Amended by ADR 0052 (2026-12-06):** the tools grid and every AI task render at exactly the key area's height; an
+> AI task that needs the keys shows a one-line strip at the bar's height, and leaving a task parks it with its text, action
+> and result (a dot on the tile shows it) instead of resetting it. The locked / quota / offline states are unchanged.
+
 The AI entry was a sparkle that opened a narrow chip row over the bar's middle (Translate, Assist, Email, Grammar,
 Rewrite and a tone chip). The row scrolled sideways, hid most actions, and the sparkle did not say "AI" to users. The
 tools panel had a second AI tile (AI Assist, also a sparkle) and a Write Email tile. The product owner asked for an "AI"
