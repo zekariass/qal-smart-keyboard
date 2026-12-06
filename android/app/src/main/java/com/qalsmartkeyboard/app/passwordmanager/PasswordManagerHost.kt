@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +55,12 @@ import com.qalsmartkeyboard.app.autofill.RequesterVerifier
 import com.qalsmartkeyboard.app.creative.activityViewModel
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
+import com.qalsmartkeyboard.data.passwordvault.ImportException
+import com.qalsmartkeyboard.data.passwordvault.ImportFormat
+import com.qalsmartkeyboard.data.passwordvault.ImportPlan
+import com.qalsmartkeyboard.data.passwordvault.PasswordImport
+import com.qalsmartkeyboard.data.passwordvault.PlainCsvExport
+import com.qalsmartkeyboard.data.passwordvault.ZekeyExport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -65,7 +71,11 @@ import kotlinx.coroutines.withContext
 /** Screens that show decrypted vault data or act on the open vault: leaving them is forced when the vault locks. */
 private val UNLOCKED_SCREENS = setOf(
     "dashboard", "add", "detail", "security", "devices", "changepw", "setnewpw", "recovery", "sync", "recentlydeleted", "importold",
+    "import", "export", "exportplain",
 )
+
+/** How long the vault stays open while a system file picker has the app in the background. */
+private const val FILE_PICKER_GRACE_MS = 180_000L
 
 /** Where the list's contents stand (R3-10): the first read has not finished, it failed, or it did. */
 private enum class LoadState { LOADING, LOADED, FAILED }
@@ -390,6 +400,164 @@ fun PasswordManagerHost(
         vm.go("start")
     }
 
+    // ------------------------------------------------------------------ import and export (R3 sections 2 and 3)
+
+    fun closeImport() {
+        vm.closeImport()
+        vm.go(vm.afterImport)
+    }
+
+    fun openImport(from: String) {
+        vm.closeImport()
+        vm.import = ImportSession()
+        vm.afterImport = from
+        vm.go("import")
+    }
+
+    /** Reads the chosen file at once: a CSV becomes the preview, a Zekey export asks for its password first. The file is never copied or logged. */
+    fun beginImport(uri: Uri) {
+        val session = ImportSession().also { vm.closeImport(); vm.import = it }
+        vm.go("import")
+        run {
+            val bytes = withContext(Dispatchers.IO) { VaultTransferFiles.read(context, uri) }
+            if (ZekeyExport.looksLikeExport(bytes)) {
+                session.encrypted = bytes
+                session.stage = ImportSession.Stage.PASSWORD
+            } else {
+                val existing = repository.entries().map { it.payload }
+                session.plan = withContext(Dispatchers.Default) {
+                    try {
+                        val parsed = PasswordImport.parseCsv(bytes)
+                        ImportPlan.build(parsed, existing).also { parsed.wipe() }
+                    } finally {
+                        bytes.fill(0)
+                    }
+                }
+                session.stage = ImportSession.Stage.PREVIEW
+            }
+        }
+    }
+
+    // The system file picker backgrounds the app: the vault is kept from locking while it is open (it may still lock if the
+    // person takes long; the address then waits for the next unlock). No storage permission, only the address is kept.
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        repository.endGrace()
+        if (uri != null) {
+            if (repository.isUnlocked()) beginImport(uri) else vm.pendingImportUri = uri
+        }
+    }
+    fun chooseImportFile() {
+        vm.error = null
+        repository.grantGrace(FILE_PICKER_GRACE_MS)
+        try {
+            importLauncher.launch(arrayOf("*/*"))
+        } catch (e: ActivityNotFoundException) {
+            repository.endGrace()
+            vm.error = R.string.pm_import_err_unreadable
+        }
+    }
+    LaunchedEffect(unlocked, screen) {
+        val pending = vm.pendingImportUri
+        if (pending != null && unlocked && screen == "dashboard") {
+            vm.pendingImportUri = null
+            vm.afterImport = "dashboard"
+            beginImport(pending)
+        }
+    }
+
+    suspend fun finishImport(session: ImportSession) {
+        val plan = session.plan ?: return
+        val format = plan.preview.format
+        val result = repository.importEntries(plan.payloads(session.policy), keepTimestamps = format == ImportFormat.ZEKEY)
+        plan.wipe()
+        session.plan = null
+        session.done = ImportDone(result.importedIds.size, plan.preview.tooLargeCount + result.tooLargeIndexes.size, format)
+        session.stage = ImportSession.Stage.DONE
+        reloadEntries()
+    }
+
+    /** The picker answered: write what it was opened for to the chosen document. A cancelled picker writes nothing. */
+    fun finishExport(uri: Uri?) {
+        repository.endGrace()
+        val pending = vm.pendingExport
+        vm.pendingExport = null
+        if (uri == null || pending == null) return
+        scope.launch {
+            val saved = try {
+                val bytes = when (pending) {
+                    is PendingExport.Encrypted -> pending.bytes
+                    PendingExport.PlainCsv -> withContext(Dispatchers.Default) { PlainCsvExport.write(repository.entries().map { it.payload }) }
+                }
+                try {
+                    withContext(Dispatchers.IO) { VaultTransferFiles.write(context, uri, bytes) }
+                } finally {
+                    if (pending == PendingExport.PlainCsv) bytes.fill(0)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            }
+            notice(
+                resources.getString(
+                    when {
+                        !saved -> R.string.pm_export_failed
+                        pending == PendingExport.PlainCsv -> R.string.pm_export_plain_saved
+                        else -> R.string.pm_export_saved
+                    },
+                ),
+            )
+            if (saved && vm.screen in setOf("export", "exportplain")) vm.go("security")
+        }
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultTransferFiles.ENCRYPTED_MIME)) { uri ->
+        finishExport(uri)
+    }
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(VaultTransferFiles.CSV_MIME)) { uri ->
+        finishExport(uri)
+    }
+    fun launchExportPicker(pending: PendingExport) {
+        vm.pendingExport = pending
+        repository.grantGrace(FILE_PICKER_GRACE_MS)
+        val now = System.currentTimeMillis()
+        try {
+            if (pending is PendingExport.Encrypted) exportLauncher.launch(VaultTransferFiles.encryptedName(now)) else csvLauncher.launch(VaultTransferFiles.csvName(now))
+        } catch (e: ActivityNotFoundException) {
+            repository.endGrace()
+            vm.pendingExport = null
+            vm.error = R.string.pm_export_failed
+        }
+    }
+
+    /** Encrypts first (the password is not needed again), then opens the picker; the file is written when it answers. */
+    fun exportEncrypted(password: String, useMasterPassword: Boolean) {
+        if (vm.busy) return
+        run {
+            val chars = password.toCharArray()
+            try {
+                if (useMasterPassword && !repository.verifyMasterPassword(chars.copyOf())) {
+                    vm.error = R.string.pm_err_wrong_password
+                    return@run
+                }
+                val payloads = repository.entries().map { it.payload }
+                if (payloads.isEmpty()) {
+                    vm.error = R.string.pm_export_empty
+                    return@run
+                }
+                val bytes = withContext(Dispatchers.Default) { ZekeyExport.encrypt(payloads, chars, System.currentTimeMillis()) }
+                launchExportPicker(PendingExport.Encrypted(bytes))
+            } finally {
+                chars.fill('\u0000')
+            }
+        }
+    }
+
+    /** The master password or fingerprint was confirmed: the picker opens, and the CSV is made when it answers. */
+    fun confirmPlainExport() {
+        launchExportPicker(PendingExport.PlainCsv)
+    }
+
     fun goBack() {
         vm.error = null
         if (switchDialog) { switchDialog = false; return }
@@ -400,6 +568,18 @@ fun PasswordManagerHost(
             "devices", "changepw", "sync", "recentlydeleted" -> vm.go("security")
             "setnewpw" -> vm.go("changepw")
             "importold" -> vm.go("dashboard")
+            "import" -> {
+                val session = vm.import
+                when (session?.stage) {
+                    ImportSession.Stage.PASSWORD, ImportSession.Stage.PREVIEW -> {
+                        // Back from the preview or the password step drops what was read; the file is chosen again.
+                        session.wipe(); session.stage = ImportSession.Stage.CHOOSE
+                    }
+                    else -> closeImport()
+                }
+            }
+            "export" -> vm.go("security")
+            "exportplain" -> vm.go("export")
             // Step 2 of a new entry returns to the website picker, an edit to the entry; anything typed asks first (R3-04).
             "add" -> {
                 val editor = vm.editor
@@ -630,20 +810,8 @@ fun PasswordManagerHost(
                 }
                 screen == "security" -> SecurityScreen(
                     onBack = ::goBack,
-                    onExport = {
-                        if (!vm.busy) run {
-                            val export = repository.exportEncrypted()
-                            val json = kotlinx.serialization.json.Json {
-                                serializersModule = com.qalsmartkeyboard.api.generated.infrastructure.Serializer.kotlinxSerializationAdapters
-                            }.encodeToString(com.qalsmartkeyboard.api.generated.models.PasswordVaultExport.serializer(), export)
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "application/json"
-                                putExtra(Intent.EXTRA_SUBJECT, "zekey-vault-export.json")
-                                putExtra(Intent.EXTRA_TEXT, json)
-                            }
-                            context.startActivity(Intent.createChooser(send, resources.getString(R.string.pm_export_title)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
-                    },
+                    onExport = { vm.go("export") },
+                    onImport = { openImport("security") },
                     autoLockSeconds = autoLockSeconds,
                     onAutoLockSeconds = { repository.autoLockSeconds = it; autoLockSeconds = it },
                     onOpenDevices = { vaultDevices = null; vm.go("devices") },
@@ -671,6 +839,75 @@ fun PasswordManagerHost(
                             run { if (repository.verifyBiometric(cipher)) wipeVault() else vm.error = R.string.pm_err_biometric_invalidated }
                         }, encrypt = false)
                     },
+                )
+                screen == "import" -> {
+                    val session = vm.import
+                    if (session == null) {
+                        LaunchedEffect(Unit) { vm.import = ImportSession() }
+                    } else when (session.stage) {
+                        ImportSession.Stage.CHOOSE -> ImportChooseScreen(
+                            blockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
+                            busy = vm.busy,
+                            onChoose = ::chooseImportFile,
+                            onBack = ::goBack,
+                        )
+                        ImportSession.Stage.PASSWORD -> ImportPasswordScreen(
+                            busy = vm.busy,
+                            onBack = ::goBack,
+                            onOpen = { password ->
+                                run {
+                                    val chars = password.toCharArray()
+                                    try {
+                                        val file = session.encrypted ?: return@run
+                                        val existing = repository.entries().map { it.payload }
+                                        session.plan = withContext(Dispatchers.Default) {
+                                            val parsed = PasswordImport.fromZekeyExport(ZekeyExport.decrypt(file, chars))
+                                            ImportPlan.build(parsed, existing).also { parsed.wipe() }
+                                        }
+                                        session.encrypted = null
+                                        file.fill(0)
+                                        session.stage = ImportSession.Stage.PREVIEW
+                                    } finally {
+                                        chars.fill('\u0000')
+                                    }
+                                }
+                            },
+                        )
+                        ImportSession.Stage.PREVIEW -> session.plan?.let { plan ->
+                            ImportPreviewScreen(
+                                preview = plan.preview,
+                                policy = session.policy,
+                                busy = vm.busy,
+                                onPolicy = { session.policy = it },
+                                onImport = { if (!vm.busy) run { finishImport(session) } },
+                                onBack = ::goBack,
+                            )
+                        }
+                        ImportSession.Stage.DONE -> session.done?.let { done -> ImportDoneScreen(done, onDone = { closeImport() }) }
+                    }
+                }
+                screen == "export" -> ExportScreen(
+                    busy = vm.busy,
+                    onSaveEncrypted = ::exportEncrypted,
+                    onPlain = { vm.go("exportplain") },
+                    onBack = ::goBack,
+                )
+                screen == "exportplain" -> ReauthScreen(
+                    title = stringResource(R.string.pm_export_plain_title),
+                    body = stringResource(R.string.pm_export_plain_warning),
+                    confirmLabel = stringResource(R.string.pm_export_plain_confirm),
+                    biometricAvailable = biometricUnlockOn,
+                    onPassword = { password ->
+                        run {
+                            if (repository.verifyMasterPassword(password.toCharArray())) confirmPlainExport() else vm.error = R.string.pm_err_wrong_password
+                        }
+                    },
+                    onBiometric = {
+                        biometricPrompt(onCipher = { cipher ->
+                            run { if (repository.verifyBiometric(cipher)) confirmPlainExport() else vm.error = R.string.pm_err_biometric_invalidated }
+                        }, encrypt = false)
+                    },
+                    onBack = ::goBack,
                 )
                 screen == "sync" -> SyncStatusScreen(
                     state = syncState,
@@ -792,6 +1029,7 @@ fun PasswordManagerHost(
                     },
                     onOpen = { vm.editingId = it.id; vm.go("detail") },
                     onAdd = { startEditor(null) },
+                    onImport = { openImport("dashboard") },
                     onBack = ::goBack,
                     onLock = { vm.lockedByUser = true; repository.lock(); vm.go("unlock") },
                     onOpenSecurity = { vm.go("security") },

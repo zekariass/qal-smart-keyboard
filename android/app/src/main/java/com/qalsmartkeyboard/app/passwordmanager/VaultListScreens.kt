@@ -82,6 +82,7 @@ internal fun VaultDashboard(
     onBack: () -> Unit,
     onLock: () -> Unit,
     onOpenSecurity: () -> Unit,
+    onImport: (() -> Unit)? = null,
 ) {
     val resources = LocalResources.current
     val categoryName = { c: VaultEntryPayload.Category -> resources.getString(categoryLabel(c)) }
@@ -114,6 +115,8 @@ internal fun VaultDashboard(
                 body = stringResource(R.string.pm_empty_body),
                 actionLabel = stringResource(R.string.pm_add_password),
                 onAction = onAdd,
+                secondaryLabel = onImport?.let { stringResource(R.string.pm_import_title) },
+                onSecondary = onImport,
             )
             else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 VaultSearchInput(state.query, { state.query = it }, stringResource(R.string.pm_search))

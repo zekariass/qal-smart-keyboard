@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -41,6 +42,24 @@ class VaultViewModel : ViewModel() {
     /** Search text, filter chip and scroll position of the list, kept while an entry is open (R3-12). */
     internal val list = VaultListState()
 
+    /**
+     * The open import (R3 section 2): the parsed entries live here only while the import screens are open. Dropped by
+     * [onLocked], by leaving the screens and by [reset]. Plain memory only, never saved state.
+     */
+    internal var import by mutableStateOf<ImportSession?>(null)
+
+    /** Where the import screens return to (the settings, or the empty list). */
+    var afterImport by mutableStateOf("security")
+
+    /**
+     * A file the person chose while the vault was locked meanwhile (the picker backgrounded the app). Only the address is
+     * kept; the import continues after the next unlock. The address is no secret.
+     */
+    var pendingImportUri by mutableStateOf<Uri?>(null)
+
+    /** What the system file picker was opened for during an export; written when it answers, then dropped. */
+    internal var pendingExport by mutableStateOf<PendingExport?>(null)
+
     /** What the account has on the server, asked when the start screen opens (R3-09); null while asking. */
     var accountHasVault by mutableStateOf<Boolean?>(null)
 
@@ -63,16 +82,28 @@ class VaultViewModel : ViewModel() {
     internal fun onLocked() {
         editor?.wipe()
         editor = null
+        closeImport()
+        pendingExport = null
         editingId = null
         list.reset()
         biometricPromptShown = false
         draftChecked = false
     }
 
+    /** Drops the import and the entries it holds. */
+    internal fun closeImport() {
+        import?.wipe()
+        import = null
+    }
+
     /** Forgets everything when the user leaves the password manager, so the next visit starts clean. */
     fun reset() {
         editor?.wipe()
         editor = null
+        closeImport()
+        pendingExport = null
+        pendingImportUri = null
+        afterImport = "security"
         list.reset()
         screen = ""
         busy = false

@@ -520,7 +520,14 @@ fun VaultErrorBanner(message: String) {
 
 /** Centred empty-state block: icon, title, body, optional action. */
 @Composable
-fun VaultEmptyState(title: String, body: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+fun VaultEmptyState(
+    title: String,
+    body: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         VaultShieldBadge(88)
         Spacer(Modifier.height(16.dp))
@@ -530,6 +537,10 @@ fun VaultEmptyState(title: String, body: String, actionLabel: String? = null, on
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(20.dp))
             VaultPrimaryButton(actionLabel, onClick = onAction, modifier = Modifier.fillMaxWidth(0.7f))
+        }
+        if (secondaryLabel != null && onSecondary != null) {
+            Spacer(Modifier.height(10.dp))
+            VaultSecondaryButton(secondaryLabel, onClick = onSecondary, modifier = Modifier.fillMaxWidth(0.7f))
         }
     }
 }

@@ -1297,15 +1297,16 @@ class PasswordVaultRepository(
 
     /**
      * Encrypts many entries with new ids in one snapshot write (R3 import) and queues them; the background sync uploads
-     * them in chunks. Oversized payloads are skipped and reported by position.
+     * them in chunks. Oversized payloads are skipped and reported by position. [keepTimestamps] keeps each entry's own
+     * `updatedAt` (restoring a Zekey export); otherwise it is the time of the import. `createdAt` is kept when set.
      */
-    suspend fun importEntries(payloads: List<VaultEntryPayload>): ImportResult {
+    suspend fun importEntries(payloads: List<VaultEntryPayload>, keepTimestamps: Boolean = false): ImportResult {
         activeSession()
         requireWritable()
-        return importInternal(payloads, skipIdentical = false)
+        return importInternal(payloads, skipIdentical = false, keepTimestamps = keepTimestamps)
     }
 
-    private suspend fun importInternal(payloads: List<VaultEntryPayload>, skipIdentical: Boolean): ImportResult {
+    private suspend fun importInternal(payloads: List<VaultEntryPayload>, skipIdentical: Boolean, keepTimestamps: Boolean = false): ImportResult {
         val active = activeSession()
         val existing = if (skipIdentical) entries().map { identityOf(it.payload) }.toHashSet() else HashSet()
         val tooLarge = ArrayList<Int>()
@@ -1314,7 +1315,10 @@ class PasswordVaultRepository(
             val now = clock()
             payloads.mapIndexedNotNull { index, payload ->
                 if (skipIdentical && !existing.add(identityOf(payload))) return@mapIndexedNotNull null
-                val final = payload.copy(updatedAt = now, createdAt = payload.createdAt.takeIf { it > 0 } ?: now)
+                val final = payload.copy(
+                    updatedAt = if (keepTimestamps) payload.updatedAt.takeIf { it > 0 } ?: now else now,
+                    createdAt = payload.createdAt.takeIf { it > 0 } ?: now,
+                )
                 if (VaultSession.encodedPayloadBytes(final) > VaultLimits.MAX_PLAINTEXT_BYTES) {
                     tooLarge += index
                     return@mapIndexedNotNull null
@@ -1856,7 +1860,6 @@ class PasswordVaultRepository(
         null
     }
 
-    suspend fun exportEncrypted() = apiCall { vaultApi.exportPasswordVault() }
     suspend fun devices() = apiCall { vaultApi.listPasswordVaultDevices() }.devices
 
     /** This installation's vault device id (the client-generated `deviceId`, not the server row id). */

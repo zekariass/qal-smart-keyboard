@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.qalsmartkeyboard.api.ApiError
 import com.qalsmartkeyboard.api.ProblemCodes
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.data.passwordvault.ImportException
 import com.qalsmartkeyboard.data.passwordvault.VaultSession
 import javax.crypto.AEADBadTagException
 
@@ -46,6 +47,7 @@ internal object VaultMessages {
         e is RecoveryKeyMismatchException -> R.string.pm_err_recovery_mismatch
         e is VaultReadOnlyException -> R.string.pm_ro_save_blocked
         e is VaultEntryTooLargeException -> R.string.pm_err_entry_too_large
+        e is ImportException -> forImport(e.reason)
         e is PasswordVaultRepository.UnsupportedVaultParametersException -> R.string.pm_err_unsupported_params
         e is AEADBadTagException -> R.string.pm_err_wrong_password
         e is VaultSession.VaultLockedException -> R.string.pm_err_generic
@@ -55,6 +57,20 @@ internal object VaultMessages {
             forServerTrouble(e.status, e.code)
         e is ApiError.Unexpected -> R.string.pm_err_server
         else -> R.string.pm_err_generic
+    }
+
+    /** Why a file could not be imported, in words that name no content of the file. */
+    @StringRes
+    fun forImport(reason: ImportException.Reason): Int = when (reason) {
+        ImportException.Reason.EMPTY -> R.string.pm_import_err_empty
+        ImportException.Reason.TOO_LARGE -> R.string.pm_import_err_too_large
+        ImportException.Reason.TOO_MANY_ROWS -> R.string.pm_import_err_too_many
+        ImportException.Reason.UNRECOGNISED -> R.string.pm_import_err_unrecognised
+        ImportException.Reason.WRONG_PASSWORD -> R.string.pm_import_err_wrong_password
+        ImportException.Reason.DAMAGED -> R.string.pm_import_err_damaged
+        ImportException.Reason.NEWER_VERSION -> R.string.pm_import_err_newer
+        ImportException.Reason.UNSUPPORTED_PARAMETERS -> R.string.pm_import_err_params
+        ImportException.Reason.UNREADABLE -> R.string.pm_import_err_unreadable
     }
 
     /** The sign-in screen replaces the message when the account is signed out or a guest. */

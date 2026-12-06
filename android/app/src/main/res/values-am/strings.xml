@@ -1136,7 +1136,6 @@
     <string name="pm_err_generic">የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።</string>
     <string name="pm_err_network">የZekey ሰርቨር መድረስ አልተቻለም። ግንኙነትዎን ይመልከቱ እና እንደገና ይሞክሩ።</string>
     <string name="pm_err_wrong_password">ያ ዋና ይለፍ ቃል ትክክል አይደለም።</string>
-    <string name="pm_export_title">የZekey ምስጢራዊ vault ላክ</string>
     <string name="pm_export_vault">ምስጢራዊ vault ላክ</string>
     <string name="pm_passwords_differ">ይለፍ ቃሎቹ አይዛመዱም</string>
     <string name="pm_passwords_match">ይለፍ ቃሎቹ ይዛመዳሉ</string>

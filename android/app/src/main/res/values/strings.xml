@@ -1150,7 +1150,6 @@
     <string name="pm_autolock_5m">5 min</string>
     <string name="pm_autolock_15m">15 min</string>
     <string name="pm_export_vault">Export encrypted vault</string>
-    <string name="pm_export_title">Zekey encrypted vault export</string>
 
     <!-- Password vault redesign -->
     <string name="pm_vault_title">Password Vault</string>

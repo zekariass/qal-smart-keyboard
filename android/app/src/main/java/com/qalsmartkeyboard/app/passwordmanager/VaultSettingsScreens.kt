@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 internal fun SecurityScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
+    onImport: () -> Unit = {},
     autoLockSeconds: Int,
     onAutoLockSeconds: (Int) -> Unit,
     onOpenDevices: () -> Unit,
@@ -159,6 +160,13 @@ internal fun SecurityScreen(
                     subtitle = stringResource(R.string.pm_recently_deleted_subtitle),
                     icon = painterResource(R.drawable.ic_vault_delete),
                     onClick = onOpenRecentlyDeleted,
+                )
+                HorizontalDivider(color = VaultColors.Border)
+                VaultNavRow(
+                    title = stringResource(R.string.pm_import_title),
+                    subtitle = stringResource(R.string.pm_import_row_subtitle),
+                    icon = painterResource(R.drawable.ic_vault_open_in_new),
+                    onClick = onImport,
                 )
                 HorizontalDivider(color = VaultColors.Border)
                 VaultNavRow(

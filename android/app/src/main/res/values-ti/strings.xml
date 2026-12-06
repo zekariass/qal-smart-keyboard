@@ -1136,7 +1136,6 @@
     <string name="pm_err_generic">ጸገም ረኺብና። እንደገና ፈትን።</string>
     <string name="pm_err_network">ናይ Zekey server ምረኻብ ኣይተኻእለን። connectionካ ርኣይ እንደገና ፈትን።</string>
     <string name="pm_err_wrong_password">እቲ master password ትክክል ኣይኮነን።</string>
-    <string name="pm_export_title">ናይ Zekey ዝተመስጠረ vault ልኣኽ</string>
     <string name="pm_export_vault">encrypted vault ላኣኽ</string>
     <string name="pm_passwords_differ">ይለፍ ቃላት ኣይዛመዱን</string>
     <string name="pm_passwords_match">ይለፍ ቃላት ይዛመዳሉ</string>
