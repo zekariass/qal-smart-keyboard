@@ -137,6 +137,56 @@ class VaultEditorDraftTest {
         assertEquals(MAX_SECURE_NOTE_CHARS + 2_000, back.secureNote.length)
     }
 
+    // ------------------------------------------------------------------ V2 M4: a change made elsewhere is not put back
+
+    private fun changedElsewhere(p: VaultEntryPayload.() -> VaultEntryPayload) = stored.payload.p()
+
+    @Test fun savingAnEditKeepsAPasswordChangedElsewhereWhileTheFormWasOpen() {
+        val state = EditorDraftState(stored)
+        state.notes = "family plan, 4 screens"
+        // An autofill save (or another device) replaced the password meanwhile, and linked an app.
+        val current = changedElsewhere { copy(password = "new-from-chrome", androidPackageNames = listOf("com.netflix.mediaclient"), signingCertificates = listOf("AB".repeat(32))) }
+        assertTrue(state.changedElsewhere(current))
+        val saved = state.payloadFor(current, now = 10)
+        assertEquals("new-from-chrome", saved.password)
+        assertEquals("family plan, 4 screens", saved.notes)
+        assertEquals("the link added meanwhile stays", listOf("com.netflix.mediaclient"), saved.androidPackageNames)
+    }
+
+    @Test fun aFieldThePersonChangedWinsOverTheChangeElsewhere() {
+        val state = EditorDraftState(stored)
+        state.password = "typed-by-me"
+        val current = changedElsewhere { copy(password = "new-from-chrome", notes = "edited on the laptop") }
+        val saved = state.payloadFor(current, now = 10)
+        assertEquals("typed-by-me", saved.password)
+        assertEquals("edited on the laptop", saved.notes)
+    }
+
+    @Test fun withoutAChangeElsewhereTheFormIsSavedAsTyped() {
+        val state = EditorDraftState(stored)
+        state.username = "alice2"
+        assertFalse(state.changedElsewhere(stored.payload))
+        val saved = state.payloadFor(stored.payload, now = 10)
+        assertEquals("alice2", saved.username)
+        assertEquals("old-secret", saved.password)
+        assertFalse(state.changedElsewhere(null))
+    }
+
+    @Test fun aRestoredDraftComparesWithWhatTheFormStartedFromNotWithTheEntryAsItIsNow() {
+        // The reviewer's case: the draft was sealed, the password changed in Chrome, the vault locked; after unlocking the
+        // draft is restored with the old password in the field and the person saves their notes.
+        val state = EditorDraftState(stored)
+        state.notes = "family plan, 4 screens"
+        val json = state.toJson()
+        val nowStored = PasswordVaultRepository.EntryView(stored.id, stored.payload.copy(password = "new-from-chrome", updatedAt = 5), 4)
+        val restored = EditorDraftState.fromJson(json, { if (it == stored.id) nowStored else null }, { null })!!
+        assertEquals("old-secret", restored.password)
+        assertTrue(restored.changedElsewhere(nowStored.payload))
+        val saved = restored.payloadFor(nowStored.payload, now = 10)
+        assertEquals("new-from-chrome", saved.password)
+        assertEquals("family plan, 4 screens", saved.notes)
+    }
+
     @Test fun theSnapshotChangesWheneverTheFormDoes() {
         val state = EditorDraftState(null)
         val before = state.snapshot()

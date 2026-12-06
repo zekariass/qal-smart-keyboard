@@ -266,13 +266,18 @@ internal fun formatLabel(format: ImportFormat): Int = when (format) {
 
 /**
  * Export. The encrypted file is the default and the recommended one: protected by the master password (typed again, which
- * is also checked) or by a separate export password. The plain CSV is a separate action below, clearly marked, that goes
- * through a confirmation with the master password or fingerprint ([onPlain] opens it).
+ * is also checked) or by a separate export password. A separate export password needs the master password or the
+ * fingerprint on an inline confirmation step first (V2 M5): whoever chooses that password can open the file, so it is as
+ * sensitive as the plain export. The plain CSV is a separate action below, clearly marked, that goes through a
+ * confirmation with the master password or fingerprint ([onPlain] opens it).
  */
 @Composable
 internal fun ExportScreen(
     busy: Boolean,
-    onSaveEncrypted: (password: String, useMasterPassword: Boolean) -> Unit,
+    onSaveWithMaster: (masterPassword: String) -> Unit,
+    onSaveWithOwn: (exportPassword: String, masterPassword: String) -> Unit,
+    onSaveWithOwnBiometric: (exportPassword: String) -> Unit,
+    biometricAvailable: Boolean,
     onPlain: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -280,8 +285,21 @@ internal fun ExportScreen(
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
+    var confirming by remember { mutableStateOf(false) }
     val useMaster = mode == 0
     val ready = if (useMaster) password.isNotEmpty() else MasterPasswordPolicy.accepts(password) && password == confirm
+    if (confirming && !useMaster && ready) {
+        ReauthScreen(
+            title = stringResource(R.string.pm_export_own_reauth_title),
+            body = stringResource(R.string.pm_export_own_reauth_body),
+            confirmLabel = stringResource(R.string.pm_export_save_encrypted),
+            biometricAvailable = biometricAvailable,
+            onPassword = { master -> if (!busy) onSaveWithOwn(password, master) },
+            onBiometric = { if (!busy) onSaveWithOwnBiometric(password) },
+            onBack = { confirming = false },
+        )
+        return
+    }
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_export_header), onBack)
         Column(
@@ -297,7 +315,7 @@ internal fun ExportScreen(
             if (useMaster) {
                 VaultPasswordInput(
                     stringResource(R.string.pm_master_password), password, { password = it }, visible,
-                    onImeDone = { if (!busy && ready) onSaveEncrypted(password, true) },
+                    onImeDone = { if (!busy && ready) onSaveWithMaster(password) },
                 ) { visible = !visible }
             } else {
                 VaultPasswordInput(stringResource(R.string.pm_export_password), password, { password = it }, visible) { visible = !visible }
@@ -307,7 +325,9 @@ internal fun ExportScreen(
                 if (password.isNotEmpty()) VaultStrengthMeter(password, minLength = MasterPasswordPolicy.MIN_LENGTH)
             }
             InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_export_encrypted_note))
-            VaultPrimaryButton(stringResource(R.string.pm_export_save_encrypted), enabled = !busy && ready) { onSaveEncrypted(password, useMaster) }
+            VaultPrimaryButton(stringResource(R.string.pm_export_save_encrypted), enabled = !busy && ready) {
+                if (useMaster) onSaveWithMaster(password) else confirming = true
+            }
 
             HorizontalDivider(color = VaultColors.Border, modifier = Modifier.padding(vertical = 8.dp))
             Text(stringResource(R.string.pm_export_plain_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)

@@ -552,28 +552,42 @@ fun PasswordManagerHost(
         }
     }
 
-    /** Encrypts first (the password is not needed again), then opens the picker; the file is written when it answers. */
-    fun exportEncrypted(password: String, useMasterPassword: Boolean) {
-        if (vm.busy) return
-        run {
-            val chars = password.toCharArray()
-            try {
-                if (useMasterPassword && !repository.verifyMasterPassword(chars.copyOf())) {
-                    vm.error = R.string.pm_err_wrong_password
-                    return@run
-                }
-                val payloads = repository.entries().map { it.payload }
-                if (payloads.isEmpty()) {
-                    vm.error = R.string.pm_export_empty
-                    return@run
-                }
-                val bytes = withContext(Dispatchers.Default) { ZekeyExport.encrypt(payloads, chars, System.currentTimeMillis()) }
-                launchExportPicker(PendingExport.Encrypted(bytes))
-            } finally {
-                chars.fill('\u0000')
+    /**
+     * Encrypts with [password] first (it is not needed again), then opens the picker; the file is written when it answers.
+     * Only for a person who proved who they are just now (V2 M5): see [exportEncrypted] and the fingerprint path on the
+     * export screen.
+     */
+    suspend fun encryptAndPick(password: String) {
+        val chars = password.toCharArray()
+        try {
+            val payloads = repository.entries().map { it.payload }
+            if (payloads.isEmpty()) {
+                vm.error = R.string.pm_export_empty
+                return
             }
+            val bytes = withContext(Dispatchers.Default) { ZekeyExport.encrypt(payloads, chars, System.currentTimeMillis()) }
+            launchExportPicker(PendingExport.Encrypted(bytes))
+        } finally {
+            chars.fill('\u0000')
         }
     }
+
+    /**
+     * The encrypted export after [masterPassword] was checked. With the master password as the file's password the two are
+     * the same; an export password of the person's own needs the master password typed on a confirmation step too, as the
+     * plain export does (V2 M5): whoever sets that password can open the file.
+     */
+    fun exportEncrypted(password: String, masterPassword: String) {
+        if (vm.busy) return
+        run {
+            if (!repository.verifyMasterPassword(masterPassword.toCharArray())) {
+                vm.error = R.string.pm_err_wrong_password
+                return@run
+            }
+            encryptAndPick(password)
+        }
+    }
+
 
     /** The master password or fingerprint was confirmed: the picker opens, and the CSV is made when it answers. */
     fun confirmPlainExport() {
@@ -852,9 +866,15 @@ fun PasswordManagerHost(
                         onCancel = { if (editor.isDirty()) discardEditorDialog = true else closeEditor() },
                         onSave = { payload, id ->
                             if (!vm.busy) run {
-                                repository.saveEntry(payload, id)
+                                // V2 M4: an edit is applied to the entry as stored now; fields changed elsewhere meanwhile
+                                // (a password updated by an autofill save or another device) are not put back.
+                                val current = if (editor.isEditing) repository.entries().firstOrNull { it.id == id }?.payload else null
+                                val merged = editor.changedElsewhere(current)
+                                val toSave = if (current != null) editor.payloadFor(current, System.currentTimeMillis()) else payload
+                                repository.saveEntry(toSave, id)
                                 reloadEntries()
                                 closeEditor()
+                                if (merged) notice(resources.getString(R.string.pm_edit_merged))
                             }
                         },
                         saveBlockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
@@ -951,7 +971,15 @@ fun PasswordManagerHost(
                 }
                 screen == "export" -> ExportScreen(
                     busy = vm.busy,
-                    onSaveEncrypted = ::exportEncrypted,
+                    onSaveWithMaster = { master -> exportEncrypted(master, master) },
+                    onSaveWithOwn = ::exportEncrypted,
+                    // The export with the person's own password, confirmed with the fingerprint instead (V2 M5).
+                    onSaveWithOwnBiometric = { exportPassword ->
+                        if (!vm.busy) biometricPrompt(onCipher = { cipher ->
+                            run { if (repository.verifyBiometric(cipher)) encryptAndPick(exportPassword) else vm.error = R.string.pm_err_biometric_invalidated }
+                        }, encrypt = false)
+                    },
+                    biometricAvailable = biometricUnlockOn,
                     onPlain = { vm.go("exportplain") },
                     onBack = ::goBack,
                 )
@@ -1064,6 +1092,12 @@ fun PasswordManagerHost(
                             val certificateOf = { p: String -> RequesterVerifier.signingCertificateSha256(context.packageManager, p) }
                             val updated = withContext(Dispatchers.Default) { CredentialLinkPolicy.withoutApp(editing.payload, pkg, certificateOf) }
                             repository.saveEntry(updated.copy(updatedAt = System.currentTimeMillis()), editing.id)
+                            reloadEntries()
+                        }
+                    },
+                    onUnlinkHost = { host ->
+                        if (!vm.busy) run {
+                            repository.saveEntry(LinkedHosts.without(editing.payload, host).copy(updatedAt = System.currentTimeMillis()), editing.id)
                             reloadEntries()
                         }
                     },

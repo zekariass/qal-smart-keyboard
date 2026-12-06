@@ -221,11 +221,22 @@ internal object VaultClipboard {
         if (pending != token) return
         pending = null
         val description = runCatching { manager.primaryClipDescription }.getOrNull()
-        // Android 10+ hides the clipboard from background apps (unless Zekey is the active keyboard): with no change
-        // observed since the copy, the clip is assumed to still be ours.
-        if (description != null && description.extras?.getString(EXTRA_TOKEN) != token) return
+        if (!shouldClear(description?.let { it.extras?.getString(EXTRA_TOKEN).orEmpty() }, token, Build.VERSION.SDK_INT)) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) manager.clearPrimaryClip()
         else manager.setPrimaryClip(ClipData.newPlainText("", ""))
+    }
+
+    /**
+     * Whether the deadline clears the clipboard. [tokenOnClip] is the token of the clip on the clipboard ("" for a clip
+     * that has none), or null when Android does not let a background app read it (Android 10+, unless Zekey is the active
+     * keyboard). A readable clip is cleared only when it is ours. An unreadable one (V2 L7): on Android 13+ it is left
+     * alone, because the system hides the sensitive clip's preview and clears the clipboard by itself after a while, and a
+     * blind clear could wipe something the person copied in another app since; below 13 nothing else would ever remove
+     * the password, so it is cleared.
+     */
+    internal fun shouldClear(tokenOnClip: String?, token: String, sdk: Int): Boolean = when {
+        tokenOnClip != null -> tokenOnClip == token
+        else -> sdk < Build.VERSION_CODES.TIRAMISU
     }
 }
 

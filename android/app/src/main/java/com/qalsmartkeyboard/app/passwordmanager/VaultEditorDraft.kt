@@ -26,14 +26,44 @@ internal const val MAX_NOTES_CHARS = 4_000
 internal const val MAX_SECURE_NOTE_CHARS = 8_000
 
 /**
+ * The values of a stored entry the form can change, as they were when the form started (V2 M4). Save compares them with
+ * the entry as it is then: a field the person did not touch takes the newer stored value, so a password changed elsewhere
+ * (an autofill save, another device) while the form was open or sealed is not silently put back.
+ */
+internal data class EditorBase(
+    val isNote: Boolean,
+    val name: String,
+    val url: String,
+    val username: String,
+    val email: String,
+    val password: String,
+    val notes: String,
+    val secureNote: String,
+    val favourite: Boolean,
+    val category: VaultEntryPayload.Category,
+) {
+    companion object {
+        fun of(p: VaultEntryPayload) = EditorBase(
+            p.kind == VaultEntryPayload.Kind.SECURE_NOTE, p.websiteName, p.websiteUrl, p.username, p.email, p.password,
+            p.notes, p.secureNote, p.favourite, p.category,
+        )
+    }
+}
+
+/**
  * The add/edit form's fields, held outside composition (R3-04): a rotation or a language change keeps them, and a lock
  * or a process death restores them from the copy sealed with the vault key. It is plain memory: never saved instance
  * state, never an Intent. [wipe] drops it when the vault locks, and the sealed copy is the only one left.
  *
  * [initial] is the stored entry being edited (null for a new one); [newEntryId] is the id a new entry will get, kept with
- * the draft so a repeated Save rewrites the same entry (R3-07).
+ * the draft so a repeated Save rewrites the same entry (R3-07). [base] is what the form started from (sealed with the
+ * draft), which [payloadFor] compares with the entry as stored at Save (V2 M4).
  */
-internal class EditorDraftState(val initial: PasswordVaultRepository.EntryView?, val newEntryId: UUID = UUID.randomUUID()) {
+internal class EditorDraftState(
+    val initial: PasswordVaultRepository.EntryView?,
+    val newEntryId: UUID = UUID.randomUUID(),
+    val base: EditorBase? = initial?.payload?.let(EditorBase::of),
+) {
     var selectedSite by mutableStateOf<CachedWebsite?>(null)
     var custom by mutableStateOf(initial?.payload?.customWebsite ?: false)
     var isNote by mutableStateOf(initial?.payload?.kind == VaultEntryPayload.Kind.SECURE_NOTE)
@@ -91,6 +121,45 @@ internal class EditorDraftState(val initial: PasswordVaultRepository.EntryView?,
             (name.isNotEmpty() && name != siteName && name != seedName) || (url.isNotEmpty() && url != siteUrl)
     }
 
+    /** True when the stored entry [current] no longer holds what this form started from (a change made elsewhere). */
+    fun changedElsewhere(current: VaultEntryPayload?): Boolean =
+        current != null && base != null && EditorBase.of(current) != base
+
+    /**
+     * The form as Save should apply it to [current], the entry as stored now (V2 M4): a field the person changed keeps the
+     * form's value; a field left as it was takes the stored value, which another device or an autofill save may have
+     * changed meanwhile. Without a change elsewhere it is the form as typed.
+     */
+    fun rebasedDraft(current: VaultEntryPayload?): EntryDraft {
+        val b = base
+        if (current == null || b == null || !changedElsewhere(current)) return draft()
+        val now = EditorBase.of(current)
+        fun <T> pick(form: T, started: T, stored: T): T = if (form == started) stored else form
+        return EntryDraft(
+            isNote = pick(isNote, b.isNote, now.isNote),
+            custom = custom,
+            name = pick(name, b.name, now.name),
+            url = pick(url, b.url, now.url),
+            username = pick(username, b.username, now.username),
+            email = pick(email, b.email, now.email),
+            password = pick(password, b.password, now.password),
+            notes = pick(notes, b.notes, now.notes),
+            secureNote = pick(secureNote, b.secureNote, now.secureNote),
+            category = pick(category, b.category, now.category),
+            favourite = pick(favourite, b.favourite, now.favourite),
+        )
+    }
+
+    /**
+     * What Save stores for an edit: [rebasedDraft] built over [current], so links, domains and history added elsewhere
+     * meanwhile stay too. [current] null (a new entry, or one deleted meanwhile) builds the form over [initial].
+     */
+    fun payloadFor(current: VaultEntryPayload?, now: Long): VaultEntryPayload {
+        val rebased = rebasedDraft(current)
+        val usable = if (EntryPayloadBuilder.problems(rebased).isEmpty()) rebased else draft()
+        return EntryPayloadBuilder.build(usable, current ?: initial?.payload, selectedSite, now)
+    }
+
     /** Overwrites the secret fields so a dropped draft leaves less behind (a hint to the garbage collector, no guarantee). */
     fun wipe() {
         password = ""; username = ""; email = ""; notes = ""; secureNote = ""
@@ -103,6 +172,16 @@ internal class EditorDraftState(val initial: PasswordVaultRepository.EntryView?,
     fun toJson(): String = buildJsonObject {
         put("v", 1)
         initial?.let { put("editing", it.id.toString()) }
+        base?.let { b ->
+            put(
+                "base",
+                buildJsonObject {
+                    put("note", b.isNote); put("name", b.name); put("url", b.url); put("username", b.username)
+                    put("email", b.email); put("password", b.password); put("notes", b.notes); put("secureNote", b.secureNote)
+                    put("favourite", b.favourite); put("category", b.category.name)
+                },
+            )
+        }
         put("newId", newEntryId.toString())
         selectedSite?.let { put("site", it.id) }
         put("custom", custom); put("note", isNote)
@@ -124,7 +203,17 @@ internal class EditorDraftState(val initial: PasswordVaultRepository.EntryView?,
             val editingId = str("editing")?.let { runCatching { UUID.fromString(it) }.getOrNull() ?: return null }
             val initial = editingId?.let { entryFor(it) ?: return null }
             val newId = runCatching { UUID.fromString(str("newId")) }.getOrNull() ?: UUID.randomUUID()
-            val state = EditorDraftState(initial, newId)
+            // What the form started from when it was sealed, not the entry as it is now (V2 M4). A draft without it (sealed
+            // before this field existed) compares with the entry as it is now, as before.
+            val sealedBase = (o["base"] as? JsonObject)?.let { b ->
+                fun bs(key: String) = b[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+                fun bf(key: String) = (b[key] as? JsonPrimitive)?.boolean ?: false
+                EditorBase(
+                    bf("note"), bs("name"), bs("url"), bs("username"), bs("email"), bs("password"), bs("notes"), bs("secureNote"),
+                    bf("favourite"), VaultEntryPayload.Category.entries.firstOrNull { it.name == bs("category") } ?: VaultEntryPayload.Category.OTHER,
+                )
+            }
+            val state = EditorDraftState(initial, newId, if (initial == null) null else sealedBase ?: EditorBase.of(initial.payload))
             state.selectedSite = str("site")?.let(siteFor)
             state.custom = flag("custom") || (str("site") != null && state.selectedSite == null)
             state.isNote = flag("note")

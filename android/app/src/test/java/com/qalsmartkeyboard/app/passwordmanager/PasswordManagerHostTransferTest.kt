@@ -367,10 +367,10 @@ class PasswordManagerHostTransferTest {
         assertEquals("back on the settings", true, shown(str(R.string.pm_security)))
     }
 
-    @Test fun aSeparateExportPasswordIsCheckedForStrengthAndUsed() {
+    @Test fun aSeparateExportPasswordIsCheckedForStrengthAndUsedAfterTheMasterPassword() {
         val repository = openVaultWith(login("Shop", "secret-1"))
         val target = tempFile()
-        startExport(repository, target)
+        val picker = startExport(repository, target)
         click(str(R.string.pm_export_use_own))
         field(0).performTextReplacement("short")
         field(1).performTextReplacement("short")
@@ -380,6 +380,16 @@ class PasswordManagerHostTransferTest {
         compose.onNodeWithText(str(R.string.pm_export_save_encrypted)).assertIsNotEnabled()
         field(1).performTextReplacement("a long enough export password")
         compose.onNodeWithText(str(R.string.pm_export_save_encrypted)).assertIsEnabled().performClick()
+        // V2 M5: whoever picks the export password can open the file, so the master password (or fingerprint) comes first.
+        waitText(str(R.string.pm_export_own_reauth_title))
+        assertTrue("no picker before the person proved who they are", picker.launched.isEmpty())
+        field(0).performTextReplacement("not the master password")
+        click(str(R.string.pm_export_save_encrypted))
+        waitText(str(R.string.pm_err_wrong_password))
+        assertTrue("no picker for a wrong master password", picker.launched.isEmpty())
+        assertEquals(0L, target.length())
+        field(0).performTextReplacement(pw)
+        click(str(R.string.pm_export_save_encrypted))
         waitFor { target.length() > 0 }
         waitText(str(R.string.pm_export_saved))
         assertEquals("secret-1", ZekeyExport.decrypt(target.readBytes(), "a long enough export password".toCharArray()).single().password)
