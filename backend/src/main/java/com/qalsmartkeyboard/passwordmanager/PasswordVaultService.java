@@ -100,8 +100,8 @@ class PasswordVaultService {
 			Map<String, ?> auditMetadata = Map.of();
 			Optional<VaultHead> deleted = deletedVault(userId, in.vaultId());
 			if (deleted.isPresent()) {
-				int removed = reactivate(userId, deleted.get(), crypto, now);
-				auditMetadata = Map.of("reactivated", true, "removedEntryRows", removed);
+				int kept = reactivate(userId, deleted.get(), crypto, now);
+				auditMetadata = Map.of("reactivated", true, "keptEntryRows", kept);
 			}
 			else {
 				insert(userId, in.vaultId(), crypto, now);
@@ -138,14 +138,16 @@ class PasswordVaultService {
 	}
 
 	/**
-	 * Brings a soft-deleted vault back with the supplied key material and no entries. The entry revision carries on from
-	 * its old value, so a device that kept its change-feed cursor still receives everything written from now on, and the
-	 * crypto revision moves on, so key material read before the deletion cannot be written back. Device rows stay: a
-	 * revocation remains final.
+	 * Brings a soft-deleted vault back with the supplied key material and the entry rows it held when it was deleted:
+	 * the restoring device may hold an older copy, and these rows are the only other copy of what it lacks. Clients
+	 * see the new {@code createdAt}, pull everything and merge. The entry revision carries on from its old value, so a
+	 * device that kept its change-feed cursor still receives everything written from now on, and the crypto revision
+	 * moves on, so key material read before the deletion cannot be written back. Device rows stay: a revocation remains
+	 * final. Returns the number of entry rows kept.
 	 */
 	private int reactivate(UUID userId, VaultHead deleted, CryptoMaterial crypto, Instant now) {
-		int removed = jdbc.sql("DELETE FROM password_vault_entries WHERE vault_id = :vault")
-				.param("vault", deleted.vaultId()).update();
+		Integer kept = jdbc.sql("SELECT count(*) FROM password_vault_entries WHERE vault_id = :vault")
+				.param("vault", deleted.vaultId()).query(Integer.class).single();
 		int changed = jdbc.sql("""
 				UPDATE password_vaults SET vault_status = 'ACTIVE', deleted_at = NULL, kdf_algorithm = :ka,
 				       kdf_version = :kv, kdf_salt = :salt, kdf_parameters = :params::jsonb, wrapped_dek_nonce = :wn,
@@ -161,7 +163,7 @@ class PasswordVaultService {
 		if (changed != 1) {
 			throw new IllegalStateException("vault reactivation failed");
 		}
-		return removed;
+		return kept;
 	}
 
 	PasswordVaultMetadata metadata(UUID userId) {

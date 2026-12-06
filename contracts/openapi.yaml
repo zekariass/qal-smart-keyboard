@@ -4326,9 +4326,10 @@ paths:
       description: |
         409 `REVISION_CONFLICT` when the account already has a vault, or when `vaultId` cannot be used. Creating with
         the id of a vault this account deleted and that is not purged yet brings that vault back with the supplied key
-        material and no entries: its old entry rows are removed, device revocations stay in force, `revision` carries on
-        from its old value (it is not 0), `cryptoRevision` moves on and `createdAt` is the time of this call. After the
-        purge the same id starts a new vault at revision 0.
+        material and the entry rows it held when it was deleted (clients see the new `createdAt`, pull everything and
+        merge), device revocations stay in force, `revision` carries on from its old value (it is not 0),
+        `cryptoRevision` moves on and `createdAt` is the time of this call. After the purge the same id starts a new
+        vault at revision 0.
       responses:
         '201':
           description: "Create the account password vault"

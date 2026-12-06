@@ -322,7 +322,7 @@ class PasswordManagerIT {
 	}
 
 	@Test
-	void creatingADeletedVaultIdAgainReactivatesItWithoutOldEntriesAndWithMonotonicRevisions() throws Exception {
+	void creatingADeletedVaultIdAgainReactivatesItWithItsEntriesAndWithMonotonicRevisions() throws Exception {
 		UUID user = user();
 		UUID vault = UUID.randomUUID();
 		UUID oldEntry = UUID.randomUUID();
@@ -345,23 +345,24 @@ class PasswordManagerIT {
 			.andExpect(jsonPath("$.recoveryWrappedDekCiphertext").value(b64(48, 55)));
 
 		assertThat(rows("password_vaults", "user_id", user)).isEqualTo(1);
-		assertThat(rows("password_vault_entries", "vault_id", vault)).isZero();
+		// The rows the vault held when it was deleted come back with it: a restoring device with an older copy can merge them.
+		assertThat(rows("password_vault_entries", "vault_id", vault)).isEqualTo(2);
 		send(user, get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=0")).andExpect(status().isOk())
-			.andExpect(jsonPath("$.entries.length()").value(0)).andExpect(jsonPath("$.vaultRevision").value(2));
+			.andExpect(jsonPath("$.entries.length()").value(2)).andExpect(jsonPath("$.vaultRevision").value(2));
 		// A revocation made before the deletion stays final.
 		send(user, post(VAULT + "/devices"), deviceBody(revoked)).andExpect(status().isForbidden());
 		send(user, get(VAULT + "/changes?deviceId=" + revoked + "&sinceRevision=0")).andExpect(status().isForbidden());
-		// An old entry is gone: only a write that starts from nothing creates it, at a revision after every old one.
-		send(user, post(VAULT + "/entries/batch"), batchBody(device, oldEntry, 1, b64(48, 22)))
-			.andExpect(status().isConflict()).andExpect(jsonPath("$.currentRevision").value(0));
-		upload(user, device, oldEntry, 0, b64(48, 22));
+		// An old entry keeps its revision: a write from nothing conflicts, a write on its revision lands after every old one.
+		send(user, post(VAULT + "/entries/batch"), batchBody(device, oldEntry, 0, b64(48, 22)))
+			.andExpect(status().isConflict()).andExpect(jsonPath("$.currentRevision").value(1));
+		upload(user, device, oldEntry, 1, b64(48, 22));
 		send(user, get(VAULT + "/changes?deviceId=" + device + "&sinceRevision=2")).andExpect(status().isOk())
 			.andExpect(jsonPath("$.entries.length()").value(1)).andExpect(jsonPath("$.entries[0].revision").value(3));
 		// Key material read before the deletion cannot be written back.
 		send(user, put(VAULT + "/crypto"), cryptoBody(16, 8192, 80, "\"expectedCryptoRevision\":0"))
 			.andExpect(status().isConflict()).andExpect(jsonPath("$.currentCryptoRevision").value(1));
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM password_vault_audit_events WHERE vault_id = ? "
-				+ "AND event_type = 'VAULT_CREATED' AND metadata ->> 'reactivated' = 'true' AND metadata ->> 'removedEntryRows' = '2'",
+				+ "AND event_type = 'VAULT_CREATED' AND metadata ->> 'reactivated' = 'true' AND metadata ->> 'keptEntryRows' = '2'",
 				Integer.class, vault)).isEqualTo(1);
 	}
 
