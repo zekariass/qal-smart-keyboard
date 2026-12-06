@@ -37,8 +37,11 @@ not the Responses API:
 - **Auto-detect.** OpenAI translates from whatever the text is and reports no detected source language (it is not asked
   to name it, which would need structured output); Google reports `detectedSourceLanguage`. `detectLanguage` is not
   implemented for OpenAI.
-- **Errors.** `refusal` present or `finish_reason = content_filter` → `ContentRejected`; `length` (truncated),
-  `tool_calls`, any other reason, no choice, empty or missing content, undecodable JSON → `InvalidResponse`.
+- **Errors.** `refusal` present or `finish_reason = content_filter` → `ContentRejected`; `length` (truncated) on
+  every task but AI_CHAT, and an empty chat answer cut at `length`, → `OutputTruncated` (no health signal, answered
+  `OUTPUT_GUARDRAIL_FAILED`; AI-04, 2026-12); `tool_calls`, any other reason, no choice, empty or missing content,
+  undecodable JSON → `InvalidResponse`. SUMMARIZE, EXPLAIN_TEXT and SMART_REPLY get the 8192 token cap of
+  DRAFT_DOCUMENT and AI_CHAT by default.
 - **Metadata.** `x-request-id` response header (else the completion `id`) is the vendor request id; tokens go to
   `ProviderUsage` (`input/outputTokens`) for cost control; characters are measured by us as for every provider
   (metering settles TRANSLATE/transforms per REQUEST, ADR 0011).
@@ -76,7 +79,8 @@ bodies never read, nothing logged, no cause or vendor text in any exception.
 | 422, 451 | `ContentRejected` |
 | other 4xx/5xx, connection failure | `Unavailable` (a 400 or 404 means our request or model id is wrong: an outage to callers, an alert to operators) |
 | interrupt | `Cancelled`, flag restored |
-| malformed/empty/truncated answer | `InvalidResponse` |
+| malformed/empty answer | `InvalidResponse` |
+| answer cut at the token cap (`length`) | `OutputTruncated` (chat: a non-empty cut answer is served as `LENGTH`) |
 
 Error bodies are not read, so OpenAI's 429 `rate_limit_exceeded` and `insufficient_quota` look the same, and Google's
 403 quota errors look like a refused key; both route away and trip the breaker, which is the right reaction either way.

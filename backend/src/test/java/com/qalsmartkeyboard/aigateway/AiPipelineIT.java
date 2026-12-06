@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.aigateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -23,6 +24,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -33,6 +35,7 @@ import com.atlassian.oai.validator.model.SimpleResponse;
 import com.atlassian.oai.validator.report.ValidationReport;
 import com.qalsmartkeyboard.aigateway.AiCommand.Caller;
 import com.qalsmartkeyboard.aigateway.adapter.MockAiProvider;
+import com.qalsmartkeyboard.aigateway.pipeline.AiUserContext;
 import com.qalsmartkeyboard.aigateway.adapter.MockAiProvider.Behavior;
 import com.qalsmartkeyboard.aigateway.adapter.MockAiProvider.FailureMode;
 import com.qalsmartkeyboard.aigateway.routing.CircuitBreakers;
@@ -52,6 +55,7 @@ import com.qalsmartkeyboard.testsupport.contract.OpenApiContract;
 import com.qalsmartkeyboard.testsupport.logging.CapturedLogs;
 import com.qalsmartkeyboard.usage.Metering;
 import com.qalsmartkeyboard.usage.QuotaExceededException;
+import com.qalsmartkeyboard.usage.ReleaseReason;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -88,6 +92,8 @@ class AiPipelineIT {
 		final AtomicInteger calls = new AtomicInteger();
 		final AtomicReference<TranslateRequest> lastTranslate = new AtomicReference<>();
 		final AtomicReference<TransformRequest> lastTransform = new AtomicReference<>();
+		/** The source language the scripted translations report as detected; null = none. */
+		final AtomicReference<String> detected = new AtomicReference<>();
 
 		@Override
 		public String code() {
@@ -101,6 +107,7 @@ class AiPipelineIT {
 			}
 			lastTranslate.set(null);
 			lastTransform.set(null);
+			detected.set(null);
 		}
 
 		@Override
@@ -115,7 +122,7 @@ class AiPipelineIT {
 				return delegate.translate(request, timeout);
 			}
 			UserText out = UserText.of(scripted);
-			return new TranslateResult(out, null, null, List.of(),
+			return new TranslateResult(out, detected.get(), null, List.of(),
 					new ProviderCallMetadata("wiremock-http", "mock-mt-1", null, Duration.ofMillis(5)),
 					ProviderUsage.ofCharacters(request.text().characters(), out.characters()));
 		}
@@ -151,6 +158,8 @@ class AiPipelineIT {
 	MockAiProvider mock;
 	@Autowired
 	ScriptedProvider fallback;
+	@MockitoSpyBean
+	AiUserContext users;
 
 	UUID translateAnyTemplate;
 	UUID translateAmTemplate;
@@ -528,6 +537,77 @@ class AiPipelineIT {
 		assertThat(request(r.requestId()).get("provider_code")).isEqualTo("wiremock-http");
 	}
 
+	void route(String providerCode, int priority) {
+		jdbc.update("INSERT INTO ai_routing_policies (feature_code, model_id, priority, traffic_weight, is_enabled, "
+				+ "valid_from) SELECT 'TRANSLATE', m.id, ?, 100, TRUE, NOW() - INTERVAL '1 hour' FROM ai_models m "
+				+ "JOIN ai_providers p ON p.id = m.provider_id WHERE p.provider_code = ? "
+				+ "AND m.model_code = 'mock-mt-1'", priority, providerCode);
+	}
+
+	static void assertAlreadyInDestination(Throwable e) {
+		assertThat(e).isInstanceOfSatisfying(ApiException.class, a -> {
+			assertThat(a.code()).isEqualTo(ApiErrorCode.VALIDATION_FAILED);
+			assertThat(a.errors()).singleElement().satisfies(f -> {
+				assertThat(f.field()).isEqualTo("destinationLanguage");
+				assertThat(f.code()).isEqualTo("SAME_LANGUAGE");
+			});
+		});
+	}
+
+	@Test
+	void textAlreadyInTheDestinationLanguageCostsOneProviderCallWhenTheProviderDetectsIt() {
+		UUID user = user("ACTIVE");
+		route("wiremock-http", 10);
+		route("mock", 20);
+		fallback.translations.add("Are you coming tomorrow?"); // echoed: already English
+		fallback.detected.set("en");
+		int scripted = fallback.calls.get();
+		int other = mock.callCount();
+		String k = key();
+		Throwable thrown = catchThrowable(() -> pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), "Are you coming tomorrow?", null, "en")));
+		assertAlreadyInDestination(thrown);
+		assertThat(fallback.calls.get() - scripted).isEqualTo(1); // no retry, no fallback
+		assertThat(mock.callCount() - other).isZero();
+		Map<String, Object> res = reservation(user, k);
+		assertThat(res.get("reservation_status")).isEqualTo("RELEASED");
+		assertThat(res.get("release_reason")).isEqualTo("FAILED");
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+		assertThat(request((UUID) res.get("id")).get("error_code")).isEqualTo("VALIDATION_FAILED");
+	}
+
+	@Test
+	void anUndetectedEchoWithNobodyElseToAskCostsOneProviderCall() {
+		UUID user = user("ACTIVE");
+		jdbc.update("UPDATE ai_providers SET provider_status = 'DISABLED' WHERE provider_code = 'mock'");
+		route("wiremock-http", 10);
+		fallback.translations.add("Are you coming tomorrow?");
+		int scripted = fallback.calls.get();
+		String k = key();
+		Throwable thrown = catchThrowable(() -> pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), "Are you coming tomorrow?", null, "en")));
+		assertAlreadyInDestination(thrown); // nobody else to ask: the echo stands
+		assertThat(fallback.calls.get() - scripted).isEqualTo(1);
+		assertThat(reservation(user, k).get("reservation_status")).isEqualTo("RELEASED");
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+	}
+
+	@Test
+	void anUndetectedEchoIsTranslatedByTheNextProviderAndChargedOnce() {
+		UUID user = user("ACTIVE");
+		route("wiremock-http", 10);
+		route("mock", 20);
+		fallback.translations.add(SECRET); // echoed, no detection reported
+		int scripted = fallback.calls.get();
+		int other = mock.callCount();
+		AiResult.TranslateResponse r = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, key()), SECRET, null, "om"));
+		assertThat(r.translatedText()).isEqualTo("[mock:om] " + SECRET);
+		assertThat(fallback.calls.get() - scripted).isEqualTo(1); // no same-provider retry
+		assertThat(mock.callCount() - other).isEqualTo(1);
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+	}
+
 	// ======================================================================================= failover, cancel
 
 	@Test
@@ -594,6 +674,136 @@ class AiPipelineIT {
 		assertThat(res.get("release_reason")).isEqualTo("CANCELLED");
 		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
 		assertThat(request((UUID) res.get("id")).get("request_status")).isEqualTo("CANCELLED");
+	}
+
+	/** A translation on its own thread (the mock is slowed by the test); what it threw lands in {@code thrown}. */
+	Thread translateInBackground(UUID user, String k, AtomicReference<Object> outcome) {
+		Thread worker = new Thread(() -> {
+			try {
+				outcome.set(pipeline.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om")));
+			} catch (Throwable t) {
+				outcome.set(t);
+			}
+			if (Thread.currentThread().isInterrupted()) {
+				outcome.set(new AssertionError("interrupt flag left set"));
+			}
+		});
+		worker.start();
+		return worker;
+	}
+
+	void awaitProviderCall(int before) throws InterruptedException {
+		for (int i = 0; i < 500 && mock.callCount() == before; i++) {
+			Thread.sleep(10);
+		}
+		Thread.sleep(100);
+	}
+
+	void assertCancelledAndUncharged(UUID user, String k) {
+		Map<String, Object> res = reservation(user, k);
+		assertThat(res.get("reservation_status")).isEqualTo("RELEASED");
+		assertThat(res.get("release_reason")).isEqualTo("CANCELLED");
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+		assertThat(request((UUID) res.get("id")).get("request_status")).isEqualTo("CANCELLED");
+		// the key is spent: no result was kept, a replay answers like any released original
+		assertThatThrownBy(() -> pipeline.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om")))
+				.isInstanceOfSatisfying(ApiException.class,
+						e -> assertThat(e.code()).isEqualTo(ApiErrorCode.PROVIDER_UNAVAILABLE));
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+	}
+
+	/** AI-01: cancelAiRequest stops the provider call on this instance, releases, and never charges. */
+	@Test
+	void cancellingARunningRequestInterruptsItsProviderCallAndChargesNothing() throws Exception {
+		UUID user = user("ACTIVE");
+		mock.setBehavior(Behavior.slow(Duration.ofSeconds(5)));
+		int before = mock.callCount();
+		String k = key();
+		AtomicReference<Object> outcome = new AtomicReference<>();
+		Thread worker = translateInBackground(user, k, outcome);
+		awaitProviderCall(before);
+		long cancelled = System.nanoTime();
+		assertThat(pipeline.cancel(user, k)).isEqualTo(AiPipeline.CancelOutcome.CANCELLED);
+		worker.join(10_000);
+
+		assertThat(outcome.get()).isInstanceOf(AiRequestCancelledException.class); // flag cleared, nothing returned
+		assertThat(Duration.ofNanos(System.nanoTime() - cancelled)).isLessThan(Duration.ofSeconds(4)); // interrupted
+		assertCancelledAndUncharged(user, k);
+		assertThat(pipeline.cancel(user, k)).isEqualTo(AiPipeline.CancelOutcome.CANCELLED); // idempotent
+	}
+
+	/**
+	 * AI-01: a cancel served by another instance only releases the reservation (no interrupt reaches this worker): the
+	 * provider still answers, but the result is not settled, delivered or cached.
+	 */
+	@Test
+	void aRequestReleasedAsCancelledElsewhereIsNeitherChargedNorDelivered() throws Exception {
+		UUID user = user("ACTIVE");
+		mock.setBehavior(Behavior.slow(Duration.ofMillis(900)));
+		int before = mock.callCount();
+		String k = key();
+		AtomicReference<Object> outcome = new AtomicReference<>();
+		Thread worker = translateInBackground(user, k, outcome);
+		awaitProviderCall(before);
+		metering.release((UUID) reservation(user, k).get("id"), ReleaseReason.CANCELLED);
+		worker.join(10_000);
+
+		assertThat(outcome.get()).isInstanceOf(AiRequestCancelledException.class);
+		mock.setBehavior(Behavior.ok());
+		assertCancelledAndUncharged(user, k);
+	}
+
+	@Test
+	void cancellingAFinishedRequestReportsItCompletedAndItsResultStaysReplayable() {
+		UUID user = user("ACTIVE");
+		String k = key();
+		AiResult.TranslateResponse first = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om"));
+		assertThat(pipeline.cancel(user, k)).isEqualTo(AiPipeline.CancelOutcome.COMPLETED);
+		assertThat(reservation(user, k).get("reservation_status")).isEqualTo("SETTLED");
+		AiResult.TranslateResponse again = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om"));
+		assertThat(again.replayed()).isTrue();
+		assertThat(again.requestId()).isEqualTo(first.requestId());
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+
+		assertThat(pipeline.cancel(user, key())).isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND);
+		assertThat(pipeline.cancel(user("ACTIVE"), k)).isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND); // own keys only
+	}
+
+	/** AI-14: the user's preference defaults are read once per request, not again by every validation step. */
+	@Test
+	void thePreferenceDefaultsAreReadOncePerRequest() {
+		UUID user = user("ACTIVE");
+		AiCommand[] commands = { AiCommand.Translate.of(Caller.of(user, key()), "Are you coming tomorrow?", "en", "om"),
+				AiCommand.Transform.of(Caller.of(user, key()), AiFeature.GRAMMAR_CORRECTION, "Are you coming tomorrow?",
+						"en") };
+		for (AiCommand c : commands) {
+			org.mockito.Mockito.clearInvocations(users);
+			pipeline.execute(c);
+			org.mockito.Mockito.verify(users, org.mockito.Mockito.times(1)).defaults(user);
+		}
+	}
+
+	/** AI-15: a reservation lives the feature's deadline plus a margin, not the 15-minute metering default. */
+	@Test
+	void theReservationLivesTheFeaturesDeadlinePlusAMargin() {
+		UUID user = user("ACTIVE");
+		String translateKey = key();
+		pipeline.execute(AiCommand.Translate.of(Caller.of(user, translateKey), SECRET, "en", "om"));
+		String grammarKey = key();
+		pipeline.execute(AiCommand.Transform.of(Caller.of(user, grammarKey), AiFeature.GRAMMAR_CORRECTION,
+				"Are you coming tomorrow?", "en"));
+		for (var c : List.of(Map.entry(translateKey, AiFeature.TRANSLATE),
+				Map.entry(grammarKey, AiFeature.GRAMMAR_CORRECTION))) {
+			Double seconds = jdbc.queryForObject("SELECT EXTRACT(EPOCH FROM expires_at - created_at)::float8 "
+					+ "FROM usage_reservations WHERE user_id = ? AND idempotency_key = ?", Double.class, user, c.getKey());
+			Duration expected = pipeline.reservationTtl(c.getValue());
+			assertThat(expected).isLessThanOrEqualTo(Duration.ofMinutes(1));
+			assertThat(seconds).isEqualTo(expected.toMillis() / 1000.0);
+		}
+		assertThat(pipeline.reservationTtl(AiFeature.DRAFT_DOCUMENT)).isEqualTo(Duration.ofSeconds(60));
+		assertThat(pipeline.reservationTtl(AiFeature.TRANSLATE)).isEqualTo(Duration.ofSeconds(42));
 	}
 
 	// ======================================================================================= idempotency seam

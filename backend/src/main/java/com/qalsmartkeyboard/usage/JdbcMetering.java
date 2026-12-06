@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -103,8 +104,13 @@ final class JdbcMetering implements Metering {
 	// ------------------------------------------------------------------ reserve
 
 	@Override
-	public Reservation reserve(UUID userId, String featureCode, long estimatedUnits, String idempotencyKey) {
+	public Reservation reserve(UUID userId, String featureCode, long estimatedUnits, String idempotencyKey,
+			Duration ttl) {
 		Objects.requireNonNull(userId, "userId");
+		if (ttl != null && !ttl.isPositive()) {
+			throw new IllegalArgumentException("ttl must be positive");
+		}
+		Duration lifetime = ttl != null ? ttl : properties.reservationTtl();
 		Objects.requireNonNull(featureCode, "featureCode");
 		if (estimatedUnits < 1) {
 			throw new IllegalArgumentException("estimatedUnits must be at least 1");
@@ -114,7 +120,7 @@ final class JdbcMetering implements Metering {
 					+ " characters is required");
 		}
 		try {
-			Reservation r = tx.execute(s -> doReserve(userId, featureCode, estimatedUnits, idempotencyKey));
+			Reservation r = tx.execute(s -> doReserve(userId, featureCode, estimatedUnits, idempotencyKey, lifetime));
 			count("qal.usage.reservations", "outcome",
 					r.replayed() ? "replayed" : r.creditUnits() > 0 ? "reserved_with_credits" : "reserved");
 			return r;
@@ -124,8 +130,19 @@ final class JdbcMetering implements Metering {
 		}
 	}
 
-	private Reservation doReserve(UUID userId, String featureCode, long estimated, String key) {
-		Optional<Row> existing = findByKey(userId, key);
+	@Override
+	public Optional<Reservation> findByKey(UUID userId, String idempotencyKey) {
+		Objects.requireNonNull(userId, "userId");
+		if (idempotencyKey == null || idempotencyKey.isBlank()) {
+			return Optional.empty();
+		}
+		return findRow(userId, idempotencyKey).map(row -> new Reservation(row.id(), row.userId(),
+				row.featureCode(), row.unit(), row.estimated(), row.allowance(), row.credit(), row.cost(), row.held(),
+				row.expiresAt(), row.window(), row.status(), true));
+	}
+
+	private Reservation doReserve(UUID userId, String featureCode, long estimated, String key, Duration ttl) {
+		Optional<Row> existing = findRow(userId, key);
 		if (existing.isPresent()) {
 			return replay(existing.get(), featureCode, estimated);
 		}
@@ -168,11 +185,11 @@ final class JdbcMetering implements Metering {
 				.param("key", key).param("unit", feature.unit().name()).param("estimated", estimated)
 				.param("allowance", allowanceUnits).param("credit", creditUnits)
 				.param("included", included, Types.BIGINT).param("cost", cost).param("held", held)
-				.param("expires", Timestamp.from(now.plus(properties.reservationTtl())))
+				.param("expires", Timestamp.from(now.plus(ttl)))
 				.param("now", Timestamp.from(now)).update();
 		if (inserted == 0) {
 			// a concurrent request with the same key committed first (ON CONFLICT waited for it)
-			return replay(findByKey(userId, key).orElseThrow(), featureCode, estimated);
+			return replay(findRow(userId, key).orElseThrow(), featureCode, estimated);
 		}
 		if (creditUnits > 0) {
 			// fund today's free lot first when it is due (A2-01): a fresh guest must not wait for the grant job
@@ -190,12 +207,12 @@ final class JdbcMetering implements Metering {
 				VALUES (:id, 'RESERVE', NULL, :counter, 'USER', :user, :feature, :units, :key, :expires, :now)
 				""").param("id", id).param("counter", counter.id()).param("user", userId).param("feature", featureCode)
 				.param("units", estimated).param("key", key)
-				.param("expires", Timestamp.from(now.plus(properties.reservationTtl())))
+				.param("expires", Timestamp.from(now.plus(ttl)))
 				.param("now", Timestamp.from(now)).update();
 		log.debug("Reserved {} {} of {} for user {} ({} allowance, {} credit units): {}", estimated, feature.unit(),
 				featureCode, userId, allowanceUnits, creditUnits, id);
 		return new Reservation(id, userId, featureCode, feature.unit(), estimated, allowanceUnits, creditUnits, cost,
-				held, now.plus(properties.reservationTtl()), window, ReservationStatus.RESERVED, false);
+				held, now.plus(ttl), window, ReservationStatus.RESERVED, false);
 	}
 
 	private Reservation replay(Row row, String featureCode, long estimated) {
@@ -421,7 +438,7 @@ final class JdbcMetering implements Metering {
 
 	// ------------------------------------------------------------------ rows
 
-	private Optional<Row> findByKey(UUID userId, String key) {
+	private Optional<Row> findRow(UUID userId, String key) {
 		return jdbc.sql(SELECT_ROW + "WHERE r.user_id = :user AND r.idempotency_key = :key").param("user", userId)
 				.param("key", key).query(JdbcMetering::row).optional();
 	}

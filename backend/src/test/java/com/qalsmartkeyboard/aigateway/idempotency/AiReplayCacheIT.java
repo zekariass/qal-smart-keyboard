@@ -59,8 +59,9 @@ import com.qalsmartkeyboard.testsupport.logging.CapturedLogs;
 
 /**
  * B5.4 "done when": duplicate retries against PostgreSQL 18 with the B5.1 mock provider and real metering. One
- * charge per key in every case: retry within the cache TTL (replayed from the cache, no provider call), after the cache
- * expired (recomputed, uncharged, not re-cached), concurrent duplicates (one provider call, the rest
+ * charge per key in every case: retry within the cache TTL (replayed from the cache, no provider call), a cache entry
+ * lost within its lifetime (recomputed, uncharged, not re-cached), after the cache expired (the key is spent:
+ * {@code IDEMPOTENCY_KEY_REUSED}, no provider call), concurrent duplicates (one provider call, the rest
  * {@code REQUEST_IN_PROGRESS}), another body under the same key ({@code IDEMPOTENCY_KEY_REUSED}), a failed original
  * (its failure again). Cache rows and fingerprints are ciphertext bound to their row, swept after expiry and purged on
  * account deletion. Time is a {@link OffsetClock} bean that the pipeline, metering and the cache all use; the sweeper
@@ -251,8 +252,12 @@ class AiReplayCacheIT {
 		assertThat(counter(user, "GRAMMAR_CORRECTION")).containsExactly(1, 0);
 	}
 
+	/**
+	 * AI-03: after the cache lifetime a settled key is spent. Recomputing it (as before) gave an uncharged provider call
+	 * for every replay until the fingerprint expired 24 h later.
+	 */
 	@Test
-	void afterTheCacheExpiredARetryIsRecomputedWithoutASecondChargeAndIsNotCachedAgain() {
+	void afterTheCacheExpiredTheSettledKeyIsSpentAndBuysNoUnchargedProviderCall() {
 		UUID user = user();
 		String k = key();
 		AiResult.TranslateResponse first = (AiResult.TranslateResponse) pipeline.execute(translate(user, k, SECRET,
@@ -264,6 +269,38 @@ class AiReplayCacheIT {
 		clock.advance(Duration.ofMinutes(10).plusSeconds(1));
 		// not swept yet: the row is still there, but reads ignore it
 		assertThat(rows("ai_replay_cache", user)).isEqualTo(1);
+		for (int i = 0; i < 3; i++) {
+			assertThat(failure(translate(user, k, SECRET, "om"))).isEqualTo(ApiErrorCode.IDEMPOTENCY_KEY_REUSED);
+		}
+		assertThat(mock.callCount()).isEqualTo(calls);
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+		assertThat(ledger(user)).containsExactly("RESERVE", "SETTLE");
+		assertThat(aiRequests(user)).isEqualTo(1);
+
+		assertThat(cache.sweep()).isPositive();
+		assertThat(rows("ai_replay_cache", user)).isZero();
+		assertThat(rows("ai_request_fingerprints", user)).isEqualTo(1); // kept 24 h to recognise the key
+
+		// hours later, still spent: no provider call, no charge
+		clock.advance(Duration.ofHours(5));
+		assertThat(failure(translate(user, k, SECRET, "om"))).isEqualTo(ApiErrorCode.IDEMPOTENCY_KEY_REUSED);
+		assertThat(mock.callCount()).isEqualTo(calls);
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+		// a new key is a new, charged request
+		assertThat(pipeline.execute(translate(user, key(), SECRET, "om"))).isNotNull();
+		assertThat(counter(user, "TRANSLATE")).containsExactly(2, 0);
+	}
+
+	/** A cache entry lost within its lifetime (failed write, crash) is recomputed uncharged, and not cached. */
+	@Test
+	void aCacheEntryLostWithinItsLifetimeIsRecomputedWithoutASecondCharge() {
+		UUID user = user();
+		String k = key();
+		AiResult.TranslateResponse first = (AiResult.TranslateResponse) pipeline.execute(translate(user, k, SECRET,
+				"om"));
+		jdbc.update("DELETE FROM ai_replay_cache WHERE user_id = ?", user); // what a crash does to the unlogged table
+		int calls = mock.callCount();
+		clock.advance(Duration.ofMinutes(4));
 		AiResult.TranslateResponse recomputed = (AiResult.TranslateResponse) pipeline.execute(translate(user, k,
 				SECRET, "om"));
 		assertThat(mock.callCount()).isEqualTo(calls + 1);
@@ -273,21 +310,11 @@ class AiReplayCacheIT {
 		assertThat(recomputed.usage().unitsCharged()).isZero();
 		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
 		assertThat(ledger(user)).containsExactly("RESERVE", "SETTLE");
-		// the uncharged recompute is not cached (only the original, now expired, row exists)
-		assertThat(jdbc.queryForList("SELECT request_id FROM ai_replay_cache WHERE user_id = ?", UUID.class, user))
-				.containsExactly(first.requestId());
-
-		assertThat(cache.sweep()).isPositive();
-		assertThat(rows("ai_replay_cache", user)).isZero();
-		assertThat(rows("ai_request_fingerprints", user)).isEqualTo(1); // kept 24 h to recognise the key
-
-		// a further retry: recomputed again, still one charge
-		AiResult.TranslateResponse again = (AiResult.TranslateResponse) pipeline.execute(translate(user, k, SECRET,
-				"om"));
-		assertThat(again.usage().unitsCharged()).isZero();
-		assertThat(mock.callCount()).isEqualTo(calls + 2);
-		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
-		assertThat(rows("ai_replay_cache", user)).isZero();
+		assertThat(rows("ai_replay_cache", user)).isZero(); // the uncharged recompute is not cached
+		// once the lifetime is over, the key is spent
+		clock.advance(Duration.ofMinutes(6).plusSeconds(1));
+		assertThat(failure(translate(user, k, SECRET, "om"))).isEqualTo(ApiErrorCode.IDEMPOTENCY_KEY_REUSED);
+		assertThat(mock.callCount()).isEqualTo(calls + 1);
 	}
 
 	@Test

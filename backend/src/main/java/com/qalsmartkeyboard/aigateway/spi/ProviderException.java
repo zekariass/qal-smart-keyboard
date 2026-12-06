@@ -25,6 +25,12 @@ public abstract sealed class ProviderException extends RuntimeException {
 		QUOTA_EXHAUSTED_AT_PROVIDER("PROVIDER_UNAVAILABLE", false, true),
 		AUTHENTICATION_FAILED("PROVIDER_UNAVAILABLE", false, true),
 		INVALID_RESPONSE("PROVIDER_UNAVAILABLE", true, true),
+		/**
+		 * The answer was cut at the output-token cap ({@code finish_reason: length}) for a task that needs the whole
+		 * result: the provider worked, the request was too big for the cap (or a reasoning model spent it), so it is no
+		 * health signal; answered as an output-check failure (nothing charged).
+		 */
+		OUTPUT_TRUNCATED("OUTPUT_GUARDRAIL_FAILED", false, false),
 		CANCELLED(null, false, false);
 
 		private final String contractCode;
@@ -121,6 +127,13 @@ public abstract sealed class ProviderException extends RuntimeException {
 	public static final class InvalidResponse extends ProviderException {
 		public InvalidResponse(String providerCode, Throwable cause) {
 			super(Kind.INVALID_RESPONSE, providerCode, "provider response invalid", cause);
+		}
+	}
+
+	/** The answer hit the output-token cap and the task cannot use a partial result (every task but AI_CHAT). */
+	public static final class OutputTruncated extends ProviderException {
+		public OutputTruncated(String providerCode) {
+			super(Kind.OUTPUT_TRUNCATED, providerCode, "provider output truncated at the token cap", null);
 		}
 	}
 

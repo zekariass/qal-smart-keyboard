@@ -204,7 +204,8 @@ class HttpJsonAiProviderTest {
 	@Test
 	void llmFinishReasonsAreChecked() {
 		for (var c : List.of(java.util.Map.entry("content_filter", Kind.CONTENT_REJECTED),
-				java.util.Map.entry("length", Kind.INVALID_RESPONSE))) {
+				java.util.Map.entry("length", Kind.OUTPUT_TRUNCATED), java.util.Map.entry("tool_calls",
+						Kind.INVALID_RESPONSE))) {
 			bare.stubFor(post(urlPathEqualTo("/ai/v1/llm/chat")).willReturn(aResponse().withStatus(200)
 					.withHeader("Content-Type", "application/json")
 					.withBody("{\"output\":\"half an ans\",\"finish_reason\":\"" + c.getKey() + "\"}")));

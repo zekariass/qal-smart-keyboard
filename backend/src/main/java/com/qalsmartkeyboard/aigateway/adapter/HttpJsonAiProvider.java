@@ -123,9 +123,11 @@ public final class HttpJsonAiProvider implements AiProvider {
 		if ("content_filter".equals(finish)) {
 			throw new ProviderException.ContentRejected(code());
 		}
-		if (finish != null && !"stop".equals(finish)
-				&& !("length".equals(finish) && request.task() == AiFeature.AI_CHAT)) {
-			throw new ProviderException.InvalidResponse(code(), null); // truncated or unknown: cannot be shown or settled
+		if ("length".equals(finish) && request.task() != AiFeature.AI_CHAT) {
+			throw new ProviderException.OutputTruncated(code()); // cut at the cap: cannot be shown, no health signal
+		}
+		if (finish != null && !"stop".equals(finish) && !"length".equals(finish)) {
+			throw new ProviderException.InvalidResponse(code(), null); // unknown: cannot be shown or settled
 		}
 		UserText out = UserText.of(requiredString(x.json, "output"));
 		return new TransformResult(out, List.of(), x.metadata(string(x.json, "model")),

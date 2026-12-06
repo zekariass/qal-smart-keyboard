@@ -85,10 +85,13 @@ class AiFeatureLimitsTest {
 					assertThat(t.get(AiFeature.DRAFT_DOCUMENT).deadline()).isEqualTo(Duration.ofSeconds(40));
 					assertThat(t.get(AiFeature.SMART_REPLY).attemptTimeout()).isEqualTo(Duration.ofSeconds(9));
 					assertThat(p.openai().featureMaxOutputTokens()).containsEntry(AiFeature.DRAFT_DOCUMENT, 8192)
-							.containsEntry(AiFeature.AI_CHAT, 8192).containsEntry(AiFeature.SUMMARIZE, 2048).hasSize(3);
+							.containsEntry(AiFeature.AI_CHAT, 8192).containsEntry(AiFeature.SUMMARIZE, 2048).hasSize(5);
 				});
+		// AI-04: every long-form answer gets the larger cap by default
 		new ApplicationContextRunner().withUserConfiguration(Properties.class).run(ctx -> assertThat(
 				ctx.getBean(AiGatewayProperties.class).openai().featureMaxOutputTokens())
-				.containsOnly(Map.entry(AiFeature.DRAFT_DOCUMENT, 8192), Map.entry(AiFeature.AI_CHAT, 8192)));
+				.containsOnly(Map.entry(AiFeature.DRAFT_DOCUMENT, 8192), Map.entry(AiFeature.AI_CHAT, 8192),
+						Map.entry(AiFeature.SUMMARIZE, 8192), Map.entry(AiFeature.EXPLAIN_TEXT, 8192),
+						Map.entry(AiFeature.SMART_REPLY, 8192)));
 	}
 }
