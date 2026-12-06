@@ -135,3 +135,11 @@ class RecoveryKeyMismatchException : IllegalArgumentException("the recovery key 
 
 /** A link would exceed [com.qalsmartkeyboard.data.passwordvault.VaultLimits.MAX_LINKED_TARGETS]. */
 class LinkLimitException : IllegalStateException("too many linked apps or sites on this entry")
+
+/**
+ * The server's key material changed between this device's read and its write (another device changed the master password
+ * or recovery key; decision 10). Nothing was written. [VaultSyncState.serverKeyMaterialChanged] is refreshed; the screen
+ * asks the user to try again. [currentCryptoRevision] is the server's counter when it said so (older servers do not).
+ */
+class CryptoRevisionConflictException(val currentCryptoRevision: Long?) :
+    IllegalStateException("the vault's key material changed on the server; try again")

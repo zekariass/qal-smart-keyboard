@@ -70,6 +70,8 @@ class FakeVaultServer {
     @Volatile var offline = false
     @Volatile var failure: Failure? = null
     @Volatile var maxEntryBytes = 65536
+    /** Plays a server from before the crypto revision: metadata has no `cryptoRevision`, so clients cannot send one. */
+    @Volatile var omitCryptoRevision = false
     /** Entry ids of every mutation the server accepted, per user. */
     val accepted = HashMap<String, MutableList<String>>()
     /** Count of requests per "METHOD path" (query stripped). */
@@ -279,7 +281,8 @@ class FakeVaultServer {
 
     fun metadata(v: Vault): String {
         val c = v.crypto
-        return """{"vaultId":"${v.id}","status":"ACTIVE","revision":${v.revision},"cryptoRevision":${v.cryptoRevision},""" +
+        val cryptoRevisionField = if (omitCryptoRevision) "" else "\"cryptoRevision\":${v.cryptoRevision},"
+        return """{"vaultId":"${v.id}","status":"ACTIVE","revision":${v.revision},$cryptoRevisionField""" +
             """"createdAt":"${v.createdAt}","updatedAt":"$ts",""" +
             """"kdfAlgorithm":"ARGON2ID","kdfVersion":1,"kdfSalt":"${c.str("kdfSalt")}","kdfParameters":${c["kdfParameters"]},""" +
             """"wrappedDekNonce":"${c.str("wrappedDekNonce")}","wrappedDekCiphertext":"${c.str("wrappedDekCiphertext")}",""" +

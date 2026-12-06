@@ -573,13 +573,16 @@ class PasswordVaultRepository(
             try {
                 mutex.withLock { withContext(Dispatchers.IO) { adoptLocalVault(metadata.vaultId, owner) } }
                 cryptoMutex.withLock {
-                    updateCrypto(metadata.revision, master.salt.b64(), master.kdfParameters, master.wrappedDek.nonce.b64(),
+                    updateCrypto(metadata, master.salt.b64(), master.kdfParameters, master.wrappedDek.nonce.b64(),
                         master.wrappedDek.ciphertext.b64(), metadata.recoveryWrappedDekNonce, metadata.recoveryWrappedDekCiphertext,
                         metadata.vaultId, owner, masterProven = true)
                 }
             } catch (e: ApiError) {
                 Arrays.fill(dek, 0)
                 return@withLock fetchFailure(e)
+            } catch (e: CryptoRevisionConflictException) {
+                Arrays.fill(dek, 0)
+                return@withLock UnlockResult.ServerTrouble(409, REVISION_CONFLICT)
             }
             syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OK, serverKeyMaterialChanged = false) }
             openUnlocked(metadata.vaultId, dek, owner, provedSecret = true)
@@ -614,7 +617,7 @@ class PasswordVaultRepository(
                     try { VaultCrypto.rewrapDekMasterOnly(d, newPassword) } finally { Arrays.fill(d, 0) }
                 }
                 cryptoMutex.withLock {
-                    updateCrypto(metadata.revision, master.salt.b64(), master.kdfParameters, master.wrappedDek.nonce.b64(),
+                    updateCrypto(metadata, master.salt.b64(), master.kdfParameters, master.wrappedDek.nonce.b64(),
                         master.wrappedDek.ciphertext.b64(), metadata.recoveryWrappedDekNonce, metadata.recoveryWrappedDekCiphertext,
                         active.vaultId, sessionOwner, masterProven = true)
                 }
@@ -644,7 +647,7 @@ class PasswordVaultRepository(
                     if (metadata.vaultId != active.vaultId) throw IllegalStateException("the account holds another vault")
                     val master = withContext(Dispatchers.Default) { VaultCrypto.rewrapDekMasterOnly(dek, newPassword) }
                     cryptoMutex.withLock {
-                        updateCrypto(metadata.revision, master.salt.b64(), master.kdfParameters, master.wrappedDek.nonce.b64(),
+                        updateCrypto(metadata, master.salt.b64(), master.kdfParameters, master.wrappedDek.nonce.b64(),
                             master.wrappedDek.ciphertext.b64(), metadata.recoveryWrappedDekNonce, metadata.recoveryWrappedDekCiphertext,
                             active.vaultId, sessionOwner, masterProven = true)
                     }
@@ -654,6 +657,75 @@ class PasswordVaultRepository(
             }
         } finally {
             Arrays.fill(newPassword, '\u0000')
+        }
+    }
+
+    /**
+     * Checks [masterPassword] against the open vault and changes nothing (decision 12: deleting the vault needs the
+     * master password or biometric). Opens the local crypto cache, so it works offline; when the cache does not open
+     * (the password was changed on another device and this device unlocked by fingerprint) the server's wrap is tried.
+     * Returns false for a wrong password. Zeroes [masterPassword].
+     */
+    suspend fun verifyMasterPassword(masterPassword: CharArray): Boolean = try {
+        opMutex.withLock {
+            val active = activeSession()
+            val cached = withContext(Dispatchers.IO) { store.readVaultCrypto() }?.takeIf { it.vaultId == active.vaultId.toString() }
+            val fromCache = cached?.let { c ->
+                val params = VaultCrypto.KdfParameters(c.memoryKiB, c.iterations, c.parallelism)
+                if (!params.isWithinClientBounds()) throw UnsupportedVaultParametersException()
+                tryUnwrap(masterPassword, c.kdfSalt, params, c.wrappedDekNonce, c.wrappedDekCiphertext)
+            }
+            val dek = fromCache ?: run {
+                val metadata = try {
+                    apiCall { vaultApi.getPasswordVault() }
+                } catch (e: ApiError) {
+                    if (cached == null) throw e
+                    return@withLock false
+                }
+                if (metadata.vaultId != active.vaultId) return@withLock false
+                val params = metadata.kdfParameters.toLocal()
+                if (!params.isWithinClientBounds()) throw UnsupportedVaultParametersException()
+                tryUnwrap(masterPassword, metadata.kdfSalt, params, metadata.wrappedDekNonce, metadata.wrappedDekCiphertext)
+            } ?: return@withLock false
+            try {
+                active.withDek { it.contentEquals(dek) }
+            } finally {
+                Arrays.fill(dek, 0)
+            }
+        }
+    } finally {
+        Arrays.fill(masterPassword, '\u0000')
+    }
+
+    private suspend fun tryUnwrap(password: CharArray, salt: String, params: VaultCrypto.KdfParameters, nonce: String, ciphertext: String): ByteArray? =
+        try {
+            withContext(Dispatchers.Default) {
+                VaultCrypto.unwrapDek(password, salt.unb64(), params, VaultCrypto.SealedBytes(nonce.unb64(), ciphertext.unb64()))
+            }
+        } catch (e: AEADBadTagException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+
+    /**
+     * Confirms that the person at the phone just passed a biometric prompt for [biometricDecryptCipher]: the biometric
+     * wrap opens with [biometricCipher] and holds the open vault's key. For destructive actions (decision 12). False when
+     * there is no enrolment for this vault or the prompt's cipher does not open it.
+     */
+    suspend fun verifyBiometric(biometricCipher: javax.crypto.Cipher): Boolean = opMutex.withLock {
+        val active = activeSession()
+        val wrapped = store.readBiometricWrappedDek()?.takeIf { it.entryId == active.vaultId.toString() } ?: return@withLock false
+        val dek = try {
+            VaultKeystore.decryptWithAuthenticatedCipher(biometricCipher,
+                VaultCrypto.SealedBytes(wrapped.nonce.unb64(), wrapped.ciphertext.unb64()))
+        } catch (e: Exception) {
+            return@withLock false
+        }
+        try {
+            active.withDek { it.contentEquals(dek) }
+        } finally {
+            Arrays.fill(dek, 0)
         }
     }
 
@@ -746,13 +818,13 @@ class PasswordVaultRepository(
                 break
             }
             try {
-                updateCrypto(metadata.revision, metadata.kdfSalt, metadata.kdfParameters.toLocal(), metadata.wrappedDekNonce,
+                updateCrypto(metadata, metadata.kdfSalt, metadata.kdfParameters.toLocal(), metadata.wrappedDekNonce,
                     metadata.wrappedDekCiphertext, pending.nonce, pending.ciphertext, vaultId, sessionOwner ?: accountId(),
                     masterProven = false)
                 break
-            } catch (e: ApiError.Http) {
+            } catch (e: CryptoRevisionConflictException) {
                 // Another write moved the compare-and-set revision between the read and the write: read again once.
-                if (e.status != 409 || ++attempts >= 2) throw e
+                if (++attempts >= 2) throw e
             }
         }
         withContext(Dispatchers.IO) { store.clearPendingRecoveryWrap() }
@@ -776,7 +848,7 @@ class PasswordVaultRepository(
      * not proved never enters the known-good cache).
      */
     private suspend fun updateCrypto(
-        expectedRevision: Long,
+        base: PasswordVaultMetadata,
         salt: String,
         params: VaultCrypto.KdfParameters,
         wrappedNonce: String,
@@ -787,19 +859,30 @@ class PasswordVaultRepository(
         owner: String?,
         masterProven: Boolean,
     ) {
-        apiCall {
-            vaultApi.updatePasswordVaultCrypto(PasswordVaultCryptoUpdate(
-                kdfAlgorithm = PasswordVaultCryptoUpdate.KdfAlgorithm.ARGON2ID,
-                kdfVersion = PasswordVaultCryptoUpdate.KdfVersion._1,
-                kdfSalt = salt,
-                kdfParameters = params.toApi(),
-                wrappedDekNonce = wrappedNonce,
-                wrappedDekCiphertext = wrappedCiphertext,
-                recoveryWrappedDekNonce = recoveryNonce,
-                recoveryWrappedDekCiphertext = recoveryCiphertext,
-                cryptoVersion = PasswordVaultCryptoUpdate.CryptoVersion._1,
-                expectedRevision = expectedRevision,
-            ))
+        try {
+            apiCall {
+                vaultApi.updatePasswordVaultCrypto(PasswordVaultCryptoUpdate(
+                    kdfAlgorithm = PasswordVaultCryptoUpdate.KdfAlgorithm.ARGON2ID,
+                    kdfVersion = PasswordVaultCryptoUpdate.KdfVersion._1,
+                    kdfSalt = salt,
+                    kdfParameters = params.toApi(),
+                    wrappedDekNonce = wrappedNonce,
+                    wrappedDekCiphertext = wrappedCiphertext,
+                    recoveryWrappedDekNonce = recoveryNonce,
+                    recoveryWrappedDekCiphertext = recoveryCiphertext,
+                    cryptoVersion = PasswordVaultCryptoUpdate.CryptoVersion._1,
+                    // The key material has its own counter (decision 10). A server that has it compares only that one;
+                    // an older server ignores it and compares the entry revision, so both are sent (R1-11).
+                    expectedRevision = base.revision,
+                    expectedCryptoRevision = base.cryptoRevision,
+                ))
+            }
+        } catch (e: ApiError.Http) {
+            if (e.status != 409) throw e
+            // Someone else changed the key material between our read and this write. Nothing was written. Look again so
+            // the screens can say so (serverKeyMaterialChanged), and let the caller ask the user to retry.
+            refreshKeyMaterialFlag(vaultId)
+            throw CryptoRevisionConflictException(currentCryptoRevisionOf(e))
         }
         withContext(Dispatchers.IO) {
             if (masterProven) {
@@ -810,6 +893,18 @@ class PasswordVaultRepository(
             }
         }
         syncStateFlow.update { it.copy(serverKeyMaterialChanged = false) }
+    }
+
+    /** After a refused key-material write: re-reads the server's copy and publishes whether it differs from ours. */
+    private suspend fun refreshKeyMaterialFlag(vaultId: UUID) {
+        val fresh = try {
+            apiCall { vaultApi.getPasswordVault() }
+        } catch (e: ApiError) {
+            return
+        }
+        if (fresh.vaultId != vaultId) return
+        val differs = withContext(Dispatchers.IO) { keyMaterialDiffers(fresh) }
+        syncStateFlow.update { it.copy(serverKeyMaterialChanged = differs) }
     }
 
     /**
@@ -825,7 +920,7 @@ class PasswordVaultRepository(
             val metadata = apiCall { vaultApi.getPasswordVault() }
             if (metadata.vaultId != active.vaultId) throw IllegalStateException("the account holds another vault")
             cryptoMutex.withLock {
-                updateCrypto(metadata.revision, cached.kdfSalt, VaultCrypto.KdfParameters(cached.memoryKiB, cached.iterations,
+                updateCrypto(metadata, cached.kdfSalt, VaultCrypto.KdfParameters(cached.memoryKiB, cached.iterations,
                     cached.parallelism), cached.wrappedDekNonce, cached.wrappedDekCiphertext, cached.recoveryWrappedDekNonce,
                     cached.recoveryWrappedDekCiphertext, active.vaultId, cached.ownerAccountId, masterProven = true)
             }
@@ -1862,6 +1957,7 @@ class PasswordVaultRepository(
         const val KEY_LAST_SYNC = "lastSyncedAt"
         const val KEY_RECOVERY_UNCONFIRMED = "recoveryKeyUnconfirmedVault"
         const val GUEST_NOT_ALLOWED = "GUEST_NOT_ALLOWED"
+        const val REVISION_CONFLICT = "REVISION_CONFLICT"
         val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").let { r -> Regex("(?=.{1,255}$)${r.pattern}") }
         val CERT_SHA256 = Regex("[0-9A-F]{64}")
 
@@ -1893,6 +1989,10 @@ class PasswordVaultRepository(
         /** The `currentRevision` extension of a 409 REVISION_CONFLICT, if present. */
         fun currentRevisionOf(e: ApiError.Http): Long? =
             (e.extensions["currentRevision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()
+
+        /** The `currentCryptoRevision` extension of a 409 on the key-material update, if the server sent it. */
+        fun currentCryptoRevisionOf(e: ApiError.Http): Long? =
+            (e.extensions["currentCryptoRevision"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()
 
         fun reasonOf(e: ApiError.Http): String =
             e.fieldErrors.firstOrNull()?.let { "${it.field ?: "entry"}:${it.code}" } ?: e.code
