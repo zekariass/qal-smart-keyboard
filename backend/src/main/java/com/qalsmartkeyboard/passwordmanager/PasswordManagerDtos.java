@@ -23,13 +23,13 @@ final class PasswordManagerDtos {
 	public record PasswordVaultCryptoUpdate(String kdfAlgorithm, Integer kdfVersion, String kdfSalt,
 			KdfParameters kdfParameters, String wrappedDekNonce, String wrappedDekCiphertext,
 			String recoveryWrappedDekNonce, String recoveryWrappedDekCiphertext, Integer cryptoVersion,
-			Long expectedRevision) {
+			Long expectedRevision, Long expectedCryptoRevision) {
 	}
 
 	public record PasswordVaultMetadata(UUID vaultId, String status, String kdfAlgorithm, Integer kdfVersion, String kdfSalt,
 			KdfParameters kdfParameters, String wrappedDekNonce, String wrappedDekCiphertext,
 			String recoveryWrappedDekNonce, String recoveryWrappedDekCiphertext, Integer cryptoVersion, Long revision,
-			Instant createdAt, Instant updatedAt) {
+			Instant createdAt, Instant updatedAt, Long cryptoRevision) {
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)

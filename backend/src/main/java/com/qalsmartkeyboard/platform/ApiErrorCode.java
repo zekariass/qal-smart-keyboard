@@ -86,6 +86,7 @@ public enum ApiErrorCode {
 	THEME_UNAVAILABLE(HttpStatus.UNPROCESSABLE_CONTENT, "Theme is not available"),
 	BACKUP_ITEM_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "Backup item is too large"),
 	BACKUP_QUOTA_EXCEEDED(HttpStatus.CONFLICT, "Backup storage limit reached"),
+	PASSWORD_MANAGER_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "The password manager is temporarily unavailable"),
 	INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
 	private final HttpStatus defaultStatus;

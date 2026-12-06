@@ -146,9 +146,7 @@ class PasswordVaultController {
 	}
 
 	private void gate(AuthenticatedUser caller) {
-		if (!properties.enabled()) {
-			throw PasswordVaultService.notFound();
-		}
+		properties.requireEnabled();
 		limiter.tryConsume(policy, caller.userId().toString()).orThrow();
 		if (caller.isGuest()) {
 			throw new ApiException(ApiErrorCode.GUEST_NOT_ALLOWED, HttpStatus.FORBIDDEN,

@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -47,14 +48,19 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class PasswordVaultService {
 
+	/** Largest Argon2id memory cost accepted: what every shipping client can derive (the V37 check is looser). */
+	static final int MAX_KDF_MEMORY_KIB = 262144;
+	static final int KDF_SALT_BYTES = 16;
+
 	private static final String METADATA_COLUMNS = """
 			id, vault_status, kdf_algorithm, kdf_version, kdf_salt, kdf_parameters, wrapped_dek_nonce,
 			wrapped_dek_ciphertext, recovery_wrapped_dek_nonce, recovery_wrapped_dek_ciphertext, crypto_version,
-			revision, created_at, updated_at
+			revision, crypto_revision, created_at, updated_at
 			""";
 	private static final String ENTRY_COLUMNS = """
 			entry_id, nonce, ciphertext, crypto_version, revision, created_at, updated_at, deleted_at
 			""";
+	private static final String HEAD_COLUMNS = "id, revision, crypto_revision";
 	private static final String DEVICE_COLUMNS = """
 			id, device_id, device_name, platform, status, last_sync_revision, last_sync_at, registered_at, revoked_at
 			""";
@@ -84,29 +90,85 @@ class PasswordVaultService {
 			throw invalid("vaultId", "REQUIRED", "vaultId is required.");
 		}
 		return transactions.execute(status -> {
-			if (activeVaultId(userId).isPresent()) {
+			// One create at a time per account, so that the check below and the reactivation cannot race each other.
+			jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
+					.param("key", "qal.password-vault.create." + userId).query().singleRow();
+			if (activeVault(userId, false).isPresent()) {
 				throw conflict(0, "The account already has a password vault.");
 			}
 			Instant now = now();
-			jdbc.sql("""
-					INSERT INTO password_vaults (id, user_id, kdf_algorithm, kdf_version, kdf_salt, kdf_parameters,
-					    wrapped_dek_nonce, wrapped_dek_ciphertext, recovery_wrapped_dek_nonce,
-					    recovery_wrapped_dek_ciphertext, crypto_version, revision, created_at, updated_at)
-					VALUES (:id, :user, :ka, :kv, :salt, :params::jsonb, :wn, :wc, :rn, :rc, :cv, 0, :now, :now)
-					""").param("id", in.vaultId()).param("user", userId).param("ka", crypto.algorithm())
-					.param("kv", crypto.kdfVersion()).param("salt", crypto.salt()).param("params", crypto.parametersJson())
-					.param("wn", crypto.wrappedNonce()).param("wc", crypto.wrappedCiphertext())
-					.param("rn", crypto.recoveryNonce()).param("rc", crypto.recoveryCiphertext())
-					.param("cv", crypto.cryptoVersion()).param("now", ts(now)).update();
-			audit(userId, in.vaultId(), null, "VAULT_CREATED", Map.of());
+			Map<String, ?> auditMetadata = Map.of();
+			Optional<VaultHead> deleted = deletedVault(userId, in.vaultId());
+			if (deleted.isPresent()) {
+				int removed = reactivate(userId, deleted.get(), crypto, now);
+				auditMetadata = Map.of("reactivated", true, "removedEntryRows", removed);
+			}
+			else {
+				insert(userId, in.vaultId(), crypto, now);
+			}
+			audit(userId, in.vaultId(), null, "VAULT_CREATED", auditMetadata);
 			return metadata(userId);
 		});
 	}
 
+	private void insert(UUID userId, UUID vaultId, CryptoMaterial crypto, Instant now) {
+		// The id is client-chosen. One that is already taken here belongs to another account (or to a concurrent
+		// request): refuse it and leave that row untouched.
+		int inserted = jdbc.sql("""
+				INSERT INTO password_vaults (id, user_id, kdf_algorithm, kdf_version, kdf_salt, kdf_parameters,
+				    wrapped_dek_nonce, wrapped_dek_ciphertext, recovery_wrapped_dek_nonce,
+				    recovery_wrapped_dek_ciphertext, crypto_version, revision, created_at, updated_at)
+				VALUES (:id, :user, :ka, :kv, :salt, :params::jsonb, :wn, :wc, :rn, :rc, :cv, 0, :now, :now)
+				ON CONFLICT DO NOTHING
+				""").param("id", vaultId).param("user", userId).param("ka", crypto.algorithm())
+				.param("kv", crypto.kdfVersion()).param("salt", crypto.salt()).param("params", crypto.parametersJson())
+				.param("wn", crypto.wrappedNonce()).param("wc", crypto.wrappedCiphertext())
+				.param("rn", crypto.recoveryNonce()).param("rc", crypto.recoveryCiphertext())
+				.param("cv", crypto.cryptoVersion()).param("now", ts(now)).update();
+		if (inserted != 1) {
+			throw conflict(0, "That vault id cannot be used.");
+		}
+	}
+
+	/** The caller's own soft-deleted vault with this id, locked. Another account's row never matches. */
+	private Optional<VaultHead> deletedVault(UUID userId, UUID vaultId) {
+		return jdbc.sql("SELECT " + HEAD_COLUMNS + " FROM password_vaults "
+				+ "WHERE id = :vault AND user_id = :user AND vault_status = 'DELETED' FOR UPDATE")
+				.param("vault", vaultId).param("user", userId).query(PasswordVaultService::head).optional();
+	}
+
+	/**
+	 * Brings a soft-deleted vault back with the supplied key material and no entries. The entry revision carries on from
+	 * its old value, so a device that kept its change-feed cursor still receives everything written from now on, and the
+	 * crypto revision moves on, so key material read before the deletion cannot be written back. Device rows stay: a
+	 * revocation remains final.
+	 */
+	private int reactivate(UUID userId, VaultHead deleted, CryptoMaterial crypto, Instant now) {
+		int removed = jdbc.sql("DELETE FROM password_vault_entries WHERE vault_id = :vault")
+				.param("vault", deleted.vaultId()).update();
+		int changed = jdbc.sql("""
+				UPDATE password_vaults SET vault_status = 'ACTIVE', deleted_at = NULL, kdf_algorithm = :ka,
+				       kdf_version = :kv, kdf_salt = :salt, kdf_parameters = :params::jsonb, wrapped_dek_nonce = :wn,
+				       wrapped_dek_ciphertext = :wc, recovery_wrapped_dek_nonce = :rn,
+				       recovery_wrapped_dek_ciphertext = :rc, crypto_version = :cv,
+				       crypto_revision = crypto_revision + 1, created_at = :now, updated_at = :now
+				WHERE id = :vault AND user_id = :user AND vault_status = 'DELETED'
+				""").param("ka", crypto.algorithm()).param("kv", crypto.kdfVersion()).param("salt", crypto.salt())
+				.param("params", crypto.parametersJson()).param("wn", crypto.wrappedNonce())
+				.param("wc", crypto.wrappedCiphertext()).param("rn", crypto.recoveryNonce())
+				.param("rc", crypto.recoveryCiphertext()).param("cv", crypto.cryptoVersion()).param("now", ts(now))
+				.param("vault", deleted.vaultId()).param("user", userId).update();
+		if (changed != 1) {
+			throw new IllegalStateException("vault reactivation failed");
+		}
+		return removed;
+	}
+
 	PasswordVaultMetadata metadata(UUID userId) {
-		UUID vaultId = activeVaultId(userId).orElseThrow(PasswordVaultService::notFound);
-		return jdbc.sql("SELECT " + METADATA_COLUMNS + " FROM password_vaults WHERE id = :vault")
-				.param("vault", vaultId).query((rs, n) -> metadata(rs, n)).single();
+		return jdbc.sql("SELECT " + METADATA_COLUMNS + " FROM password_vaults "
+				+ "WHERE user_id = :user AND vault_status = 'ACTIVE'")
+				.param("user", userId).query((rs, n) -> metadata(rs, n)).optional()
+				.orElseThrow(PasswordVaultService::notFound);
 	}
 
 	PasswordVaultMetadata updateCrypto(UUID userId, PasswordVaultCryptoUpdate in) {
@@ -115,15 +177,13 @@ class PasswordVaultService {
 				in.recoveryWrappedDekCiphertext(), in.cryptoVersion());
 		return transactions.execute(status -> {
 			VaultHead head = lockActiveVault(userId);
-			if (in.expectedRevision() != null && in.expectedRevision() != head.revision()) {
-				throw conflict(head.revision(), "The vault changed since it was read.");
-			}
+			requireUnchangedSince(head, in);
 			Instant now = now();
 			jdbc.sql("""
 					UPDATE password_vaults SET kdf_algorithm = :ka, kdf_version = :kv, kdf_salt = :salt,
 					       kdf_parameters = :params::jsonb, wrapped_dek_nonce = :wn, wrapped_dek_ciphertext = :wc,
 					       recovery_wrapped_dek_nonce = :rn, recovery_wrapped_dek_ciphertext = :rc,
-					       crypto_version = :cv, updated_at = :now
+					       crypto_version = :cv, crypto_revision = crypto_revision + 1, updated_at = :now
 					WHERE id = :vault
 					""").param("ka", crypto.algorithm()).param("kv", crypto.kdfVersion()).param("salt", crypto.salt())
 					.param("params", crypto.parametersJson()).param("wn", crypto.wrappedNonce())
@@ -135,16 +195,39 @@ class PasswordVaultService {
 		});
 	}
 
+	/**
+	 * Compare-and-set of a key-material replacement. A client that sends {@code expectedCryptoRevision} is compared with
+	 * the crypto revision only, so entry writes of other devices do not fail it. A client that does not (released before
+	 * that field) keeps the earlier rule: {@code expectedRevision}, when present, against the vault's entry revision.
+	 */
+	private static void requireUnchangedSince(VaultHead head, PasswordVaultCryptoUpdate in) {
+		boolean unchanged = in.expectedCryptoRevision() != null
+				? in.expectedCryptoRevision() == head.cryptoRevision()
+				: in.expectedRevision() == null || in.expectedRevision() == head.revision();
+		if (!unchanged) {
+			throw new ApiException(ApiErrorCode.REVISION_CONFLICT, HttpStatus.CONFLICT,
+					"The vault changed since it was read.", List.of(),
+					Map.of("currentRevision", head.revision(), "currentCryptoRevision", head.cryptoRevision()));
+		}
+	}
+
+	/**
+	 * Soft delete: from now on the vault is not found by any read or write. Its rows stay until the retention job purges
+	 * them ({@link PasswordVaultRetention}), or until the same account creates the vault id again.
+	 */
 	void deleteVault(UUID userId) {
 		transactions.executeWithoutResult(status -> {
 			VaultHead head = lockActiveVault(userId);
 			audit(userId, head.vaultId(), null, "VAULT_DELETED", Map.of("revision", head.revision()));
-			jdbc.sql("DELETE FROM password_vaults WHERE id = :vault").param("vault", head.vaultId()).update();
+			jdbc.sql("""
+					UPDATE password_vaults SET vault_status = 'DELETED', deleted_at = :now, updated_at = :now
+					WHERE id = :vault
+					""").param("now", ts(now())).param("vault", head.vaultId()).update();
 		});
 	}
 
 	PasswordVaultExport export(UUID userId) {
-		UUID vaultId = activeVaultId(userId).orElseThrow(PasswordVaultService::notFound);
+		UUID vaultId = activeVault(userId).vaultId();
 		List<PasswordVaultEntry> entries = jdbc.sql("SELECT " + ENTRY_COLUMNS + " FROM password_vault_entries "
 				+ "WHERE vault_id = :vault AND deleted_at IS NULL ORDER BY entry_id").param("vault", vaultId)
 				.query(this::entry).list();
@@ -186,7 +269,7 @@ class PasswordVaultService {
 	}
 
 	PasswordVaultDevicePage devices(UUID userId) {
-		UUID vaultId = activeVaultId(userId).orElseThrow(PasswordVaultService::notFound);
+		UUID vaultId = activeVault(userId).vaultId();
 		return new PasswordVaultDevicePage(jdbc.sql("SELECT " + DEVICE_COLUMNS + " FROM password_vault_devices "
 				+ "WHERE vault_id = :vault ORDER BY registered_at, id").param("vault", vaultId).query(this::device).list());
 	}
@@ -226,7 +309,7 @@ class PasswordVaultService {
 				in.ciphertext(), in.cryptoVersion(), false);
 		PasswordVaultEntryBatchResult result = mutate(userId,
 				new PasswordVaultEntryBatch(in.deviceId(), List.of(mutation)));
-		return entryRow(activeVaultId(userId).orElseThrow(PasswordVaultService::notFound), entryId);
+		return entryRow(activeVault(userId).vaultId(), entryId);
 	}
 
 	void deleteEntry(UUID userId, UUID deviceId, UUID entryId, long baseRevision) {
@@ -369,24 +452,25 @@ class PasswordVaultService {
 
 	// -------------------------------------------------------------------------------------------- rows and validation
 
-	private java.util.Optional<UUID> activeVaultId(UUID userId) {
-		return jdbc.sql("SELECT id FROM password_vaults WHERE user_id = :user AND vault_status = 'ACTIVE'")
-				.param("user", userId).query(UUID.class).optional();
+	private Optional<VaultHead> activeVault(UUID userId, boolean lock) {
+		// One statement: a vault deleted while this request waits for the row lock no longer matches.
+		return jdbc.sql("SELECT " + HEAD_COLUMNS + " FROM password_vaults WHERE user_id = :user AND vault_status = 'ACTIVE'"
+				+ (lock ? " FOR UPDATE" : "")).param("user", userId).query(PasswordVaultService::head).optional();
 	}
 
 	private VaultHead activeVault(UUID userId) {
-		UUID id = activeVaultId(userId).orElseThrow(PasswordVaultService::notFound);
-		return jdbc.sql("SELECT id, revision FROM password_vaults WHERE id = :vault").param("vault", id)
-				.query((rs, n) -> new VaultHead(rs.getObject("id", UUID.class), rs.getLong("revision"))).single();
+		return activeVault(userId, false).orElseThrow(PasswordVaultService::notFound);
 	}
 
 	private VaultHead lockActiveVault(UUID userId) {
-		UUID id = activeVaultId(userId).orElseThrow(PasswordVaultService::notFound);
-		return jdbc.sql("SELECT id, revision FROM password_vaults WHERE id = :vault FOR UPDATE").param("vault", id)
-				.query((rs, n) -> new VaultHead(rs.getObject("id", UUID.class), rs.getLong("revision"))).single();
+		return activeVault(userId, true).orElseThrow(PasswordVaultService::notFound);
 	}
 
-	private record VaultHead(UUID vaultId, long revision) {
+	private static VaultHead head(ResultSet rs, int n) throws SQLException {
+		return new VaultHead(rs.getObject("id", UUID.class), rs.getLong("revision"), rs.getLong("crypto_revision"));
+	}
+
+	private record VaultHead(UUID vaultId, long revision, long cryptoRevision) {
 	}
 
 	private void requireActiveDevice(VaultHead head, UUID deviceId) {
@@ -436,7 +520,8 @@ class PasswordVaultService {
 				rs.getString("kdf_algorithm"), rs.getInt("kdf_version"), b64(rs.getBytes("kdf_salt")), params,
 				b64(rs.getBytes("wrapped_dek_nonce")), b64(rs.getBytes("wrapped_dek_ciphertext")),
 				b64(rs.getBytes("recovery_wrapped_dek_nonce")), b64(rs.getBytes("recovery_wrapped_dek_ciphertext")),
-				rs.getInt("crypto_version"), rs.getLong("revision"), instant(rs, "created_at"), instant(rs, "updated_at"));
+				rs.getInt("crypto_version"), rs.getLong("revision"), instant(rs, "created_at"), instant(rs, "updated_at"),
+				rs.getLong("crypto_revision"));
 	}
 
 	private PasswordVaultEntry entry(ResultSet rs, int n) throws SQLException {
@@ -464,13 +549,13 @@ class PasswordVaultService {
 				|| cryptoVersion != 1) {
 			throw invalid("kdfAlgorithm", "UNSUPPORTED", "Only ARGON2ID KDF version 1 and cryptoVersion 1 are supported.");
 		}
-		if (params == null || params.memoryKiB() == null || params.memoryKiB() < 8192 || params.memoryKiB() > 1048576
+		if (params == null || params.memoryKiB() == null || params.memoryKiB() < 8192 || params.memoryKiB() > MAX_KDF_MEMORY_KIB
 				|| params.iterations() == null || params.iterations() < 1 || params.iterations() > 20
 				|| params.parallelism() == null || params.parallelism() < 1 || params.parallelism() > 8) {
 			throw invalid("kdfParameters", "INVALID", "Argon2id parameters are outside the supported bounds.");
 		}
 		try {
-			return new CryptoMaterial(algorithm, kdfVersion, base64Variable(salt, "kdfSalt", 16, 64), json.writeValueAsString(params),
+			return new CryptoMaterial(algorithm, kdfVersion, base64(salt, "kdfSalt", KDF_SALT_BYTES), json.writeValueAsString(params),
 					base64(wrappedNonce, "wrappedDekNonce", 12), base64(wrappedCiphertext, "wrappedDekCiphertext", 48),
 					base64(recoveryNonce, "recoveryWrappedDekNonce", 12),
 					base64(recoveryCiphertext, "recoveryWrappedDekCiphertext", 48), cryptoVersion);
