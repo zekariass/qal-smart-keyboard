@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.app.passwordmanager
 import com.qalsmartkeyboard.app.autofill.RequestOrigin
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import com.qalsmartkeyboard.ime.vault.FieldRole
+import com.qalsmartkeyboard.ime.vault.RequesterIdentity
 import com.qalsmartkeyboard.ime.vault.VaultRequester
 import com.qalsmartkeyboard.ime.vault.VaultState
 import org.junit.After
@@ -27,12 +28,16 @@ class KeyboardVaultPortTest : VaultRepositoryTestBase() {
     private val certificates = mutableMapOf(bankPkg to cert, "com.evil.bank" to "2E".repeat(32))
     private var unlockStarts = 0
     private var unlockOpens = true
+    private var phoneLocked = false
 
     private fun port(r: PasswordVaultRepository) = KeyboardVaultPort(
         r, own,
         certificateOf = { certificates[it] },
         startUnlock = { unlockStarts++; unlockOpens },
         mainPost = { it.run() },
+        labelOf = { if (it == bankPkg) "Bank" else it },
+        vouchedFor = { it == bankPkg },
+        deviceLocked = { phoneLocked },
     )
 
     @Before fun resetRelay() = KeyboardUnlockRelay.resetForTest()
@@ -103,15 +108,49 @@ class KeyboardVaultPortTest : VaultRepositoryTestBase() {
     @Test fun aValueIsReleasedOnlyForItsRoleWhileUnlockedAndNeverIntoZekey() {
         val (r, ids) = vault()
         val p = port(r)
-        assertEquals("b-1", String(p.release(ids["bank"]!!, bankPkg, FieldRole.PASSWORD)!!))
-        assertEquals("alice", String(p.release(ids["bank"]!!, bankPkg, FieldRole.USERNAME)!!))
+        assertEquals("b-1", String(p.release(ids["bank"]!!, bankPkg, FieldRole.PASSWORD, false)!!))
+        assertEquals("alice", String(p.release(ids["bank"]!!, bankPkg, FieldRole.USERNAME, false)!!))
         // A login picked for another app is released for the field it was picked for (no link is made).
-        assertEquals("carol@example.com", String(p.release(ids["mail"]!!, "com.unlinked", FieldRole.USERNAME)!!))
-        assertNull(p.release(ids["bank"]!!, own, FieldRole.PASSWORD))
-        assertNull(p.release(ids["note"]!!, bankPkg, FieldRole.PASSWORD))
-        assertNull(p.release("not-an-id", bankPkg, FieldRole.PASSWORD))
+        assertEquals("carol@example.com", String(p.release(ids["mail"]!!, "com.unlinked", FieldRole.USERNAME, false)!!))
+        assertNull(p.release(ids["bank"]!!, own, FieldRole.PASSWORD, true))
+        assertNull(p.release(ids["note"]!!, bankPkg, FieldRole.PASSWORD, true))
+        assertNull(p.release("not-an-id", bankPkg, FieldRole.PASSWORD, true))
         r.lock()
-        assertNull(p.release(ids["bank"]!!, bankPkg, FieldRole.PASSWORD))
+        assertNull(p.release(ids["bank"]!!, bankPkg, FieldRole.PASSWORD, false))
+    }
+
+    @Test fun aPasswordGoesIntoAnAppItIsNotLinkedToOnlyAfterTheConfirmation() {
+        // V2 H1: a sideloaded look-alike (another certificate) or any unlinked app, and every browser.
+        val (r, ids) = vault()
+        val p = port(r)
+        assertNull("look-alike, no confirmation", p.release(ids["bank"]!!, "com.evil.bank", FieldRole.PASSWORD, false))
+        assertNull("unlinked app, no confirmation", p.release(ids["mail"]!!, bankPkg, FieldRole.PASSWORD, false))
+        assertNull("browser, no confirmation", p.release(ids["bank"]!!, "com.android.chrome", FieldRole.PASSWORD, false))
+        assertNull("no certificate, no confirmation", p.release(ids["bank"]!!, "com.unknown", FieldRole.PASSWORD, false))
+        assertEquals("b-1", String(p.release(ids["bank"]!!, "com.evil.bank", FieldRole.PASSWORD, true)!!))
+        assertEquals("m-1", String(p.release(ids["mail"]!!, "com.android.chrome", FieldRole.PASSWORD, true)!!))
+    }
+
+    @Test fun theAppIsNamedWithItsPackageAndWhetherPlayInstalledIt() {
+        val p = port(repo())
+        assertEquals(RequesterIdentity("Bank", bankPkg, true), p.identity(bankPkg))
+        assertEquals(RequesterIdentity("com.evil.bank", "com.evil.bank", false), p.identity("com.evil.bank"))
+    }
+
+    @Test fun nothingIsListedOrReleasedWhileThePhoneIsLocked() {
+        // V2 L2: a field over the lock screen while the vault's own auto-lock has not run yet.
+        val (r, ids) = vault()
+        val p = port(r)
+        phoneLocked = true
+        assertEquals(VaultState.DEVICE_LOCKED, p.state())
+        assertTrue(p.search("").isEmpty())
+        assertTrue(p.matches(bankPkg).isEmpty())
+        assertNull(p.release(ids["bank"]!!, bankPkg, FieldRole.PASSWORD, true))
+        assertNull(p.release(ids["bank"]!!, bankPkg, FieldRole.USERNAME, true))
+        r.lock()
+        assertEquals("no unlock over the lock screen either", VaultState.DEVICE_LOCKED, p.state())
+        phoneLocked = false
+        assertEquals(VaultState.LOCKED, p.state())
     }
 
     @Test fun theUnlockGraceIsOwnedByTheKeyboardAndEndsWhenThePanelIsDone() {
@@ -126,7 +165,7 @@ class KeyboardVaultPortTest : VaultRepositoryTestBase() {
         // The unlock screen: in the foreground, unlocked, the grace granted, then it closes.
         r.onForeground()
         blocking { r.unlockVault(password) }
-        r.grantGrace()
+        r.grantGrace(owner = GraceOwner.KEYBOARD)
         KeyboardUnlockRelay.report(true)
         r.onBackground()
         assertEquals(listOf(true), answers)
@@ -143,6 +182,25 @@ class KeyboardVaultPortTest : VaultRepositoryTestBase() {
         r.onBackground()
         port(r).finished()
         assertTrue(r.isUnlocked())
+    }
+
+    @Test fun aSearchZekeyScreenClosingDoesNotEndTheKeyboardsGraceNorTheOtherWayRound() {
+        // V2 L4: one grace window per owner; each screen ends only its own.
+        val (r, _) = vault()
+        r.autoLockSeconds = 0
+        val p = port(r)
+        p.requestUnlock { }
+        r.grantGrace(owner = GraceOwner.KEYBOARD)
+        KeyboardUnlockRelay.report(true)
+        r.grantGrace(owner = GraceOwner.AUTOFILL)
+        r.onBackground()
+        r.endGrace(GraceOwner.AUTOFILL) // a Search Zekey screen closed
+        assertTrue("the keyboard's grace still holds", r.isUnlocked())
+        r.grantGrace(owner = GraceOwner.AUTOFILL) // the autofill unlock opens one for the system sheet
+        p.finished() // the keyboard panel closes
+        assertTrue("the autofill grace still holds", r.isUnlocked())
+        r.endGrace(GraceOwner.AUTOFILL)
+        assertFalse(r.isUnlocked())
     }
 
     @Test fun anUnlockScreenThatCannotOpenOrANewerRequestAnswersNo() {

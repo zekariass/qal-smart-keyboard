@@ -51,7 +51,7 @@ class KeyboardVaultUnlockActivity : FragmentActivity() {
         if (reported) return
         reported = true
         val ok = unlocked && repository.isUnlocked()
-        if (ok) repository.grantGrace()
+        if (ok) repository.grantGrace(owner = GraceOwner.KEYBOARD)
         KeyboardUnlockRelay.report(ok)
         finish()
     }

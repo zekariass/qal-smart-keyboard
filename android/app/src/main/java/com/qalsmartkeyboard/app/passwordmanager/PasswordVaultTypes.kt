@@ -157,3 +157,18 @@ open class CryptoRevisionConflictException(val currentCryptoRevision: Long?) :
  * [VaultSyncState.recoveryKeyReplaced] is set.
  */
 class RecoveryKeyReplacedException : CryptoRevisionConflictException(null)
+
+/**
+ * Who opened a grace window ([PasswordVaultRepository.grantGrace], V2 L4). Each ends only its own, so one screen closing
+ * does not lock the vault under another that is still using it.
+ */
+enum class GraceOwner {
+    /** The autofill and Credential Manager unlock, for the selection, search, generator or save screen that follows. */
+    AUTOFILL,
+
+    /** The keyboard's unlock, for the vault panel ([KeyboardVaultPort]). */
+    KEYBOARD,
+
+    /** The password manager's own screens (the system file picker, the settings pages). */
+    APP,
+}

@@ -16,6 +16,7 @@ import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.passwordmanager.GraceOwner
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.passwordmanager.VaultBackdrop
@@ -117,7 +118,7 @@ class AutofillUnlockActivity : FragmentActivity() {
             ?: return Outcome(null, nothingToFill = true)
         // "Search Zekey" and "Suggest strong password" open another activity after this one closed: keep an
         // "Immediately" vault open for that tap.
-        if (plan.search || plan.generator) repository.grantGrace()
+        if (plan.search || plan.generator) repository.grantGrace(owner = GraceOwner.AUTOFILL)
         return Outcome(Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response))
     }
 
@@ -129,7 +130,7 @@ class AutofillUnlockActivity : FragmentActivity() {
             if (request == null || origin == null || !origin.canMatch) null else {
                 val response = CredentialRequests.entries(this, request, origin, repository.entries())
                 // The person picks a login in the system sheet after this activity closed (R2-05).
-                repository.grantGrace()
+                repository.grantGrace(owner = GraceOwner.AUTOFILL)
                 Intent().also { PendingIntentHandler.setBeginGetCredentialResponse(it, response) }
             }
         }
@@ -147,7 +148,7 @@ class AutofillUnlockActivity : FragmentActivity() {
             }
         } finally {
             // The selection was the point of the grace window; an "Immediately" vault locks when this activity closes.
-            repository.endGrace()
+            repository.endGrace(GraceOwner.AUTOFILL)
         }
         else -> null
     }

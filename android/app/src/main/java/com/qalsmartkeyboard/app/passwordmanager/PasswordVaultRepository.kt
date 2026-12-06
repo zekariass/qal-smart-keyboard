@@ -127,9 +127,14 @@ class PasswordVaultRepository(
     @Volatile
     private var backgroundedAt = 0L
 
-    /** [elapsedClock] time until which the auto-lock waits (R2 D12); 0 when no grace is granted. */
-    @Volatile
-    private var graceUntil = 0L
+    /**
+     * [elapsedClock] time until which the auto-lock waits (R2 D12), per owner (V2 L4): each screen ends only the window it
+     * opened, and the latest live deadline counts.
+     */
+    private val graces = java.util.concurrent.ConcurrentHashMap<GraceOwner, Long>()
+
+    /** The latest grace deadline; 0 when no grace is granted. */
+    private val graceUntil: Long get() = graces.values.maxOrNull() ?: 0L
 
     /** Set by an unlock that proved the master password or recovery key: the next sync may re-enrol a revoked device. */
     @Volatile
@@ -243,17 +248,18 @@ class PasswordVaultRepository(
     /**
      * Keeps the vault open for [forMillis] (at most 5 minutes) even if the auto-lock deadline passes, once. Used by the
      * Credential Manager unlock-then-select step (R2 D12), whose unlock activity closes before the selection arrives.
-     * Ended by [endGrace] (call it after the selected credential was released) and by any [lock].
+     * Ended by [endGrace] of the same [owner] (call it after the selected credential was released) and by any [lock]. A
+     * window of another owner is not touched (V2 L4): the keyboard's grace survives a Search Zekey screen closing.
      */
-    fun grantGrace(forMillis: Long = DEFAULT_GRACE_MILLIS) {
+    fun grantGrace(forMillis: Long = DEFAULT_GRACE_MILLIS, owner: GraceOwner = GraceOwner.APP) {
         if (session?.isUnlocked != true) return
-        graceUntil = elapsedClock() + forMillis.coerceIn(0L, MAX_GRACE_MILLIS)
+        graces[owner] = elapsedClock() + forMillis.coerceIn(0L, MAX_GRACE_MILLIS)
         if (backgroundedAt > 0L) armAutoLockTimer()
     }
 
-    /** Closes a [grantGrace] window; a deadline that has passed locks now. */
-    fun endGrace() {
-        graceUntil = 0L
+    /** Closes the [grantGrace] window of [owner]; when no other window remains open, a deadline that has passed locks now. */
+    fun endGrace(owner: GraceOwner = GraceOwner.APP) {
+        graces.remove(owner)
         enforceAutoLock()
     }
 
@@ -304,7 +310,7 @@ class PasswordVaultRepository(
     }
 
     fun lock() {
-        graceUntil = 0L
+        graces.clear()
         session?.lock()
         decrypted = null
         unlockedState.value = false
