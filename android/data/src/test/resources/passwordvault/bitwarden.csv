@@ -1,0 +1,7 @@
+folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp
+Work,1,login,Intranet,Use VPN,,0,https://intranet.example.com,jack,j-pass,
+,0,note,Wi-Fi codes,"Guest: abc
+Office: def",,0,,,,
+,0,login,Two sites,,,0,"https://a.example.com
+https://b.example.com",kim,k-pass,otpauth://totp/x?secret=ABC
+,0,card,Visa,,,0,,,,

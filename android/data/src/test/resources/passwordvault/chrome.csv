@@ -1,0 +1,10 @@
+name,url,username,password,note
+Example Shop,https://shop.example.com/login,ana@example.com,"pa,ss""word",Billing account
+"Multi
+line",https://example.org,bob,p4ss,"line one
+line two"
+Router,http://192.168.1.1,admin,admin-pass,
+Legacy site,http://old.example.net/,carl,c-pass,
+Android App,android://c2hhMjU2aGFzaA@com.example.app/,dora,d-pass,
+No password,https://nopass.example.com,eve,,
+Fragment,https://frag.example.com/a#section,fay,f-pass,
