@@ -1,0 +1,271 @@
+package com.qalsmartkeyboard.app.passwordmanager
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.qalsmartkeyboard.app.R
+
+// -----------------------------------------------------------------------------------------------
+// Sign-in gate, welcome, setup, recovery key, unlock
+// -----------------------------------------------------------------------------------------------
+
+@Composable
+private fun CenteredScreen(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) { content() }
+}
+
+@Composable
+internal fun SignInRequiredScreen(onSignIn: () -> Unit) {
+    CenteredScreen {
+        Spacer(Modifier.height(24.dp))
+        VaultShieldBadge()
+        Text(stringResource(R.string.pm_signin_required_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.pm_signin_required_body), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, textAlign = TextAlign.Center)
+        VaultSectionCard {
+            listOf(R.string.pm_signin_step1, R.string.pm_signin_step2, R.string.pm_signin_step3).forEachIndexed { i, label ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Surface(shape = CircleShape, color = VaultColors.PrimarySoft, modifier = Modifier.size(28.dp)) {
+                        Box(contentAlignment = Alignment.Center) { Text("${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = VaultColors.Primary) }
+                    }
+                    Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        VaultPrimaryButton(stringResource(R.string.pm_sign_in), onClick = onSignIn)
+        VaultSecondaryButton(stringResource(R.string.pm_create_account), onClick = onSignIn)
+        Text(stringResource(R.string.pm_e2e_badge), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
+    }
+}
+
+@Composable
+internal fun VaultStartScreen(onCreate: () -> Unit, onUnlock: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) { VaultBrandMark() }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Spacer(Modifier.height(32.dp))
+            VaultShieldBadge(110)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.pm_private_vault_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.pm_welcome_body_v2), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(16.dp))
+            VaultPrimaryButton(stringResource(R.string.pm_create_vault), onClick = onCreate)
+            VaultSecondaryButton(stringResource(R.string.pm_unlock_existing), onClick = onUnlock)
+            Text(stringResource(R.string.pm_e2e_badge), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
+        }
+    }
+}
+
+@Composable
+internal fun VaultSetupScreen(busy: Boolean, onBack: () -> Unit, onCreate: (String) -> Unit) {
+    var password by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    val verdict = MasterPasswordPolicy.check(password)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        VaultHeader(stringResource(R.string.pm_setup_title), onBack)
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(stringResource(R.string.pm_setup_explain), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+            VaultPasswordInput(stringResource(R.string.pm_master_password), password, { password = it }, visible) { visible = !visible }
+            VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirm, { confirm = it }, visible) { visible = !visible }
+            if (confirm.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (password == confirm) {
+                        Icon(painterResource(R.drawable.ic_settings_check), null, tint = VaultColors.Success, modifier = Modifier.size(16.dp))
+                        Text(stringResource(R.string.pm_passwords_match), style = MaterialTheme.typography.bodySmall, color = VaultColors.Success)
+                    } else {
+                        Text(stringResource(R.string.pm_passwords_differ), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
+                    }
+                }
+            }
+            if (password.isNotEmpty()) MasterPasswordVerdictText(verdict)
+            VaultStrengthMeter(password)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                VaultChecklistItem(stringResource(R.string.pm_check_length), password.length >= MasterPasswordPolicy.MIN_LENGTH)
+                VaultChecklistItem(stringResource(R.string.pm_check_case_mix), password.any { it.isLowerCase() } && password.any { it.isUpperCase() })
+                VaultChecklistItem(stringResource(R.string.pm_check_numbers_symbols), password.any { it.isDigit() } || password.any { !it.isLetterOrDigit() })
+            }
+            Spacer(Modifier.height(4.dp))
+            VaultPrimaryButton(
+                stringResource(R.string.pm_continue),
+                enabled = !busy && verdict == MasterPasswordPolicy.Verdict.OK && password == confirm,
+            ) { onCreate(password) }
+        }
+    }
+}
+
+/** Explains why a new master password is not accepted yet (too short, or common/predictable). */
+@Composable
+internal fun MasterPasswordVerdictText(verdict: MasterPasswordPolicy.Verdict) {
+    val message = when (verdict) {
+        MasterPasswordPolicy.Verdict.TOO_SHORT -> R.string.pm_passwords_too_short
+        MasterPasswordPolicy.Verdict.TOO_WEAK -> R.string.pm_password_too_weak
+        MasterPasswordPolicy.Verdict.OK -> return
+    }
+    Text(stringResource(message), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
+}
+
+/** A confirmation field's match state, shown once something was typed into it. */
+@Composable
+internal fun ConfirmMatchText(password: String, confirm: String) {
+    if (confirm.isEmpty()) return
+    if (password == confirm) {
+        Text(stringResource(R.string.pm_passwords_match), style = MaterialTheme.typography.bodySmall, color = VaultColors.Success)
+    } else {
+        Text(stringResource(R.string.pm_passwords_differ), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
+    }
+}
+
+@Composable
+internal fun RecoveryKeyScreen(key: String, onDone: () -> Unit) {
+    var confirmed by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        VaultHeader(stringResource(R.string.pm_recovery_title), null)
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(stringResource(R.string.pm_recovery_explain), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+            Surface(shape = RoundedCornerShape(14.dp), color = VaultColors.PrimarySoft, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        key,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = VaultColors.TextPrimary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { copyToClipboard(context, "recovery-key", key, sensitive = true) }) {
+                        Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.Primary)
+                    }
+                }
+            }
+            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_safe_place))
+            InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_recovery_loss_warning))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    confirmed, { confirmed = it },
+                    colors = CheckboxDefaults.colors(checkedColor = VaultColors.Primary, uncheckedColor = VaultColors.TextSecondary),
+                )
+                Text(stringResource(R.string.pm_recovery_confirmed), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
+            }
+            VaultPrimaryButton(stringResource(R.string.pm_continue), enabled = confirmed, onClick = onDone)
+        }
+    }
+}
+
+@Composable
+internal fun InfoRow(icon: Int, tint: Color, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(18.dp).padding(top = 1.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+    }
+}
+
+@Composable
+internal fun UnlockVaultScreen(
+    busy: Boolean,
+    biometricAvailable: Boolean,
+    onBack: () -> Unit,
+    onBiometric: () -> Unit,
+    onUnlock: (String) -> Unit,
+    onRecover: (String, String) -> Unit,
+) {
+    var password by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
+    var recovery by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var newVisible by remember { mutableStateOf(false) }
+    val tabs = buildList {
+        add(R.string.pm_tab_password)
+        if (biometricAvailable) add(R.string.pm_tab_biometric)
+        add(R.string.pm_tab_recovery_key)
+    }
+    var tab by remember { mutableStateOf(0) }
+    val passwordTab = 0
+    val biometricTab = if (biometricAvailable) 1 else -1
+    val recoveryTab = tabs.size - 1
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        VaultHeader(stringResource(R.string.pm_unlock_title), onBack)
+        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            VaultSegmentedControl(tabs.map { stringResource(it) }, tab) { tab = it }
+            when (tab) {
+                passwordTab -> {
+                    VaultPasswordInput(stringResource(R.string.pm_master_password), password, { password = it }, visible) { visible = !visible }
+                    VaultPrimaryButton(stringResource(R.string.pm_unlock), enabled = !busy && password.isNotEmpty()) { onUnlock(password) }
+                    TextButton(onClick = { tab = recoveryTab }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text(stringResource(R.string.pm_forgot_password), color = VaultColors.Primary)
+                    }
+                }
+                biometricTab -> {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.pm_biometric_unlock_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = VaultColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    VaultPrimaryButton(stringResource(R.string.pm_unlock_biometric), enabled = !busy, onClick = onBiometric)
+                }
+                else -> {
+                    // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.
+                    VaultInput(recovery, { recovery = it }, stringResource(R.string.pm_recovery_key), keyboardOptions = SecretKeyboardOptions)
+                    VaultPasswordInput(stringResource(R.string.pm_new_master_password), newPassword, { newPassword = it }, newVisible) { newVisible = !newVisible }
+                    VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirmPassword, { confirmPassword = it }, newVisible) { newVisible = !newVisible }
+                    if (newPassword.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(newPassword))
+                    ConfirmMatchText(newPassword, confirmPassword)
+                    Text(stringResource(R.string.pm_recovery_key_stays_valid), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                    VaultPrimaryButton(
+                        stringResource(R.string.pm_recover_vault),
+                        enabled = !busy && recovery.isNotBlank() && MasterPasswordPolicy.accepts(newPassword) && newPassword == confirmPassword,
+                    ) { onRecover(recovery, newPassword) }
+                }
+            }
+        }
+    }
+}
