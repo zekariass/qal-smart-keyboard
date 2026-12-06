@@ -37,10 +37,10 @@ import com.qalsmartkeyboard.app.R
 internal fun OrphanVaultBanner(enabled: Boolean, onImport: () -> Unit) {
     Surface(color = VaultColors.PrimarySoft, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.pm_orphan_title), fontWeight = FontWeight.SemiBold, color = VaultColors.Primary, style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.pm_orphan_title), fontWeight = FontWeight.SemiBold, color = VaultColors.PrimaryText, style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.pm_orphan_body), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextPrimary)
             TextButton(onClick = onImport, enabled = enabled) {
-                Text(stringResource(R.string.pm_orphan_action), color = if (enabled) VaultColors.Primary else VaultColors.TextSecondary, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.pm_orphan_action), color = if (enabled) VaultColors.PrimaryText else VaultColors.TextSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     }

@@ -105,10 +105,10 @@ private fun BannerCard(title: String, body: String, action: String, enabled: Boo
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = if (calm) VaultColors.Primary else VaultColors.Error, style = MaterialTheme.typography.bodyMedium)
+            Text(title, fontWeight = FontWeight.SemiBold, color = if (calm) VaultColors.PrimaryText else VaultColors.Error, style = MaterialTheme.typography.bodyMedium)
             Text(body, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextPrimary)
             TextButton(onClick = onAction, enabled = enabled) {
-                Text(action, color = if (enabled) VaultColors.Primary else VaultColors.TextSecondary, fontWeight = FontWeight.SemiBold)
+                Text(action, color = if (enabled) VaultColors.PrimaryText else VaultColors.TextSecondary, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -223,7 +223,7 @@ internal fun RecentlyDeletedScreen(
                             Text(stringResource(R.string.pm_deleted_on, formatTime(item.deletedAt)), style = MaterialTheme.typography.labelSmall, color = VaultColors.TextSecondary)
                         }
                         TextButton(onClick = { onRestore(item.id) }, enabled = !busy && !readOnly) {
-                            Text(stringResource(R.string.pm_restore), color = if (!busy && !readOnly) VaultColors.Primary else VaultColors.TextSecondary)
+                            Text(stringResource(R.string.pm_restore), color = if (!busy && !readOnly) VaultColors.PrimaryText else VaultColors.TextSecondary)
                         }
                     }
                 }

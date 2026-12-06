@@ -64,7 +64,7 @@ internal fun SignInRequiredScreen(onSignIn: () -> Unit) {
             listOf(R.string.pm_signin_step1, R.string.pm_signin_step2, R.string.pm_signin_step3).forEachIndexed { i, label ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Surface(shape = CircleShape, color = VaultColors.PrimarySoft, modifier = Modifier.size(28.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Text("${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = VaultColors.Primary) }
+                        Box(contentAlignment = Alignment.Center) { Text("${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = VaultColors.PrimaryText) }
                     }
                     Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
                 }
@@ -115,7 +115,7 @@ internal fun VaultStartScreen(status: StartStatus, onCreate: () -> Unit, onUnloc
                 StartStatus.UNKNOWN -> {
                     VaultPrimaryButton(stringResource(R.string.pm_unlock_existing), onClick = onUnlock)
                     VaultSecondaryButton(stringResource(R.string.pm_create_vault), onClick = onCreate)
-                    TextButton(onClick = onCheckAgain) { Text(stringResource(R.string.pm_check_again), color = VaultColors.Primary) }
+                    TextButton(onClick = onCheckAgain) { Text(stringResource(R.string.pm_check_again), color = VaultColors.PrimaryText) }
                 }
             }
             Text(stringResource(R.string.pm_e2e_badge), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
@@ -336,7 +336,7 @@ internal fun UnlockVaultScreen(
                         VaultSecondaryButton(stringResource(R.string.pm_unlock_biometric), enabled = !busy, onClick = onBiometric)
                     }
                     TextButton(onClick = { tab = 1 }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(stringResource(R.string.pm_forgot_password), color = VaultColors.Primary)
+                        Text(stringResource(R.string.pm_forgot_password), color = VaultColors.PrimaryText)
                     }
                 }
                 else -> {

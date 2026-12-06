@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
@@ -51,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
@@ -181,11 +187,13 @@ private fun FilterPill(selected: Boolean, label: String, icon: Int?, iconTint: C
         shape = RoundedCornerShape(10.dp),
         color = if (selected) VaultColors.PrimarySoft else VaultColors.Surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) VaultColors.Primary else VaultColors.Border),
-        modifier = Modifier.semantics { this.selected = selected },
+        modifier = Modifier.heightIn(min = 48.dp).semantics { this.selected = selected },
     ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (icon != null) Icon(painterResource(icon), null, tint = iconTint, modifier = Modifier.size(14.dp))
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (selected) VaultColors.Primary else VaultColors.TextSecondary, maxLines = 1)
+        Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            // The chosen chip also shows a tick: its fill and border colour are not the only sign (R3-14).
+            if (selected) Icon(painterResource(R.drawable.ic_settings_check), null, tint = VaultColors.PrimaryText, modifier = Modifier.size(14.dp))
+            else if (icon != null) Icon(painterResource(icon), null, tint = iconTint, modifier = Modifier.size(14.dp))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (selected) VaultColors.PrimaryText else VaultColors.TextSecondary, maxLines = 1)
         }
     }
 }
@@ -222,7 +230,8 @@ private fun CredentialCard(entry: PasswordVaultRepository.EntryView, backedUp: B
                             Text(stringResource(R.string.pm_not_backed_up), style = MaterialTheme.typography.labelSmall, color = VaultColors.Amber)
                         }
                     }
-                    if (p.favourite) Icon(painterResource(R.drawable.ic_vault_star), null, tint = VaultColors.Amber, modifier = Modifier.size(18.dp))
+                    // The star is part of the row's spoken text, not only a colour.
+                    if (p.favourite) Icon(painterResource(R.drawable.ic_vault_star), stringResource(R.string.pm_favourite), tint = VaultColors.Amber, modifier = Modifier.size(18.dp))
                 }
             }
             if (p.kind == VaultEntryPayload.Kind.LOGIN && p.password.isNotEmpty()) {
@@ -402,7 +411,7 @@ internal fun CredentialDetailScreen(
 
             if (!isNote && linkedApps.isNotEmpty()) {
                 VaultSectionCard {
-                    Text(stringResource(R.string.pm_linked_apps_title), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
+                    Text(stringResource(R.string.pm_linked_apps_title), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary, modifier = Modifier.semantics { heading() })
                     Text(stringResource(R.string.pm_linked_apps_body), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                     linkedApps.forEach { pkg ->
                         val label = appLabels[pkg] ?: pkg
@@ -466,11 +475,14 @@ private fun SecretRow(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
+            val hidden = stringResource(R.string.pm_value_hidden)
             Text(
                 if (revealed) value else "••••••••••••",
                 style = MaterialTheme.typography.bodyLarge,
                 fontFamily = if (monospace) FontFamily.Monospace else null,
                 color = VaultColors.TextPrimary,
+                // Twelve dots read aloud as twelve "bullets"; a hidden value says only that it is hidden.
+                modifier = if (revealed) Modifier else Modifier.semantics { contentDescription = hidden },
             )
         }
         IconButton(onClick = onToggle) {
@@ -488,10 +500,15 @@ private fun SecretRow(
 
 @Composable
 private fun DetailActionRow(label: String, value: String, actionIcon: Int, actionDescription: String, onAction: () -> Unit) {
+    // A long address or user name is cut after two lines with an ellipsis; a tap on it shows all of it (R3-15).
+    var expanded by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).clickable(role = Role.Button) { expanded = !expanded }) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
-            Text(value, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = 1)
+            Text(
+                value, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary,
+                maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+            )
         }
         IconButton(onClick = onAction) {
             Icon(painterResource(actionIcon), actionDescription, tint = VaultColors.TextSecondary)

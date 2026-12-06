@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,6 +40,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -61,13 +64,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
@@ -80,6 +90,8 @@ import java.util.UUID
  */
 object VaultColors {
     val Primary = Color(0xFF8B5CF6)
+    /** Violet for text and links: [Primary] itself is under 4.5:1 on the dark cards (checked by VaultContrastTest). */
+    val PrimaryText = Color(0xFFB9A0FF)
     val PrimaryDark = Color(0xFF7C3AED)
     val PrimarySoft = Color(0xFF2E2254)
     val PrimaryBorder = Color(0xFF5C4791)
@@ -103,11 +115,55 @@ object VaultColors {
 /** The brand gradient of the sign-in screen and paywall: primary buttons and selected segments. */
 fun vaultGradientBrush(): Brush = Brush.linearGradient(listOf(VaultColors.GradientStart, VaultColors.GradientEnd))
 
-/** The vault backdrop: the same near-black surface as the rest of the application screens. */
+/**
+ * The vault's Material colour scheme. The vault is dark on every keyboard theme, so every Material colour that a screen does
+ * not set itself (unchecked radio buttons, switch thumbs, snackbars, menus, ripples) comes from here and not from the light
+ * scheme of a light keyboard theme (R3-17).
+ */
+internal val VaultColorScheme = darkColorScheme(
+    primary = VaultColors.Primary,
+    onPrimary = Color.White,
+    primaryContainer = VaultColors.PrimarySoft,
+    onPrimaryContainer = VaultColors.TextPrimary,
+    secondary = VaultColors.PrimaryText,
+    onSecondary = VaultColors.Background,
+    secondaryContainer = VaultColors.PrimarySoft,
+    onSecondaryContainer = VaultColors.TextPrimary,
+    tertiary = VaultColors.Amber,
+    onTertiary = VaultColors.Background,
+    background = VaultColors.Background,
+    onBackground = VaultColors.TextPrimary,
+    surface = VaultColors.Surface,
+    onSurface = VaultColors.TextPrimary,
+    surfaceVariant = VaultColors.SurfaceMuted,
+    onSurfaceVariant = VaultColors.TextSecondary,
+    surfaceTint = VaultColors.Primary,
+    inverseSurface = VaultColors.TextPrimary,
+    inverseOnSurface = VaultColors.Background,
+    inversePrimary = VaultColors.PrimaryDark,
+    error = VaultColors.Error,
+    onError = Color(0xFF601410),
+    errorContainer = VaultColors.ErrorSoft,
+    onErrorContainer = VaultColors.Error,
+    outline = VaultColors.TextSecondary,
+    outlineVariant = VaultColors.Border,
+    scrim = Color.Black,
+    surfaceBright = VaultColors.SurfaceMuted,
+    surfaceDim = VaultColors.Background,
+    surfaceContainerLowest = VaultColors.Background,
+    surfaceContainerLow = VaultColors.Surface,
+    surfaceContainer = VaultColors.Surface,
+    surfaceContainerHigh = VaultColors.SurfaceMuted,
+    surfaceContainerHighest = VaultColors.SurfaceMuted,
+)
+
+/** The vault backdrop: the same near-black surface as the rest of the application screens, with the vault's own Material colours. */
 @Composable
 fun VaultBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    Box(modifier.fillMaxSize().background(VaultColors.Background)) {
-        content()
+    MaterialTheme(colorScheme = VaultColorScheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        Box(modifier.fillMaxSize().background(VaultColors.Background)) {
+            content()
+        }
     }
 }
 
@@ -184,7 +240,7 @@ fun VaultPrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boo
             disabledContainerColor = Color.Transparent,
             disabledContentColor = VaultColors.TextSecondary,
         ),
-        modifier = modifier.fillMaxWidth().height(52.dp).clip(shape)
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
             .then(if (enabled) Modifier.background(vaultGradientBrush()) else Modifier.background(VaultColors.DisabledFill)),
     ) { Text(text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
 }
@@ -199,7 +255,7 @@ fun VaultSecondaryButton(text: String, modifier: Modifier = Modifier, enabled: B
             disabledContentColor = VaultColors.TextSecondary.copy(alpha = 0.6f),
         ),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (enabled) VaultColors.PrimaryBorder else VaultColors.Border),
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
     ) { Text(text, fontWeight = FontWeight.Medium, fontSize = 16.sp) }
 }
 
@@ -211,7 +267,7 @@ private fun vaultFieldColors() = OutlinedTextFieldDefaults.colors(
     unfocusedContainerColor = VaultColors.SurfaceMuted,
     focusedTextColor = VaultColors.TextPrimary,
     unfocusedTextColor = VaultColors.TextPrimary,
-    focusedLabelColor = VaultColors.Primary,
+    focusedLabelColor = VaultColors.PrimaryText,
     unfocusedLabelColor = VaultColors.TextSecondary,
     focusedPlaceholderColor = VaultColors.TextSecondary.copy(alpha = 0.65f),
     unfocusedPlaceholderColor = VaultColors.TextSecondary.copy(alpha = 0.65f),
@@ -238,22 +294,21 @@ fun VaultInput(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     focusRequester: FocusRequester? = null,
 ) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        OutlinedTextField(
-            value, onValue,
-            placeholder = { if (placeholder != null) Text(placeholder, color = VaultColors.TextSecondary.copy(alpha = 0.7f)) },
-            singleLine = singleLine, minLines = minLines, isError = isError,
-            shape = RoundedCornerShape(12.dp),
-            colors = vaultFieldColors(),
-            keyboardOptions = keyboardOptions,
-            keyboardActions = keyboardActions,
-            visualTransformation = visualTransformation,
-            trailingIcon = trailingIcon,
-            modifier = Modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
-        )
-    }
+    // The label sits in the field's own label slot, so TalkBack reads "label, edit box" for every field, password fields
+    // included (R3-14); a separate Text above the field named nothing.
+    OutlinedTextField(
+        value, onValue,
+        label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it, color = VaultColors.TextSecondary.copy(alpha = 0.7f)) } },
+        singleLine = singleLine, minLines = minLines, isError = isError,
+        shape = RoundedCornerShape(12.dp),
+        colors = vaultFieldColors(),
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
+        visualTransformation = visualTransformation,
+        trailingIcon = trailingIcon,
+        modifier = modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
+    )
 }
 
 @Composable
@@ -294,7 +349,7 @@ fun VaultSearchInput(value: String, onValue: (String) -> Unit, placeholder: Stri
         leadingIcon = { Icon(painterResource(R.drawable.ic_settings_search), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(20.dp)) },
         trailingIcon = {
             if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) {
-                Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_cancel), tint = VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_clear_search), tint = VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
             }
         },
         shape = RoundedCornerShape(12.dp),
@@ -305,7 +360,7 @@ fun VaultSearchInput(value: String, onValue: (String) -> Unit, placeholder: Stri
 
 /** Segmented pill control used for unlock-method tabs and the login/secure-note switch; the selected option takes the brand gradient. */
 @Composable
-fun VaultSegmentedControl(options: List<String>, selectedIndex: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+fun VaultSegmentedControl(options: List<String>, selectedIndex: Int, modifier: Modifier = Modifier, role: Role = Role.Tab, onSelect: (Int) -> Unit) {
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(VaultColors.Surface)
             .border(1.dp, VaultColors.Border, RoundedCornerShape(12.dp)).padding(4.dp),
@@ -314,9 +369,9 @@ fun VaultSegmentedControl(options: List<String>, selectedIndex: Int, modifier: M
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
             Box(
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
                     .then(if (selected) Modifier.background(vaultGradientBrush()) else Modifier)
-                    .selectable(selected = selected, role = Role.Tab) { onSelect(index) },
+                    .selectable(selected = selected, role = role) { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -325,8 +380,10 @@ fun VaultSegmentedControl(options: List<String>, selectedIndex: Int, modifier: M
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier = Modifier.padding(vertical = 9.dp, horizontal = 2.dp),
+                    // Long translations and large fonts wrap to a second line instead of being cut off (R3-15).
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 9.dp, horizontal = 4.dp),
                 )
             }
         }
@@ -361,7 +418,8 @@ fun VaultHeader(title: String, onBack: (() -> Unit)?, actions: (@Composable RowS
             color = VaultColors.TextPrimary,
             textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.weight(1f),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).semantics { heading() },
         )
         if (actions != null) {
             Row(verticalAlignment = Alignment.CenterVertically, content = actions)
@@ -449,11 +507,16 @@ fun vaultStrengthOf(p: String): Float {
 /** Reference-style checklist row: green check when satisfied, neutral dot otherwise. */
 @Composable
 fun VaultChecklistItem(label: String, satisfied: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The tick or the empty ring is the only sign of the state besides colour: say it in words too.
+    val state = stringResource(if (satisfied) R.string.pm_check_done else R.string.pm_check_not_done)
+    Row(
+        Modifier.semantics(mergeDescendants = true) { stateDescription = state },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         if (satisfied) {
             Surface(shape = CircleShape, color = VaultColors.Success, modifier = Modifier.size(18.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_settings_check), null, tint = Color.White, modifier = Modifier.size(12.dp))
+                    Icon(painterResource(R.drawable.ic_settings_check), null, tint = VaultColors.Background, modifier = Modifier.size(12.dp))
                 }
             }
         } else {
@@ -465,13 +528,17 @@ fun VaultChecklistItem(label: String, satisfied: Boolean) {
 
 @Composable
 fun VaultSwitchRow(title: String, checked: Boolean, onChecked: (Boolean) -> Unit, subtitle: String? = null, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // The whole row is the switch: one focus stop that reads the title and the state, and a large touch target (R3-14).
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChecked),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary) }
         }
         Switch(
-            checked, onChecked,
+            checked, null,
             colors = SwitchDefaults.colors(
                 checkedTrackColor = VaultColors.Primary,
                 checkedThumbColor = Color.White,
@@ -499,22 +566,21 @@ fun VaultConfirmDialog(
         text = { Text(body, color = VaultColors.TextSecondary) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(confirmLabel, color = if (destructive) VaultColors.Error else VaultColors.Primary, fontWeight = FontWeight.SemiBold)
+                Text(confirmLabel, color = if (destructive) VaultColors.Error else VaultColors.PrimaryText, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pm_cancel), color = VaultColors.TextSecondary) } },
     )
 }
 
+/** A problem the screen reports: announced when it appears (live region) and marked by an icon as well as by colour. */
 @Composable
 fun VaultErrorBanner(message: String) {
-    Surface(color = VaultColors.ErrorSoft, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            message,
-            color = VaultColors.Error,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-        )
+    Surface(color = VaultColors.ErrorSoft, modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(painterResource(R.drawable.ic_vault_warning), null, tint = VaultColors.Error, modifier = Modifier.size(18.dp))
+            Text(message, color = VaultColors.Error, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -528,10 +594,11 @@ fun VaultEmptyState(
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null,
 ) {
-    Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    // Scrolls, so a short landscape screen or a large font never hides the buttons (R3-15).
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         VaultShieldBadge(88)
         Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary)
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(6.dp))
         Text(body, textAlign = TextAlign.Center, color = VaultColors.TextSecondary)
         if (actionLabel != null && onAction != null) {

@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.app.autofill
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -161,7 +162,7 @@ private fun LinkConfirmation(
             RequesterIdentityCard(requester)
             if (requester.canLink) {
                 Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { remember = !remember },
+                    Modifier.fillMaxWidth().toggleable(value = remember, role = Role.Checkbox, onValueChange = { remember = it }),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = remember, onCheckedChange = null,

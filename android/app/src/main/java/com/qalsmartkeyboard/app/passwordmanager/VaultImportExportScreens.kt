@@ -203,10 +203,10 @@ internal fun ImportPreviewScreen(
                 ) { onPolicy(if (it == 0) DuplicatePolicy.SKIP else DuplicatePolicy.KEEP_BOTH) }
             }
             if (preview.noAutofillCount > 0) {
-                InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_import_note_no_autofill, preview.noAutofillCount))
+                InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = pluralStringResource(R.plurals.pm_import_note_no_autofill, preview.noAutofillCount, preview.noAutofillCount))
             }
             if (preview.otpCount > 0) {
-                InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_import_note_otp, preview.otpCount))
+                InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = pluralStringResource(R.plurals.pm_import_note_otp, preview.otpCount, preview.otpCount))
             }
             if (preview.unterminatedQuote) {
                 Text(stringResource(R.string.pm_import_note_quote), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
@@ -238,7 +238,7 @@ internal fun ImportDoneScreen(done: ImportDone, onDone: () -> Unit) {
         ) {
             Text(pluralStringResource(R.plurals.pm_orphan_imported, done.imported, done.imported), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
             if (done.tooLarge > 0) {
-                Text(stringResource(R.string.pm_import_done_too_large, done.tooLarge), style = MaterialTheme.typography.bodyMedium, color = VaultColors.Error)
+                Text(pluralStringResource(R.plurals.pm_import_done_too_large, done.tooLarge, done.tooLarge), style = MaterialTheme.typography.bodyMedium, color = VaultColors.Error)
             }
             VaultSectionCard(containerColor = VaultColors.ErrorSoft.takeIf { done.format != ImportFormat.ZEKEY } ?: VaultColors.Surface) {
                 Text(

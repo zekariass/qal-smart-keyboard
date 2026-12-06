@@ -1,18 +1,21 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
@@ -37,7 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -95,41 +103,47 @@ internal fun AddCredentialScreen(
     val problems = EntryPayloadBuilder.problems(draft)
     val addressWithoutAutofill = !EntryPayloadBuilder.hasAutofillAddress(draft)
 
-    // Step 1: website picker (only for brand-new logins that have no site, custom entry or note yet).
+    // Step 1: website picker (only for brand-new logins that have no site, custom entry or note yet). One list holds all of
+    // it, so a short landscape screen or a large font scrolls instead of squeezing the sites to nothing (R3-15).
     if (state.atPicker) {
+        val filtered = websites.filter { websiteQuery.isBlank() || it.name.contains(websiteQuery, true) || it.domains.any { d -> d.contains(websiteQuery, true) } }
         Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
             VaultHeader(stringResource(R.string.pm_add_password), onBack)
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LazyColumn(Modifier.weight(1f).padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // What is being saved: a login (pick a site next) or a secure note (straight to its form).
-                VaultSegmentedControl(
-                    listOf(stringResource(R.string.pm_login_credential), stringResource(R.string.pm_secure_note)), 0,
-                ) { if (it == 1) state.isNote = true }
-                Text(stringResource(R.string.pm_choose_website), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary)
-                VaultSearchInput(websiteQuery, { websiteQuery = it }, stringResource(R.string.pm_search_websites))
-                val filtered = websites.filter { websiteQuery.isBlank() || it.name.contains(websiteQuery, true) || it.domains.any { d -> d.contains(websiteQuery, true) } }
+                item {
+                    VaultSegmentedControl(
+                        listOf(stringResource(R.string.pm_login_credential), stringResource(R.string.pm_secure_note)), 0,
+                    ) { if (it == 1) state.isNote = true }
+                }
+                item {
+                    Text(stringResource(R.string.pm_choose_website), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, modifier = Modifier.semantics { heading() })
+                }
+                item { VaultSearchInput(websiteQuery, { websiteQuery = it }, stringResource(R.string.pm_search_websites)) }
                 if (filtered.isEmpty() && websiteQuery.isNotBlank()) {
                     // Nothing matches: offering what was typed as a custom site comes first, not last (R3-11).
-                    VaultSecondaryButton(stringResource(R.string.pm_add_typed_as_custom, websiteQuery.trim())) { state.startCustom(websiteQuery) }
-                    Text(stringResource(R.string.pm_no_websites_found), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                    item { VaultSecondaryButton(stringResource(R.string.pm_add_typed_as_custom, websiteQuery.trim())) { state.startCustom(websiteQuery) } }
+                    item { Text(stringResource(R.string.pm_no_websites_found), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
                 } else if (websitesLoading && websites.isEmpty()) {
-                    Text(stringResource(R.string.pm_websites_loading), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    item { Text(stringResource(R.string.pm_websites_loading), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium) }
                 } else if (websitesFailed && websites.isEmpty()) {
                     // No list and no saved copy of it: a custom website still works.
-                    Text(stringResource(R.string.pm_websites_failed), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    item { Text(stringResource(R.string.pm_websites_failed), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium) }
                 }
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(filtered, key = { it.id }) { site ->
-                        WebsiteListItem(site) { state.pick(site) }
-                    }
+                // Right below the search, not after a long list: a site that is not listed is one tap away.
+                item { VaultSecondaryButton(stringResource(R.string.pm_add_custom_website)) { state.startCustom(websiteQuery) } }
+                items(filtered, key = { it.id }) { site ->
+                    WebsiteListItem(site) { state.pick(site) }
                 }
-                VaultSecondaryButton("+  " + stringResource(R.string.pm_add_custom_website)) { state.startCustom(websiteQuery) }
-                Text(
-                    stringResource(R.string.pm_choose_type_later),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = VaultColors.TextSecondary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                item {
+                    Text(
+                        stringResource(R.string.pm_choose_type_later),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VaultColors.TextSecondary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         return
@@ -252,7 +266,7 @@ private fun LimitedNoteInput(value: String, onValue: (String) -> Unit, label: St
         VaultInput(value, { if (it.length <= max || it.length < value.length) onValue(it) }, label, singleLine = false, minLines = minLines, keyboardOptions = SecretKeyboardOptions)
         if (value.length >= max * 4 / 5) {
             Text(
-                stringResource(R.string.pm_chars_left, (max - value.length).coerceAtLeast(0)),
+                pluralStringResource(R.plurals.pm_chars_left, (max - value.length).coerceAtLeast(0), (max - value.length).coerceAtLeast(0)),
                 color = if (value.length >= max) VaultColors.Amber else VaultColors.TextSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp),
@@ -285,7 +299,7 @@ private fun CategoryRow(category: VaultEntryPayload.Category, onClick: () -> Uni
 }
 
 @Composable
-private fun CategoryPickerDialog(current: VaultEntryPayload.Category, onSelect: (VaultEntryPayload.Category) -> Unit, onClose: () -> Unit) {
+internal fun CategoryPickerDialog(current: VaultEntryPayload.Category, onSelect: (VaultEntryPayload.Category) -> Unit, onClose: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onClose,
         shape = RoundedCornerShape(20.dp),
@@ -294,15 +308,17 @@ private fun CategoryPickerDialog(current: VaultEntryPayload.Category, onSelect: 
         text = {
             Column {
                 VaultEntryPayload.Category.entries.forEach { cat ->
-                    Surface(onClick = { onSelect(cat) }, color = Color.Transparent, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.compose.material3.RadioButton(
-                                selected = cat == current,
-                                onClick = { onSelect(cat) },
-                                colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = VaultColors.Primary),
-                            )
-                            Text(stringResource(categoryLabel(cat)), color = VaultColors.TextPrimary)
-                        }
+                    // One focus stop per row: the row is the radio button, its button only draws the state (R3-14).
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = cat == current, role = Role.RadioButton) { onSelect(cat) },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        androidx.compose.material3.RadioButton(
+                            selected = cat == current,
+                            onClick = null,
+                            colors = androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = VaultColors.Primary, unselectedColor = VaultColors.TextSecondary),
+                        )
+                        Text(stringResource(categoryLabel(cat)), color = VaultColors.TextPrimary)
                     }
                 }
             }
@@ -336,7 +352,7 @@ internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
 // -----------------------------------------------------------------------------------------------
 
 @Composable
-private fun PasswordGeneratorDialog(
+internal fun PasswordGeneratorDialog(
     generate: (PasswordGenerator.Options) -> String,
     saved: PasswordGenerator.Options,
     onOptions: (PasswordGenerator.Options) -> Unit,
@@ -369,7 +385,7 @@ private fun PasswordGeneratorDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.pm_generator_title), fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_cancel), tint = VaultColors.TextSecondary)
+                    Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_close), tint = VaultColors.TextSecondary)
                 }
             }
         },
@@ -396,17 +412,18 @@ private fun PasswordGeneratorDialog(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.pm_length, length.toInt()), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
-                    StepperButton("-") { length = (length - 1).coerceAtLeast(12f) }
+                    StepperButton("-", stringResource(R.string.pm_length_shorter)) { length = (length - 1).coerceAtLeast(12f) }
                     Spacer(Modifier.width(8.dp))
-                    StepperButton("+") { length = (length + 1).coerceAtMost(64f) }
+                    StepperButton("+", stringResource(R.string.pm_length_longer)) { length = (length + 1).coerceAtMost(64f) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("12", fontSize = 11.sp, color = VaultColors.TextSecondary)
+                    val lengthLabel = stringResource(R.string.pm_length, length.toInt())
                     Slider(
                         length, { length = it },
                         valueRange = 12f..64f,
                         colors = SliderDefaults.colors(thumbColor = VaultColors.Primary, activeTrackColor = VaultColors.Primary, inactiveTrackColor = VaultColors.PrimarySoft),
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = lengthLabel },
                     )
                     Text("64", fontSize = 11.sp, color = VaultColors.TextSecondary)
                 }
@@ -428,29 +445,22 @@ private fun PasswordGeneratorDialog(
 }
 
 @Composable
-private fun StepperButton(label: String, onClick: () -> Unit) {
+private fun StepperButton(label: String, description: String, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(8.dp),
         color = VaultColors.SurfaceMuted,
         border = androidx.compose.foundation.BorderStroke(1.dp, VaultColors.Border),
+        // "-" and "+" are read as "minus" and "plus" without a name; the box is a full touch target (R3-14).
+        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
     ) {
-        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = VaultColors.Primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp))
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = VaultColors.PrimaryText)
+        }
     }
 }
 
 @Composable
 private fun GeneratorToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
-        androidx.compose.material3.Switch(
-            checked, onChecked,
-            colors = androidx.compose.material3.SwitchDefaults.colors(
-                checkedTrackColor = VaultColors.Primary,
-                checkedThumbColor = Color.White,
-                uncheckedTrackColor = VaultColors.SurfaceMuted,
-                uncheckedBorderColor = VaultColors.Border,
-            ),
-        )
-    }
+    VaultSwitchRow(label, checked, onChecked)
 }
