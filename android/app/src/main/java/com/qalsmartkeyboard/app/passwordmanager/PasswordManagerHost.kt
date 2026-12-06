@@ -79,7 +79,8 @@ fun PasswordManagerHost(
 ) {
     val vm = activityViewModel { VaultViewModel() }
     val scope = vm.viewModelScope
-    remember(vm) { if (vm.screen.isEmpty()) vm.screen = initialScreen(repository) }
+    // Only the first composition picks the start screen; later ones (rotation) keep the one the ViewModel holds.
+    remember(vm) { if (vm.screen.isEmpty()) vm.screen = initialScreen(repository); true }
     var entries by remember { mutableStateOf<List<PasswordVaultRepository.EntryView>>(emptyList()) }
     var websites by remember { mutableStateOf<List<CachedWebsite>>(emptyList()) }
     var vaultDevices by remember { mutableStateOf<List<PasswordVaultDevice>>(emptyList()) }
