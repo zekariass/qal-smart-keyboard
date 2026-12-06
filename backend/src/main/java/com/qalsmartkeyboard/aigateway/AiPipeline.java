@@ -958,6 +958,11 @@ public class AiPipeline {
 			AiRequestLog.Status status = ApiErrorCode.CONTENT_REJECTED.name().equals(routed.errorCode())
 					? AiRequestLog.Status.REJECTED : AiRequestLog.Status.FAILED;
 			closeFailed(p, reservation, unit, started, routed, routed.errorCode(), ReleaseReason.FAILED, status);
+			if (ApiErrorCode.VALIDATION_FAILED.name().equals(routed.errorCode())) {
+				// AI-08: only routeWithGuardrails answers this, for text already in the destination language
+				throw validation("destinationLanguage", "SAME_LANGUAGE",
+						"The text is already in the destination language. Nothing was charged.");
+			}
 			ApiErrorCode code = ApiErrorCode.valueOf(routed.errorCode());
 			throw new ApiException(code, code.defaultStatus(), failureDetail(code));
 		}
@@ -1071,8 +1076,15 @@ public class AiPipeline {
 		}
 		flags.addAll(found);
 		guardrailFailed(p, found);
+		// AI-08: a detected-source translation that came back unchanged is most likely text already in the destination
+		// language. When the provider says so, stop; otherwise skip the same-provider retry (it would echo again) and
+		// let one other provider decide.
+		boolean unchanged = unchangedTranslation(p, found);
+		if (unchanged && alreadyInDestination(p, first.value())) {
+			return alreadyInDestination(p, flags, tried, providerNanos[0]);
+		}
 
-		for (int step = 0; step < 2; step++) {
+		for (int step = unchanged ? 1 : 0; step < 2; step++) {
 			Duration left = Duration.ofNanos(deadline - (System.nanoTime() - start));
 			if (!left.isPositive()) {
 				break;
@@ -1094,10 +1106,36 @@ public class AiPipeline {
 			}
 			flags.addAll(again);
 			guardrailFailed(p, again);
+			unchanged &= unchangedTranslation(p, again);
+		}
+		if (unchanged) {
+			return alreadyInDestination(p, flags, tried, providerNanos[0]);
 		}
 		log.warn("AI {} output failed guardrails {} on providers {}; nothing charged", p.feature(), flags, tried);
 		return new Routed<>(null, null, null, ApiErrorCode.OUTPUT_GUARDRAIL_FAILED.name(), false, flags,
 				Duration.ofNanos(providerNanos[0]).toMillis(), List.copyOf(tried));
+	}
+
+	/** AI-08: a translation with a detected source whose only failed check is NO_OP (the input came back as is). */
+	private static boolean unchangedTranslation(Prepared p, Set<Flag> found) {
+		return p.feature() == AiFeature.TRANSLATE && p.sourceLanguage() == null && found.equals(EnumSet.of(Flag.NO_OP));
+	}
+
+	/** The provider detected the destination language as the source (primary language subtags compared). */
+	private static boolean alreadyInDestination(Prepared p, Object value) {
+		String detected = value instanceof TranslateResult t ? t.detectedSourceLanguage() : null;
+		return detected != null && primary(detected).equalsIgnoreCase(primary(p.destinationLanguage()));
+	}
+
+	private static String primary(String tag) {
+		int dash = tag.indexOf('-');
+		return dash < 0 ? tag : tag.substring(0, dash);
+	}
+
+	private <T> Routed<T> alreadyInDestination(Prepared p, Set<Flag> flags, Set<String> tried, long providerNanos) {
+		increment("qal.ai.translate.already-in-destination", p.feature());
+		return new Routed<>(null, null, null, ApiErrorCode.VALIDATION_FAILED.name(), false, flags,
+				Duration.ofNanos(providerNanos).toMillis(), List.copyOf(tried));
 	}
 
 	private static void account(RouteResult<?> r, Set<String> tried, long[] providerNanos) {

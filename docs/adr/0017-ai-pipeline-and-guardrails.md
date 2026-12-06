@@ -77,6 +77,12 @@ providers not yet tried (`RouteRequest.excluding`) → `OUTPUT_GUARDRAIL_FAILED`
 CANCELLED (abort) and CONTENT_REJECTED (final). Guardrail failures never touch the circuit breaker (they are successes
 for it); each successful provider call is still booked for cost control.
 
+Text already in the destination language (AI-08, 2026-12): a TRANSLATE with a detected source whose only failed check is
+NO_OP skips the same-provider retry (the same model echoes again). When that provider reported the destination as the
+detected source, nothing more is tried; otherwise one other provider decides. If every answer was NO_OP only, the answer
+is 400 `VALIDATION_FAILED` with field error `destinationLanguage` / `SAME_LANGUAGE` (like an explicit source equal to the
+destination), released as FAILED, never charged: at most two provider calls instead of three, and no "unsafe result".
+
 ### Metering on each path
 Success: `settle(reservation, usage.units(unit))` with the **serving** provider's usage. Provider failure, guardrail
 failure, unexpected exception: `release(FAILED)`. Cancellation: `release(CANCELLED)`, `AiRequestCancelledException`

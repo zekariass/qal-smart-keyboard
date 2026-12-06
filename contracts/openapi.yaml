@@ -1509,6 +1509,11 @@ paths:
         403 codes: `ACCOUNT_SUSPENDED`, `DELETION_PENDING`, `FEATURE_NOT_ENTITLED`, `CONSENT_REQUIRED`
         and `ON_DEVICE_ONLY_PREFERRED` (the account's `aiProcessingPreference` is `ON_DEVICE_ONLY`:
         server AI is never called, nothing is charged).
+
+        Text that is already in the destination language (the translation comes back unchanged) is
+        400 `VALIDATION_FAILED` with the field error `destinationLanguage` / `SAME_LANGUAGE`, the same
+        answer as an explicit source equal to the destination; nothing is charged and retrying will
+        not help.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
         - $ref: '#/components/parameters/ClientPlatform'

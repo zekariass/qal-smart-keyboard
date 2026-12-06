@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.aigateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -90,6 +91,8 @@ class AiPipelineIT {
 		final AtomicInteger calls = new AtomicInteger();
 		final AtomicReference<TranslateRequest> lastTranslate = new AtomicReference<>();
 		final AtomicReference<TransformRequest> lastTransform = new AtomicReference<>();
+		/** The source language the scripted translations report as detected; null = none. */
+		final AtomicReference<String> detected = new AtomicReference<>();
 
 		@Override
 		public String code() {
@@ -103,6 +106,7 @@ class AiPipelineIT {
 			}
 			lastTranslate.set(null);
 			lastTransform.set(null);
+			detected.set(null);
 		}
 
 		@Override
@@ -117,7 +121,7 @@ class AiPipelineIT {
 				return delegate.translate(request, timeout);
 			}
 			UserText out = UserText.of(scripted);
-			return new TranslateResult(out, null, null, List.of(),
+			return new TranslateResult(out, detected.get(), null, List.of(),
 					new ProviderCallMetadata("wiremock-http", "mock-mt-1", null, Duration.ofMillis(5)),
 					ProviderUsage.ofCharacters(request.text().characters(), out.characters()));
 		}
@@ -530,6 +534,77 @@ class AiPipelineIT {
 		assertThat(r.translatedText()).isEqualTo("ነገ ትመጣለህ?");
 		assertThat(fallback.calls.get() - secondary).isEqualTo(2);
 		assertThat(request(r.requestId()).get("provider_code")).isEqualTo("wiremock-http");
+	}
+
+	void route(String providerCode, int priority) {
+		jdbc.update("INSERT INTO ai_routing_policies (feature_code, model_id, priority, traffic_weight, is_enabled, "
+				+ "valid_from) SELECT 'TRANSLATE', m.id, ?, 100, TRUE, NOW() - INTERVAL '1 hour' FROM ai_models m "
+				+ "JOIN ai_providers p ON p.id = m.provider_id WHERE p.provider_code = ? "
+				+ "AND m.model_code = 'mock-mt-1'", priority, providerCode);
+	}
+
+	static void assertAlreadyInDestination(Throwable e) {
+		assertThat(e).isInstanceOfSatisfying(ApiException.class, a -> {
+			assertThat(a.code()).isEqualTo(ApiErrorCode.VALIDATION_FAILED);
+			assertThat(a.errors()).singleElement().satisfies(f -> {
+				assertThat(f.field()).isEqualTo("destinationLanguage");
+				assertThat(f.code()).isEqualTo("SAME_LANGUAGE");
+			});
+		});
+	}
+
+	@Test
+	void textAlreadyInTheDestinationLanguageCostsOneProviderCallWhenTheProviderDetectsIt() {
+		UUID user = user("ACTIVE");
+		route("wiremock-http", 10);
+		route("mock", 20);
+		fallback.translations.add("Are you coming tomorrow?"); // echoed: already English
+		fallback.detected.set("en");
+		int scripted = fallback.calls.get();
+		int other = mock.callCount();
+		String k = key();
+		Throwable thrown = catchThrowable(() -> pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), "Are you coming tomorrow?", null, "en")));
+		assertAlreadyInDestination(thrown);
+		assertThat(fallback.calls.get() - scripted).isEqualTo(1); // no retry, no fallback
+		assertThat(mock.callCount() - other).isZero();
+		Map<String, Object> res = reservation(user, k);
+		assertThat(res.get("reservation_status")).isEqualTo("RELEASED");
+		assertThat(res.get("release_reason")).isEqualTo("FAILED");
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+		assertThat(request((UUID) res.get("id")).get("error_code")).isEqualTo("VALIDATION_FAILED");
+	}
+
+	@Test
+	void anUndetectedEchoWithNobodyElseToAskCostsOneProviderCall() {
+		UUID user = user("ACTIVE");
+		jdbc.update("UPDATE ai_providers SET provider_status = 'DISABLED' WHERE provider_code = 'mock'");
+		route("wiremock-http", 10);
+		fallback.translations.add("Are you coming tomorrow?");
+		int scripted = fallback.calls.get();
+		String k = key();
+		Throwable thrown = catchThrowable(() -> pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), "Are you coming tomorrow?", null, "en")));
+		assertAlreadyInDestination(thrown); // nobody else to ask: the echo stands
+		assertThat(fallback.calls.get() - scripted).isEqualTo(1);
+		assertThat(reservation(user, k).get("reservation_status")).isEqualTo("RELEASED");
+		assertThat(counter(user, "TRANSLATE")).containsExactly(0, 0);
+	}
+
+	@Test
+	void anUndetectedEchoIsTranslatedByTheNextProviderAndChargedOnce() {
+		UUID user = user("ACTIVE");
+		route("wiremock-http", 10);
+		route("mock", 20);
+		fallback.translations.add(SECRET); // echoed, no detection reported
+		int scripted = fallback.calls.get();
+		int other = mock.callCount();
+		AiResult.TranslateResponse r = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, key()), SECRET, null, "om"));
+		assertThat(r.translatedText()).isEqualTo("[mock:om] " + SECRET);
+		assertThat(fallback.calls.get() - scripted).isEqualTo(1); // no same-provider retry
+		assertThat(mock.callCount() - other).isEqualTo(1);
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
 	}
 
 	// ======================================================================================= failover, cancel
