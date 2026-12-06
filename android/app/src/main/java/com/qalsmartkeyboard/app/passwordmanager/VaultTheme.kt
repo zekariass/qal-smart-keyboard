@@ -386,20 +386,6 @@ fun VaultShieldBadge(size: Int = 96) {
 }
 
 @Composable
-fun VaultLetterIcon(text: String) {
-    Surface(shape = RoundedCornerShape(12.dp), color = VaultColors.PrimarySoft, modifier = Modifier.size(44.dp)) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text.firstOrNull()?.uppercase() ?: "?",
-                fontWeight = FontWeight.Bold,
-                color = VaultColors.Primary,
-                fontSize = 17.sp,
-            )
-        }
-    }
-}
-
-@Composable
 fun VaultStrengthMeter(password: String) {
     val s = vaultStrengthOf(password)
     val weak = password.length < 4 || s < 0.4f
