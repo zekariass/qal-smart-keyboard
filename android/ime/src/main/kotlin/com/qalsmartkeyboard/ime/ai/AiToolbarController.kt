@@ -81,6 +81,19 @@ class AiToolbarController(
         private set
     var panel: AiPanel = AiPanel.Closed
         private set
+
+    /**
+     * ADR 0052: the panel was left for the keys or another AI task but its request (running or answered) is kept; the
+     * grid marks the tile and a tap resumes it ([unpark]).
+     */
+    var parked: Boolean = false
+        private set
+
+    /** The panel is shown in the key area now: there is something in it and it was not left. */
+    val showing: Boolean get() = visible && panel !is AiPanel.Closed && !parked
+
+    /** The action of the request kept (running, answered or failed), or null. */
+    val activeAction: AiQuickAction? get() = lastAction.takeIf { panel !is AiPanel.Closed }
     val availability: AiAvailability get() = actions.availability
 
     private class Flight(val id: Long, val request: AiRequest, var call: AiCall? = null)
@@ -102,10 +115,11 @@ class AiToolbarController(
 
     /** A field was focused: show the toolbar where AI is allowed, drop everything of the last field. */
     fun onFieldStarted(profile: InputProfile, packageName: String?) {
+        val hadPanel = panel !is AiPanel.Closed
         discard()
         val was = visible
         visible = profile.allowsAi
-        if (was != visible || panel !is AiPanel.Closed) onChanged()
+        if (was != visible || hadPanel) onChanged() // the dropped panel of the last field is cleared from the screen
     }
 
     /**
@@ -122,12 +136,31 @@ class AiToolbarController(
         actions.refresh()
     }
 
-    /** The keyboard was hidden or the service ends: cancel and forget. */
+    /**
+     * The keyboard was hidden: a running request is cancelled and forgotten (its answer would arrive after the user left,
+     * ADR 0007); an answer or an error stays parked for a quick return. [close] ends it for good.
+     */
     fun onKeyboardHidden() {
-        if (flight != null || panel !is AiPanel.Closed) {
+        if (flight != null) {
             discard()
             onChanged()
+        } else if (panel !is AiPanel.Closed) {
+            parked = true
         }
+    }
+
+    /** Leaves the panel without losing the request (ADR 0052). */
+    fun park() {
+        if (panel is AiPanel.Closed || parked) return
+        parked = true
+        onChanged()
+    }
+
+    /** Shows the kept request again. */
+    fun unpark() {
+        if (!parked) return
+        parked = false
+        onChanged()
     }
 
     fun release() {
@@ -142,7 +175,11 @@ class AiToolbarController(
     fun run(action: AiQuickAction) {
         if (!visible) return
         onToolbarOpened()
-        if (flight != null) return // one request at a time; Cancel aborts it
+        if (flight != null) {
+            unpark() // one request at a time; Cancel aborts it: the running one is shown, never hidden behind a silent tap
+            return
+        }
+        parked = false
         val task = action.task
         lastAction = action
         lastRequest = null
@@ -291,6 +328,7 @@ class AiToolbarController(
         flight = null
         generation++
         panel = AiPanel.Closed
+        parked = false
         lastRequest = null
         lastAction = null
         source = null

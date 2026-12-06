@@ -175,6 +175,12 @@ class AiAssistController(
     val busy: Boolean get() = runner.busy
 
     /**
+     * Something the user would lose by dropping the panel: a text, a note, a chosen action or a step past the inputs
+     * (ADR 0052: such a session is kept while the user is on the keys or in another AI task).
+     */
+    val hasSession: Boolean get() = !source.isBlank || !note.isBlank || actionChosen || actionPinned || step !is AiAssistStep.Compose
+
+    /**
      * Opens the panel: the host's selection (if any) becomes the text, else — unless [captureField] is false — the
      * field's whole text when it has one; the clipboard's description is checked. Field text longer than the send
      * limit is still captured — the compose step's over-limit warning says why Run will not send, and the text can

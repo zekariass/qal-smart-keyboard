@@ -137,18 +137,22 @@ class TranslateController(
         private set
 
     /**
-     * The user tapped the box to edit or type again after a send hid the keys. Cleared when a request is sent
-     * ([send]) and on [reset]; kept while the output stands so the keys stay for the next edit.
+     * The keys type into the box (ADR 0052): the user tapped the box, so the keys are shown under a compact field strip
+     * in the bar's place and the panel is hidden. Translate, Done, Back and the emoji key end it. The panel itself takes the
+     * key area; it never shows together with the keys, so the keyboard keeps its height.
      */
-    var boxEditing: Boolean = false
+    var typing: Boolean = false
         private set
 
     /**
-     * The keys give way to the output once Translate is tapped: hidden through Working, a result and an error, so the
-     * window shrinks to the panel; the box's tap ([startBoxEditing]) brings them back. A language list takes the key
-     * area regardless of this flag.
+     * Translate was left for the keys or another AI task but the box, the direction and the output are kept in memory
+     * ([park]); [open] resumes. Cleared by [close], a new field and [discard].
      */
-    val keysHidden: Boolean get() = step !is TranslateStep.Idle && !boxEditing
+    var parked: Boolean = false
+        private set
+
+    /** The box holds text or an output stands (what resuming would bring back). */
+    val hasSession: Boolean get() = allowed && (!input.isBlank || step !is TranslateStep.Idle)
 
     /** What [source] captured from the field (for Replace): the selection, or the sentence and its trailing whitespace. */
     private var captured: AiSource? = null
@@ -172,6 +176,7 @@ class TranslateController(
         val was = isOpen
         reset()
         isOpen = false
+        parked = false
         allowed = profile.allowsAi
         if (allowed) direction.start(keyboardLanguage(), actions.appRuleDestination(packageName))
         if (was) onChanged()
@@ -189,6 +194,15 @@ class TranslateController(
      */
     fun open() {
         if (!allowed || isOpen) return
+        if (parked) {
+            // ADR 0052: back from the keys or another task: the box, the direction and the output are as they were.
+            parked = false
+            refresh()
+            clip = clipboard.availability()
+            isOpen = true
+            onChanged()
+            return
+        }
         reset()
         refresh()
         editor.commitComposition() // before the redirect starts: the composition stays in the host field
@@ -208,10 +222,49 @@ class TranslateController(
 
     /** Closes the panel: a running call is cancelled and the texts are dropped. The direction is kept for this field. */
     fun close() {
-        if (!isOpen) return
+        if (!isOpen && !parked) return
+        val was = isOpen
         reset()
         isOpen = false
+        if (was) onChanged()
+    }
+
+    /**
+     * Leaves the panel for the keys or another AI task without losing anything (ADR 0052): the box, the direction, the
+     * output and a running call stay. With nothing to keep it simply closes. The caller commits an open composition first.
+     */
+    fun park() {
+        if (!isOpen) return
+        if (typing) editor.commitComposition()
+        typing = false
+        picker = TranslatePicker.NONE
+        endSearch()
+        isOpen = false
+        parked = hasSession
+        if (!parked) reset()
         onChanged()
+    }
+
+    /**
+     * The keyboard was hidden: a running call is cancelled (its answer would land after the user left) and the box keeps
+     * its text; a result or an error stays for a quick return ([discard] ends it after a while).
+     */
+    fun onKeyboardHidden() {
+        if (!isOpen && !parked) return
+        if (step is TranslateStep.Working) {
+            runner.cancel()
+            step = TranslateStep.Idle
+            lastRequest = null
+        }
+        typing = false
+        picker = TranslatePicker.NONE
+        endSearch()
+    }
+
+    /** Forgets everything without a render (the field changed, or the keyboard stayed hidden): the texts are dropped. */
+    fun discard() {
+        reset()
+        isOpen = false
     }
 
     private fun reset() {
@@ -227,7 +280,8 @@ class TranslateController(
         sentenceAvailable = false
         clip = ClipAvailability.NONE
         lastRequest = null
-        boxEditing = false
+        typing = false
+        parked = false
     }
 
     /** Replaces the box's text without treating it as an edit. */
@@ -269,10 +323,19 @@ class TranslateController(
         notice = AiNotice.NONE
     }
 
-    /** The box was tapped (to move the cursor or type): the keys come back after a send hid them. */
-    fun startBoxEditing() {
-        if (!isOpen || boxEditing) return
-        boxEditing = true
+    /** The box was tapped: the keys come up under the compact field strip (the panel gives way, ADR 0052). */
+    fun startTyping() {
+        if (!isOpen || typing || picker != TranslatePicker.NONE) return
+        typing = true
+        notice = AiNotice.NONE
+        onChanged()
+    }
+
+    /** Typing is done (Done, Back): the panel is back. The open composition is finished into the box first. */
+    fun endTyping() {
+        if (!typing) return
+        editor.commitComposition()
+        typing = false
         onChanged()
     }
 
@@ -342,6 +405,7 @@ class TranslateController(
         refresh()
         // The keys give way to the list: an open composition is finished into the box (or the search) first.
         editor.commitComposition()
+        typing = false
         picker = if (picker == p) TranslatePicker.NONE else p
         endSearch()
         onChanged()
@@ -443,6 +507,7 @@ class TranslateController(
         refresh()
         // The open composition is finished into the box first (the keys type into it while the panel is open).
         editor.commitComposition()
+        typing = false // the keys give way to the output
         picker = TranslatePicker.NONE
         notice = AiNotice.NONE
         blocker?.let {
@@ -468,7 +533,6 @@ class TranslateController(
         val task = request.task as AiTask.Translate
         lastRequest = request
         step = TranslateStep.Working(task)
-        boxEditing = false // the keys give way to the output until the box is tapped
         onChanged()
         runner.start(request) { outcome ->
             step = when (outcome) {
@@ -587,7 +651,7 @@ class TranslateController(
 
     // ------------------------------------------------------------------ typing redirect
 
-    /** Ends translate mode from the keys (the emoji key): the service closes the panel and opens the emoji panel. */
+    /** Leaves translate from the keys (the emoji key): the service parks the panel and opens the emoji panel. */
     var onLeaveByKey: () -> Unit = {}
 
     private val typingAdapter = object : FieldTyping {
@@ -605,20 +669,28 @@ class TranslateController(
     }
 
     /**
-     * For `KeyboardController.fieldTyping`: the box while the panel is open, the list's search while it is being typed
-     * (ADR 0040); nothing while a language list is shown without its search.
+     * For `KeyboardController.fieldTyping`: the box while it is being typed (the keys and the compact strip are up, ADR
+     * 0052), the list's search while it is being typed (ADR 0040); nothing otherwise.
      */
     fun fieldTyping(): FieldTyping? = when {
         !isOpen -> null
-        picker == TranslatePicker.NONE -> typingAdapter
+        picker == TranslatePicker.NONE -> if (typing) typingAdapter else null
         searching -> searchAdapter
         else -> null
     }
 
-    /** The system Back: a language list closes first, then the panel. False when it was not open. */
+    /**
+     * The system Back: the search typing ends, a language list closes, typing ends; true when one of those happened. At
+     * the panel's top level it returns false and the service moves on (parks the panel and shows the AI tools).
+     */
     fun back(): Boolean {
         if (!isOpen) return false
-        if (picker != TranslatePicker.NONE) closePicker() else close()
+        when {
+            searching -> stopSearchTyping()
+            picker != TranslatePicker.NONE -> closePicker()
+            typing -> endTyping()
+            else -> return false
+        }
         return true
     }
 

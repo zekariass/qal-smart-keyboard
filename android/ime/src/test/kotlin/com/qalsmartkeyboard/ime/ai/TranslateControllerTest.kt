@@ -68,6 +68,10 @@ class TranslateControllerTest {
         assertTrue("the last sentence is offered", h.c.sentenceAvailable)
         assertTrue(h.actions.submitted.isEmpty())
         assertEquals("the plan state is refreshed (throttled by the toolbar)", 1, h.refreshes)
+        // ADR 0052: the panel takes the key area; the keys type into the box only after a tap on it.
+        assertFalse(h.c.typing)
+        assertNull(h.c.fieldTyping())
+        h.c.startTyping()
         assertTrue(h.c.fieldTyping() != null)
     }
 
@@ -226,8 +230,13 @@ class TranslateControllerTest {
         assertTrue(h.c.back())
         assertEquals(TranslatePicker.NONE, h.c.picker)
         assertTrue(h.c.isOpen)
+        // Typing ends first; at the panel's top level back() returns false and the service parks it (ADR 0052).
+        h.c.startTyping()
         assertTrue(h.c.back())
-        assertFalse(h.c.isOpen)
+        assertFalse(h.c.typing)
+        assertFalse("the top level: the service moves on", h.c.back())
+        assertTrue("and the panel itself is left open for it to park", h.c.isOpen)
+        h.c.close()
         assertFalse(h.c.back())
     }
 
@@ -312,23 +321,117 @@ class TranslateControllerTest {
         assertEquals(1, h.actions.submitted.size)
     }
 
-    @Test fun sendingHidesTheKeysUntilTheBoxIsTapped() {
+    @Test fun theKeysComeUpOnATapAndGiveWayWhenTranslateIsSent() {
         val h = H()
         h.c.open()
+        assertFalse("the panel is shown first, the keys are not", h.c.typing)
+        h.c.startTyping()
+        assertTrue(h.c.typing)
         h.type("Hello")
-        assertFalse("typing: the keys are up", h.c.keysHidden)
         h.c.translate()
-        assertTrue("sent: the keys give way", h.c.keysHidden)
+        assertFalse("sent: the keys give way to the output", h.c.typing)
+        assertNull(h.c.fieldTyping())
         h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        assertTrue(h.c.keysHidden)
-        h.c.startBoxEditing()
-        assertFalse("a tap in the box brings them back", h.c.keysHidden)
+        h.c.startTyping()
+        assertTrue("a tap in the box brings them back", h.c.typing)
+        h.type("!") // an edit drops the stale output
+        assertTrue(h.c.step is TranslateStep.Idle)
         h.c.translate()
-        assertTrue("a new send hides them again", h.c.keysHidden)
+        assertFalse("a new send hides them again", h.c.typing)
         h.c.cancel()
-        assertFalse("back to idle", h.c.keysHidden)
+        h.c.startTyping()
+        h.c.endTyping()
+        assertFalse(h.c.typing)
         h.c.close()
-        assertFalse(h.c.keysHidden)
+        assertFalse(h.c.typing)
+    }
+
+    @Test fun enterOnTheKeysTranslatesAndHidesTheKeys() {
+        val h = H()
+        h.c.open()
+        h.c.startTyping()
+        h.type("Hello")
+        h.c.fieldTyping()!!.submit()
+        assertEquals(1, h.actions.submitted.size)
+        assertFalse(h.c.typing)
+    }
+
+    @Test fun parkingKeepsTheBoxTheDirectionAndTheOutputAndOpenResumesWithoutReadingAgain() {
+        val h = H("Draft text")
+        h.c.open()
+        h.c.chooseDestination(h.c.destinationChoices().first { it.language == "om" })
+        h.c.startTyping()
+        h.type("Hello")
+        h.c.translate()
+        h.actions.answer(0, FakeAiActions.ok("Akkam"))
+        assertTrue(h.c.hasSession)
+        h.ed.selStart = 0
+        h.ed.selEnd = 5 // the host changed meanwhile: resuming must not read the field again
+        h.c.park()
+        assertFalse(h.c.isOpen)
+        assertTrue(h.c.parked)
+        assertNull("parked: the keys are not routed to the box", h.c.fieldTyping())
+        h.c.open()
+        assertTrue(h.c.isOpen)
+        assertFalse(h.c.parked)
+        assertEquals("Hello", h.c.input.text)
+        assertEquals(TranslateSource.TYPED, h.c.source)
+        assertEquals("om", h.c.destination.language)
+        assertTrue("the result is as it was", (h.c.step as TranslateStep.Result).shownText == "Akkam")
+        assertEquals("the host's text was not touched or re-sent", 1, h.actions.submitted.size)
+    }
+
+    @Test fun parkingWithNothingToKeepJustCloses() {
+        val h = H()
+        h.c.open()
+        h.c.park()
+        assertFalse(h.c.isOpen)
+        assertFalse(h.c.parked)
+        assertFalse(h.c.hasSession)
+    }
+
+    @Test fun aRequestKeepsRunningWhileParkedAndItsAnswerIsWaitingOnReturn() {
+        val h = H()
+        h.c.open()
+        h.c.startTyping()
+        h.type("Hello")
+        h.c.translate()
+        assertTrue(h.c.busy)
+        h.c.park()
+        assertTrue("not silently dropped", h.c.busy)
+        h.actions.answer(0, FakeAiActions.ok("ሰላም"))
+        h.c.open()
+        assertEquals("ሰላም", (h.c.step as TranslateStep.Result).shownText)
+    }
+
+    @Test fun hidingTheKeyboardCancelsTheRunningCallButKeepsTheBox() {
+        val h = H()
+        h.c.open()
+        h.c.startTyping()
+        h.type("Hello")
+        h.c.translate()
+        h.c.park()
+        h.c.onKeyboardHidden()
+        assertFalse(h.c.busy)
+        assertTrue(h.c.step is TranslateStep.Idle)
+        assertEquals("Hello", h.c.input.text)
+        assertTrue(h.c.parked)
+        h.c.discard()
+        assertEquals("", h.c.input.text)
+        assertFalse(h.c.parked)
+        assertFalse(h.c.hasSession)
+    }
+
+    @Test fun aNewFieldDropsTheParkedSession() {
+        val h = H()
+        h.c.open()
+        h.c.startTyping()
+        h.type("Hello")
+        h.c.park()
+        h.c.onFieldStarted(InputProfile.DEFAULT, "com.example.other")
+        assertFalse(h.c.parked)
+        h.c.open()
+        assertEquals("", h.c.input.text)
     }
 
     @Test fun anEmptyCommitIsNotAnEdit() {
@@ -388,6 +491,7 @@ class TranslateControllerTest {
         h.c.open()
         h.c.onEnter() // empty: nothing
         assertTrue(h.actions.submitted.isEmpty())
+        h.c.startTyping()
         h.type("Thanks")
         h.c.fieldTyping()!!.submit()
         assertEquals("Thanks", h.sent().text)
@@ -558,6 +662,7 @@ class TranslateControllerTest {
         kc.startField(InputProfile.DEFAULT)
         tc.onFieldStarted(InputProfile.DEFAULT, "x")
         tc.open()
+        tc.startTyping()
         val keys = kc.layout.rows.flatten()
         for (ch in "hi") kc.onKey(keys.first { it.kind == KeyKind.CHAR && it.text.equals(ch.toString(), ignoreCase = true) })
         kc.onKey(keys.first { it.kind == KeyKind.SPACE })

@@ -147,6 +147,9 @@ class ChatController(
     val availability: AiAvailability get() = actions.availability
     val busy: Boolean get() = runner.busy
 
+    /** Something the user would lose by dropping the chat: messages, a draft, attached text or a running call (ADR 0052). */
+    val hasSession: Boolean get() = isOpen && (items.isNotEmpty() || !input.isBlank || fieldText != null || busy)
+
     // ------------------------------------------------------------------ lifecycle
 
     /** True when the chat may open here: the field allows AI. */

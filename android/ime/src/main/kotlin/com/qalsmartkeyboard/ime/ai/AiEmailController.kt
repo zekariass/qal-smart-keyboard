@@ -101,6 +101,11 @@ class AiEmailController(
 
     val availability: AiAvailability get() = actions.availability
     val busy: Boolean get() = runner.busy
+
+    /** Something the user would lose by dropping the panel: any text, a step past the inputs, a result (ADR 0052). */
+    val hasSession: Boolean
+        get() = step != AiEmailStep.Compose || result != null ||
+            listOf(instructions, original, draft, recipient, subject, body).any { !it.isBlank }
     val isLocked: Boolean get() {
         val now = availability
         return now.locks(AiTaskKind.EMAIL) || (sessionLocked && lockGeneration == now.accountGeneration)
