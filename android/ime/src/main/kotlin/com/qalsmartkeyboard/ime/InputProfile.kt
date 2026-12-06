@@ -38,6 +38,13 @@ data class InputProfile(
     val noSuggestions: Boolean = false,
     /** A person-name, postal-address or filter field: suggestions yes, autocorrection never (ADR 0039). */
     val noAutoCorrect: Boolean = false,
+    /**
+     * A visible-password or number-password field whose hint or name does not say "password" (V2 M1, the autofill
+     * classifier's R2-11 rule). Apps use these input types to turn suggestions off in username, customer-id, promo-code
+     * and one-time-code fields, so the vault panel does not put Passwords first there nor fill a password in plain text
+     * without another sign. The field still counts as a password field for privacy: no learning, candidates or clipboard.
+     */
+    val ambiguousPassword: Boolean = false,
 ) {
     /**
      * Word suggestions and next-word predictions may be shown (ADR 0039): plain text fields that did not ask for none.
@@ -100,8 +107,16 @@ data class InputProfile(
 
         /**
          * @param hasCustomAction `EditorInfo.actionLabel != null`; then [customActionId] is honoured.
+         * @param fieldHints the field's hint text, label and name as the app describes it (never its content): "pass" or
+         *   "pwd" there makes a visible-password or number-password field a real password field ([ambiguousPassword]).
          */
-        fun from(inputType: Int, imeOptions: Int, hasCustomAction: Boolean, customActionId: Int): InputProfile {
+        fun from(
+            inputType: Int,
+            imeOptions: Int,
+            hasCustomAction: Boolean,
+            customActionId: Int,
+            fieldHints: CharSequence? = null,
+        ): InputProfile {
             val cls = inputType and InputType.TYPE_MASK_CLASS
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             val flags = inputType and InputType.TYPE_MASK_FLAGS
@@ -156,10 +171,19 @@ data class InputProfile(
                 InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS,
                 InputType.TYPE_TEXT_VARIATION_FILTER,
             )
+            val weakPasswordType = (cls == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) ||
+                (cls == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+            val ambiguous = weakPasswordType && !saysPassword(fieldHints)
             return InputProfile(
                 kind, multiline, learning, enter, caps, noTextModel = inputType == InputType.TYPE_NULL,
-                noSuggestions = noSuggestions, noAutoCorrect = noAutoCorrect,
+                noSuggestions = noSuggestions, noAutoCorrect = noAutoCorrect, ambiguousPassword = ambiguous,
             )
+        }
+
+        /** The autofill classifier's supporting signal (R2-11): the hint or name says "pass" or "pwd". */
+        private fun saysPassword(hints: CharSequence?): Boolean {
+            val text = hints?.toString()?.lowercase(java.util.Locale.ROOT) ?: return false
+            return text.contains("pass") || text.contains("pwd")
         }
     }
 }

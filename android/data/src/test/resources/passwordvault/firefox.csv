@@ -1,0 +1,4 @@
+"url","username","password","httpRealm","formActionOrigin","guid","timeCreated","timeLastUsed","timePasswordChanged"
+"https://www.example.com","fran","f-pass",,"https://www.example.com","{1a2b3c}","1700000000000","1700000000001","1700000000002"
+"https://accounts.example.net","gina@example.net","g-pass",,"https://accounts.example.net","{3c4d5e}","1700000000000","1700000000001","1700000000002"
+"http://nas.local:5000","admin","nas-pass","NAS",,"{5e6f70}","1700000000000","1700000000001","1700000000002"

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (V1 review fixes, Oromo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_recovery_replaced_title">Furtuun deebisaa haaraan kee hin olkaa’amne</string>
+    <string name="pm_recovery_replaced_body">Bilbilli kun kan kee osoo hin olfe meeshaan biraa furtuu deebisaa uume. Furtuun meeshaa biraa sanaa isa hojjetuudha. Furtuu haaraa fayyadamuuf, irra deebi’ii uumi.</string>
+    <string name="pm_recovery_replaced_ok">Tole</string>
+</resources>

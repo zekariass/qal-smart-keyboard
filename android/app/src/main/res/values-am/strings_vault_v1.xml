@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (V1 review fixes, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_recovery_replaced_title">አዲሱ የመመለሻ ቁልፍዎ አልተቀመጠም</string>
+    <string name="pm_recovery_replaced_body">ይህ ስልክ የእርስዎን ከመስቀሉ በፊት ሌላ መሣሪያ የመመለሻ ቁልፍ ፈጠረ። የሚሰራው የሌላው መሣሪያ ቁልፍ ነው። አዲስ ቁልፍ ለመጠቀም እንደገና ይፍጠሩ።</string>
+    <string name="pm_recovery_replaced_ok">እሺ</string>
+</resources>

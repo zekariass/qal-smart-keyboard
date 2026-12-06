@@ -40,6 +40,15 @@ class VaultClipboardTest {
         assertEquals("shopping list", text())
     }
 
+    @Test fun anUnreadableClipboardIsClearedBlindlyOnlyBelowAndroid13() {
+        // V2 L7: in the background Android 10+ hides the clip; a blind clear could wipe what the person copied since.
+        assertTrue("ours", VaultClipboard.shouldClear("t-1", "t-1", 34))
+        assertFalse("someone else's", VaultClipboard.shouldClear("", "t-1", 34))
+        assertFalse("another copy of ours", VaultClipboard.shouldClear("t-0", "t-1", 29))
+        assertFalse("unreadable on 13+: the system hides and clears it", VaultClipboard.shouldClear(null, "t-1", 33))
+        assertTrue("unreadable below 13: nothing else would remove the password", VaultClipboard.shouldClear(null, "t-1", 32))
+    }
+
     @Test fun aUsernameIsNotFlaggedNorCleared() {
         copyToClipboard(context, "username", "alice")
         assertFalse(clipboard.primaryClipDescription!!.extras?.getBoolean("android.content.extra.IS_SENSITIVE") ?: false)

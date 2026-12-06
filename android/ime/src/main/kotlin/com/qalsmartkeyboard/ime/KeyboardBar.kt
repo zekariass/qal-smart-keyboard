@@ -23,7 +23,9 @@ import com.qalsmartkeyboard.ime.toolbar.ToolSet
  *   to the tools view; the candidates take the rest as full words, scrolling sideways when they overflow;
  * - **tool panel open** ([CandidateStripView.panelTitle]: tools, clipboard, AI tools): a back arrow and the panel's title;
  * - **sensitive field** (password, email, ...; [com.qalsmartkeyboard.ime.ai.AiToolbarController.visible] false): no AI
- *   shortcuts, no candidates; clipboard and emoji only where the field allows them ([ToolContext]).
+ *   shortcuts, no candidates; clipboard and emoji only where the field allows them ([ToolContext]); Passwords first in a
+ *   password field (ADR 0051);
+ * - **inline autofill chips** ([inlineRow], ADR 0051): an autofill service's suggestions in the middle, in every field.
  *
  * Nothing here reads or sends text: only the AI tools' tiles do, on a tap.
  */
@@ -37,8 +39,15 @@ class KeyboardBar(context: Context, val strip: CandidateStripView, val ai: AiToo
     /** A shortcut was tapped. The service routes it through its tools controller. */
     var onTool: (Tool) -> Unit = {}
 
+    /**
+     * Inline autofill chips (ADR 0051): over the strip's middle while they show, between the tools button and the
+     * microphone.
+     */
+    val inlineRow = InlineSuggestionRow(context)
+
     init {
         addView(strip, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(inlineRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         strip.onShortcut = { t -> onTool(t) }
         ai.onRendered = { sync() } // the plan state (locks) or the field's AI permission may have changed
         sync()
@@ -56,6 +65,24 @@ class KeyboardBar(context: Context, val strip: CandidateStripView, val ai: AiToo
             // The AI tools offer every feature: the entry is locked only when the plan includes none of them.
             aiLocked = a != null && AiTaskKind.entries.all { a.locks(it) },
         )
+    }
+
+    /**
+     * Shows or hides the inline chips' row. [micShown]: the microphone keeps its place at the right end. The strip then
+     * leaves its middle empty ([CandidateStripView.inlineShown]).
+     */
+    fun showInline(show: Boolean, micShown: Boolean) {
+        val d = resources.displayMetrics.density
+        val lp = inlineRow.layoutParams as LayoutParams
+        val left = (CandidateStripView.TARGET_DP * d).toInt()
+        val right = if (micShown) (CandidateStripView.TARGET_DP * d).toInt() else 0
+        if (lp.leftMargin != left || lp.rightMargin != right) {
+            lp.leftMargin = left
+            lp.rightMargin = right
+            inlineRow.layoutParams = lp
+        }
+        inlineRow.visibility = if (show) VISIBLE else GONE
+        strip.inlineShown = show
     }
 
     private var synced: ToolContext? = null

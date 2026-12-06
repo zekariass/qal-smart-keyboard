@@ -118,6 +118,33 @@ class VaultCryptoTest {
     }
 
     @Test
+    fun aNewRecoveryWrapOpensTheSameDekAndTheOldKeyDoesNotOpenIt() {
+        val created = VaultCrypto.createVault("pw".toCharArray(), fast)
+        val rotated = VaultCrypto.newRecoveryWrap(created.dek)
+        assertEquals(VaultCrypto.RECOVERY_SECRET_BYTES, rotated.recoverySecret.size)
+        assertArrayEquals(created.dek, VaultCrypto.unwrapDekWithRecovery(rotated.recoverySecret, rotated.recoveryWrappedDek))
+        try {
+            VaultCrypto.unwrapDekWithRecovery(created.recoverySecret, rotated.recoveryWrappedDek)
+            fail("the previous recovery secret must not open the new wrap")
+        } catch (e: AEADBadTagException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun draftAadBindsVaultAndName() {
+        val key = VaultCrypto.randomBytes(32)
+        val sealed = VaultCrypto.encryptAesGcm(key, byteArrayOf(1, 2), VaultCrypto.draftAad(vaultId, "editor"))
+        assertArrayEquals(byteArrayOf(1, 2), VaultCrypto.decryptAesGcm(key, sealed, VaultCrypto.draftAad(vaultId, "editor")))
+        try {
+            VaultCrypto.decryptAesGcm(key, sealed, VaultCrypto.draftAad(vaultId, "other"))
+            fail("a draft must not open under another name")
+        } catch (e: AEADBadTagException) {
+            // expected
+        }
+    }
+
+    @Test
     fun generatorHonoursClassesAndLength() {
         val options = PasswordGenerator.Options(length = 20, symbols = false, excludeAmbiguous = true)
         repeat(100) {

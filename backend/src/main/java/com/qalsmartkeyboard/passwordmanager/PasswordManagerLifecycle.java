@@ -17,9 +17,10 @@ import com.qalsmartkeyboard.identity.UserDeletionParticipant;
 import com.qalsmartkeyboard.identity.UserExportParticipant;
 
 /**
- * Privacy lifecycle of the password manager. Deletion removes vault rows (devices and entries cascade) and their
- * security-audit rows. Export includes the vault metadata and entries exactly as stored: client-side ciphertext as
- * base64, never plaintext (the server cannot decrypt it) and never master-password or key material.
+ * Privacy lifecycle of the password manager. Account deletion removes every vault row at once, soft-deleted ones included
+ * (devices and entries cascade), and their security-audit rows. Export includes the vault metadata and entries exactly as
+ * stored, so also those of a deleted vault that still awaits its purge: client-side ciphertext as base64, never plaintext
+ * (the server cannot decrypt it) and never master-password or key material.
  */
 @Component
 class PasswordManagerLifecycle implements UserDeletionParticipant, UserExportParticipant {
@@ -53,11 +54,12 @@ class PasswordManagerLifecycle implements UserDeletionParticipant, UserExportPar
 	@Override
 	public void exportUser(UUID userId, ExportWriter out) {
 		out.section("passwordVault", "Password vault sync metadata",
-				"Zero-knowledge vault metadata. Binary fields are standard base64; they are KDF salts/parameters and wrapped keys, not plaintext keys.",
+				"Zero-knowledge vault metadata. Binary fields are standard base64; they are KDF salts/parameters and wrapped keys, not plaintext keys. A DELETED vault is kept for a limited time before it is purged.",
 				ExportRows.query(jdbc, """
 						SELECT id AS vault_id, vault_status, kdf_algorithm, kdf_version, kdf_salt, kdf_parameters,
 						       wrapped_dek_nonce, wrapped_dek_ciphertext, recovery_wrapped_dek_nonce,
-						       recovery_wrapped_dek_ciphertext, crypto_version, revision, created_at, updated_at
+						       recovery_wrapped_dek_ciphertext, crypto_version, revision, crypto_revision, created_at, updated_at,
+						       deleted_at
 						FROM password_vaults WHERE user_id = :u ORDER BY created_at
 						""", Map.of("u", userId), row -> encode(row,
 						List.of("kdfSalt", "wrappedDekNonce", "wrappedDekCiphertext", "recoveryWrappedDekNonce",

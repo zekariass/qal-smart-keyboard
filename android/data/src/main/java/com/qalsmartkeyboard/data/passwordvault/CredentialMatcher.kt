@@ -62,6 +62,18 @@ object CredentialMatcher {
         "com.opera.browser" to emptySet(),
         "com.sec.android.app.sbrowser" to emptySet(),
         "com.duckduckgo.mobile.android" to emptySet(),
+        // Pre-release channels and further browsers (R2-02). Not pinned: like the unpinned browsers above they count
+        // only as a preinstalled app or when installed by Google Play.
+        "com.chrome.beta" to emptySet(),
+        "com.chrome.dev" to emptySet(),
+        "com.chrome.canary" to emptySet(),
+        "org.mozilla.firefox_beta" to emptySet(),
+        "org.mozilla.fenix" to emptySet(),
+        "org.mozilla.focus" to emptySet(),
+        "com.vivaldi.browser" to emptySet(),
+        "com.sec.android.app.sbrowser.beta" to emptySet(),
+        "com.kiwibrowser.browser" to emptySet(),
+        "com.opera.gx" to emptySet(),
     )
 
     fun isKnownBrowser(packageName: String): Boolean = packageName in TRUSTED_BROWSERS

@@ -126,6 +126,17 @@ class CandidateStripView(context: Context) : View(context) {
         }
     var panelDetailDescription: String? = null
 
+    /**
+     * Inline autofill chips take the middle ([InlineSuggestionRow] over this view, ADR 0051): no pill and no shortcuts are
+     * laid out under them (nor offered to accessibility). Word candidates and a panel title still take precedence.
+     */
+    var inlineShown: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            changed()
+        }
+
     private var items: List<Suggestion> = emptyList()
     private var autocorrect = -1
 
@@ -301,7 +312,7 @@ class CandidateStripView(context: Context) : View(context) {
             context.getString(if (composing) R.string.top_bar_back_to_tools else R.string.tools_title),
         )
         var x = tools.right
-        if (!composing && modes.isNotEmpty()) {
+        if (!composing && !inlineShown && modes.isNotEmpty()) {
             val label = LanguageCatalog.writingModeLabel(activeMode)
             val pw = chipBold.measureText(label) + 24f * d
             val r = RectF(x + 2f * d, cy - pillH / 2, x + 2f * d + pw, cy + pillH / 2)
@@ -335,6 +346,7 @@ class CandidateStripView(context: Context) : View(context) {
                     sx += cw
                 }
             }
+            inlineShown -> Unit // the inline chips' row covers the middle
             else -> {
                 // The pinned shortcuts, in priority order. When they all fit, every icon on the bar is the same distance
                 // from its neighbours: from the tools button (or past the pill) to the microphone, or to the place the

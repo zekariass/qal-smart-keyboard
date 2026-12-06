@@ -82,9 +82,7 @@ class PasswordWebsiteCatalogController {
 	}
 
 	private void gate(AuthenticatedUser caller) {
-		if (!properties.enabled()) {
-			throw PasswordVaultService.notFound();
-		}
+		properties.requireEnabled();
 		limiter.tryConsume(policy, caller.userId().toString()).orThrow();
 	}
 

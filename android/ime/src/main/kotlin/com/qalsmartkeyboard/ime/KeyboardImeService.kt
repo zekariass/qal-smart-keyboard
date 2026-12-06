@@ -1,6 +1,14 @@
 package com.qalsmartkeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Size
+import android.view.WindowManager
+import android.view.inputmethod.InlineSuggestion
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
+import androidx.annotation.RequiresApi
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -97,6 +105,12 @@ import com.qalsmartkeyboard.ime.toolbar.DrawPanelView
 import com.qalsmartkeyboard.ime.toolbar.DrawFieldBar
 import com.qalsmartkeyboard.ime.toolbar.StickerFieldBar
 import com.qalsmartkeyboard.ime.toolbar.StickerPanelView
+import com.qalsmartkeyboard.ime.toolbar.VaultFieldBar
+import com.qalsmartkeyboard.ime.toolbar.VaultPanelView
+import com.qalsmartkeyboard.ime.vault.VaultEditor
+import com.qalsmartkeyboard.ime.vault.VaultFillHost
+import com.qalsmartkeyboard.ime.vault.VaultFillPortHolder
+import com.qalsmartkeyboard.ime.vault.VaultPanelController
 import com.qalsmartkeyboard.ime.sticker.PackAccess
 import com.qalsmartkeyboard.ime.sticker.StickerController
 import com.qalsmartkeyboard.ime.sticker.StickerSource
@@ -161,6 +175,8 @@ class KeyboardImeService : InputMethodService() {
     private var drawFieldBar: DrawFieldBar? = null
     private var aiToolsPanel: AiToolsPanelView? = null
     private var clipPanel: ClipboardPanelView? = null
+    private var vaultPanel: VaultPanelView? = null
+    private var vaultFieldBar: VaultFieldBar? = null
     private var seenToolPanel = ToolPanel.NONE
     private var seenEmojiMode = EmojiMode.CLOSED
     private var engine: KeyboardEngine? = null
@@ -251,6 +267,9 @@ class KeyboardImeService : InputMethodService() {
         qrFieldBar?.theme = t
         aiToolsPanel?.theme = t
         clipPanel?.theme = t
+        vaultPanel?.theme = t
+        vaultFieldBar?.theme = t
+        bar?.inlineRow?.setBackgroundColor(t.stripBg)
         aiView?.theme = t
         aiPanelView?.theme = t
         aiFieldBar?.theme = t
@@ -587,6 +606,134 @@ class KeyboardImeService : InputMethodService() {
 
     /** The current clip read when the clipboard panel opened (shown even with the history off); dropped on close. */
     private var clipCurrent: String? = null
+
+    // The vault panel (ADR 0051): logins as labels; a tap fills the focused field through the app's VaultFillPort. Labels are
+    // read and values released on their own thread; a value goes into the field through [secretCommitter] only, at the
+    // moment of the tap, and is overwritten right after. The keyboard window is secure while the panel is open.
+    private val vaultExecutor = lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "vault-labels").apply { isDaemon = true } } }
+    private val vaultThread by vaultExecutor
+    private var vaultCreated = false
+    private val secretCommitter by lazy {
+        SecretCommitter(
+            controller,
+            commit = { text -> currentInputConnection?.commitText(text, 1) ?: false },
+            afterCommit = { adapter.editedExternally() },
+        )
+    }
+
+    /** The focused field as the vault panel identifies it; [profile] defaults to the controller's (the current field). */
+    private fun vaultEditor(info: EditorInfo?, profile: InputProfile = controller.profile): VaultEditor? {
+        val i = info ?: return null
+        val pkg = i.packageName ?: return null
+        return VaultEditor(pkg, i.fieldId, i.inputType, profile)
+    }
+
+    private val vaultHost = object : VaultFillHost {
+        override fun currentEditor(): VaultEditor? = if (currentInputConnection == null) null else vaultEditor(currentInputEditorInfo)
+        override fun commitSecret(text: CharArray): Boolean = secretCommitter.commit(text)
+        override fun nextField() {
+            currentInputConnection?.performEditorAction(EditorInfo.IME_ACTION_NEXT)
+        }
+        override fun closePanel() = tools.close()
+    }
+
+    private val vault: VaultPanelController by lazy {
+        VaultPanelController(
+            port = { VaultFillPortHolder.create() },
+            host = vaultHost,
+            background = { r ->
+                try {
+                    vaultThread.execute(r)
+                } catch (e: java.util.concurrent.RejectedExecutionException) {
+                    // The service is going away.
+                }
+            },
+            post = { r -> main.post(r) },
+            clock = { SystemClock.elapsedRealtime() },
+            onChanged = {
+                vaultPanel?.render(vault.state, vault.notice, vault.busy)
+                if (vault.typing) vaultFieldBar?.render()
+                refreshViews()
+            },
+        ).also {
+            vaultCreated = true
+            controller.fieldTyping = ::fieldTyping
+        }
+    }
+
+    /** The keyboard window takes FLAG_SECURE while the vault panel is open (no screenshots, recordings or previews). */
+    private var secureWindow = false
+
+    private fun setSecureWindow(on: Boolean) {
+        if (secureWindow == on) return
+        val w = window?.window ?: return
+        try {
+            if (on) w.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else w.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            secureWindow = on
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "secure window skipped: ${e.javaClass.simpleName}")
+        }
+    }
+
+    // Inline autofill suggestions (ADR 0051, API 30+): chips of the person's autofill service in the bar's middle.
+    private val inlineState = InlineRowState()
+
+    private fun clearInline() {
+        inlineState.clear()
+        bar?.let {
+            it.inlineRow.clear()
+            it.showInline(false, voice.micVisible)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? = try {
+        InlineSuggestionsSupport.request(this, resolvedTheme.theme)
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "inline suggestions unavailable: ${e.javaClass.simpleName}")
+        null
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean = try {
+        showInlineSuggestions(response.inlineSuggestions)
+    } catch (e: RuntimeException) {
+        Log.w(TAG, "inline suggestions dropped: ${e.javaClass.simpleName}")
+        clearInline()
+        false
+    }
+
+    /**
+     * A response replaces the chips shown. Each chip inflates asynchronously into a view the system draws for the service;
+     * one that arrives after a newer response, a clear or a new input view is dropped. The keyboard never sees what a
+     * chip fills.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun showInlineSuggestions(suggestions: List<InlineSuggestion>): Boolean {
+        val row = bar?.inlineRow
+        clearInline()
+        if (row == null || destroyed || suggestions.isEmpty()) {
+            refreshViews()
+            return false
+        }
+        val gen = inlineState.onResponse(suggestions.size)
+        val size = Size(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        suggestions.forEachIndexed { position, suggestion ->
+            val pinned = suggestion.info.isPinned
+            try {
+                suggestion.inflate(this, size, mainExecutor) { view ->
+                    if (view != null && !destroyed && bar?.inlineRow === row && inlineState.onInflated(gen)) {
+                        row.add(view, position, pinned)
+                        refreshViews()
+                    }
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "inline chip skipped: ${e.javaClass.simpleName}")
+            }
+        }
+        refreshViews()
+        return true
+    }
 
     /** The field's tools without the AI part (the bar adds it). */
     private fun fieldToolContext() = ToolContext(
@@ -925,6 +1072,7 @@ class KeyboardImeService : InputMethodService() {
             ToolPanel.STICKERS -> stickersOrNull?.fieldTyping()
             ToolPanel.DRAW -> if (drawCreated) draw.fieldTyping() else null
             ToolPanel.QR -> qrCode.fieldTyping()
+            ToolPanel.PASSWORDS -> if (vaultCreated) vault.fieldTyping() else null
             else -> null
         }
 
@@ -1053,6 +1201,29 @@ class KeyboardImeService : InputMethodService() {
         qrFieldBar = strip
     }
 
+    /**
+     * Creates the vault search's typing strip above the keys on first use. No microphone and no clipboard: only login names
+     * are searched, in the app, and nothing typed here reaches the host field.
+     */
+    private fun ensureVaultFieldBar() {
+        if (vaultFieldBar != null) return
+        val col = column ?: return
+        val keys = surface ?: return
+        val strip = VaultFieldBar(ui).also {
+            it.controller = vault
+            it.visibility = View.GONE
+            it.onDone = {
+                controller.commitComposition() // routed to the search: the open composition goes into it
+                vault.endTyping()
+            }
+            it.field.editor.beforeEdit = { controller.commitComposition() }
+            it.field.editor.haptics = { controller.prefs.hapticsEnabled }
+            it.theme = resolvedTheme.theme
+        }
+        col.addView(strip, col.indexOfChild(keys), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        vaultFieldBar = strip
+    }
+
     /** Creates the Draw panel's typing strip above the keys on first use (like the sticker maker's). */
     private fun ensureDrawFieldBar() {
         if (drawFieldBar != null) return
@@ -1116,10 +1287,14 @@ class KeyboardImeService : InputMethodService() {
         cm.setPrimaryClip(clip)
     }
 
-    /** Opens the companion app (sign-in, AI settings, plans, update, keyboard settings). It decides what to show from the extra. */
+    /**
+     * Opens the companion app (sign-in, AI settings, plans, update, keyboard settings). It decides what to show from the
+     * extra. SINGLE_TOP hands a running MainActivity the link in onNewIntent instead of CLEAR_TOP recreating it, which
+     * destroyed a half-finished screen (R2-12).
+     */
     private fun openCompanion(link: AiLink) {
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         launch.putExtra(EXTRA_OPEN_LINK, link.name)
         try {
             startActivity(launch)
@@ -1270,6 +1445,8 @@ class KeyboardImeService : InputMethodService() {
         aiPanelsHandle?.close()
         aiPanelsHandle = null
         aiWorkspace?.discard()
+        if (vaultCreated) vault.release()
+        clearInline()
         engine?.let { userDictionary.detach(it) }
         userDictionary.flush()
         // InputMethodService.onDestroy() still calls onFinishInputView(), which resets the composer: the native engine
@@ -1280,6 +1457,7 @@ class KeyboardImeService : InputMethodService() {
         // After super.onDestroy(): onFinishInputView() may still hand work to these.
         if (fxExecutor.isInitialized()) fxThread.shutdownNow()
         if (stickerExecutor.isInitialized()) stickerThread.shutdownNow()
+        if (vaultExecutor.isInitialized()) vaultThread.shutdown() // a queued "finished" still ends the vault's grace window
         main.removeCallbacksAndMessages(null) // nothing queued runs against a destroyed service
     }
 
@@ -1522,7 +1700,22 @@ class KeyboardImeService : InputMethodService() {
             it.haptics = { controller.prefs.hapticsEnabled }
             clipPanel = it
         }
+        val vaultView = VaultPanelView(ui).also {
+            it.visibility = View.GONE
+            it.heightProvider = { k.preferredHeightPx() }
+            it.onChoose = { label -> vault.choose(label) }
+            it.onSearch = { vault.beginTyping() }
+            it.onClearSearch = { vault.clearSearch() }
+            it.onUnlock = { vault.unlock() }
+            it.onShowAll = { vault.showAll() }
+            it.onConfirm = { vault.confirmFill() }
+            it.onCancelConfirm = { vault.cancelConfirm() }
+            it.onOpenVault = { toolHost.openPasswordManager() }
+            it.haptics = { controller.prefs.hapticsEnabled }
+            vaultPanel = it
+        }
         seenToolPanel = ToolPanel.NONE
+        inlineState.clear() // the new bar starts without chips
         val space = View(ui).also { headroom = it }
         followUpStrip = DictationFollowUpView(ui).also {
             it.visibility = View.GONE
@@ -1536,6 +1729,7 @@ class KeyboardImeService : InputMethodService() {
         stickerFieldBar = null
         drawFieldBar = null
         qrFieldBar = null
+        vaultFieldBar = null
         aiWorkspace?.discard()
         val column = KeyboardColumn(ui, space, (POPUP_HEADROOM_DP * d).toInt()) { k.backgroundFill }.also { this.column = it }.apply {
             addView(space, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (POPUP_HEADROOM_DP * d).toInt()))
@@ -1560,6 +1754,7 @@ class KeyboardImeService : InputMethodService() {
             }
             addView(aiToolsView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clipView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(vaultView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val root = OverlayStack(ui).apply {
             addView(column)
@@ -1711,11 +1906,18 @@ class KeyboardImeService : InputMethodService() {
             info.imeOptions,
             hasCustomAction = info.actionLabel != null,
             customActionId = info.actionId,
+            // The app's own description of the field (hint, label, name), never its text: tells a real visible password
+            // from a field that only turns suggestions off (V2 M1).
+            fieldHints = listOfNotNull(info.hintText, info.label, info.fieldName).joinToString(" "),
         )
         controller.startField(profile)
         voice.onFieldStarted(VoiceController.fieldAllowsVoice(profile, info.privateImeOptions), sameField = restarting)
         if (!restarting) voice.onEditorChanged() // T8.12: a new field; the follow-up strip goes away
         tools.close() // a new field: the tools, clipboard and AI tools panels start closed
+        if (!restarting) clearInline() // another field's chips never stay
+        // The vault panel opens again by itself for the field it was unlocked for, or for the password field that follows
+        // a filled login (ADR 0051); nothing is filled without a tap.
+        if (vaultCreated && vault.onFieldStarted(vaultEditor(info, profile))) tools.openPasswords()
         // A new field: an open AI panel and its texts never carry over (and a running call is cancelled).
         if (aiWorkspace?.isOpen == true) closeAiPanels()
         aiEmailFirst = profile.allowsAi && AiEmailHints.looksLikeEmailBody(info.packageName, info.inputType, info.hintText)
@@ -1779,6 +1981,12 @@ class KeyboardImeService : InputMethodService() {
             refreshViews()
             return true
         }
+        // Vault panel: Back ends the typing of the search, then the panel closes.
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tools.panel == ToolPanel.PASSWORDS && vaultCreated && vault.typing) {
+            controller.commitComposition()
+            vault.endTyping()
+            return true
+        }
         // Draw opened from the sticker maker: Back returns to the maker with the drawing (not to the keys).
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tools.panel == ToolPanel.DRAW && drawForSticker) {
             returnToStickerMaker()
@@ -1824,6 +2032,7 @@ class KeyboardImeService : InputMethodService() {
         controller.emoji.close()
         controller.onCompositionAbandoned()
         tools.close()
+        clearInline()
         drawForSticker = false
         draw.discard() // an unsaved drawing is not kept once the keyboard is hidden
         drawPanel?.let { it.canvasView.session = draw.session; it.release() }
@@ -1868,10 +2077,12 @@ class KeyboardImeService : InputMethodService() {
         val drawTyping = tools.panel == ToolPanel.DRAW && drawCreated && draw.typing
         // And so is the QR code's text.
         val qrTyping = tools.panel == ToolPanel.QR && qrCode.typing
+        // And so is the vault panel's search.
+        val vaultTyping = tools.panel == ToolPanel.PASSWORDS && vaultCreated && vault.typing
         strip?.let {
             it.visibility = View.VISIBLE
             // While an AI field is typed into the bar is hidden; its candidates would also close the AI row.
-            val candidates = controller.showCandidateStrip && !aiTyping && !stickerTyping && !drawTyping && !qrTyping
+            val candidates = controller.showCandidateStrip && !aiTyping && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping
             it.show(
                 if (candidates) controller.candidates else emptyList(),
                 autocorrect = if (candidates) controller.autocorrectIndex else -1,
@@ -1902,6 +2113,8 @@ class KeyboardImeService : InputMethodService() {
         converterPanel?.visibility = if (toolPanel == ToolPanel.CONVERTER) View.VISIBLE else View.GONE
         calendarPanel?.visibility = if (toolPanel == ToolPanel.CALENDAR) View.VISIBLE else View.GONE
         qrPanel?.visibility = if (toolPanel == ToolPanel.QR && !qrTyping) View.VISIBLE else View.GONE
+        vaultPanel?.visibility = if (toolPanel == ToolPanel.PASSWORDS && !vaultTyping) View.VISIBLE else View.GONE
+        setSecureWindow(toolPanel == ToolPanel.PASSWORDS)
         drawPanel?.let {
             val was = it.visibility == View.VISIBLE
             val show = toolPanel == ToolPanel.DRAW && !drawTyping
@@ -1922,6 +2135,10 @@ class KeyboardImeService : InputMethodService() {
             if (leavingPanel == ToolPanel.QR) {
                 if (qrCode.typing) controller.onCompositionAbandoned()
                 qrCode.clear() // the text a code was made from is not kept
+            }
+            if (leavingPanel == ToolPanel.PASSWORDS && vaultCreated) {
+                if (vault.typing) controller.onCompositionAbandoned()
+                vault.close() // the labels and the search are dropped
             }
             if (leavingPanel == ToolPanel.DRAW) {
                 drawPanel?.release() // bitmaps and thumbnails are freed with the panel
@@ -1968,6 +2185,15 @@ class KeyboardImeService : InputMethodService() {
                     it.render()
                     Motion.reveal(it, fromYPx = rise)
                 }
+                ToolPanel.PASSWORDS -> vaultPanel?.let {
+                    val field = vaultHost.currentEditor()
+                    if (field == null) {
+                        tools.close()
+                    } else {
+                        vault.open(field)
+                        Motion.reveal(it, fromYPx = rise)
+                    }
+                }
                 ToolPanel.NONE -> Unit
             }
         }
@@ -2005,6 +2231,7 @@ class KeyboardImeService : InputMethodService() {
             toolPanel == ToolPanel.QR -> ui.getString(R.string.tool_qr)
             toolPanel == ToolPanel.DRAW -> ui.getString(R.string.tool_draw)
             toolPanel == ToolPanel.STICKERS -> ui.getString(R.string.tool_stickers)
+            toolPanel == ToolPanel.PASSWORDS -> ui.getString(R.string.tool_password_manager)
             picker == TranslatePicker.SOURCE -> ui.getString(R.string.translate_from_title)
             picker == TranslatePicker.DESTINATION -> ui.getString(R.string.translate_into_title)
             else -> null
@@ -2016,7 +2243,7 @@ class KeyboardImeService : InputMethodService() {
         val translateHidesKeys = translateOpen && !picking && tr?.keysHidden == true
         translatePanel?.compactOutput = translateOpen && tr?.boxEditing == true &&
             resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping) || (picking && !searchingLanguages) || translateHidesKeys) View.GONE else View.VISIBLE
+        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping) || (picking && !searchingLanguages) || translateHidesKeys) View.GONE else View.VISIBLE
         // T8.12: the follow-up strip sits above the keys and gives way to whatever panel hides them.
         syncFollowUpTimer()
         followUpStrip?.let {
@@ -2025,8 +2252,13 @@ class KeyboardImeService : InputMethodService() {
             if (show) followUpRender?.invoke()
         }
         emojiPanel?.visibility = if (inPanel) View.VISIBLE else View.GONE
-        val barShown = !(inSearch || inWordArtTyping || aiTyping || stickerTyping || drawTyping || qrTyping)
+        val barShown = !(inSearch || inWordArtTyping || aiTyping || stickerTyping || drawTyping || qrTyping || vaultTyping)
         bar?.visibility = if (barShown) View.VISIBLE else View.GONE
+        // Inline autofill chips (ADR 0051): in the bar's middle while it shows the keys' bar, not while a word is composed
+        // (its candidates take the middle) or while a panel holds the key area or the bar.
+        val panelHolds = toolPanel != ToolPanel.NONE || inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || translateOpen
+        val composingWord = controller.showCandidateStrip && controller.candidates.isNotEmpty()
+        bar?.showInline(inlineState.visible(panelOpen = panelHolds, composing = composingWord, barShown = barShown), voice.micVisible)
         // Directly above the tools bar, and only while that bar itself is present. No network is started here:
         // this renders the latest backend snapshot (kept fresh by sync, toolbar actions and purchase completion).
         monetisationBanner?.bind(if (barShown && monetisationAllowed()) aiToolbar?.availability else null)
@@ -2047,6 +2279,11 @@ class KeyboardImeService : InputMethodService() {
                 it.micShown = voice.micVisible
                 it.micActive = dictatingInto(stickersOrNull?.typingField?.buffer)
             }
+        }
+        if (vaultTyping) ensureVaultFieldBar()
+        vaultFieldBar?.let {
+            it.visibility = if (vaultTyping) View.VISIBLE else View.GONE
+            if (vaultTyping) it.render()
         }
         if (qrTyping) ensureQrFieldBar()
         qrFieldBar?.let {

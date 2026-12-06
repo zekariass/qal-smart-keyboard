@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (V1 review fixes, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_recovery_replaced_title">ሓድሽ መምለሲ መፍትሕካ ኣይተዓቀበን</string>
+    <string name="pm_recovery_replaced_body">እዚ ተሌፎን ናትካ ከይሰቐሎ ካልእ መሳርሒ መምለሲ መፍትሕ ፈጢሩ። ዝሰርሕ ናይቲ ካልእ መሳርሒ መፍትሕ እዩ። ሓድሽ መፍትሕ ክትጥቀም ደጊምካ ፍጠር።</string>
+    <string name="pm_recovery_replaced_ok">ሕራይ</string>
+</resources>

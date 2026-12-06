@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package G: import and export of passwords. -->
+<resources>
+    <string name="pm_import_title">Import passwords</string>
+    <string name="pm_import_row_subtitle">From your browser or another password manager</string>
+    <string name="pm_import_intro">Choose a file you exported from your browser or another password manager. Zekey reads these formats:</string>
+    <string name="pm_import_plain_warning">Most exports are plain text files that anyone can read. Delete the file as soon as the import has finished.</string>
+    <string name="pm_import_choose">Choose file</string>
+    <string name="pm_import_err_unreadable">The file could not be opened. Choose it again or pick another file.</string>
+    <string name="pm_import_err_empty">The file is empty.</string>
+    <string name="pm_import_err_too_large">The file is too large. Zekey reads CSV files up to 5 MB.</string>
+    <string name="pm_import_err_too_many">The file has more than 5,000 rows. Split it into smaller files and import them one after another.</string>
+    <string name="pm_import_err_unrecognised">Zekey does not recognise this file. A CSV export needs a first row with column names, including a password column and a website or name column.</string>
+    <string name="pm_import_err_wrong_password">That password does not open this export.</string>
+    <string name="pm_import_err_damaged">This file is damaged or was changed after it was exported.</string>
+    <string name="pm_import_err_newer">This export was made by a newer version of Zekey. Update the app and try again.</string>
+    <string name="pm_import_err_params">This export uses encryption settings this version of Zekey does not accept.</string>
+    <string name="pm_import_zekey_title">Encrypted Zekey export</string>
+    <string name="pm_import_zekey_body">This file is encrypted. Enter the password it was protected with: your master password at the time, or the export password you chose.</string>
+    <string name="pm_export_password">Export password</string>
+    <string name="pm_import_zekey_open">Open export</string>
+    <string name="pm_import_preview_title">Ready to import</string>
+    <string name="pm_import_format">Format: %1$s</string>
+    <string name="pm_import_format_chrome">Chrome or Google Password Manager (CSV)</string>
+    <string name="pm_import_format_firefox">Firefox (CSV)</string>
+    <string name="pm_import_format_apple">Apple Passwords or Safari (CSV)</string>
+    <string name="pm_import_format_bitwarden">Bitwarden (CSV)</string>
+    <string name="pm_import_format_generic">CSV file with a password column</string>
+    <string name="pm_import_format_zekey">Zekey encrypted export</string>
+    <string name="pm_import_count_new">New passwords</string>
+    <string name="pm_import_count_duplicates">Already in your vault (same website and username)</string>
+    <string name="pm_import_count_invalid">Cannot be imported (no password, or no name)</string>
+    <string name="pm_import_count_too_large">Too large for one entry</string>
+    <string name="pm_import_count_unsupported">Not a login or note (cards, identities)</string>
+    <string name="pm_import_dup_title">Entries that are already in your vault</string>
+    <string name="pm_import_dup_skip">Skip them</string>
+    <string name="pm_import_dup_keep">Keep both</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">%1$d entry has an address Zekey cannot autofill (not https, an IP address, or an app). It is kept as text.</item>
+        <item quantity="other">%1$d entries have an address Zekey cannot autofill (not https, an IP address, or an app). They are kept as text.</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">%1$d entry has a one-time code secret. It is kept in the notes. Zekey does not generate codes.</item>
+        <item quantity="other">%1$d entries have a one-time code secret. It is kept in the notes. Zekey does not generate codes.</item>
+    </plurals>
+    <string name="pm_import_note_quote">A quotation mark in the file was never closed, so the last entry may be wrong. Check it after importing.</string>
+    <string name="pm_import_nothing">There is nothing to import.</string>
+    <string name="pm_import_done_title">Import finished</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">%1$d entry was too large to store and was skipped.</item>
+        <item quantity="other">%1$d entries were too large to store and were skipped.</item>
+    </plurals>
+    <string name="pm_import_done_plain">The file you imported holds your passwords as plain text. Delete it now, also from Downloads, cloud storage and the trash.</string>
+    <string name="pm_import_done_encrypted">The export file is encrypted. Keep it safe, or delete it when you no longer need it.</string>
+    <string name="pm_import_done_action">Done</string>
+    <string name="pm_export_header">Export passwords</string>
+    <string name="pm_export_encrypted_title">Encrypted backup (recommended)</string>
+    <string name="pm_export_encrypted_body">Saves all your passwords in one file that opens only with a password, and only in Zekey. You choose where to save it in the next step.</string>
+    <string name="pm_export_use_master">Master password</string>
+    <string name="pm_export_use_own">Other password</string>
+    <string name="pm_export_password_confirm">Confirm export password</string>
+    <string name="pm_export_encrypted_note">Keep this password safe. Zekey cannot recover it, and without it the file cannot be opened.</string>
+    <string name="pm_export_save_encrypted">Save encrypted file</string>
+    <string name="pm_export_saved">The encrypted export was saved.</string>
+    <string name="pm_export_failed">The file could not be saved.</string>
+    <string name="pm_export_empty">There are no passwords to export.</string>
+    <string name="pm_export_plain_title">Plain CSV (unencrypted)</string>
+    <string name="pm_export_plain_explain">For moving your passwords to another app. The file contains every password as readable text. Open it only in the app you are moving to: a spreadsheet can run formulas hidden in entry names.</string>
+    <string name="pm_export_plain_action">Export as plain CSV</string>
+    <string name="pm_export_plain_warning">The file will hold all your passwords as readable text. Anyone who gets it can read them. Save it only where you control access, and delete it right after use. Enter your master password or use your fingerprint to continue.</string>
+    <string name="pm_export_plain_confirm">Export unencrypted CSV</string>
+    <string name="pm_export_plain_saved">Saved. The file is not encrypted: delete it when you are done.</string>
+    <plurals name="pm_import_action">
+        <item quantity="one">Import %1$d password</item>
+        <item quantity="other">Import %1$d passwords</item>
+    </plurals>
+</resources>

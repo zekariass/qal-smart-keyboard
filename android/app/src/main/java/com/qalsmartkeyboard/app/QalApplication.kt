@@ -13,6 +13,8 @@ import com.qalsmartkeyboard.ime.ai.AutoGuestHolder
 import com.qalsmartkeyboard.ime.theme.ThemeAccessHolder
 import com.qalsmartkeyboard.app.monetization.ThemeCatalogSync
 import com.qalsmartkeyboard.ime.utilities.FxRateSourceHolder
+import com.qalsmartkeyboard.ime.vault.VaultFillPortHolder
+import com.qalsmartkeyboard.app.passwordmanager.KeyboardVaultPort
 
 /**
  * Registers what the keyboard service cannot know itself (A2.5): the system creates
@@ -34,6 +36,7 @@ class QalApplication : Application() {
         ThemeAccessHolder.factory = { AiGraph.get(context).themeAccess }
         FxRateSourceHolder.factory = { AiGraph.get(context).fxRates }
         AutoGuestHolder.factory = { AutoGuestProviderImpl(AuthGraph.get(context).repository) }
+        VaultFillPortHolder.factory = { KeyboardVaultPort.create(context) } // the keyboard's vault panel (ADR 0051)
         Thread({ ThemeCatalogSync.preload(context) }, "qal-remote-themes").start()
     }
 }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package H: quick-access setup screen, accessibility labels. -->
+<resources>
+    <string name="pm_clear_search">Clear search</string>
+    <string name="pm_close">Close</string>
+    <string name="pm_check_done">Done</string>
+    <string name="pm_check_not_done">Not done yet</string>
+    <string name="pm_length_shorter">Shorter password</string>
+    <string name="pm_length_longer">Longer password</string>
+    <string name="pm_value_hidden">Hidden</string>
+    <string name="pm_qa_title">Set up quick access</string>
+    <string name="pm_qa_row_subtitle">Autofill, browsers, fingerprint and the keyboard</string>
+    <string name="pm_qa_intro">Switch these on so your passwords are within reach wherever you need them. Android asks you to confirm most of them in its own settings: Zekey cannot switch them on for you, and says so when it cannot check one.</string>
+    <string name="pm_qa_first_intro">Your vault is ready. One more step: switch on quick access so your passwords are within reach wherever you need them. Android asks you to confirm most of these in its own settings.</string>
+    <string name="pm_qa_checking">Checking your phone...</string>
+    <string name="pm_qa_summary">%1$d of %2$d switched on</string>
+    <string name="pm_qa_refresh_note">The status is read again when you come back from Android\'s settings.</string>
+    <string name="pm_qa_done">Done</string>
+    <string name="pm_qa_state_on">On</string>
+    <string name="pm_qa_state_off">Off</string>
+    <string name="pm_qa_state_cannot_check">Cannot check</string>
+    <string name="pm_qa_state_unavailable">Not available</string>
+    <string name="pm_qa_autofill_title">Autofill in apps and browsers</string>
+    <string name="pm_qa_autofill_on">Zekey is your autofill service.</string>
+    <string name="pm_qa_autofill_off">Another autofill service, or none, is chosen.</string>
+    <string name="pm_qa_autofill_unknown">Android does not tell Zekey which autofill service is chosen. Open the settings to look.</string>
+    <string name="pm_qa_autofill_explain">Android fills logins through one autofill service at a time. Choose Zekey in the system dialog.</string>
+    <string name="pm_qa_cm_title">Passwords for apps that use Credential Manager</string>
+    <string name="pm_qa_cm_on">Zekey is switched on as a password provider.</string>
+    <string name="pm_qa_cm_off">Zekey is not switched on as a password provider.</string>
+    <string name="pm_qa_cm_unknown">This phone does not let Zekey read this setting. Open the settings to see whether Zekey is switched on.</string>
+    <string name="pm_qa_cm_explain">Newer apps ask Android for passwords through Credential Manager (Android 14 and later). Switch Zekey on under Passwords, passkeys and accounts.</string>
+    <string name="pm_qa_chrome_title">Chrome: autofill using another service</string>
+    <string name="pm_qa_chrome_on">Chrome hands web forms to Zekey.</string>
+    <string name="pm_qa_chrome_off">Chrome keeps filling web forms itself.</string>
+    <string name="pm_qa_chrome_unknown">Chrome does not tell other apps this setting. Open Chrome\'s settings to check.</string>
+    <string name="pm_qa_chrome_explain">Chrome fills web forms itself unless you allow another service. In Chrome open Settings, then Autofill services, and choose to autofill using another service.</string>
+    <string name="pm_qa_bio_title">Unlock with fingerprint or face</string>
+    <string name="pm_qa_bio_on">Fingerprint or face unlock is on for this vault.</string>
+    <string name="pm_qa_bio_off">Off: you type the master password every time.</string>
+    <string name="pm_qa_bio_unavailable">This phone has no fingerprint or face unlock Zekey can use. Set one up in the phone\'s security settings first.</string>
+    <string name="pm_qa_bio_explain">Opens the vault with one touch. The master password still works if the sensor does not.</string>
+    <string name="pm_qa_kb_title">Passwords on the Zekey keyboard</string>
+    <string name="pm_qa_kb_on">Zekey is your keyboard, so its Passwords button is available.</string>
+    <string name="pm_qa_kb_off">Another keyboard is in use, so the Passwords button is not shown.</string>
+    <string name="pm_qa_kb_unknown">Android does not tell Zekey which keyboard is in use.</string>
+    <string name="pm_qa_kb_explain">With Zekey as your keyboard, the Passwords button opens your vault from a login field and fills a password with one tap.</string>
+    <string name="pm_qa_action_choose_zekey">Choose Zekey</string>
+    <string name="pm_qa_action_open_settings">Open settings</string>
+    <string name="pm_qa_action_open_chrome">Open Chrome settings</string>
+    <string name="pm_qa_action_turn_on">Turn on</string>
+    <string name="pm_qa_action_choose_keyboard">Choose keyboard</string>
+    <string name="pm_qa_action_phone_security">Open phone security settings</string>
+</resources>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package F, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="vault_search_field">መእተዊታት ድለ</string>
+    <string name="vault_search_hint">ስም፣ መተግበሪ ወይ መርበብ</string>
+    <plurals name="vault_search_count">
+        <item quantity="one">%1$d ተረኺቡ</item>
+        <item quantity="other">%1$d ተረኺቡ</item>
+    </plurals>
+    <string name="vault_search">ድለ</string>
+    <string name="vault_clear_search">ምድላይ ኣጽሪ</string>
+    <string name="vault_matches_heading">መእተዊታት ናይዚ መተግበሪ</string>
+    <string name="vault_all_heading">ኩሎም መእተዊታት</string>
+    <string name="vault_results_heading">ውጽኢት ን“%1$s”</string>
+    <string name="vault_open_app">vault ክፈት</string>
+    <string name="vault_unlock">ክፈት</string>
+    <string name="vault_loading">መእተዊታትኩም ይጽዓኑ ኣለዉ…</string>
+    <string name="vault_locked_body">vault ተቖሊፉ ኣሎ። ኣብዚ መእተዊ ንምምላእ ክፈትዎ።</string>
+    <string name="vault_no_vault_body">ገና ናይ ይለፍ ቃል vault የብልኩምን። ንምድላው Zekey ክፈቱ።</string>
+    <string name="vault_unavailable_body">vault ካብ ኪቦርድ ክብጻሕ ኣይክእልን። መእተዊታትኩም ንምርኣይ Zekey ክፈቱ።</string>
+    <string name="vault_own_app_body">Zekey ናይ ባዕሉ ገጻት ካብ vault ኣይመልእን።</string>
+    <string name="vault_no_text_body">እዚ መስክ መእተዊ ኣይቕበልን።</string>
+    <string name="vault_failed_body">vault ክንበብ ኣይከኣለን። ደጊምኩም ፈትኑ ወይ Zekey ክፈቱ።</string>
+    <string name="vault_browser_banner">ኪቦርድ እቲ ዝተኸፍተ መርበብ ክርኢ ኣይክእልን። ቅድሚ ምምላእኩም መስመር ኣድራሻ ኣረጋግጹ።</string>
+    <string name="vault_unlinked_banner">ምስዚ መተግበሪ ዝተኣሳሰረ መእተዊ የለን። ነቲ ቅኑዕ ከም እትመልኡ ኣረጋግጹ።</string>
+    <string name="vault_empty">ዝተረኽበ መእተዊ የለን።</string>
+    <string name="vault_fill_password">ይለፍ ቃል ምላእ</string>
+    <string name="vault_fill_username">ስም ተጠቃሚ ምላእ</string>
+    <string name="vault_next_password">ቀጺሉ ይለፍ ቃል ምላእ</string>
+    <string name="vault_item_description">%1$s፣ %2$s። %3$s</string>
+    <string name="vault_notice_field_changed">እቲ መስክ ተቐይሩ። ናብኡ ተመሊስኩም ደጊምኩም ፈትኑ።</string>
+    <string name="vault_notice_locked">vault ተቖሊፉ። ንምምላእ ክፈትዎ።</string>
+    <string name="vault_notice_nothing">እዚ መእተዊ ኣብዚ ዝምላእ የብሉን።</string>
+    <string name="vault_notice_failed">እዚ መስክ ክምላእ ኣይከኣለን።</string>
+    <string name="vault_notice_unlock_failed">vault ገና ተቖሊፉ ኣሎ።</string>
+    <!-- V2 H1, M1, L2 (DRAFT) -->
+    <string name="vault_for_app">ኣብ %1$s · %2$s</string>
+    <string name="vault_not_from_play">ካብ Play Store ኣይተጻዕነን። እዚ እትሓስብዎ መተግበሪ ምዃኑ ኣረጋግጹ።</string>
+    <string name="vault_unlinked_body">ምስ %1$s ዝተኣሳሰረ መእተዊ የለን። ዘድልየኩም መእተዊ ድለዩ ወይ ኩሎም መእተዊታት ኣርእዩ።</string>
+    <string name="vault_browser_body">ኪቦርድ %1$s ዘርእዮ መርበብ ክርኢ ኣይክእልን። ዘድልየኩም መእተዊ ድለዩ ወይ ኩሎም መእተዊታት ኣርእዩ።</string>
+    <string name="vault_show_all">ኩሎም መእተዊታት ኣርኢ</string>
+    <string name="vault_confirm_app">ይለፍ ቃል %1$s ኣብ %2$s (%3$s) ይመላእ? እዚ መእተዊ ምስዚ መተግበሪ ኣይተኣሳሰረን።</string>
+    <string name="vault_confirm_browser">ይለፍ ቃል %1$s ኣብ %2$s ይመላእ? መስመር ኣድራሻ ናይዚ መእተዊ መርበብ ከም ዘርኢ ኣረጋግጹ።</string>
+    <string name="vault_cancel">ሰርዝ</string>
+    <string name="vault_ambiguous_banner">እዚ መስክ ይለፍ ቃል ዘይኮነ ክኸውን ይኽእል፣ ስለዚ Zekey ኣብዚ ይለፍ ቃል ዘይኮነስ መእተዊ ይመልእ።</string>
+    <string name="vault_device_locked_body">ይለፍ ቃላትኩም ንምጥቃም ተሌፎንኩም ክፈቱ።</string>
+</resources>

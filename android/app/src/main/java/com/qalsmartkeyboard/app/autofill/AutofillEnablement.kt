@@ -56,4 +56,120 @@ object AutofillEnablement {
         }
         return null
     }
+
+    /** The two switches, each with its own row and status in the vault's security settings (R2-07). */
+    enum class Surface { AUTOFILL, CREDENTIAL_MANAGER }
+
+    /** Whether this device has [surface] at all (the Credential Manager row is shown on Android 14+ only). */
+    fun supported(context: Context, surface: Surface): Boolean = when (surface) {
+        Surface.AUTOFILL -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            context.getSystemService(AutofillManager::class.java)?.isAutofillSupported == true
+        Surface.CREDENTIAL_MANAGER -> Build.VERSION.SDK_INT >= 34
+    }
+
+    fun enabled(context: Context, surface: Surface): Boolean = when (surface) {
+        Surface.AUTOFILL -> legacyServiceEnabled(context)
+        Surface.CREDENTIAL_MANAGER -> credentialProviderEnabled(context)
+    }
+
+    /**
+     * What tapping the row opens: the system dialog that turns [surface] on, or, when it is on already, the page where
+     * it is managed or switched off (the request dialog would close at once and the row would seem dead). Android 14+
+     * manages both on its "Passwords, passkeys and accounts" page; older versions have no public autofill page, so the
+     * system settings open there.
+     */
+    fun settingsIntent(context: Context, surface: Surface): Intent {
+        val pkg = Uri.parse("package:${context.packageName}")
+        val on = enabled(context, surface)
+        return when {
+            Build.VERSION.SDK_INT >= 34 && (surface == Surface.CREDENTIAL_MANAGER || on) -> Intent(Settings.ACTION_CREDENTIAL_PROVIDER, pkg)
+            surface == Surface.AUTOFILL && !on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, pkg)
+            else -> Intent(Settings.ACTION_SETTINGS)
+        }
+    }
+
+    /**
+     * What the setup screen can honestly say about one switch: on, off, or "cannot check" when Android or the other app does
+     * not let this app read it. Never turned into "on" or "off" by guessing.
+     */
+    enum class Check { ON, OFF, UNKNOWN }
+
+    private fun Boolean.asCheck() = if (this) Check.ON else Check.OFF
+
+    /**
+     * Whether Zekey is the chosen autofill service. Null when the phone has no autofill framework at all (nothing to set
+     * up); [Check.UNKNOWN] when the system does not answer. `hasEnabledAutofillServices` is true only for the calling app's
+     * own service, so it says whether Zekey (not just some service) is chosen.
+     */
+    fun autofillServiceCheck(context: Context): Check? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val manager = context.getSystemService(AutofillManager::class.java) ?: return Check.UNKNOWN
+        return runCatching {
+            if (!manager.isAutofillSupported) null else manager.hasEnabledAutofillServices().asCheck()
+        }.getOrDefault(Check.UNKNOWN)
+    }
+
+    /**
+     * Whether Zekey is switched on as a Credential Manager provider. Null before Android 14. The platform call is not
+     * available to every app on every build (it throws on some): then the answer is [Check.UNKNOWN], never "off".
+     */
+    fun credentialProviderCheck(context: Context): Check? {
+        if (Build.VERSION.SDK_INT < 34) return null
+        val manager = context.getSystemService(android.credentials.CredentialManager::class.java) ?: return Check.UNKNOWN
+        return runCatching {
+            manager.isEnabledCredentialProviderService(ComponentName(context, ZekeyCredentialProviderService::class.java)).asCheck()
+        }.getOrDefault(Check.UNKNOWN)
+    }
+
+    /** True when Chrome (stable) is installed and visible to this app. */
+    fun chromeInstalled(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(CHROME, 0) }.isSuccess
+
+    /** Chrome's "autofill using another service" switch: null when Chrome is not installed, [Check.UNKNOWN] when it does not say. */
+    fun chromeCheck(context: Context): Check? {
+        if (!chromeInstalled(context)) return null
+        return chromeUsesOtherService(context)?.asCheck() ?: Check.UNKNOWN
+    }
+
+    private const val CHROME = "com.android.chrome"
+    private val CHROME_THIRD_PARTY_MODE: Uri =
+        Uri.parse("content://com.android.chrome.AutofillThirdPartyModeContentProvider/autofill_third_party_mode")
+
+    /**
+     * Chrome's "Autofill using another service" setting (R2-02): since 2025 Chrome hands web forms to a third-party
+     * autofill service only when it is on. True or false when Chrome reports it; null when Chrome is missing, too old,
+     * or does not answer (then the setup screen shows the steps as text). Needs a device check before it is relied on.
+     */
+    fun chromeUsesOtherService(context: Context): Boolean? = runCatching {
+        context.contentResolver.query(CHROME_THIRD_PARTY_MODE, arrayOf("autofill_third_party_state"), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getInt(0) == 1 else null
+        }
+    }.getOrNull()
+
+    /** Chrome's own settings page with that switch, for [launch] (which falls back to the system settings). */
+    fun chromeAutofillSettingsIntent(): Intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+        .addCategory(Intent.CATEGORY_DEFAULT)
+        .addCategory(Intent.CATEGORY_APP_BROWSER)
+        .addCategory(Intent.CATEGORY_PREFERENCE)
+        .setPackage(CHROME)
+
+    /**
+     * Starts [intent] through [start], falling back to the system settings when no activity handles it (some OEM, Go or
+     * work-profile builds lack the autofill or credential pages; the launch used to crash the app). False when even the
+     * fallback could not be opened.
+     */
+    fun launch(start: (Intent) -> Unit, intent: Intent): Boolean {
+        for (candidate in listOf(intent, Intent(Settings.ACTION_SETTINGS))) {
+            try {
+                start(candidate)
+                return true
+            } catch (e: android.content.ActivityNotFoundException) {
+                continue
+            } catch (e: SecurityException) {
+                continue
+            }
+        }
+        return false
+    }
 }

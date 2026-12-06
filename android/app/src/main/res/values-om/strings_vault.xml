@@ -2,9 +2,8 @@
 <!-- DRAFT translations (A1 vault hardening), to be reviewed by a native speaker. -->
 <resources>
     <string name="pm_password_too_weak">Jechi darbii kun baay\'ee beekamaa ykn salphaatti tilmaamama. Gaalee dheeraa yaali.</string>
-    <string name="pm_change_pw_recovery_warning">Jijjiirama kana booda furtiin deebisaa amma qabdu hin hojjetu. Furtiin deebisaa haaraan itti aansee ni mul\'ata: of eeggannoon kuusi.</string>
-    <string name="pm_recovery_key_stays_valid">Erga master password haaraa qopheessitee booda illee furtiin deebisaa kee hojjechuu itti fufa.</string>
+    <string name="pm_recovery_key_stays_valid">Erga jecha icitii guddaa haaraa qopheessitee booda illee furtuun deebisaa kee hojjechuu itti fufa.</string>
     <string name="pm_biometric_unavailable">Banuun biometric hin argamu. Dursa qindaa\'ina sirnaa keessatti cufaa iskiriinii fi quba ykn fuulaan banuu qopheessi.</string>
     <string name="pm_this_device">Meeshaa kana</string>
-    <string name="pm_err_wrong_recovery_key">Furtiin deebisaa sun sirrii miti.</string>
+    <string name="pm_err_wrong_recovery_key">Furtuun deebisaa sun sirrii miti.</string>
 </resources>

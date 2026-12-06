@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package E2, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_save_prompt_description">Zekey ማንኛውንም ነገር ከማስቀመጡ በፊት አንድ ጊዜ እንደገና ይጠይቃል።</string>
+    <string name="pm_save_title">ይህ መግቢያ ይቀመጥ?</string>
+    <string name="pm_save_update_title">የተቀመጠው የይለፍ ቃል ይዘምን?</string>
+    <string name="pm_save_add_username_title">የተጠቃሚ ስሙ ይጨመር?</string>
+    <string name="pm_save_create_body">Zekey ይህን መግቢያ በ ካዝና ውስጥ ያስቀምጣል።</string>
+    <string name="pm_save_update_body">Zekey ለ%1$s የተቀመጠውን የይለፍ ቃል ይተካል። የድሮው የይለፍ ቃል በዚያ መግቢያ ታሪክ ውስጥ ይቆያል።</string>
+    <string name="pm_save_add_username_body">Zekey ይህን የተጠቃሚ ስም ለ%1$s ባዘጋጀው መግቢያ ላይ ይጨምራል።</string>
+    <string name="pm_save_name_label">ስም</string>
+    <string name="pm_save_username_label">የተጠቃሚ ስም</string>
+    <string name="pm_save_no_username">የለም</string>
+    <string name="pm_save_password_label">የይለፍ ቃል</string>
+    <string name="pm_save_update_confirm">አዘምን</string>
+    <string name="pm_save_add_username_confirm">የተጠቃሚ ስም ጨምር</string>
+    <string name="pm_save_not_now">አሁን አይደለም</string>
+    <string name="pm_save_close">ዝጋ</string>
+    <string name="pm_save_done">በ Zekey ውስጥ ተቀምጧል።</string>
+    <string name="pm_save_updated">ይለፍ ቃሉ በ Zekey ውስጥ ተዘምኗል።</string>
+    <string name="pm_save_already">ይህ መግቢያ አስቀድሞ በ Zekey ውስጥ ተቀምጧል።</string>
+    <string name="pm_save_gone">ይህ ማስቀመጥ ከእንግዲህ አይገኝም። ከመተግበሪያው ወይም ከድረ-ገጹ እንደገና ይሞክሩ።</string>
+    <string name="pm_save_unlock_for">ለ%1$s መግቢያ ለማስቀመጥ ይክፈቱ</string>
+    <string name="pm_suggest_password">ጠንካራ የይለፍ ቃል ጠቁም</string>
+    <string name="pm_suggest_password_subtitle">Zekey ይፈጥራል እና ለ%1$s ያስቀምጣል</string>
+    <string name="pm_gen_title">ጠንካራ የይለፍ ቃል</string>
+    <string name="pm_gen_body">Zekey ይህን የይለፍ ቃል መጀመሪያ በ ካዝና ውስጥ ያስቀምጣል፣ ከዚያ ይሞላዋል። ወደ ቅንጥብ ሰሌዳ አይሄድም።</string>
+    <string name="pm_gen_use">ይህን የይለፍ ቃል ተጠቀም</string>
+    <string name="pm_gen_note">በ Zekey የይለፍ ቃል ፈጣሪ የተፈጠረ</string>
+    <string name="pm_cm_create_description">ይህን የይለፍ ቃል በ Zekey ካዝና ውስጥ ያስቀምጡ።</string>
+</resources>

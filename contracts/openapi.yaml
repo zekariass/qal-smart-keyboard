@@ -4323,6 +4323,13 @@ paths:
         - "PasswordVault"
       operationId: "createPasswordVault"
       summary: "Create the account password vault"
+      description: |
+        409 `REVISION_CONFLICT` when the account already has a vault, or when `vaultId` cannot be used. Creating with
+        the id of a vault this account deleted and that is not purged yet brings that vault back with the supplied key
+        material and the entry rows it held when it was deleted (clients see the new `createdAt`, pull everything and
+        merge), device revocations stay in force, `revision` carries on from its old value (it is not 0),
+        `cryptoRevision` moves on and `createdAt` is the time of this call. After the purge the same id starts a new
+        vault at revision 0.
       responses:
         '201':
           description: "Create the account password vault"
@@ -4342,6 +4349,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       requestBody:
         required: true
         content:
@@ -4353,6 +4362,9 @@ paths:
         - "PasswordVault"
       operationId: "getPasswordVault"
       summary: "Read password-vault metadata"
+      description: |
+        404 `NOT_FOUND` means the account has no vault (never created, or deleted). The switched-off password manager
+        answers 503 `PASSWORD_MANAGER_DISABLED` instead, so a client never reads it as a missing vault.
       responses:
         '200':
           description: "Read password-vault metadata"
@@ -4372,11 +4384,17 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
     delete:
       tags:
         - "PasswordVault"
       operationId: "deletePasswordVault"
       summary: "Delete the password vault and all encrypted entries"
+      description: |
+        Soft delete. The vault, its entries and its devices are not found by any read or write from now on, and are
+        purged 30 days later (account deletion removes them at once). Until then, creating a vault with the same
+        `vaultId` brings the vault back without the old entries.
       responses:
         '204':
           description: "Delete the password vault and all encrypted entries"
@@ -4392,12 +4410,21 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /api/v1/me/password-vault/crypto:
     put:
       tags:
         - "PasswordVault"
       operationId: "updatePasswordVaultCrypto"
       summary: "Replace KDF and wrapped-DEK metadata"
+      description: |
+        Compare-and-set. With `expectedCryptoRevision` the call is 409 `REVISION_CONFLICT` (extension members
+        `currentCryptoRevision` and `currentRevision`) unless it equals the vault's `cryptoRevision`, and
+        `expectedRevision` is ignored, so entry writes of other devices do not fail it. Without it (older clients)
+        `expectedRevision`, when sent, is compared with the vault's entry `revision` as before; that does not detect
+        another key-material replacement. Without either the replacement is unconditional. Every successful call
+        increments `cryptoRevision` and leaves `revision` unchanged.
       responses:
         '200':
           description: "Replace KDF and wrapped-DEK metadata"
@@ -4417,6 +4444,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       requestBody:
         required: true
         content:
@@ -4448,15 +4477,20 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /api/v1/me/password-vault/devices:
     post:
       tags:
         - "PasswordVault"
       operationId: "registerPasswordVaultDevice"
-      summary: "Register or reactivate a vault-sync device"
+      summary: "Register a vault-sync device"
+      description: |
+        Registering an active device id again updates its name. A revoked device id is never reactivated (403
+        `FORBIDDEN`); the installation has to enrol under a new device id.
       responses:
         '201':
-          description: "Register or reactivate a vault-sync device"
+          description: "The registered device"
           content:
             application/json:
               schema:
@@ -4473,6 +4507,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       requestBody:
         required: true
         content:
@@ -4503,6 +4539,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /api/v1/me/password-vault/devices/{deviceId}/revoke:
     parameters:
       - name: deviceId
@@ -4533,6 +4571,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /api/v1/me/password-vault/entries/{entryId}:
     parameters:
       - name: entryId
@@ -4563,6 +4603,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       parameters:
         -
           name: "deviceId"
@@ -4570,6 +4612,7 @@ paths:
           required: true
           schema:
             type: "string"
+            format: "uuid"
     put:
       tags:
         - "PasswordVault"
@@ -4594,13 +4637,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
-      parameters:
-        -
-          name: "deviceId"
-          in: "query"
-          required: true
-          schema:
-            type: "string"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       requestBody:
         required: true
         content:
@@ -4627,6 +4665,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       parameters:
         -
           name: "deviceId"
@@ -4667,6 +4707,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       requestBody:
         required: true
         content:
@@ -4698,6 +4740,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       parameters:
         -
           name: "deviceId"
@@ -4744,6 +4788,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       parameters:
         -
           name: "query"
@@ -4794,6 +4840,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /api/v1/password-manager/websites/version:
     get:
       tags:
@@ -4819,6 +4867,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /api/v1/password-manager/websites/changes:
     get:
       tags:
@@ -4844,6 +4894,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       parameters:
         -
           name: "sinceVersion"
@@ -4882,6 +4934,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
       parameters:
         -
           name: "limit"
@@ -4919,6 +4973,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         '429':
           $ref: "#/components/responses/TooManyRequests"
+        '503':
+          $ref: "#/components/responses/PasswordManagerDisabled"
   /admin/v1/advertising/settings:
     get:
       tags: [Admin]
@@ -5751,6 +5807,21 @@ components:
                 productCode: PLAN_PREMIUM
               - type: CREDIT_PACK
                 productCode: CREDITS_500
+    PasswordManagerDisabled:
+      description: |
+        The password manager is switched off on this server (`PASSWORD_MANAGER_DISABLED`). Stored vaults are
+        unaffected: keep local data and retry later.
+      headers:
+        X-Correlation-Id: { $ref: '#/components/headers/X-Correlation-Id' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://api.example.com/problems/password-manager-disabled
+            title: The password manager is temporarily unavailable
+            status: 503
+            code: PASSWORD_MANAGER_DISABLED
+            correlationId: 9d3b1c5e-7a2f-4e8d-b6c1-0f4a8e2d6b39
     ServiceUnavailable:
       description: Provider or capability temporarily unavailable (`PROVIDER_UNAVAILABLE`, `PROVIDER_TIMEOUT`, `LANGUAGE_PAIR_UNAVAILABLE`, `ZERO_RETENTION_UNAVAILABLE`, `EMAIL_NOT_CONFIGURED`). No usage is charged.
       headers:
@@ -5797,7 +5868,7 @@ components:
         memoryKiB:
           type: "integer"
           minimum: 8192
-          maximum: 1048576
+          maximum: 262144
         iterations:
           type: "integer"
           minimum: 1
@@ -5833,7 +5904,9 @@ components:
             - 1
         kdfSalt:
           type: "string"
-          description: "Canonical standard base64"
+          description: "Canonical standard base64 of exactly 16 bytes"
+          minLength: 24
+          maxLength: 24
         kdfParameters:
           $ref: "#/components/schemas/PasswordKdfParameters"
         wrappedDekNonce:
@@ -5875,7 +5948,9 @@ components:
             - 1
         kdfSalt:
           type: "string"
-          description: "Canonical standard base64"
+          description: "Canonical standard base64 of exactly 16 bytes"
+          minLength: 24
+          maxLength: 24
         kdfParameters:
           $ref: "#/components/schemas/PasswordKdfParameters"
         wrappedDekNonce:
@@ -5898,6 +5973,12 @@ components:
           type: "integer"
           format: "int64"
           minimum: 0
+          description: "Entry revision the vault must still have. Ignored when expectedCryptoRevision is sent."
+        expectedCryptoRevision:
+          type: "integer"
+          format: "int64"
+          minimum: 0
+          description: "cryptoRevision of the key material being replaced, as read from the vault metadata"
     PasswordVaultMetadata:
       type: "object"
       required:
@@ -5927,6 +6008,14 @@ components:
         revision:
           type: "integer"
           format: "int64"
+          description: "Entry revision of the vault: the highest revision assigned to an entry mutation"
+        cryptoRevision:
+          type: "integer"
+          format: "int64"
+          minimum: 0
+          description: |
+            Counter of key-material replacements; send it back as expectedCryptoRevision. This server always returns
+            it; it is optional so that clients also accept metadata without it.
         createdAt:
           type: "string"
           format: "date-time"
@@ -5943,7 +6032,9 @@ components:
             - 1
         kdfSalt:
           type: "string"
-          description: "Canonical standard base64"
+          description: "Canonical standard base64 of exactly 16 bytes"
+          minLength: 24
+          maxLength: 24
         kdfParameters:
           $ref: "#/components/schemas/PasswordKdfParameters"
         wrappedDekNonce:
@@ -5983,7 +6074,8 @@ components:
           description: "Canonical standard base64"
         ciphertext:
           type: "string"
-          description: "Canonical standard base64"
+          description: "Canonical standard base64 of 17 to 65536 bytes (a server may be configured with a lower limit)"
+          maxLength: 87384
         cryptoVersion:
           type: "integer"
         deleted:
@@ -6017,7 +6109,8 @@ components:
           description: "Canonical standard base64"
         ciphertext:
           type: "string"
-          description: "Canonical standard base64"
+          description: "Canonical standard base64 of 17 to 65536 bytes (a server may be configured with a lower limit)"
+          maxLength: 87384
         cryptoVersion:
           type: "integer"
           enum:
@@ -6039,7 +6132,8 @@ components:
           description: "Canonical standard base64"
         ciphertext:
           type: "string"
-          description: "Canonical standard base64"
+          description: "Canonical standard base64 of 17 to 65536 bytes (a server may be configured with a lower limit)"
+          maxLength: 87384
         cryptoVersion:
           type: "integer"
         deleted:
@@ -6563,7 +6657,8 @@ components:
         `EMAIL_NOT_VERIFIED` (the verification challenge whose code was e-mailed), `maxItemBytes`
         (integer) on 413 `BACKUP_ITEM_TOO_LARGE`, and `quota` (`ITEMS_PER_KIND` or `TOTAL_BYTES`) with
         `limit` (integer) on 409 `BACKUP_QUOTA_EXCEEDED` (the creative backup's storage limit; delete items
-        to make room).
+        to make room), and `currentCryptoRevision` (integer, beside `currentRevision`) on 409 `REVISION_CONFLICT`
+        of a password-vault key-material replacement.
         `GUEST_SESSION_INVALID` (401, `WWW-Authenticate: Bearer error="invalid_token"`) means the
         guest bearer token's account was merged, upgraded, ended or suspended: discard the guest
         session (do not refresh it) and sign in or create a new guest session.
@@ -6594,7 +6689,8 @@ components:
             STORE_PURCHASE_INVALID, STORE_PURCHASE_ALREADY_LINKED, SUBSCRIPTION_NOT_RENEWABLE,
             SEAT_UNAVAILABLE, API_KEY_INVALID, API_SCOPE_MISSING, WEBHOOK_SIGNATURE_INVALID,
             APP_VERSION_UNSUPPORTED, PACK_REJECTED, PUBLICATION_CONFLICT, SYNC_CURSOR_EXPIRED, APPROVAL_REQUIRED, ADVERTISING_DISABLED, REWARD_LIMIT_REACHED, REWARD_SESSION_INVALID,
-            THEME_UNAVAILABLE, BACKUP_ITEM_TOO_LARGE, BACKUP_QUOTA_EXCEEDED, INTERNAL_ERROR.
+            THEME_UNAVAILABLE, BACKUP_ITEM_TOO_LARGE, BACKUP_QUOTA_EXCEEDED, PASSWORD_MANAGER_DISABLED,
+            INTERNAL_ERROR.
           pattern: '^[A-Z][A-Z0-9_]*$'
         correlationId: { type: string, maxLength: 100 }
         errors:

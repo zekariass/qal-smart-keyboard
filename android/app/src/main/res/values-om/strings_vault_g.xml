@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package G, Oromo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_import_title">Jechoota icitii galchi</string>
+    <string name="pm_import_row_subtitle">Biraawzara keetii ykn too’annoo jechoota icitii biraa irraa</string>
+    <string name="pm_import_intro">Faayilii biraawzara keetii ykn too’annoo jechoota icitii biraa irraa ergite filadhu. Zekey akaakuuwwan kanneen dubbisa:</string>
+    <string name="pm_import_plain_warning">Erguun baay’een barruu salphaa nama hundi dubbisuu danda’u dha. Galchuun erga xumuramee booda faayilicha haqi.</string>
+    <string name="pm_import_choose">Faayilii filadhu</string>
+    <string name="pm_import_err_unreadable">Faayilichi banamuu hin dandeenye. Irra deebi’ii filadhu ykn faayilii biraa filadhu.</string>
+    <string name="pm_import_err_empty">Faayilichi duwwaa dha.</string>
+    <string name="pm_import_err_too_large">Faayilichi baay’ee guddaa dha. Zekey faayilii CSV hanga 5 MB dubbisa.</string>
+    <string name="pm_import_err_too_many">Faayilichi sararoota 5,000 ol qaba. Faayilota xixiqqootti qoodii tokko tokkoon galchi.</string>
+    <string name="pm_import_err_unrecognised">Zekey faayilii kana hin beeku. Faayiliin CSV sarara jalqabaa maqaa kolumii qabu, kolumii jecha icitii fi kolumii marsariitii ykn maqaa wajjin barbaada.</string>
+    <string name="pm_import_err_wrong_password">Jechi icitii sun faayilii kana hin bane.</string>
+    <string name="pm_import_err_damaged">Faayilichi miidhameera ykn erga ergamee booda jijjiirameera.</string>
+    <string name="pm_import_err_newer">Erga kun gosa Zekey haaraan hojjetameera. Appii haaromsiitii irra deebi’ii yaali.</string>
+    <string name="pm_import_err_params">Faayiliin kun qindaa’ina icitii gosti Zekey kun hin simannetti fayyadama.</string>
+    <string name="pm_import_zekey_title">Erga Zekey icitiidhaan eegame</string>
+    <string name="pm_import_zekey_body">Faayiliin kun icitiidhaan eegameera. Jecha icitii itti eegame galchi: jecha icitii guddaa yeroo sanaa ykn jecha icitii erguu filatte.</string>
+    <string name="pm_export_password">Jecha icitii erguu</string>
+    <string name="pm_import_zekey_open">Faayilicha bani</string>
+    <string name="pm_import_preview_title">Galchuuf qophaa’e</string>
+    <string name="pm_import_format">Akaakuu: %1$s</string>
+    <string name="pm_import_format_chrome">Chrome ykn Google Password Manager (CSV)</string>
+    <string name="pm_import_format_firefox">Firefox (CSV)</string>
+    <string name="pm_import_format_apple">Apple Passwords ykn Safari (CSV)</string>
+    <string name="pm_import_format_bitwarden">Bitwarden (CSV)</string>
+    <string name="pm_import_format_generic">Faayilii CSV kolumii jecha icitii qabu</string>
+    <string name="pm_import_format_zekey">Erga Zekey icitiidhaan eegame</string>
+    <string name="pm_import_count_new">Jechoota icitii haaraa</string>
+    <string name="pm_import_count_duplicates">Duraan vault kee keessa jiru (marsariitii fi maqaa fayyadamaa wal fakkaatu)</string>
+    <string name="pm_import_count_invalid">Galuu hin danda’u (jecha icitii ykn maqaan hin jiru)</string>
+    <string name="pm_import_count_too_large">Waan tokkoof baay’ee guddaa</string>
+    <string name="pm_import_count_unsupported">Login ykn yaadannoo miti (kaardii, eenyummaa)</string>
+    <string name="pm_import_dup_title">Waan duraan vault kee keessa jiru</string>
+    <string name="pm_import_dup_skip">Irra darbi</string>
+    <string name="pm_import_dup_keep">Lamaanuu eegi</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">Wantoota %1$d teessoo Zekey ofumaan guutuu hin dandeenye qabu (https miti, teessoo IP ykn appii). Akka barruutti eegamu.</item>
+        <item quantity="other">Wantoota %1$d teessoo Zekey ofumaan guutuu hin dandeenye qabu (https miti, teessoo IP ykn appii). Akka barruutti eegamu.</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">Wantoota %1$d icitii koodii al tokkoo qabu. Yaadannoo keessatti eegama. Zekey koodii hin oomishu.</item>
+        <item quantity="other">Wantoota %1$d icitii koodii al tokkoo qabu. Yaadannoo keessatti eegama. Zekey koodii hin oomishu.</item>
+    </plurals>
+    <string name="pm_import_note_quote">Mallattoon ibsa faayilii keessaa hin cufamne, kanaaf wanti dhumaa dogoggora ta’uu danda’a. Erga galchitee booda mirkaneeffadhu.</string>
+    <string name="pm_import_nothing">Waan galchamu hin jiru.</string>
+    <string name="pm_import_done_title">Galchuun xumurameera</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">Wantoonni %1$d olkaa’uuf baay’ee guddaa waan ta’aniif irra darbamaniiru.</item>
+        <item quantity="other">Wantoonni %1$d olkaa’uuf baay’ee guddaa waan ta’aniif irra darbamaniiru.</item>
+    </plurals>
+    <string name="pm_import_done_plain">Faayiliin galchite jechoota icitii kee barruu salphaadhaan qaba. Amma haqi; Downloads, kuusaa kilaawudii fi qadaadaa keessaas.</string>
+    <string name="pm_import_done_encrypted">Faayiliin ergame icitiidhaan eegameera. Naannoo amansiisaa keessa eegi, ykn yeroo hin barbaachifne haqi.</string>
+    <string name="pm_import_done_action">Xumurameera</string>
+    <string name="pm_export_header">Jechoota icitii ergi</string>
+    <string name="pm_export_encrypted_title">Kuusaa icitiidhaan eegame (kan gorfamu)</string>
+    <string name="pm_export_encrypted_body">Jechoota icitii kee hunda faayilii tokko keessatti, jecha icitiidhaan qofa kan banamuu fi Zekey keessatti qofa kan hojjetu keessatti olkaa’a. Eessa akka olkaa’u tarkaanfii itti aanu keessatti filatta.</string>
+    <string name="pm_export_use_master">Jecha icitii guddaa</string>
+    <string name="pm_export_use_own">Jecha icitii biraa</string>
+    <string name="pm_export_password_confirm">Jecha icitii erguu mirkaneessi</string>
+    <string name="pm_export_encrypted_note">Jecha icitii kana naannoo amansiisaa keessa eegi. Zekey deebisuu hin danda’u, isa malees faayilichi hin banamu.</string>
+    <string name="pm_export_save_encrypted">Faayilii icitiidhaan eegame olkaa’i</string>
+    <string name="pm_export_saved">Faayiliin icitiidhaan eegame olkaa’ameera.</string>
+    <string name="pm_export_failed">Faayilichi olkaa’amuu hin dandeenye.</string>
+    <string name="pm_export_empty">Jechoonni icitii ergamuu hin jiru.</string>
+    <string name="pm_export_plain_title">CSV salphaa (icitiidhaan hin eegamne)</string>
+    <string name="pm_export_plain_explain">Jechoota icitii kee appii biraatti dabarsuuf. Faayiliin jecha icitii hundaa barruu dubbifamuu danda’uun qaba. Appii itti geessitu qofaan bani: spreadsheet’n foormulaa maqaalee keessatti dhokatan hojjechiisuu danda’a.</string>
+    <string name="pm_export_plain_action">Akka CSV salphaatti ergi</string>
+    <string name="pm_export_plain_warning">Faayiliin jechoota icitii kee hunda barruu dubbifamuu danda’uun ni qaba. Namni isa argate hundi dubbisuu danda’a. Iddoo gala isaa to’attutti qofa olkaa’i, fayyadamtee erga xumurtee booda battalumatti haqi. Itti fufuuf jecha icitii guddaa kee galchi ykn mallattoo qubaa kee fayyadami.</string>
+    <string name="pm_export_plain_confirm">CSV icitiidhaan hin eegamne ergi</string>
+    <string name="pm_export_plain_saved">Olkaa’ameera. Faayilichi icitiidhaan hin eegamne: yeroo xumurtu haqi.</string>
+    <plurals name="pm_import_action">
+        <item quantity="one">Jecha icitii %1$d galchi</item>
+        <item quantity="other">Jechoota icitii %1$d galchi</item>
+    </plurals>
+</resources>

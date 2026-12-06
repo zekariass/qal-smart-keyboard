@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ADR 0051: an inline autofill chip's place in the service's response (InlineSuggestionRow). -->
+    <item name="inline_chip_position" type="id" />
+</resources>

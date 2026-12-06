@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package E2, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_save_prompt_description">Zekey osoo homaa hin kuusin dura altokko deebi\'ee gaafata.</string>
+    <string name="pm_save_title">Seensi kun haa kuusamu?</string>
+    <string name="pm_save_update_title">Jecha darbaa kuusame haaromsinuu?</string>
+    <string name="pm_save_add_username_title">Maqaan fayyadamaa haa dabalamu?</string>
+    <string name="pm_save_create_body">Zekey seensa kana vault keessatti kuusa.</string>
+    <string name="pm_save_update_body">Zekey %1$s f jecha darbaa kuusame bakka buusa. Jechi darbaa durii seenaa seensa sana keessa hafa.</string>
+    <string name="pm_save_add_username_body">Zekey maqaa fayyadamaa kana seensa %1$s f uume irratti dabala.</string>
+    <string name="pm_save_name_label">Maqaa</string>
+    <string name="pm_save_username_label">Maqaa fayyadamaa</string>
+    <string name="pm_save_no_username">Hin jiru</string>
+    <string name="pm_save_password_label">Jecha darbaa</string>
+    <string name="pm_save_update_confirm">Haaromsi</string>
+    <string name="pm_save_add_username_confirm">Maqaa fayyadamaa dabali</string>
+    <string name="pm_save_not_now">Amma miti</string>
+    <string name="pm_save_close">Cufi</string>
+    <string name="pm_save_done">Zekey keessatti kuufameera.</string>
+    <string name="pm_save_updated">Jechi darbaa Zekey keessatti haaromfameera.</string>
+    <string name="pm_save_already">Seensi kun duraan Zekey keessatti kuufameera.</string>
+    <string name="pm_save_gone">Kuusuun kun hin jiru. Appii yookaan marsariitii irraa irra deebi\'i.</string>
+    <string name="pm_save_unlock_for">%1$s f seensa kuusuuf banaa</string>
+    <string name="pm_suggest_password">Jecha darbaa cimaa yaadasisi</string>
+    <string name="pm_suggest_password_subtitle">Zekey uumee %1$s f kuusa</string>
+    <string name="pm_gen_title">Jecha darbaa cimaa</string>
+    <string name="pm_gen_body">Zekey jecha darbaa kana dura vault keessatti kuusa, ergasii guuta. Clipboard hin deemu.</string>
+    <string name="pm_gen_use">Jecha darbaa kana fayyadami</string>
+    <string name="pm_gen_note">Zekey generator\'n uumame</string>
+    <string name="pm_cm_create_description">Jecha darbaa kana vault Zekey keessatti kuusi.</string>
+</resources>

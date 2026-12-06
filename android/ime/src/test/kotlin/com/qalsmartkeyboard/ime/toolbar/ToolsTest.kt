@@ -50,11 +50,32 @@ class ToolsTest {
             T.TYPE_CLASS_NUMBER or T.TYPE_NUMBER_VARIATION_PASSWORD,
         )) {
             // The controller never offers AI there; voice is off in password fields (VoiceController.fieldAllowsVoice).
-            val c = ToolContext(profile(type))
+            // Visible and number passwords count as passwords only with a password hint (V2 M1).
+            val c = ToolContext(InputProfile.from(type, 0, false, 0, fieldHints = "Password"))
             assertFalse("$type", c.clipboardAllowed)
             assertEquals("$type", listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
-            assertEquals("$type", listOf(Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
+            // ADR 0051: Passwords comes first in a password field, where the vault panel is needed.
+            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
         }
+    }
+
+    @Test fun visibleAndNumberPasswordFieldsWithoutAPasswordHintDoNotPutPasswordsFirst() {
+        // V2 M1: "Customer ID" or a PIN box that uses visiblePassword only to turn suggestions off.
+        for ((type, hint) in listOf(
+            (T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) to "Customer ID",
+            (T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD) to null,
+            (T.TYPE_CLASS_NUMBER or T.TYPE_NUMBER_VARIATION_PASSWORD) to "PIN",
+        )) {
+            val p = InputProfile.from(type, 0, false, 0, fieldHints = hint)
+            assertTrue("$type $hint", p.ambiguousPassword)
+            val c = ToolContext(p)
+            assertFalse("$type $hint: still private", c.clipboardAllowed || p.learnsWords)
+            assertFalse("$type $hint", Tool.PASSWORD_MANAGER in ToolSet.shortcutCandidates(c).map { it.tool })
+            assertTrue("$type $hint: the tile stays", Tool.PASSWORD_MANAGER in tools(c))
+        }
+        // A real password type never depends on its hint.
+        assertFalse(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD).ambiguousPassword)
+        assertFalse(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0, false, 0, "Enter pwd").ambiguousPassword)
     }
 
     @Test fun emailUrlNumberAndPhoneFieldsKeepTheClipboardButNotAiOrEmoji() {
@@ -191,6 +212,21 @@ class ToolsTest {
             r.c.activate(tool)
             assertEquals("$tool", ToolPanel.NONE, r.c.panel)
             assertEquals("$tool", call, r.host.calls.last())
+        }
+    }
+
+    @Test fun thePasswordsTileOpensTheVaultPanelInPasswordFieldsToo() {
+        // ADR 0051: the vault panel replaces the keys; the app opens only from its "Open vault".
+        for (c in listOf(full, ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)))) {
+            val r = Rig(c)
+            r.c.toggleTools()
+            r.c.activate(Tool.PASSWORD_MANAGER)
+            assertEquals(ToolPanel.PASSWORDS, r.c.panel)
+            r.c.close()
+            r.c.openPasswords() // reopened by itself after an unlock or a filled login
+            assertEquals(ToolPanel.PASSWORDS, r.c.panel)
+            assertTrue(r.c.back())
+            assertEquals(ToolPanel.NONE, r.c.panel)
         }
     }
 

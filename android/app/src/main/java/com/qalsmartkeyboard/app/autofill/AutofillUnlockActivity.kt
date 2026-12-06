@@ -1,74 +1,48 @@
 package com.qalsmartkeyboard.app.autofill
 
+import android.app.Activity
 import android.app.assist.AssistStructure
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
+import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.PasswordCredential
 import androidx.credentials.provider.PendingIntentHandler
-import androidx.lifecycle.lifecycleScope
-import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import androidx.activity.compose.setContent
-import androidx.biometric.BiometricPrompt
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.passwordmanager.GraceOwner
+import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.passwordmanager.VaultBackdrop
-import com.qalsmartkeyboard.app.passwordmanager.VaultColors
-import com.qalsmartkeyboard.app.passwordmanager.VaultPasswordInput
-import com.qalsmartkeyboard.app.passwordmanager.VaultPrimaryButton
-import com.qalsmartkeyboard.app.passwordmanager.VaultSecondaryButton
-import com.qalsmartkeyboard.app.passwordmanager.VaultShieldBadge
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Authentication handoff for the Autofill and Credential Manager flows. It unlocks the process-shared vault session
  * (or finds it unlocked) and then hands the platform its answer as the activity result:
  * - autofill: the matching FillResponse in [AutofillManager.EXTRA_AUTHENTICATION_RESULT], built from the
- *   [AutofillManager.EXTRA_ASSIST_STRUCTURE] the framework attached; the framework does not re-issue the request;
+ *   [AutofillManager.EXTRA_ASSIST_STRUCTURE] the framework attached; with no match it holds only "Search Zekey" (R2-08);
  * - Credential Manager authentication action: the matching entries as a BeginGetCredentialResponse;
  * - Credential Manager entry: the selected PasswordCredential, after re-checking that it matches the caller.
- * The master password is never written to persistence here and never leaves the device. Biometric unlock is optional
- * and only offered when the user previously enrolled it in the vault's security settings.
+ *
+ * With auto-lock "Immediately" the vault would lock as soon as this activity closes, before the person picks a login in
+ * the system sheet (or taps "Search Zekey"). The unlock path therefore opens one short grace window
+ * ([PasswordVaultRepository.grantGrace], R2-05 / D12) that the selection closes again ([PasswordVaultRepository.endGrace]).
+ * The master password is never written to persistence here and never leaves the device.
  */
 class AutofillUnlockActivity : FragmentActivity() {
     private var completing = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The master password and unlock screen never appear in screenshots, recordings, casts or Recents.
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        secureVaultWindow(this)
         val repository = PasswordVaultRepositoryProvider.get(this)
         if (repository.isUnlocked()) {
             complete(repository)
@@ -76,51 +50,76 @@ class AutofillUnlockActivity : FragmentActivity() {
         }
         setContent {
             VaultBackdrop {
-                UnlockPane(
-                    unlock = { password ->
-                        runCatching { repository.unlock(password.toCharArray()) }.getOrDefault(false)
-                    },
+                AutofillUnlockPane(
+                    unlock = { password -> runCatching { repository.unlockVault(password.toCharArray()) }.getOrNull() },
                     biometricAvailable = repository.canUseBiometricUnlock(),
-                    biometricCipher = { repository.biometricDecryptCipher() },
-                    unlockWithBiometric = { cipher ->
-                        runCatching { repository.unlockWithBiometricCipher(cipher) }.getOrDefault(false)
-                    },
+                    biometric = promptBiometricStarter(this@AutofillUnlockActivity, repository),
+                    unlockWithBiometric = { cipher -> runCatching { repository.unlockWithBiometric(cipher) }.getOrNull() },
                     onUnlocked = { complete(repository) },
+                    onSignIn = { openSignIn(this@AutofillUnlockActivity); setResult(RESULT_CANCELED); finish() },
                     onCancel = { setResult(RESULT_CANCELED); finish() },
                 )
             }
         }
     }
 
+    private class Outcome(val result: Intent?, val nothingToFill: Boolean = false)
+
     private fun complete(repository: PasswordVaultRepository) {
         if (completing) return
         completing = true
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.Default) { runCatching { resultFor(repository) }.getOrNull() }
-            if (result != null) setResult(RESULT_OK, result) else setResult(RESULT_CANCELED)
+            val outcome = withContext(Dispatchers.Default) { runCatching { resultFor(repository) }.getOrNull() }
+            if (outcome?.result != null) {
+                setResult(RESULT_OK, outcome.result)
+            } else {
+                setResult(RESULT_CANCELED)
+                // Unlocked, but this screen has nothing Zekey may fill: say so instead of returning to an empty field.
+                if (outcome?.nothingToFill == true) Toast.makeText(this@AutofillUnlockActivity, R.string.pm_af_nothing_to_fill, Toast.LENGTH_LONG).show()
+            }
             finish()
         }
     }
 
     @android.annotation.SuppressLint("NewApi", "InlinedApi") // only compile-time constants of CredentialRequests are read before the version check
-    private suspend fun resultFor(repository: PasswordVaultRepository): Intent? {
+    private suspend fun resultFor(repository: PasswordVaultRepository): Outcome {
         val mode = intent.getStringExtra(CredentialRequests.EXTRA_MODE)
         if (mode != null) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
-            return credentialResult(repository, mode)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return Outcome(null)
+            return Outcome(credentialResult(repository, mode))
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return Outcome(null)
         return autofillResult(repository)
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    private suspend fun autofillResult(repository: PasswordVaultRepository): Intent? {
+    private suspend fun autofillResult(repository: PasswordVaultRepository): Outcome {
         @Suppress("DEPRECATION")
-        val structure = intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE) ?: return null
+        val structure = intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE) ?: return Outcome(null)
         val form = AutofillForm.parse(structure)
         val origin = AutofillResponses.originOf(this, form)
-        val response = AutofillResponses.datasets(this, form, origin, repository.entries()) ?: return null
-        return Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response)
+        val entries = repository.entries()
+        // The unlock came from the chip, so the person asked for Zekey: "Search Zekey" is offered even on a username page.
+        val canWrite = !repository.syncState.value.readOnly
+        val plan = AutofillPlanner.plan(form, origin, entries, packageName, manual = true, canWrite = canWrite)
+            ?: return Outcome(null, nothingToFill = true)
+        val requestId = intent.getIntExtra(AutofillResponses.EXTRA_REQUEST_ID, 0)
+        // The unlocked response replaces the locked one, so it carries the save offer too (P2).
+        val save = AutofillSaving.offer(this, form, origin, intent.getBundleExtra(AutofillManager.EXTRA_CLIENT_STATE))
+        // The keyboard's inline request comes with the authentication intent (the extra exists from API 31): the unlocked
+        // chips show there too.
+        @Suppress("DEPRECATION")
+        val inline: Any? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { intent.getParcelableExtra<android.view.inputmethod.InlineSuggestionsRequest>(AutofillManager.EXTRA_INLINE_SUGGESTIONS_REQUEST) }.getOrNull()
+        } else {
+            null
+        }
+        val response = AutofillResponses.fillResponse(this, form, origin, entries, requestId, manual = true, save = save, canWrite = canWrite, inlineRequest = inline)
+            ?: return Outcome(null, nothingToFill = true)
+        // "Search Zekey" and "Suggest strong password" open another activity after this one closed: keep an
+        // "Immediately" vault open for that tap.
+        if (plan.search || plan.generator) repository.grantGrace(owner = GraceOwner.AUTOFILL)
+        return Outcome(Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, response))
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
@@ -130,10 +129,12 @@ class AutofillUnlockActivity : FragmentActivity() {
             val origin = request?.callingAppInfo?.let { CredentialRequests.originOf(this, it) }
             if (request == null || origin == null || !origin.canMatch) null else {
                 val response = CredentialRequests.entries(this, request, origin, repository.entries())
+                // The person picks a login in the system sheet after this activity closed (R2-05).
+                repository.grantGrace(owner = GraceOwner.AUTOFILL)
                 Intent().also { PendingIntentHandler.setBeginGetCredentialResponse(it, response) }
             }
         }
-        CredentialRequests.MODE_CREDENTIAL_SELECT -> {
+        CredentialRequests.MODE_CREDENTIAL_SELECT -> try {
             val request = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
             val origin = request?.let { CredentialRequests.originOf(this, it.callingAppInfo) }
             val entryId = intent.getStringExtra(CredentialRequests.EXTRA_ENTRY_ID)
@@ -145,96 +146,19 @@ class AutofillUnlockActivity : FragmentActivity() {
                 val response = GetCredentialResponse(PasswordCredential(login, entry.payload.password))
                 Intent().also { PendingIntentHandler.setGetCredentialResponse(it, response) }
             }
+        } finally {
+            // The selection was the point of the grace window; an "Immediately" vault locks when this activity closes.
+            repository.endGrace(GraceOwner.AUTOFILL)
         }
         else -> null
     }
 }
 
-@Composable
-private fun UnlockPane(
-    unlock: suspend (String) -> Boolean,
-    biometricAvailable: Boolean,
-    biometricCipher: () -> javax.crypto.Cipher?,
-    unlockWithBiometric: suspend (javax.crypto.Cipher) -> Boolean,
-    onUnlocked: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var password by remember { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf(false) }
-    val activity = androidx.compose.ui.platform.LocalContext.current as? FragmentActivity
-
-    fun biometric() {
-        val cipher = biometricCipher() ?: return
-        val host = activity ?: return
-        val prompt = BiometricPrompt(host, ContextCompat.getMainExecutor(host),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    val unlocked = result.cryptoObject?.cipher ?: return
-                    scope.launch { if (unlockWithBiometric(unlocked)) onUnlocked() else error = true }
-                }
-            })
-        prompt.authenticate(
-            BiometricPrompt.PromptInfo.Builder()
-                .setTitle(host.getString(R.string.pm_biometric_title))
-                .setSubtitle(host.getString(R.string.pm_biometric_subtitle))
-                .setNegativeButtonText(host.getString(R.string.pm_cancel))
-                .build(),
-            BiometricPrompt.CryptoObject(cipher),
-        )
-    }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Spacer(Modifier.height(32.dp))
-        VaultShieldBadge()
-        Text(
-            stringResource(R.string.pm_unlock_zekey),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = VaultColors.TextPrimary,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(R.string.pm_autofill_unlock_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = VaultColors.TextSecondary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        VaultPasswordInput(
-            stringResource(R.string.pm_master_password),
-            password,
-            { password = it; error = false },
-            visible,
-        ) { visible = !visible }
-        if (error) {
-            Text(
-                stringResource(R.string.pm_incorrect_master_password),
-                color = VaultColors.Error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        VaultPrimaryButton(
-            stringResource(R.string.pm_unlock),
-            enabled = password.isNotEmpty(),
-            onClick = {
-                scope.launch {
-                    if (unlock(password)) onUnlocked() else error = true
-                    password = ""
-                }
-            },
-        )
-        if (biometricAvailable) {
-            VaultSecondaryButton(stringResource(R.string.pm_unlock_with_biometrics)) { biometric() }
-        }
-        TextButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.pm_cancel), color = VaultColors.TextSecondary)
-        }
-    }
+/**
+ * Every vault surface outside the app (unlock, search, link confirmation) stays out of screenshots, recordings, casts
+ * and the Recents thumbnail.
+ */
+internal fun secureVaultWindow(activity: Activity) {
+    activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.setRecentsScreenshotEnabled(false)
 }

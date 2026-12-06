@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- V2 review fixes: Search Zekey link warnings, linked websites, export confirmation, edit merge. -->
+<resources>
+    <string name="pm_search_mismatch_host">This login is saved for %1$s, but this page is %2$s. Check the address before you fill.</string>
+    <string name="pm_search_mismatch_app">This login is linked to another app (%1$s), not to this one.</string>
+    <string name="pm_linked_sites_title">Linked websites</string>
+    <string name="pm_linked_sites_body">Zekey also offers this login on these websites. Remove any you do not recognise.</string>
+    <string name="pm_linked_site_remove_title">Remove linked website?</string>
+    <string name="pm_linked_site_remove_body">Zekey will stop offering this login on %1$s.</string>
+    <string name="pm_export_own_reauth_title">Confirm it is you</string>
+    <string name="pm_export_own_reauth_body">Anyone who knows the export password can open this file. Enter your master password or use your fingerprint to export.</string>
+    <string name="pm_edit_merged">This login changed elsewhere while you were editing. Your changes are saved; the fields you did not change keep their newer values.</string>
+</resources>

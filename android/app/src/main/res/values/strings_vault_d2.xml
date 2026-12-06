@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package D2: list, search, copy, draft, start and unlock, older-vault import, recovery key file, devices. -->
+<resources>
+    <string name="pm_list_loading">Opening your passwords...</string>
+    <string name="pm_list_load_failed">Your passwords could not be read. Nothing was lost.</string>
+    <string name="pm_try_again">Try again</string>
+    <string name="pm_filter_all">All</string>
+    <string name="pm_filter_notes">Notes (%1$d)</string>
+    <string name="pm_no_results">No results for \"%1$s\".</string>
+    <string name="pm_no_favourites">No favourites yet. Tap the star on an item to add one.</string>
+    <string name="pm_no_notes_yet">No secure notes yet.</string>
+    <string name="pm_no_items_in_category">Nothing in this category yet.</string>
+    <string name="pm_not_backed_up">Not yet backed up</string>
+    <string name="pm_copy_password_for">Copy password for %1$s</string>
+    <string name="pm_more_actions_for">More actions for %1$s</string>
+    <string name="pm_copy_username">Copy username</string>
+    <string name="pm_copy_email">Copy email</string>
+    <string name="pm_copied">Copied</string>
+    <string name="pm_copied_sensitive">Copied. It is removed from the clipboard in %1$d seconds.</string>
+    <string name="pm_remove_favourite">Remove from favourites</string>
+    <string name="pm_add_favourite">Add to favourites</string>
+    <string name="pm_reveal_notes">Show notes</string>
+    <string name="pm_hide_notes">Hide notes</string>
+    <string name="pm_reveal_secure_note">Show secure note</string>
+    <string name="pm_hide_secure_note">Hide secure note</string>
+    <string name="pm_discard_changes_title">Discard your changes?</string>
+    <string name="pm_discard_changes_body">What you typed has not been saved and will be lost.</string>
+    <string name="pm_discard">Discard</string>
+    <string name="pm_draft_restored">Your unsaved entry was restored.</string>
+    <string name="pm_add_typed_as_custom">Add \"%1$s\" as a custom website</string>
+    <string name="pm_websites_loading">Loading websites...</string>
+    <string name="pm_websites_failed">The website list could not be loaded. You can still add a custom website.</string>
+    <string name="pm_website_url_optional">Website address (optional)</string>
+    <string name="pm_url_optional_hint">Add an https address so autofill can offer this login on that site. Wi-Fi passwords and PINs need none.</string>
+    <string name="pm_url_no_autofill">Saved as typed. Autofill needs an https address, so it will not offer this login on a site.</string>
+    <plurals name="pm_chars_left">
+        <item quantity="one">%1$d character left</item>
+        <item quantity="other">%1$d characters left</item>
+    </plurals>
+    <string name="pm_start_has_vault_body">This account already has a vault. Unlock it with your master password.</string>
+    <string name="pm_start_unknown_body">We could not check your account just now, maybe because you are offline. Choose what fits, or check again.</string>
+    <string name="pm_start_checking">Checking your account...</string>
+    <string name="pm_check_again">Check again</string>
+    <string name="pm_save_key_file">Save as file</string>
+    <string name="pm_save_key_file_title">Save the recovery key as a file?</string>
+    <string name="pm_save_key_file_body">The file contains your recovery key in plain text. Anyone who gets the file can open your vault. Save it only where you alone can reach it, not in a shared or public folder, and delete copies you do not need.</string>
+    <string name="pm_save_key_file_confirm">Choose where to save</string>
+    <string name="pm_key_file_header">Zekey Smart Keyboard recovery key. It opens your password vault if you forget your master password. Keep this file private.</string>
+    <string name="pm_key_file_saved">Recovery key saved to the file you chose.</string>
+    <string name="pm_key_file_failed">The recovery key could not be saved to a file. Copy it or write it down instead.</string>
+    <string name="pm_biometric_offer_title">Unlock faster with your fingerprint?</string>
+    <string name="pm_biometric_offer_body">Your master password stays the way in if the fingerprint ever stops working. You can change this later in Security.</string>
+    <string name="pm_biometric_offer_confirm">Turn on</string>
+    <string name="pm_orphan_title">An older vault is saved on this phone</string>
+    <string name="pm_orphan_body">It is no longer your account\'s vault, but its passwords are still here. Bring the ones you need into this vault.</string>
+    <string name="pm_orphan_action">Import its passwords</string>
+    <string name="pm_orphan_screen_title">Import the older vault</string>
+    <string name="pm_orphan_screen_body">Type the master password that older vault had. Its passwords are added to this vault; ones you already have here are skipped. The older vault is removed from this phone afterwards.</string>
+    <string name="pm_orphan_password_label">Master password of the older vault</string>
+    <string name="pm_orphan_import">Import</string>
+    <string name="pm_orphan_discard">Discard the older vault</string>
+    <string name="pm_orphan_discard_title">Discard the older vault?</string>
+    <string name="pm_orphan_discard_body">Its passwords are removed from this phone for good. This cannot be undone.</string>
+    <string name="pm_orphan_discard_confirm">Discard</string>
+    <plurals name="pm_orphan_too_large">
+        <item quantity="one">%1$d entry was too large to import.</item>
+        <item quantity="other">%1$d entries were too large to import.</item>
+    </plurals>
+    <string name="pm_orphan_nothing_new">Nothing new to import: this vault already has those passwords.</string>
+    <string name="pm_orphan_discarded">The older vault was removed from this phone.</string>
+    <string name="pm_devices_explain">Phones and tablets that sync this vault. Removing one stops it from syncing; copies already on it stay locked with your master password.</string>
+    <string name="pm_devices_load_failed">The device list could not be loaded. Check your connection and try again.</string>
+    <string name="pm_devices_loading">Loading devices...</string>
+    <string name="pm_device_last_sync">Last synced %1$s</string>
+    <string name="pm_device_never_synced">Has not synced yet</string>
+    <string name="pm_strength_too_short">Too short</string>
+    <string name="pm_check_tips_title">Tips (not required)</string>
+    <plurals name="pm_items_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <plurals name="pm_orphan_imported">
+        <item quantity="one">Imported %1$d password</item>
+        <item quantity="other">Imported %1$d passwords</item>
+    </plurals>
+</resources>

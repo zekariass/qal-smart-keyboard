@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package G, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_import_title">የይለፍ ቃሎችን አስገባ</string>
+    <string name="pm_import_row_subtitle">ከአሳሽዎ ወይም ከሌላ የይለፍ ቃል አስተዳዳሪ</string>
+    <string name="pm_import_intro">ከአሳሽዎ ወይም ከሌላ የይለፍ ቃል አስተዳዳሪ የላኩትን ፋይል ይምረጡ። Zekey እነዚህን ቅርጸቶች ያነባል፦</string>
+    <string name="pm_import_plain_warning">አብዛኞቹ ወደ ውጭ የሚላኩ ፋይሎች ማንም ሊያነባቸው የሚችል ግልጽ ጽሑፍ ናቸው። ማስገባቱ እንደተጠናቀቀ ፋይሉን ይሰርዙት።</string>
+    <string name="pm_import_choose">ፋይል ይምረጡ</string>
+    <string name="pm_import_err_unreadable">ፋይሉ ሊከፈት አልቻለም። እንደገና ይምረጡት ወይም ሌላ ፋይል ይምረጡ።</string>
+    <string name="pm_import_err_empty">ፋይሉ ባዶ ነው።</string>
+    <string name="pm_import_err_too_large">ፋይሉ በጣም ትልቅ ነው። Zekey እስከ 5 ሜባ የሚደርስ የCSV ፋይል ያነባል።</string>
+    <string name="pm_import_err_too_many">ፋይሉ ከ5,000 በላይ ረድፎች አሉት። ወደ ትናንሽ ፋይሎች ከፍለው አንድ በአንድ ያስገቡ።</string>
+    <string name="pm_import_err_unrecognised">Zekey ይህን ፋይል አያውቀውም። የCSV ፋይል የአምዶች ስም ያለው የመጀመሪያ ረድፍ ያስፈልገዋል፤ ከይለፍ ቃል አምድ እና ከድረ-ገጽ ወይም ስም አምድ ጋር።</string>
+    <string name="pm_import_err_wrong_password">ያ የይለፍ ቃል ይህን ፋይል አይከፍትም።</string>
+    <string name="pm_import_err_damaged">ይህ ፋይል ተጎድቷል ወይም ከተላከ በኋላ ተቀይሯል።</string>
+    <string name="pm_import_err_newer">ይህ ፋይል የተሠራው በአዲስ የZekey ስሪት ነው። መተግበሪያውን አዘምነው እንደገና ይሞክሩ።</string>
+    <string name="pm_import_err_params">ይህ ፋይል ይህ የZekey ስሪት የማይቀበለውን የምስጠራ ቅንብር ይጠቀማል።</string>
+    <string name="pm_import_zekey_title">የተመሰጠረ የZekey ፋይል</string>
+    <string name="pm_import_zekey_body">ይህ ፋይል ተመስጥሯል። የተጠበቀበትን የይለፍ ቃል ያስገቡ፦ በወቅቱ የነበረዎት ዋና የይለፍ ቃል ወይም የመረጡት የመላኪያ የይለፍ ቃል።</string>
+    <string name="pm_export_password">የመላኪያ የይለፍ ቃል</string>
+    <string name="pm_import_zekey_open">ፋይሉን ክፈት</string>
+    <string name="pm_import_preview_title">ለማስገባት ዝግጁ</string>
+    <string name="pm_import_format">ቅርጸት፦ %1$s</string>
+    <string name="pm_import_format_chrome">Chrome ወይም Google Password Manager (CSV)</string>
+    <string name="pm_import_format_firefox">Firefox (CSV)</string>
+    <string name="pm_import_format_apple">Apple Passwords ወይም Safari (CSV)</string>
+    <string name="pm_import_format_bitwarden">Bitwarden (CSV)</string>
+    <string name="pm_import_format_generic">የይለፍ ቃል አምድ ያለው CSV ፋይል</string>
+    <string name="pm_import_format_zekey">የተመሰጠረ የZekey ፋይል</string>
+    <string name="pm_import_count_new">አዲስ የይለፍ ቃሎች</string>
+    <string name="pm_import_count_duplicates">አስቀድሞ በካዝናዎ ውስጥ አሉ (ተመሳሳይ ድረ-ገጽ እና የተጠቃሚ ስም)</string>
+    <string name="pm_import_count_invalid">ሊገቡ አይችሉም (የይለፍ ቃል ወይም ስም የለም)</string>
+    <string name="pm_import_count_too_large">ለአንድ ንጥል በጣም ትልቅ</string>
+    <string name="pm_import_count_unsupported">መለያ ወይም ማስታወሻ አይደለም (ካርዶች፣ ማንነቶች)</string>
+    <string name="pm_import_dup_title">አስቀድሞ በካዝናዎ ውስጥ ያሉ ንጥሎች</string>
+    <string name="pm_import_dup_skip">እለፋቸው</string>
+    <string name="pm_import_dup_keep">ሁለቱንም አቆይ</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">%1$d ንጥሎች Zekey በራስ-ሰር መሙላት የማይችለው አድራሻ አላቸው (https ያልሆነ፣ የአይፒ አድራሻ ወይም መተግበሪያ)። እንደ ጽሑፍ ይቀመጣሉ።</item>
+        <item quantity="other">%1$d ንጥሎች Zekey በራስ-ሰር መሙላት የማይችለው አድራሻ አላቸው (https ያልሆነ፣ የአይፒ አድራሻ ወይም መተግበሪያ)። እንደ ጽሑፍ ይቀመጣሉ።</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">%1$d ንጥሎች የአንድ ጊዜ ኮድ ሚስጥር አላቸው። በማስታወሻዎች ውስጥ ይቀመጣል። Zekey ኮዶችን አያመነጭም።</item>
+        <item quantity="other">%1$d ንጥሎች የአንድ ጊዜ ኮድ ሚስጥር አላቸው። በማስታወሻዎች ውስጥ ይቀመጣል። Zekey ኮዶችን አያመነጭም።</item>
+    </plurals>
+    <string name="pm_import_note_quote">በፋይሉ ውስጥ ያለ የጥቅስ ምልክት አልተዘጋም፣ ስለዚህ የመጨረሻው ንጥል የተሳሳተ ሊሆን ይችላል። ከገባ በኋላ ያረጋግጡት።</string>
+    <string name="pm_import_nothing">የሚገባ ምንም ነገር የለም።</string>
+    <string name="pm_import_done_title">ማስገባቱ ተጠናቅቋል</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">%1$d ንጥሎች ለማስቀመጥ በጣም ትልቅ ስለነበሩ ተዘልለዋል።</item>
+        <item quantity="other">%1$d ንጥሎች ለማስቀመጥ በጣም ትልቅ ስለነበሩ ተዘልለዋል።</item>
+    </plurals>
+    <string name="pm_import_done_plain">ያስገቡት ፋይል የይለፍ ቃሎችዎን በግልጽ ጽሑፍ ይዟል። አሁኑኑ ይሰርዙት፤ ከውርዶች፣ ከደመና ማከማቻ እና ከቆሻሻ መጣያም ጭምር።</string>
+    <string name="pm_import_done_encrypted">የተላከው ፋይል ተመስጥሯል። በጥንቃቄ ያስቀምጡት፣ ወይም ሲያስፈልግዎት ሲቀር ይሰርዙት።</string>
+    <string name="pm_import_done_action">ተጠናቋል</string>
+    <string name="pm_export_header">የይለፍ ቃሎችን ላክ</string>
+    <string name="pm_export_encrypted_title">የተመሰጠረ ምትኬ (የሚመከር)</string>
+    <string name="pm_export_encrypted_body">ሁሉንም የይለፍ ቃሎችዎን በይለፍ ቃል ብቻ በሚከፈት፣ በZekey ውስጥ ብቻ በሚሠራ አንድ ፋይል ያስቀምጣል። የት እንደሚቀመጥ በሚቀጥለው ደረጃ ይመርጣሉ።</string>
+    <string name="pm_export_use_master">ዋና የይለፍ ቃል</string>
+    <string name="pm_export_use_own">ሌላ የይለፍ ቃል</string>
+    <string name="pm_export_password_confirm">የመላኪያ የይለፍ ቃልን አረጋግጥ</string>
+    <string name="pm_export_encrypted_note">ይህን የይለፍ ቃል በጥንቃቄ ያስቀምጡ። Zekey ሊመልሰው አይችልም፣ ያለ እሱም ፋይሉ አይከፈትም።</string>
+    <string name="pm_export_save_encrypted">የተመሰጠረውን ፋይል አስቀምጥ</string>
+    <string name="pm_export_saved">የተመሰጠረው ፋይል ተቀምጧል።</string>
+    <string name="pm_export_failed">ፋይሉ ሊቀመጥ አልቻለም።</string>
+    <string name="pm_export_empty">የሚላክ የይለፍ ቃል የለም።</string>
+    <string name="pm_export_plain_title">ግልጽ CSV (ያልተመሰጠረ)</string>
+    <string name="pm_export_plain_explain">የይለፍ ቃሎችዎን ወደ ሌላ መተግበሪያ ለማዛወር። ፋይሉ ሁሉንም የይለፍ ቃሎች በሚነበብ ጽሑፍ ይይዛል። በሚያዛውሩበት መተግበሪያ ብቻ ይክፈቱት፤ የተመን ሉህ በስሞች ውስጥ የተደበቁ ቀመሮችን ሊያሄድ ይችላል።</string>
+    <string name="pm_export_plain_action">እንደ ግልጽ CSV ላክ</string>
+    <string name="pm_export_plain_warning">ፋይሉ ሁሉንም የይለፍ ቃሎችዎን በሚነበብ ጽሑፍ ይይዛል። የያዘው ማንኛውም ሰው ሊያነባቸው ይችላል። መዳረሻውን በሚቆጣጠሩበት ቦታ ብቻ ያስቀምጡት፣ ከተጠቀሙም በኋላ ወዲያው ይሰርዙት። ለመቀጠል ዋና የይለፍ ቃልዎን ያስገቡ ወይም የጣት አሻራዎን ይጠቀሙ።</string>
+    <string name="pm_export_plain_confirm">ያልተመሰጠረ CSV ላክ</string>
+    <string name="pm_export_plain_saved">ተቀምጧል። ፋይሉ አልተመሰጠረም፦ ሲጨርሱ ይሰርዙት።</string>
+    <plurals name="pm_import_action">
+        <item quantity="one">%1$d የይለፍ ቃል አስገባ</item>
+        <item quantity="other">%1$d የይለፍ ቃሎችን አስገባ</item>
+    </plurals>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package E1: autofill and Credential Manager fixes (R2 P0), "Search Zekey" and linked apps (P1). -->
+<resources>
+    <string name="pm_search_zekey">Search Zekey</string>
+    <string name="pm_search_subtitle">Pick a login for %1$s</string>
+    <string name="pm_search_cm_subtitle">Pick a login from your vault</string>
+    <string name="pm_search_title">Choose a login</string>
+    <string name="pm_search_for">For %1$s</string>
+    <string name="pm_search_hint">Search your logins</string>
+    <string name="pm_search_no_logins">Your vault has no logins that can be filled here yet.</string>
+    <string name="pm_search_empty">No logins match your search.</string>
+    <string name="pm_search_confirm_title">Fill %1$s in %2$s?</string>
+    <string name="pm_search_site">Website: %1$s</string>
+    <string name="pm_search_app_package">App package: %1$s</string>
+    <string name="pm_search_from_play">Installed from Play Store</string>
+    <string name="pm_search_not_from_play">Not installed from Play Store. Make sure this is the real app before you fill a password.</string>
+    <string name="pm_search_app_cert">Signing certificate starts with %1$s</string>
+    <string name="pm_search_remember_host">Remember for %1$s</string>
+    <string name="pm_search_remember_app">Remember for this app</string>
+    <string name="pm_search_remember_body">Next time Zekey offers this login here directly.</string>
+    <string name="pm_search_fill">Fill</string>
+    <string name="pm_search_no_link_readonly">Zekey cannot remember this choice while your vault is read-only.</string>
+    <string name="pm_search_no_link">Zekey cannot remember this choice here because it cannot check who is asking.</string>
+    <string name="pm_search_link_limit">Filled, but not remembered: this login is already linked to the most apps and sites allowed.</string>
+    <string name="pm_search_link_failed">Filled, but Zekey could not remember this choice.</string>
+
+    <string name="pm_af_nothing_to_fill">Zekey has no login it can fill here.</string>
+    <string name="pm_af_biometric_lockout">Too many fingerprint attempts. Use your master password.</string>
+    <string name="pm_af_biometric_failed">Fingerprint unlock did not work. Use your master password.</string>
+    <string name="pm_af_row_autofill">Autofill service</string>
+    <string name="pm_af_row_credential_manager">Credential Manager (passwords for apps)</string>
+    <string name="pm_af_status_on">On. Tap to manage</string>
+
+    <string name="pm_linked_apps_title">Linked apps</string>
+    <string name="pm_linked_apps_body">Zekey offers this login in these apps.</string>
+    <string name="pm_linked_app_remove">Remove %1$s</string>
+    <string name="pm_linked_app_remove_title">Remove linked app?</string>
+    <string name="pm_linked_app_remove_body">Zekey will stop offering this login in %1$s.</string>
+    <string name="pm_linked_app_remove_confirm">Remove</string>
+</resources>

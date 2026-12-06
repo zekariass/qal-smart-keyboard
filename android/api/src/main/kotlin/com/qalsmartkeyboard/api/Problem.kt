@@ -101,4 +101,7 @@ object ProblemCodes {
     const val EMAIL_NOT_CONFIGURED = "EMAIL_NOT_CONFIGURED"
     const val RESET_CODE_INVALID = "RESET_CODE_INVALID"
     const val VALIDATION_FAILED = "VALIDATION_FAILED"
+
+    /** 503: the password-manager product switch is off (never a 404: a missing vault must stay distinguishable). */
+    const val PASSWORD_MANAGER_DISABLED = "PASSWORD_MANAGER_DISABLED"
 }

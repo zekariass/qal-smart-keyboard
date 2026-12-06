@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package G, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_import_title">መሕለፊ ቃላት የእት</string>
+    <string name="pm_import_row_subtitle">ካብ መርበብ ዳህሳሲ ወይ ካልእ ናይ መሕለፊ ቃል ኣመሓዳሪ</string>
+    <string name="pm_import_intro">ካብ መርበብ ዳህሳሲኻ ወይ ካልእ ናይ መሕለፊ ቃል ኣመሓዳሪ ዝለኣኽካዮ ፋይል ምረጽ። Zekey እዞም ቅርጽታት የንብብ፦</string>
+    <string name="pm_import_plain_warning">ብዙሓት ዝለኣኹ ፋይላት ዝኾነ ሰብ ክነብቦ ዝኽእል ተራ ጽሑፍ እዮም። ምእታዉ ምስ ወድአ ነቲ ፋይል ሰርዞ።</string>
+    <string name="pm_import_choose">ፋይል ምረጽ</string>
+    <string name="pm_import_err_unreadable">እቲ ፋይል ክኽፈት ኣይከኣለን። ዳግም ምረጾ ወይ ካልእ ፋይል ምረጽ።</string>
+    <string name="pm_import_err_empty">እቲ ፋይል ባዶ እዩ።</string>
+    <string name="pm_import_err_too_large">እቲ ፋይል ኣዝዩ ዓቢ እዩ። Zekey ክሳብ 5 MB ዝበጽሕ CSV ፋይል የንብብ።</string>
+    <string name="pm_import_err_too_many">እቲ ፋይል ካብ 5,000 ንላዕሊ መስመራት ኣለዎ። ናብ ንኣሽቱ ፋይላት ኽፋሎ ሓደ ብሓደ የእቱ።</string>
+    <string name="pm_import_err_unrecognised">Zekey ነዚ ፋይል ኣይፈልጦን። CSV ፋይል ስማት ዓምዲ ዘለዎ ቀዳማይ መስመር የድልዮ፤ ናይ መሕለፊ ቃል ዓምድን ናይ መርበብ ሳይት ወይ ስም ዓምድን ጸብለል።</string>
+    <string name="pm_import_err_wrong_password">እቲ መሕለፊ ቃል ነዚ ፋይል ኣይኽፍቶን።</string>
+    <string name="pm_import_err_damaged">እዚ ፋይል ተበላሽዩ ወይ ድሕሪ ምልኣኹ ተቐይሩ።</string>
+    <string name="pm_import_err_newer">እዚ ፋይል ብሓድሽ ናይ Zekey ሕታም እዩ ተሰሪሑ። ኣፕሊኬሽን ኣሐድስ ደጊምካ ፈትን።</string>
+    <string name="pm_import_err_params">እዚ ፋይል እዚ ሕታም Zekey ዘይቅበሎ ናይ ምስጢር ቅጥዕታት ይጥቀም።</string>
+    <string name="pm_import_zekey_title">ዝተመስጠረ ናይ Zekey ፋይል</string>
+    <string name="pm_import_zekey_body">እዚ ፋይል ዝተመስጠረ እዩ። ዝተሓለወሉ መሕለፊ ቃል የእትው፦ ድሕሪ ሽዑ ዝነበረካ ዋና መሕለፊ ቃል ወይ ዝመረጽካዮ ናይ ምልኣኽ መሕለፊ ቃል።</string>
+    <string name="pm_export_password">ናይ ምልኣኽ መሕለፊ ቃል</string>
+    <string name="pm_import_zekey_open">ፋይል ክፈት</string>
+    <string name="pm_import_preview_title">ንምእታው ድሉው</string>
+    <string name="pm_import_format">ቅርጺ፦ %1$s</string>
+    <string name="pm_import_format_chrome">Chrome ወይ Google Password Manager (CSV)</string>
+    <string name="pm_import_format_firefox">Firefox (CSV)</string>
+    <string name="pm_import_format_apple">Apple Passwords ወይ Safari (CSV)</string>
+    <string name="pm_import_format_bitwarden">Bitwarden (CSV)</string>
+    <string name="pm_import_format_generic">ናይ መሕለፊ ቃል ዓምዲ ዘለዎ CSV ፋይል</string>
+    <string name="pm_import_format_zekey">ዝተመስጠረ ናይ Zekey ፋይል</string>
+    <string name="pm_import_count_new">ሓደስቲ መሕለፊ ቃላት</string>
+    <string name="pm_import_count_duplicates">ድሮ ኣብ ካዝናካ ኣለዉ (ተመሳሳሊ መርበብ ሳይትን ናይ ተጠቃሚ ስምን)</string>
+    <string name="pm_import_count_invalid">ክኣትዉ ኣይክእሉን (መሕለፊ ቃል ወይ ስም የለን)</string>
+    <string name="pm_import_count_too_large">ንሓደ ንጥፍ ኣዝዩ ዓቢ</string>
+    <string name="pm_import_count_unsupported">መእተዊ ወይ መዘኻኸሪ ኣይኮነን (ካርዳት፣ መንነታት)</string>
+    <string name="pm_import_dup_title">ድሮ ኣብ ካዝናካ ዘለዉ ንጥፍታት</string>
+    <string name="pm_import_dup_skip">ሕለፎም</string>
+    <string name="pm_import_dup_keep">ክልቲኦም ሓዞም</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">%1$d ንጥፍታት Zekey ባዕሉ ክመልኦ ዘይክእል ኣድራሻ ኣለዎም (https ዘይኮነ፣ IP ኣድራሻ ወይ ኣፕሊኬሽን)። ከም ጽሑፍ ይተርፉ።</item>
+        <item quantity="other">%1$d ንጥፍታት Zekey ባዕሉ ክመልኦ ዘይክእል ኣድራሻ ኣለዎም (https ዘይኮነ፣ IP ኣድራሻ ወይ ኣፕሊኬሽን)። ከም ጽሑፍ ይተርፉ።</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">%1$d ንጥፍታት ናይ ሓንቲ ሳዕ ኮድ ምስጢር ኣለዎም። ኣብ መዘኻኸሪታት ይተርፍ። Zekey ኮዳት ኣየፍሪን።</item>
+        <item quantity="other">%1$d ንጥፍታት ናይ ሓንቲ ሳዕ ኮድ ምስጢር ኣለዎም። ኣብ መዘኻኸሪታት ይተርፍ። Zekey ኮዳት ኣየፍሪን።</item>
+    </plurals>
+    <string name="pm_import_note_quote">ኣብ ፋይል ዘሎ ምልክት ጥቕሲ ኣይተዓጽወን፣ ስለዚ እቲ መወዳእታ ንጥፍ ጌጋ ክኸውን ይኽእል። ድሕሪ ምእታው ርአዮ።</string>
+    <string name="pm_import_nothing">ዝኣቱ ሓንቲ እኳ የለን።</string>
+    <string name="pm_import_done_title">ምእታው ተወዲኡ</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">%1$d ንጥፍታት ንምዕቃብ ኣዝዮም ዓበይቲ ስለዝነበሩ ሓሊፎም።</item>
+        <item quantity="other">%1$d ንጥፍታት ንምዕቃብ ኣዝዮም ዓበይቲ ስለዝነበሩ ሓሊፎም።</item>
+    </plurals>
+    <string name="pm_import_done_plain">እቲ ዘእተኻዮ ፋይል መሕለፊ ቃላትካ ብተራ ጽሑፍ ሒዙ ኣሎ። ሕጂ ሰርዞ፤ ካብ Downloads፣ ክላውድ ኣቕሑን ጎሓፍን ድማ።</string>
+    <string name="pm_import_done_encrypted">እቲ ዝተላእከ ፋይል ዝተመስጠረ እዩ። ብጥንቃቐ ሓዞ፣ ወይ ኣይደልዮን ምስ ኮንካ ሰርዞ።</string>
+    <string name="pm_import_done_action">ወዲኡ</string>
+    <string name="pm_export_header">መሕለፊ ቃላት ለኣኽ</string>
+    <string name="pm_export_encrypted_title">ዝተመስጠረ ቅዳሕ (ዝምከር)</string>
+    <string name="pm_export_encrypted_body">ኩሎም መሕለፊ ቃላትካ ብመሕለፊ ቃል ጥራይ ኣብ ዝኽፈት፣ ኣብ Zekey ጥራይ ኣብ ዝሰርሕ ሓደ ፋይል የቐምጦም። ኣበይ ከም ዝቕመጥ ኣብ ዝቕጽል ስጉምቲ ትመርጽ።</string>
+    <string name="pm_export_use_master">ዋና መሕለፊ ቃል</string>
+    <string name="pm_export_use_own">ካልእ መሕለፊ ቃል</string>
+    <string name="pm_export_password_confirm">ናይ ምልኣኽ መሕለፊ ቃል ኣረጋግጽ</string>
+    <string name="pm_export_encrypted_note">እዚ መሕለፊ ቃል ብጥንቃቐ ሓዞ። Zekey ክመልሶ ኣይክእልን፣ ብዘይ እዚ ድማ እቲ ፋይል ኣይኽፈትን።</string>
+    <string name="pm_export_save_encrypted">ዝተመስጠረ ፋይል ቀምጥ</string>
+    <string name="pm_export_saved">እቲ ዝተመስጠረ ፋይል ተቐሚጡ።</string>
+    <string name="pm_export_failed">እቲ ፋይል ክቕመጥ ኣይከኣለን።</string>
+    <string name="pm_export_empty">ዝለኣኽ መሕለፊ ቃል የለን።</string>
+    <string name="pm_export_plain_title">ተራ CSV (ዘይተመስጠረ)</string>
+    <string name="pm_export_plain_explain">መሕለፊ ቃላትካ ናብ ካልእ ኣፕሊኬሽን ንምስግጋር። እቲ ፋይል ኩሉ መሕለፊ ቃል ብዝንበብ ጽሑፍ ይሕዝ። ኣብቲ እተሰጋግረሉ ኣፕሊኬሽን ጥራይ ክፈቶ፤ ስፕሬድሽት ኣብ ኣስማት ዝተሓብኡ ፎርሙላታት ከካይድ ይኽእል።</string>
+    <string name="pm_export_plain_action">ከም ተራ CSV ለኣኽ</string>
+    <string name="pm_export_plain_warning">እቲ ፋይል ኩሎም መሕለፊ ቃላትካ ብዝንበብ ጽሑፍ ክሕዝ እዩ። ዝረኸቦ ዝኾነ ሰብ ክነብቦም ይኽእል። ኣገባብ ምርካብ ኣብ ትቆጻጸረሉ ቦታ ጥራይ ቀምጦ፣ ድሕሪ ምጥቃም ድማ ብቕልጡፍ ሰርዞ። ንምቕጻል ዋና መሕለፊ ቃልካ የእትው ወይ ኣሻራ ኣጻብዕካ ተጠቐም።</string>
+    <string name="pm_export_plain_confirm">ዘይተመስጠረ CSV ለኣኽ</string>
+    <string name="pm_export_plain_saved">ተቐሚጡ። እቲ ፋይል ኣይተመስጠረን፦ ምስ ወድአካ ሰርዞ።</string>
+    <plurals name="pm_import_action">
+        <item quantity="one">%1$d መሕለፊ ቃል የእቱ</item>
+        <item quantity="other">%1$d መሕለፊ ቃላት የእቱ</item>
+    </plurals>
+</resources>

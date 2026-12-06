@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (V2 review fixes, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_search_mismatch_host">እዚ መእተዊ ን%1$s ተቐሚጡ ኣሎ፣ እዚ ገጽ ግን %2$s እዩ። ቅድሚ ምምላእኩም ኣድራሻ ኣረጋግጹ።</string>
+    <string name="pm_search_mismatch_app">እዚ መእተዊ ምስ ካልእ ኣፕ (%1$s) እዩ ተኣሳሲሩ፣ ምስዚ ኣይኮነን።</string>
+    <string name="pm_linked_sites_title">ዝተኣሳሰሩ መርበባት</string>
+    <string name="pm_linked_sites_body">Zekey ነዚ መእተዊ ኣብዞም መርበባት እውን የቕርቦ። ዘይትፈልጥዎ ኣውጽኡ።</string>
+    <string name="pm_linked_site_remove_title">ዝተኣሳሰረ መርበብ ይውጻእ?</string>
+    <string name="pm_linked_site_remove_body">Zekey ነዚ መእተዊ ኣብ %1$s ምቕራብ የቋርጽ።</string>
+    <string name="pm_export_own_reauth_title">ንስኹም ምዃንኩም ኣረጋግጹ</string>
+    <string name="pm_export_own_reauth_body">ነቲ ናይ ምውጻእ መሕለፊ ቃል ዝፈልጥ ዝኾነ ሰብ ነዚ ፋይል ክኸፍቶ ይኽእል። ንምውጻእ ዋና መሕለፊ ቃልኩም ኣእትዉ ወይ ኣሻራ ኣጻብዕኩም ተጠቐሙ።</string>
+    <string name="pm_edit_merged">ከተመሓይሹ ከለኹም እዚ መእተዊ ኣብ ካልእ ቦታ ተቐይሩ። ለውጥታትኩም ተቐሚጦም፤ ዘይቀየርኩምዎም መስኮች ነቶም ሓደስቲ ዋጋታት ሒዞም ይጸንሑ።</string>
+</resources>

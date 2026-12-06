@@ -2,8 +2,7 @@
 <!-- DRAFT translations (A1 vault hardening), to be reviewed by a native speaker. -->
 <resources>
     <string name="pm_password_too_weak">እዚ መሕለፊ ቃል ኣዝዩ ልሙድ ወይ ብቐሊሉ ዝግመት እዩ። ዝነውሐ መሕለፊ ሓረግ ፈትን።</string>
-    <string name="pm_change_pw_recovery_warning">ድሕሪ እዚ ለውጢ እቲ ናይ ሕጂ መምለሲ መፍትሕካ ኣይሰርሕን። ሓድሽ መምለሲ መፍትሕ ቀጺሉ ይርአ፤ ብጥንቃቐ ዓቅቦ።</string>
-    <string name="pm_recovery_key_stays_valid">ሓድሽ master password ምስ ኣዳለኻ እውን መምለሲ መፍትሕካ ምስራሕ ይቕጽል።</string>
+    <string name="pm_recovery_key_stays_valid">ሓድሽ ዋና መሕለፊ ቃል ምስ ኣዳለኻ እውን መምለሲ መፍትሕካ ምስራሕ ይቕጽል።</string>
     <string name="pm_biometric_unavailable">ባዮሜትሪክ ምኽፋት ኣይርከብን። ቅድሚኡ ኣብ ቅጥዕታት ስርዓት መዐጸዊ ስክሪንን ኣሻራ ኣጻብዕ ወይ ገጽን ኣዳሉ።</string>
     <string name="pm_this_device">እዚ መሳርሒ</string>
     <string name="pm_err_wrong_recovery_key">እቲ መምለሲ መፍትሕ ትኽክል ኣይኮነን።</string>

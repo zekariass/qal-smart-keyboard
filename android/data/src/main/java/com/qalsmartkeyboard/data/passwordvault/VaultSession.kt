@@ -53,5 +53,28 @@ class VaultSession(val vaultId: UUID, private var dek: ByteArray?) {
         }
     }
 
+    /** AES-GCM under the DEK with a caller-chosen [aad] (editor drafts: [VaultCrypto.draftAad]). */
+    @Synchronized
+    fun sealBytes(aad: ByteArray, plaintext: ByteArray): VaultCrypto.SealedBytes {
+        val key = dek ?: throw VaultLockedException()
+        return VaultCrypto.encryptAesGcm(key, plaintext, aad)
+    }
+
+    @Synchronized
+    fun openBytes(aad: ByteArray, sealed: VaultCrypto.SealedBytes): ByteArray {
+        val key = dek ?: throw VaultLockedException()
+        return VaultCrypto.decryptAesGcm(key, sealed, aad)
+    }
+
     class VaultLockedException : IllegalStateException("password vault is locked")
+
+    companion object {
+        private val sizing = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        /** The UTF-8 size of [payload] as [encryptPayload] encrypts it (checked against [VaultLimits.MAX_PLAINTEXT_BYTES]). */
+        fun encodedPayloadBytes(payload: VaultEntryPayload): Int {
+            val bytes = sizing.encodeToString(payload).toByteArray(Charsets.UTF_8)
+            return bytes.size.also { Arrays.fill(bytes, 0) }
+        }
+    }
 }
