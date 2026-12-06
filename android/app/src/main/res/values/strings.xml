@@ -1144,7 +1144,6 @@
     <string name="pm_enable">Enable</string>
     <string name="pm_disable">Disable</string>
     <string name="pm_device_count">%1$d authorised devices</string>
-    <string name="pm_autofill_settings">Android autofill settings</string>
     <string name="pm_revoke">Revoke</string>
     <string name="pm_autolock_immediately">Immediately</string>
     <string name="pm_autolock_1m">1 min</string>
@@ -1206,7 +1205,6 @@
     <string name="pm_unlock_zekey">Unlock Zekey</string>
     <string name="pm_autofill_unlock_subtitle">Verify it\'s you to autofill your credentials.</string>
     <string name="pm_vault_locked_body">The vault is locked. Unlock it to fill credentials into the requesting app.</string>
-    <string name="pm_incorrect_master_password">Incorrect master password</string>
     <string name="pm_unlock_with_biometrics">Unlock with biometrics</string>
     <string name="pm_choose_type_later">You can switch between a login and a secure note in the next step.</string>
     <string name="pm_passwords_too_short">Use at least 10 characters</string>

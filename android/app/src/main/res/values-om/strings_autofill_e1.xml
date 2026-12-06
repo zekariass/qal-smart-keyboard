@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package E1, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_search_zekey">Zekey keessa barbaadi</string>
+    <string name="pm_search_subtitle">%1$s f seensa filadhu</string>
+    <string name="pm_search_cm_subtitle">Kuusaa kee keessaa seensa filadhu</string>
+    <string name="pm_search_title">Seensa filadhu</string>
+    <string name="pm_search_for">%1$s f</string>
+    <string name="pm_search_hint">Seensota kee barbaadi</string>
+    <string name="pm_search_no_logins">Kuusaan kee ammaaf seensa asitti guutamuu danda\'u hin qabu.</string>
+    <string name="pm_search_empty">Seensi barbaacha keetiin wal simu hin jiru.</string>
+    <string name="pm_search_confirm_title">%1$s %2$s keessatti haa guutamu?</string>
+    <string name="pm_search_site">Marsariitii: %1$s</string>
+    <string name="pm_search_app_package">Paakeejii appii: %1$s</string>
+    <string name="pm_search_from_play">Play Store irraa kan fe\'ame</string>
+    <string name="pm_search_not_from_play">Play Store irraa hin fe\'amne. Jecha icciitii osoo hin guutin dura appii dhugaa ta\'uu isaa mirkaneeffadhu.</string>
+    <string name="pm_search_app_cert">Ragaan mallattoo %1$s n jalqaba</string>
+    <string name="pm_search_remember_host">%1$s f yaadadhu</string>
+    <string name="pm_search_remember_app">Appii kanaaf yaadadhu</string>
+    <string name="pm_search_remember_body">Yeroo itti aanu Zekey seensa kana kallattiin asitti siif dhiheessa.</string>
+    <string name="pm_search_fill">Guuti</string>
+    <string name="pm_search_no_link_readonly">Yeroo kuusaan kee dubbisuuf qofa ta\'etti Zekey filannoo kana yaadachuu hin danda\'u.</string>
+    <string name="pm_search_no_link">Zekey eenyu akka gaafatu mirkaneessuu waan hin dandeenyeef filannoo kana asitti yaadachuu hin danda\'u.</string>
+    <string name="pm_search_link_limit">Guutameera, garuu hin yaadatamne: seensi kun appii fi marsariitii hangi hayyamame hunda waliin walqabateera.</string>
+    <string name="pm_search_link_failed">Guutameera, garuu Zekey filannoo kana yaadachuu hin dandeenye.</string>
+
+    <string name="pm_af_nothing_to_fill">Zekey seensa asitti guutuu danda\'u hin qabu.</string>
+    <string name="pm_af_biometric_lockout">Yaaliin quba ashaaraa baay\'ee ta\'eera. Jecha icciitii ijoo kee fayyadami.</string>
+    <string name="pm_af_biometric_failed">Quba ashaaraatiin banuun hin hojjenne. Jecha icciitii ijoo kee fayyadami.</string>
+    <string name="pm_af_row_autofill">Tajaajila ofumaan guutuu</string>
+    <string name="pm_af_row_credential_manager">Bulchaa ragaa (jechoota icciitii appiiwwaniif)</string>
+    <string name="pm_af_status_on">Banaadha. Bulchuuf tuqi</string>
+
+    <string name="pm_linked_apps_title">Appiiwwan walqabatan</string>
+    <string name="pm_linked_apps_body">Zekey seensa kana appiiwwan kana keessatti dhiheessa.</string>
+    <string name="pm_linked_app_remove">%1$s haqi</string>
+    <string name="pm_linked_app_remove_title">Appii walqabate haa haqamu?</string>
+    <string name="pm_linked_app_remove_body">Zekey seensa kana %1$s keessatti dhiheessuu ni dhaabata.</string>
+    <string name="pm_linked_app_remove_confirm">Haqi</string>
+</resources>

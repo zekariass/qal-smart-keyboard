@@ -1065,7 +1065,6 @@
     <string name="pm_enable">አንቃ</string>
     <string name="pm_disable">አሰናክል</string>
     <string name="pm_device_count">%1$d የፀደቁ መሣሪያዎች</string>
-    <string name="pm_autofill_settings">የአንድሮይድ autofill ቅንብሮች</string>
     <string name="pm_revoke">አውድ</string>
 
     <!-- Password vault redesign -->
@@ -1121,7 +1120,6 @@
     <string name="pm_unlock_zekey">Zekey ክፈት</string>
     <string name="pm_autofill_unlock_subtitle">መለያዎችዎን እንዲሞላ እርስዎ መሆንዎን ያረጋግጡ።</string>
     <string name="pm_vault_locked_body">vault ተቆልፏል። መለያዎችን ወደጠየቀው አፕ ለመሙላ vault ይክፈቱ።</string>
-    <string name="pm_incorrect_master_password">ዋና ይለፍ ቃሉ ትክክል አይደለም</string>
     <string name="pm_unlock_with_biometrics">በባዮሜትሪክ ክፈት</string>
     <string name="pm_choose_type_later">በሚቀጥለው ደረጃ በመለያ እና በማስታወሻ መካከል መምረጥ ይችላሉ።</string>
     <string name="pm_passwords_too_short">ቢያንስ 10 ቁምፊዎችን ይጠቀሙ</string>

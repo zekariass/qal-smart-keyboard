@@ -1114,14 +1114,12 @@
     <string name="pm_unlock_zekey">Zekey ክፈት</string>
     <string name="pm_autofill_unlock_subtitle">credentialsኻ ንምምላእ ንስኻ ምዃንካ ኣረጋግጽ።</string>
     <string name="pm_vault_locked_body">vault ዕጸው ኣሎ። credentialsኻ ናብ ዝሓተተ app ንምምላእ vault ክፈት።</string>
-    <string name="pm_incorrect_master_password">master password ትክክል ኣይኮነን</string>
     <string name="pm_unlock_with_biometrics">ብባዮሜትሪክ ክፈት</string>
     <string name="pm_choose_type_later">ኣብ እትቕጽል ደረጃ ካብ login ናብ secure note ክትቅይር ትኽእል።</string>
     <string name="pm_passwords_too_short">ካብ 10 ቁምፊታት ንላይ ተበቅም</string>
     <string name="pm_no_websites_found">መርበባት ኣይተረኽቡን</string>
 
     <!-- Password vault strings backfill -->
-    <string name="pm_autofill_settings">ናይ Android autofill ሰቲንግ</string>
     <string name="pm_autolock_immediately">Immediately</string>
     <string name="pm_autolock_1m">1 ደቒቕ</string>
     <string name="pm_autolock_5m">5 ደቒቕ</string>

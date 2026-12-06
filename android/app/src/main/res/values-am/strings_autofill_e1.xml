@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package E1, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_search_zekey">Zekeyን ፈልግ</string>
+    <string name="pm_search_subtitle">ለ%1$s መግቢያ ይምረጡ</string>
+    <string name="pm_search_cm_subtitle">ከማከማቻዎ መግቢያ ይምረጡ</string>
+    <string name="pm_search_title">መግቢያ ይምረጡ</string>
+    <string name="pm_search_for">ለ%1$s</string>
+    <string name="pm_search_hint">መግቢያዎችዎን ይፈልጉ</string>
+    <string name="pm_search_no_logins">ማከማቻዎ እዚህ ሊሞላ የሚችል መግቢያ እስካሁን የለውም።</string>
+    <string name="pm_search_empty">ከፍለጋዎ ጋር የሚዛመድ መግቢያ የለም።</string>
+    <string name="pm_search_confirm_title">%1$s በ%2$s ውስጥ ይሞላ?</string>
+    <string name="pm_search_site">ድረ-ገጽ፦ %1$s</string>
+    <string name="pm_search_app_package">የመተግበሪያ ጥቅል፦ %1$s</string>
+    <string name="pm_search_from_play">ከPlay መደብር የተጫነ</string>
+    <string name="pm_search_not_from_play">ከPlay መደብር አልተጫነም። የይለፍ ቃል ከመሙላትዎ በፊት ትክክለኛው መተግበሪያ መሆኑን ያረጋግጡ።</string>
+    <string name="pm_search_app_cert">የፊርማ ሰርቲፊኬቱ በ%1$s ይጀምራል</string>
+    <string name="pm_search_remember_host">ለ%1$s አስታውስ</string>
+    <string name="pm_search_remember_app">ለዚህ መተግበሪያ አስታውስ</string>
+    <string name="pm_search_remember_body">በሚቀጥለው ጊዜ Zekey ይህን መግቢያ እዚህ በቀጥታ ያቀርባል።</string>
+    <string name="pm_search_fill">ሙላ</string>
+    <string name="pm_search_no_link_readonly">ማከማቻዎ ለንባብ ብቻ ሲሆን Zekey ይህን ምርጫ ማስታወስ አይችልም።</string>
+    <string name="pm_search_no_link">ማን እንደሚጠይቅ ማረጋገጥ ስለማይችል Zekey ይህን ምርጫ እዚህ ማስታወስ አይችልም።</string>
+    <string name="pm_search_link_limit">ተሞልቷል፣ ግን አልተታወሰም፦ ይህ መግቢያ ከሚፈቀደው ከፍተኛ የመተግበሪያዎችና የድረ-ገጾች ብዛት ጋር ተገናኝቷል።</string>
+    <string name="pm_search_link_failed">ተሞልቷል፣ ግን Zekey ይህን ምርጫ ማስታወስ አልቻለም።</string>
+
+    <string name="pm_af_nothing_to_fill">Zekey እዚህ ሊሞላው የሚችል መግቢያ የለውም።</string>
+    <string name="pm_af_biometric_lockout">ብዙ የጣት አሻራ ሙከራዎች። ዋና የይለፍ ቃልዎን ይጠቀሙ።</string>
+    <string name="pm_af_biometric_failed">በጣት አሻራ መክፈት አልሰራም። ዋና የይለፍ ቃልዎን ይጠቀሙ።</string>
+    <string name="pm_af_row_autofill">የራስ-ሙላ አገልግሎት</string>
+    <string name="pm_af_row_credential_manager">የምስክርነት አስተዳዳሪ (ለመተግበሪያዎች የይለፍ ቃሎች)</string>
+    <string name="pm_af_status_on">በርቷል። ለማስተዳደር ይንኩ</string>
+
+    <string name="pm_linked_apps_title">የተገናኙ መተግበሪያዎች</string>
+    <string name="pm_linked_apps_body">Zekey ይህን መግቢያ በእነዚህ መተግበሪያዎች ውስጥ ያቀርባል።</string>
+    <string name="pm_linked_app_remove">%1$sን አስወግድ</string>
+    <string name="pm_linked_app_remove_title">የተገናኘው መተግበሪያ ይወገድ?</string>
+    <string name="pm_linked_app_remove_body">Zekey ይህን መግቢያ በ%1$s ውስጥ ማቅረብ ያቆማል።</string>
+    <string name="pm_linked_app_remove_confirm">አስወግድ</string>
+</resources>

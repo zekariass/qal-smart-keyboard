@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package E1, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_search_zekey">ኣብ Zekey ድለ</string>
+    <string name="pm_search_subtitle">ን%1$s መእተዊ ምረጹ</string>
+    <string name="pm_search_cm_subtitle">ካብ መኽዘንኩም መእተዊ ምረጹ</string>
+    <string name="pm_search_title">መእተዊ ምረጹ</string>
+    <string name="pm_search_for">ን%1$s</string>
+    <string name="pm_search_hint">መእተዊታትኩም ድለዩ</string>
+    <string name="pm_search_no_logins">መኽዘንኩም ኣብዚ ክምላእ ዝኽእል መእተዊ ገና የብሉን።</string>
+    <string name="pm_search_empty">ምስ ድልየትኩም ዝሰማማዕ መእተዊ የለን።</string>
+    <string name="pm_search_confirm_title">%1$s ኣብ %2$s ይመላእ?</string>
+    <string name="pm_search_site">መርበብ፦ %1$s</string>
+    <string name="pm_search_app_package">ጥቕላል ኣፕ፦ %1$s</string>
+    <string name="pm_search_from_play">ካብ Play Store ዝተጻዕነ</string>
+    <string name="pm_search_not_from_play">ካብ Play Store ኣይተጻዕነን። ቃለ-ምስጢር ቅድሚ ምምላእኩም እቲ ሓቀኛ ኣፕ ምዃኑ ኣረጋግጹ።</string>
+    <string name="pm_search_app_cert">ናይ ፊርማ ሰርቲፊኬት ብ%1$s ይጅምር</string>
+    <string name="pm_search_remember_host">ን%1$s ዘክር</string>
+    <string name="pm_search_remember_app">ነዚ ኣፕ ዘክር</string>
+    <string name="pm_search_remember_body">ኣብ ዝመጽእ ግዜ Zekey ነዚ መእተዊ ኣብዚ ብቐጥታ የቕርቦ።</string>
+    <string name="pm_search_fill">ምላእ</string>
+    <string name="pm_search_no_link_readonly">መኽዘንኩም ንንባብ ጥራይ ኣብ ዝኾነሉ Zekey ነዚ ምርጫ ክዝክሮ ኣይክእልን።</string>
+    <string name="pm_search_no_link">መን ይሓትት ከም ዘሎ ከረጋግጽ ስለ ዘይክእል Zekey ነዚ ምርጫ ኣብዚ ክዝክሮ ኣይክእልን።</string>
+    <string name="pm_search_link_limit">ተመሊኡ፣ ግን ኣይተዘከረን፦ እዚ መእተዊ ምስ ዝፍቀድ ዝለዓለ ቁጽሪ ኣፕታትን መርበባትን ተኣሳሲሩ ኣሎ።</string>
+    <string name="pm_search_link_failed">ተመሊኡ፣ ግን Zekey ነዚ ምርጫ ክዝክሮ ኣይከኣለን።</string>
+
+    <string name="pm_af_nothing_to_fill">Zekey ኣብዚ ክመልኦ ዝኽእል መእተዊ የብሉን።</string>
+    <string name="pm_af_biometric_lockout">ብዙሕ ፈተነታት ኣሻራ ኢድ። ቀንዲ ቃለ-ምስጢርኩም ተጠቐሙ።</string>
+    <string name="pm_af_biometric_failed">ብኣሻራ ኢድ ምኽፋት ኣይሰርሐን። ቀንዲ ቃለ-ምስጢርኩም ተጠቐሙ።</string>
+    <string name="pm_af_row_autofill">ኣገልግሎት ባዕላዊ ምምላእ</string>
+    <string name="pm_af_row_credential_manager">ኣመሓዳሪ መረጋገጺ (ቃላተ-ምስጢር ን ኣፕታት)</string>
+    <string name="pm_af_status_on">ተወሊዑ። ንምምሕዳር ጠውቑ</string>
+
+    <string name="pm_linked_apps_title">ዝተኣሳሰሩ ኣፕታት</string>
+    <string name="pm_linked_apps_body">Zekey ነዚ መእተዊ ኣብዞም ኣፕታት የቕርቦ።</string>
+    <string name="pm_linked_app_remove">%1$s ኣልግስ</string>
+    <string name="pm_linked_app_remove_title">ዝተኣሳሰረ ኣፕ ይለገስ?</string>
+    <string name="pm_linked_app_remove_body">Zekey ነዚ መእተዊ ኣብ %1$s ምቕራብ ደው ከብሎ እዩ።</string>
+    <string name="pm_linked_app_remove_confirm">ኣልግስ</string>
+</resources>

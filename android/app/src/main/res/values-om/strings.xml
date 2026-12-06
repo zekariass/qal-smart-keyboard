@@ -1114,14 +1114,12 @@
     <string name="pm_unlock_zekey">Zekey banaa</string>
     <string name="pm_autofill_unlock_subtitle">Credentials kee autofill gochuuf isii ta’uu mirkaneessi.</string>
     <string name="pm_vault_locked_body">Vault cufee jira. Credentials gara app gaafateetti guutuuf vault banaa.</string>
-    <string name="pm_incorrect_master_password">Master password sirrii miti</string>
     <string name="pm_unlock_with_biometrics">Baayomeetriin banaa</string>
     <string name="pm_choose_type_later">Tarkaanfii itti aanuutti login fi secure note gidduu filachuu ni dandeessa.</string>
     <string name="pm_passwords_too_short">Yoo xiqqaate qubee 10 fayyadami</string>
     <string name="pm_no_websites_found">Marsariitiin hin argamne</string>
 
     <!-- Password vault strings backfill -->
-    <string name="pm_autofill_settings">Qindaa\'ina autofill Android</string>
     <string name="pm_autolock_immediately">Yeroo sana</string>
     <string name="pm_autolock_1m">Min 1</string>
     <string name="pm_autolock_5m">Min 5</string>
