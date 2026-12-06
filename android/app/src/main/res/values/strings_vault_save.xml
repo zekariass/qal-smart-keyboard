@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Package B: add/edit form messages. -->
+<resources>
+    <string name="pm_name_required">Enter a name.</string>
+    <string name="pm_saving">Saving…</string>
+    <string name="pm_kind_change_title">Save as a secure note?</string>
+    <string name="pm_kind_change_body">The website, username, email and password of this login are removed when it becomes a secure note.</string>
+    <string name="pm_kind_change_confirm">Save as note</string>
+    <string name="pm_duplicate_login_title">Already saved</string>
+    <string name="pm_duplicate_login_body">You already have a login for this site and account. Save another one anyway?</string>
+    <string name="pm_duplicate_login_confirm">Save anyway</string>
+</resources>

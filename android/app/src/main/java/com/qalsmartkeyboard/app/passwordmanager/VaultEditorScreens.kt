@@ -45,23 +45,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
-import com.qalsmartkeyboard.data.passwordvault.CredentialMatcher
 import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
-import java.net.URL
 import java.util.UUID
 
 // -----------------------------------------------------------------------------------------------
 // Add / edit credential
 // -----------------------------------------------------------------------------------------------
-
-/** Canonicalises a user-entered URL; adds https:// when the scheme is missing, then applies the HTTPS-only rules. */
-private fun normalizeUserUrl(input: String): String? {
-    val trimmed = input.trim()
-    if (trimmed.isEmpty()) return null
-    val withScheme = if ("://" in trimmed) trimmed else "https://$trimmed"
-    return CredentialMatcher.normalizeHttpsUrl(withScheme)
-}
 
 internal fun categoryLabel(category: VaultEntryPayload.Category): Int = when (category) {
     VaultEntryPayload.Category.SOCIAL_MEDIA -> R.string.pm_category_social
@@ -76,10 +66,12 @@ internal fun categoryLabel(category: VaultEntryPayload.Category): Int = when (ca
 internal fun AddCredentialScreen(
     websites: List<CachedWebsite>,
     initial: PasswordVaultRepository.EntryView?,
+    existing: List<PasswordVaultRepository.EntryView>,
+    busy: Boolean,
     onGenerate: (PasswordGenerator.Options) -> String,
     onBack: () -> Unit,
     onCancel: () -> Unit,
-    onSave: (VaultEntryPayload, UUID?) -> Unit,
+    onSave: (VaultEntryPayload, UUID) -> Unit,
 ) {
     var websiteQuery by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<CachedWebsite?>(null) }
@@ -97,9 +89,15 @@ internal fun AddCredentialScreen(
     var category by remember { mutableStateOf(initial?.payload?.category ?: VaultEntryPayload.Category.OTHER) }
     var generatorOpen by remember { mutableStateOf(false) }
     var categoryPickerOpen by remember { mutableStateOf(false) }
-    val validCustom = !custom || (name.isNotBlank() && normalizeUserUrl(url) != null)
-    val urlInvalid = url.isNotBlank() && normalizeUserUrl(url) == null
+    var nameTouched by remember { mutableStateOf(false) }
+    var pendingConfirm by remember { mutableStateOf<SaveConfirmation?>(null) }
+    // A new entry gets its id once, here: a second Save (a double tap, a retry after a lost answer) then rewrites the
+    // same entry instead of storing a duplicate.
+    val newEntryId = remember { UUID.randomUUID() }
     val isEditing = initial != null
+    val draft = EntryDraft(isNote, custom, name, url, username, email, password, note, secureNote, category, favourite)
+    val problems = EntryPayloadBuilder.problems(draft, initial?.payload, selected)
+    val urlInvalid = EntryProblem.URL_INVALID in problems
 
     // Step 1: website picker (only for brand-new catalogue-backed logins).
     if (selected == null && !custom && !isEditing && !isNote) {
@@ -130,11 +128,11 @@ internal fun AddCredentialScreen(
         return
     }
 
-    // Step 2: the credential form. Notes need a title; logins need a password and a valid website.
-    val canSave = if (isNote) {
-        name.isNotBlank()
-    } else {
-        password.isNotEmpty() && (selected != null || validCustom || isEditing)
+    // Step 2: the credential form. Notes need a title; logins need a name, a password and a valid website.
+    val canSave = problems.isEmpty() && !busy
+    fun save() {
+        if (!canSave) return
+        onSave(EntryPayloadBuilder.build(draft, initial?.payload, selected, System.currentTimeMillis()), initial?.id ?: newEntryId)
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
@@ -150,7 +148,10 @@ internal fun AddCredentialScreen(
 
             if (!isNote) {
                 if (custom || isEditing) {
-                    VaultInput(name, { name = it }, stringResource(R.string.pm_website_name))
+                    VaultInput(name, { name = it; nameTouched = true }, stringResource(R.string.pm_website_name), isError = nameTouched && name.isBlank())
+                    if (nameTouched && name.isBlank()) {
+                        Text(stringResource(R.string.pm_name_required), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall)
+                    }
                     VaultInput(url, { url = it }, stringResource(R.string.pm_website_url), isError = urlInvalid)
                     if (urlInvalid) {
                         Text(stringResource(R.string.pm_url_https_required), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall)
@@ -158,7 +159,7 @@ internal fun AddCredentialScreen(
                 } else selected?.let { site ->
                     VaultSectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WebsiteIcon(site)
+                            VaultLetterIcon(site.name)
                             Column {
                                 Text(site.name, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
                                 Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
@@ -188,34 +189,22 @@ internal fun AddCredentialScreen(
                 CategoryRow(category) { categoryPickerOpen = true }
                 VaultInput(note, { note = it }, stringResource(R.string.pm_notes), singleLine = false, minLines = 2, keyboardOptions = SecretKeyboardOptions)
             } else {
-                VaultInput(name, { name = it }, stringResource(R.string.pm_note_title))
+                VaultInput(name, { name = it; nameTouched = true }, stringResource(R.string.pm_note_title), isError = nameTouched && name.isBlank())
+                if (nameTouched && name.isBlank()) {
+                    Text(stringResource(R.string.pm_name_required), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall)
+                }
                 VaultInput(secureNote, { secureNote = it }, stringResource(R.string.pm_secure_note), singleLine = false, minLines = 4, keyboardOptions = SecretKeyboardOptions)
             }
 
             VaultSwitchRow(stringResource(R.string.pm_add_to_favourites), favourite, { favourite = it })
             Spacer(Modifier.height(2.dp))
-            VaultPrimaryButton(stringResource(R.string.pm_save), enabled = canSave) {
-                val normalized = if (custom || isEditing) normalizeUserUrl(url).orEmpty() else url
-                val now = System.currentTimeMillis()
-                onSave(VaultEntryPayload(
-                    kind = if (isNote) VaultEntryPayload.Kind.SECURE_NOTE else VaultEntryPayload.Kind.LOGIN,
-                    websiteCatalogId = if (isNote) null else selected?.id ?: initial?.payload?.websiteCatalogId,
-                    websiteName = name,
-                    websiteUrl = if (isNote) "" else normalized,
-                    domains = if (isNote) emptyList() else selected?.let(CatalogueAssociation::domains) ?: listOfNotNull(CredentialMatcher.normalizeHost(normalized)),
-                    androidPackageNames = if (isNote) emptyList() else selected?.let(CatalogueAssociation::apps) ?: initial?.payload?.androidPackageNames ?: emptyList(),
-                    signingCertificates = if (isNote) emptyList() else selected?.signingCertificates ?: initial?.payload?.signingCertificates ?: emptyList(),
-                    username = if (isNote) "" else username,
-                    email = if (isNote) "" else email,
-                    password = if (isNote) "" else password,
-                    notes = note,
-                    secureNote = secureNote,
-                    category = category,
-                    favourite = favourite,
-                    customWebsite = custom || initial?.payload?.customWebsite == true,
-                    createdAt = initial?.payload?.createdAt ?: now,
-                    updatedAt = now,
-                ), initial?.id)
+            VaultPrimaryButton(stringResource(if (busy) R.string.pm_saving else R.string.pm_save), enabled = canSave) {
+                pendingConfirm = when {
+                    EntryPayloadBuilder.discardsLoginFields(draft, initial?.payload) -> SaveConfirmation.KIND_CHANGE
+                    EntryPayloadBuilder.duplicateOf(draft, initial?.payload, selected, existing, initial?.id) != null -> SaveConfirmation.DUPLICATE
+                    else -> null
+                }
+                if (pendingConfirm == null) save()
             }
             TextButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Text(stringResource(R.string.pm_cancel), color = VaultColors.TextSecondary)
@@ -223,6 +212,16 @@ internal fun AddCredentialScreen(
         }
     }
 
+    pendingConfirm?.let { confirmation ->
+        VaultConfirmDialog(
+            title = stringResource(if (confirmation == SaveConfirmation.KIND_CHANGE) R.string.pm_kind_change_title else R.string.pm_duplicate_login_title),
+            body = stringResource(if (confirmation == SaveConfirmation.KIND_CHANGE) R.string.pm_kind_change_body else R.string.pm_duplicate_login_body),
+            confirmLabel = stringResource(if (confirmation == SaveConfirmation.KIND_CHANGE) R.string.pm_kind_change_confirm else R.string.pm_duplicate_login_confirm),
+            destructive = confirmation == SaveConfirmation.KIND_CHANGE,
+            onConfirm = { pendingConfirm = null; save() },
+            onDismiss = { pendingConfirm = null },
+        )
+    }
     if (generatorOpen) {
         PasswordGeneratorDialog(onGenerate, onUse = { password = it; generatorOpen = false }, onClose = { generatorOpen = false })
     }
@@ -230,6 +229,9 @@ internal fun AddCredentialScreen(
         CategoryPickerDialog(category, onSelect = { category = it; categoryPickerOpen = false }, onClose = { categoryPickerOpen = false })
     }
 }
+
+/** A question the editor asks before it saves. */
+private enum class SaveConfirmation { KIND_CHANGE, DUPLICATE }
 
 @Composable
 private fun CategoryRow(category: VaultEntryPayload.Category, onClick: () -> Unit) {
@@ -279,7 +281,7 @@ private fun CategoryPickerDialog(current: VaultEntryPayload.Category, onSelect: 
 }
 
 @Composable
-private fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
+internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(14.dp),
@@ -288,7 +290,7 @@ private fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            WebsiteIcon(site)
+            VaultLetterIcon(site.name)
             Column(Modifier.weight(1f)) {
                 Text(site.name, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary, style = MaterialTheme.typography.titleSmall)
                 Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1)

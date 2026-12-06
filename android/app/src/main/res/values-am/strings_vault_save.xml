@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (B save fixes), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_name_required">ስም ያስገቡ።</string>
+    <string name="pm_saving">በማስቀመጥ ላይ…</string>
+    <string name="pm_kind_change_title">እንደ የተጠበቀ ማስታወሻ ይቀመጥ?</string>
+    <string name="pm_kind_change_body">ይህ መለያ መግቢያ ወደ የተጠበቀ ማስታወሻ ሲቀየር ድረ ገጹ፣ የተጠቃሚ ስሙ፣ ኢሜይሉና ይለፍ ቃሉ ይወገዳሉ።</string>
+    <string name="pm_kind_change_confirm">እንደ ማስታወሻ አስቀምጥ</string>
+    <string name="pm_duplicate_login_title">አስቀድሞ ተቀምጧል</string>
+    <string name="pm_duplicate_login_body">ለዚህ ድረ ገጽና መለያ አስቀድመው መግቢያ አለዎት። ሌላ ለማስቀመጥ ይፈልጋሉ?</string>
+    <string name="pm_duplicate_login_confirm">ለማንኛውም አስቀምጥ</string>
+</resources>

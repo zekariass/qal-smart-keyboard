@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (B save fixes), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_name_required">Maqaa galchi.</string>
+    <string name="pm_saving">Kuusaa jira…</string>
+    <string name="pm_kind_change_title">Note nageenya taasisii kuusi?</string>
+    <string name="pm_kind_change_body">Yeroo login kun note nageenya ta’u marsariitiin, maqaan fayyadamaa, imeeliin fi jecha icitii ni haqamu.</string>
+    <string name="pm_kind_change_confirm">Akka note kuusi</string>
+    <string name="pm_duplicate_login_title">Duraan kuufameera</string>
+    <string name="pm_duplicate_login_body">Marsariitii fi herrega kanaaf login duraanuu qabda. Isa biraa illee kuusuu?</string>
+    <string name="pm_duplicate_login_confirm">Ta’u iyyuu kuusi</string>
+</resources>

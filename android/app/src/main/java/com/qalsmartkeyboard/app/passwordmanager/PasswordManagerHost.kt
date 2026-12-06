@@ -106,8 +106,9 @@ fun PasswordManagerHost(
     }
 
     fun run(action: suspend () -> Unit) {
+        // Set before the coroutine starts: a second tap that arrives before it does is already refused (R3-07).
+        busy = true; error = null
         scope.launch {
-            busy = true; error = null
             try { action() } catch (e: Exception) {
                 when {
                     e is ApiError && (e.code == "GUEST_NOT_ALLOWED" || e.status == 401) -> needsSignIn = true
@@ -265,11 +266,13 @@ fun PasswordManagerHost(
                 screen == "add" -> AddCredentialScreen(
                     websites = websites,
                     initial = editing,
+                    existing = entries,
+                    busy = busy,
                     onGenerate = { repository.generatePassword(it) },
                     onBack = ::navigateBack,
                     onCancel = { editing = null; screen = "dashboard" },
                     onSave = { payload, id ->
-                        run {
+                        if (!busy) run {
                             repository.saveEntry(payload, id)
                             editing = null; entries = repository.entries(); screen = "dashboard"
                         }
@@ -278,7 +281,7 @@ fun PasswordManagerHost(
                 screen == "security" -> SecurityScreen(
                     onBack = ::navigateBack,
                     onExport = {
-                        run {
+                        if (!busy) run {
                             val export = repository.exportEncrypted()
                             val json = kotlinx.serialization.json.Json {
                                 serializersModule = com.qalsmartkeyboard.api.generated.infrastructure.Serializer.kotlinxSerializationAdapters
@@ -310,7 +313,7 @@ fun PasswordManagerHost(
                     devices = vaultDevices,
                     currentDeviceId = remember { repository.currentDeviceId() },
                     onBack = ::navigateBack,
-                    onRevokeDevice = { deviceId -> run { repository.revokeDevice(deviceId); vaultDevices = repository.devices() } },
+                    onRevokeDevice = { deviceId -> if (!busy) run { repository.revokeDevice(deviceId); vaultDevices = repository.devices() } },
                 )
                 screen == "changepw" -> ChangePasswordScreen(
                     busy = busy,
@@ -322,7 +325,7 @@ fun PasswordManagerHost(
                     entry = editing!!,
                     onBack = ::navigateBack,
                     onEdit = { screen = "add" },
-                    onDelete = { run { repository.deleteEntry(editing!!.id); editing = null; entries = repository.entries(); screen = "dashboard" } },
+                    onDelete = { if (!busy) run { repository.deleteEntry(editing!!.id); editing = null; entries = repository.entries(); screen = "dashboard" } },
                 )
                 else -> VaultDashboard(
                     entries = entries,
