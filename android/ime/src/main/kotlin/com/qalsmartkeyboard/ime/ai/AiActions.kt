@@ -320,8 +320,8 @@ sealed interface AiFailure {
      */
     data object Unreachable : AiFailure { override val retrySameKey get() = true }
 
-    /** 409 `REQUEST_IN_PROGRESS`: the same key is still running on the server. */
-    data object Busy : AiFailure { override val retrySameKey get() = true }
+    /** 409 `REQUEST_IN_PROGRESS`: the same key is still running on the server; [retryAfterSeconds] is its `Retry-After`. */
+    data class Busy(val retryAfterSeconds: Long? = null) : AiFailure { override val retrySameKey get() = true }
 
     /**
      * 429 `QUOTA_EXCEEDED`. [resetAtMs] when the allowance renews; [canUpgrade] when the server offered a plan upgrade;
@@ -384,6 +384,15 @@ sealed interface AiFailure {
 
     /** 400 `VALIDATION_FAILED` (a combination the server does not allow, e.g. grammar into another language); [field] as named. */
     data class Invalid(val field: String?) : AiFailure
+
+    /** 400 `VALIDATION_FAILED` / `SAME_LANGUAGE`: the text is already in the destination language; nothing was charged. */
+    data object SameLanguage : AiFailure
+
+    /** `destinationProfileId` `NOT_FOUND` or `PROFILE_NOT_ACTIVE`: the profile was deleted or switched off elsewhere; pick another destination. */
+    data object DestinationGone : AiFailure
+
+    /** 409 `IDEMPOTENCY_KEY_REUSED`: the answer of that request is gone; a new request (new key) is needed. */
+    data object ResultExpired : AiFailure
 
     /** Anything else (unreadable answer, unknown code). */
     data object Other : AiFailure

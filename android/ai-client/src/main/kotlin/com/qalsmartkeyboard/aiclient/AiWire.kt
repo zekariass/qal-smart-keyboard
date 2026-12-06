@@ -285,9 +285,11 @@ internal object AiWire {
         "OUTPUT_GUARDRAIL_FAILED" -> AiFailure.GuardrailFailed
         "CONTENT_REJECTED" -> AiFailure.ContentRejected
         "LANGUAGE_NOT_SUPPORTED", "LANGUAGE_PAIR_UNAVAILABLE" -> AiFailure.LanguageUnsupported
-        "REQUEST_IN_PROGRESS" -> AiFailure.Busy
+        "REQUEST_IN_PROGRESS" -> AiFailure.Busy((e as? ApiError.Conflict)?.retryAfterSeconds)
+        "IDEMPOTENCY_KEY_REUSED" -> AiFailure.ResultExpired
+        "PROFILE_NOT_ACTIVE" -> AiFailure.DestinationGone
         "INPUT_TOO_LONG" -> AiFailure.InputTooLong(e.fieldErrors.firstOrNull()?.field)
-        "VALIDATION_FAILED" -> AiFailure.Invalid(e.fieldErrors.firstOrNull()?.field)
+        "VALIDATION_FAILED" -> validation(e)
         "UNAUTHENTICATED", "TOKEN_EXPIRED", "GUEST_SESSION_INVALID", "ATTESTATION_REQUIRED", "ATTESTATION_FAILED",
         "GUEST_NOT_ALLOWED", ProblemCodes.REFRESH_TOKEN_REUSED,
         -> AiFailure.SignInRequired
@@ -299,6 +301,16 @@ internal object AiWire {
             e.status == 504 && e.code == ProblemParser.UNKNOWN_CODE -> AiFailure.Timeout
             e.status >= 500 -> AiFailure.ServiceUnavailable
             else -> AiFailure.Other
+        }
+    }
+
+    /** `SAME_LANGUAGE` and a gone destination profile have their own messages; every other combination is [AiFailure.Invalid]. */
+    private fun validation(e: ApiError.Http): AiFailure {
+        val first = e.fieldErrors.firstOrNull()
+        return when {
+            e.fieldErrors.any { it.code == "SAME_LANGUAGE" } -> AiFailure.SameLanguage
+            e.fieldErrors.any { it.field == "destinationProfileId" && it.code == "NOT_FOUND" } -> AiFailure.DestinationGone
+            else -> AiFailure.Invalid(first?.field)
         }
     }
 

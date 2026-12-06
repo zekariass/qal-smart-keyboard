@@ -175,7 +175,7 @@ class AiChatWireTest {
             problem(403, "FEATURE_NOT_ENTITLED") to AiFailure.NotEntitled,
             problem(400, "INPUT_TOO_LONG", ""","errors":[{"field":"messages[2].text","code":"TOO_LONG","message":"m"}]""") to AiFailure.InputTooLong("messages[2].text"),
             problem(400, "VALIDATION_FAILED", ""","errors":[{"field":"messages[0].role","code":"INVALID","message":"m"}]""") to AiFailure.Invalid("messages[0].role"),
-            problem(409, "REQUEST_IN_PROGRESS") to AiFailure.Busy,
+            problem(409, "REQUEST_IN_PROGRESS") to AiFailure.Busy(),
             problem(422, "OUTPUT_GUARDRAIL_FAILED") to AiFailure.GuardrailFailed,
             problem(422, "CONTENT_REJECTED") to AiFailure.ContentRejected,
             problem(503, "PROVIDER_UNAVAILABLE") to AiFailure.ServiceUnavailable,

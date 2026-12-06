@@ -30,6 +30,9 @@ sealed class ApiError(message: String, cause: Throwable? = null) : RuntimeExcept
     /** 429 (`RATE_LIMITED` or `QUOTA_EXCEEDED`); [retryAfterSeconds] from `Retry-After` when present. */
     class RateLimited(details: ProblemDetails, val retryAfterSeconds: Long?) : Http(details)
 
+    /** 409: the same request is still running (`REQUEST_IN_PROGRESS`) or the key conflicts; [retryAfterSeconds] from `Retry-After` when present. */
+    class Conflict(details: ProblemDetails, val retryAfterSeconds: Long?) : Http(details)
+
     /**
      * The session ended and the tokens were cleared (refresh reuse, guest session invalid,
      * refresh rejected). The UI shows the signed-out state ([SessionManager.state]).
@@ -71,6 +74,7 @@ internal object ApiErrorMapper {
                     (details.extensions["minSupportedAppVersion"] as? JsonPrimitive)?.contentOrNull,
                 )
             status == 429 -> ApiError.RateLimited(details, header("Retry-After")?.trim()?.toLongOrNull())
+            status == 409 -> ApiError.Conflict(details, header("Retry-After")?.trim()?.toLongOrNull())
             else -> ApiError.Http(details)
         }
     }
