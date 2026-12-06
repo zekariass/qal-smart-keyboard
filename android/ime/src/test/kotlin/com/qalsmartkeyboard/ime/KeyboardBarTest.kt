@@ -84,7 +84,9 @@ class KeyboardBarTest {
         // Every shortcut of the field is on the bar; what does not fit scrolls in on a sideways drag.
         assertEquals(listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI), shortcutTools(h))
         assertEquals("no panel above the bar when idle", View.GONE, h.ai.visibility)
-        assertEquals("the bar is the strip alone (the AI row is retired, ADR 0041)", 1, h.bar.childCount)
+        // The strip and, over it, the inline autofill row (ADR 0051), hidden without chips: no AI row (retired, ADR 0041).
+        assertEquals(listOf<View>(h.strip, h.bar.inlineRow), (0 until h.bar.childCount).map { h.bar.getChildAt(it) })
+        assertEquals(View.GONE, h.bar.inlineRow.visibility)
         assertEquals(0, h.actions.refreshCount) // showing the keyboard never refreshes (D40)
     }
 
@@ -256,7 +258,7 @@ class KeyboardBarTest {
         h.strip.setModes(emptyList(), LayoutKind.ABC) // the controller offers no writing modes there
         h.strip.show(emptyList())
         assertEquals(barPx, h.layout())
-        assertEquals(listOf(Target.Tools, Target.Shortcut(Tool.SETTINGS), Target.Shortcut(Tool.THEME)), h.targets())
+        assertEquals(listOf(Target.Tools, Target.Shortcut(Tool.PASSWORD_MANAGER), Target.Shortcut(Tool.SETTINGS), Target.Shortcut(Tool.THEME)), h.targets())
         assertFalse(h.bar.toolContext().aiReady)
         assertEquals(View.GONE, h.ai.visibility)
         // Even a stray quick action cannot run here.

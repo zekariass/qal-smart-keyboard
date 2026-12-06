@@ -1,0 +1,127 @@
+package com.qalsmartkeyboard.ime.toolbar
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import com.qalsmartkeyboard.ime.R
+import com.qalsmartkeyboard.ime.vault.FieldRole
+import com.qalsmartkeyboard.ime.vault.ListMode
+import com.qalsmartkeyboard.ime.vault.VaultLabel
+import com.qalsmartkeyboard.ime.vault.VaultNotice
+import com.qalsmartkeyboard.ime.vault.VaultPanelState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+/** The vault panel's view (ADR 0051): labels and what a tap fills, never a value. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class VaultPanelViewTest {
+    private val context get() = RuntimeEnvironment.getApplication()
+    private fun s(id: Int, vararg args: Any) = context.getString(id, *args)
+
+    private val bank = VaultLabel("a", "Bank", "al•••@example.com", hasLogin = true, hasPassword = true)
+    private val notes = VaultLabel("b", "Old forum", "", hasLogin = false, hasPassword = true)
+
+    private fun texts(v: View): List<String> = when (v) {
+        is TextView -> listOf(v.text.toString())
+        is ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+        else -> emptyList()
+    } + listOfNotNull(v.contentDescription?.toString())
+
+    @Test fun aPasswordFieldListShowsNamesMaskedLoginsAndFillPassword() {
+        val v = VaultPanelView(context)
+        val chosen = ArrayList<VaultLabel>()
+        v.onChoose = { chosen += it }
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, browser = false, query = "", role = FieldRole.PASSWORD), null, busy = false)
+        val all = texts(v)
+        assertTrue(all.contains("Bank"))
+        assertTrue(all.contains("al•••@example.com"))
+        assertTrue(all.contains(s(R.string.vault_fill_password)))
+        assertTrue(all.contains(s(R.string.vault_matches_heading)))
+        assertNull(v.bannerText)
+        v.rowFor("a")!!.performClick()
+        assertEquals(listOf(bank), chosen)
+    }
+
+    @Test fun anUnlinkedListWarnsAndALoginWithoutTheValueIsDimmed() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Ready(listOf(bank, notes), ListMode.ALL, browser = false, query = "", role = FieldRole.USERNAME), null, busy = false)
+        assertEquals(s(R.string.vault_unlinked_banner), v.bannerText)
+        assertTrue(texts(v).contains(s(R.string.vault_fill_username)))
+        assertEquals(1f, v.rowFor("a")!!.alpha)
+        assertTrue(v.rowFor("b")!!.alpha < 1f)
+    }
+
+    @Test fun aBrowserListAsksToCheckTheAddressBar() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.ALL, browser = true, query = "", role = FieldRole.PASSWORD), null, busy = false)
+        assertEquals(s(R.string.vault_browser_banner), v.bannerText)
+    }
+
+    @Test fun searchResultsOfferClearSearchAndTheLoginWhosePasswordComesNextIsMarked() {
+        val v = VaultPanelView(context)
+        var cleared = 0
+        var searched = 0
+        v.onClearSearch = { cleared++ }
+        v.onSearch = { searched++ }
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.SEARCH, browser = false, query = "ban", role = FieldRole.PASSWORD, next = "a"), null, busy = false)
+        assertTrue(texts(v).contains(s(R.string.vault_results_heading, "ban")))
+        assertTrue(texts(v).contains(s(R.string.vault_next_password)))
+        v.button("clear")!!.performClick()
+        v.button("search")!!.performClick()
+        assertEquals(1, cleared)
+        assertEquals(1, searched)
+    }
+
+    @Test fun lockedOffersUnlockAndEveryStateOffersOpenVault() {
+        val v = VaultPanelView(context)
+        var unlocks = 0
+        var opens = 0
+        v.onUnlock = { unlocks++ }
+        v.onOpenVault = { opens++ }
+        v.render(VaultPanelState.Locked, VaultNotice.UNLOCK_FAILED, busy = false)
+        assertEquals(s(R.string.vault_locked_body), v.messageText.toString())
+        assertEquals(s(R.string.vault_notice_unlock_failed), v.noticeText)
+        v.button("unlock")!!.performClick()
+        v.button("open")!!.performClick()
+        assertEquals(1, unlocks)
+        assertEquals(1, opens)
+        for ((state, body) in listOf(
+            VaultPanelState.NoVault to R.string.vault_no_vault_body,
+            VaultPanelState.Unavailable to R.string.vault_unavailable_body,
+            VaultPanelState.OwnApp to R.string.vault_own_app_body,
+            VaultPanelState.NoTextField to R.string.vault_no_text_body,
+            VaultPanelState.Failed to R.string.vault_failed_body,
+            VaultPanelState.Loading to R.string.vault_loading,
+        )) {
+            v.render(state, null, busy = false)
+            assertEquals(s(body), v.messageText.toString())
+            assertNull(v.button("unlock"))
+            assertNotNull(v.button("open"))
+        }
+    }
+
+    @Test fun tapsWaitWhileAValueIsReleased() {
+        val v = VaultPanelView(context)
+        val chosen = ArrayList<VaultLabel>()
+        v.onChoose = { chosen += it }
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, browser = false, query = "", role = FieldRole.PASSWORD), null, busy = true)
+        v.rowFor("a")!!.performClick()
+        assertTrue(chosen.isEmpty())
+    }
+
+    @Test fun anEmptyListSaysSo() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Ready(emptyList(), ListMode.SEARCH, browser = false, query = "zz", role = FieldRole.PASSWORD), null, busy = false)
+        assertEquals(s(R.string.vault_empty), v.messageText.toString())
+        assertFalse(v.shown.isNotEmpty())
+    }
+}

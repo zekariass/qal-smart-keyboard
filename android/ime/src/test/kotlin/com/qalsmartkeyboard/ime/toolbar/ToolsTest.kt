@@ -53,7 +53,8 @@ class ToolsTest {
             val c = ToolContext(profile(type))
             assertFalse("$type", c.clipboardAllowed)
             assertEquals("$type", listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
-            assertEquals("$type", listOf(Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
+            // ADR 0051: Passwords comes first in a password field, where the vault panel is needed.
+            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
         }
     }
 
@@ -191,6 +192,21 @@ class ToolsTest {
             r.c.activate(tool)
             assertEquals("$tool", ToolPanel.NONE, r.c.panel)
             assertEquals("$tool", call, r.host.calls.last())
+        }
+    }
+
+    @Test fun thePasswordsTileOpensTheVaultPanelInPasswordFieldsToo() {
+        // ADR 0051: the vault panel replaces the keys; the app opens only from its "Open vault".
+        for (c in listOf(full, ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)))) {
+            val r = Rig(c)
+            r.c.toggleTools()
+            r.c.activate(Tool.PASSWORD_MANAGER)
+            assertEquals(ToolPanel.PASSWORDS, r.c.panel)
+            r.c.close()
+            r.c.openPasswords() // reopened by itself after an unlock or a filled login
+            assertEquals(ToolPanel.PASSWORDS, r.c.panel)
+            assertTrue(r.c.back())
+            assertEquals(ToolPanel.NONE, r.c.panel)
         }
     }
 
