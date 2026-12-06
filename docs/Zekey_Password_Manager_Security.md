@@ -102,6 +102,41 @@ Android app matching requires both:
 
 Browsers are matched by web domain, not by the browser package identity. The user must explicitly select a dataset before values are returned.
 
+## Import and export
+
+Both go through the system file picker (`OpenDocument`, `CreateDocument`): the app asks for no storage permission, never copies a chosen file into its own storage, never logs a file's content and never hands passwords to the share sheet.
+
+### Import
+
+Formats: Chrome / Google Password Manager (`name,url,username,password,note`), Firefox (`url,username,password,...`), Apple Passwords / Safari (`Title,URL,Username,Password,Notes,OTPAuth`), Bitwarden (`type,name,notes,login_uri,login_username,login_password,login_totp,...`), any other CSV that has a password column and a website or name column, and Zekey's own encrypted export. Columns are found by their header names, not by position. The CSV reader follows RFC 4180 (quoted commas and quotes, line breaks inside quoted fields, CRLF/LF/CR, UTF-8 and UTF-16 byte-order marks, comma/semicolon/tab, Windows-1252 when the bytes are not UTF-8) and never drops a record silently: a quote that is never closed keeps the rest as that field and is reported, fields beyond the header go into the notes, and every non-blank record is counted as an entry, invalid (no password, or no name) or unsupported (Bitwarden cards and identities). CSV files are refused above 5 MB or 5,000 rows (the whole file, so nothing is cut off); an encrypted export up to 32 MB or 20,000 entries.
+
+Mapping keeps what cannot be matched: an `http://`, IP or unparsable address stays as text with no autofill domain; `android://hash@package/` gives the package only (no certificate, so no app matching); unknown columns, folders and one-time-code secrets (`OTPAuth`, `login_totp`) go into the notes under their own column name (Zekey does not generate codes). A row with only a name and text becomes a secure note. The preview shows new entries, duplicates (same website host and user name, case-insensitive, against the vault and within the file), invalid entries and entries over the 48 KiB entry limit; duplicates are skipped by default or kept as copies. Entries are written with one snapshot write (`importEntries`) and uploaded in the usual chunks. The parsed entries live only in the import screen's state: they are dropped when the person goes back, after the import, and when the vault locks. The plain-text file stays the person's responsibility; the app reminds them to delete it.
+
+### Zekey encrypted export, format `zekey-vault-export` version 1
+
+A UTF-8 JSON file. The envelope is readable, everything else is not:
+
+```json
+{
+  "format": "zekey-vault-export",
+  "version": 1,
+  "createdAt": 1733500000000,
+  "kdf": { "name": "argon2id", "memoryKiB": 65536, "iterations": 3, "parallelism": 1, "salt": "<base64, 16 bytes>" },
+  "cipher": { "name": "aes-256-gcm", "nonce": "<base64, 12 bytes>" },
+  "ciphertext": "<base64: AES-256-GCM ciphertext followed by the 16-byte tag>"
+}
+```
+
+- Key: Argon2id (version 0x13) over the UTF-8 password and the salt, 32 bytes. The password is the master password (typed again and checked first) or a separate export password (same strength rules as a new master password). New exports use 64 MiB, 3 iterations, 1 lane; a reader accepts the same bounds as the vault's own (8 MiB to 256 MiB, at most 20 iterations, at most 8 lanes) and refuses anything else before deriving a key.
+- Plaintext: UTF-8 JSON `{"entries":[<entry payload>, ...]}` where an entry payload is exactly the QPM1 payload (schema v1, including `previousPasswords`, linked apps and certificates, timestamps). Unknown fields are ignored on reading, so a later version can add fields.
+- AAD: ASCII `ZEKEY-EXPORT|<version>|ARGON2ID|<memoryKiB>|<iterations>|<parallelism>|<createdAt>`, so the version, the key-derivation settings and the timestamp cannot be changed without failing authentication.
+- Reading: `format` must match; a `version` above 1 is refused with a request to update the app; a wrong password and a changed file both fail the GCM tag (reported as wrong password) and a file that is not valid JSON or has wrong sizes is reported as damaged. The key and the plaintext buffer are zeroed after use. The number of entries is inside the ciphertext.
+- The file is independent of the vault key and of the server: it opens with its password alone. Importing it creates new entry ids under the current vault key and keeps each entry's timestamps.
+
+### Plain CSV export
+
+A separate action ("Plain CSV (unencrypted)") for moving to another app: Chrome's columns `name,url,username,password,note` (secure notes as a row with a name and the text in `note`), UTF-8 without a byte-order mark, CRLF. It needs the master password or a biometric confirmation again, shows a warning first, writes only through the system `CreateDocument` picker and is built at the moment the picker answers (the screen state holds no plain text while the picker is open). The vault stays open for the picker (a grace window of at most three minutes) and the file is the person's responsibility afterwards.
+
 ## Threat model and mitigations
 
 | Threat | Mitigation | Residual risk |
@@ -116,6 +151,7 @@ Browsers are matched by web domain, not by the browser package identity. The use
 | Sync conflicts and server data loss | monotonically increasing server revisions and compare-and-set conflict responses; the change-feed cursor moves only through received revisions; on a conflict the client keeps its offline edit as a separate copy (a stale delete yields to the newer edit); a server revision below the cursor (database restore, purge and re-create) or a changed vault `createdAt` (reactivation) makes the client pull everything again and upload what the server lost; a 409 for a row the server no longer has is resent as new; key-material updates are compare-and-set on a crypto revision | conflict copies appear as a second entry the user tidies up manually; a deletion the server lost can reappear |
 | Master-password attacks | Argon2id memory hardness; new passwords need 10+ characters and are checked against common/predictable patterns | user-chosen low-entropy passwords remain vulnerable offline; vaults created under the old 4-character minimum keep their password until it is changed |
 | Recovery-key theft | recovery key is random and independent; backend stores only wrapped DEK | anyone with the key and account access can recover the vault |
+| Exported files | the default export is Argon2id + AES-256-GCM under a password the person chooses; a plain CSV needs re-authentication, a warning and the system picker only (no share sheet, no cache copy); imports never copy or log the chosen file | an export is an offline guessing target for its password; a plain CSV or a plain-text import file is readable by anyone who finds it until the person deletes it |
 | Analytics/logs | no credential or key fields in backend audit events; Android code does not log them | OS/vendor keyboard or compromised process memory is outside the app's control |
 
 ## Backend catalogue administration
