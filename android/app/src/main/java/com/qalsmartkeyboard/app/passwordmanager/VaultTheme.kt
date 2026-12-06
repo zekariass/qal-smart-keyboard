@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
@@ -28,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -52,6 +54,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
@@ -59,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -116,7 +121,8 @@ fun copyToClipboard(context: Context, label: String, value: String, sensitive: B
 
 internal object VaultClipboard {
     const val CLEAR_AFTER_MS = 45_000L
-    private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+    /** `ClipDescription.EXTRA_IS_SENSITIVE` (API 33); the same key is set on older versions, where it is simply ignored. */
+    private val EXTRA_IS_SENSITIVE = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
     private const val EXTRA_TOKEN = "com.qalsmartkeyboard.app.passwordmanager.CLIP_TOKEN"
     private val handler by lazy { Handler(Looper.getMainLooper()) }
 
@@ -229,6 +235,8 @@ fun VaultInput(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     trailingIcon: @Composable (() -> Unit)? = null,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    focusRequester: FocusRequester? = null,
 ) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.labelLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium)
@@ -240,9 +248,10 @@ fun VaultInput(
             shape = RoundedCornerShape(12.dp),
             colors = vaultFieldColors(),
             keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
             trailingIcon = trailingIcon,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         )
     }
 }
@@ -254,12 +263,17 @@ fun VaultPasswordInput(
     onValue: (String) -> Unit,
     visible: Boolean,
     modifier: Modifier = Modifier,
+    /** When set, the keyboard's action key reads "Done" and calls this (unlock with Enter, R3-05). */
+    onImeDone: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
     onToggleVisible: () -> Unit,
 ) {
     VaultInput(
         value, onValue, label, modifier,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (onImeDone != null) ImeAction.Done else ImeAction.Default),
+        keyboardActions = if (onImeDone != null) KeyboardActions(onDone = { onImeDone() }) else KeyboardActions.Default,
+        focusRequester = focusRequester,
         trailingIcon = {
             IconButton(onClick = onToggleVisible) {
                 Icon(
@@ -385,11 +399,17 @@ fun VaultShieldBadge(size: Int = 96) {
     }
 }
 
+/**
+ * The strength bar. [minLength] is the shortest password the screen accepts (the master password's): below it the bar says
+ * "Too short" instead of a grade the policy would still refuse (R3-19).
+ */
 @Composable
-fun VaultStrengthMeter(password: String) {
+fun VaultStrengthMeter(password: String, minLength: Int = 0) {
     val s = vaultStrengthOf(password)
-    val weak = password.length < 4 || s < 0.4f
+    val tooShort = password.isNotEmpty() && password.length < minLength
+    val weak = tooShort || password.length < 4 || s < 0.4f
     val label = when {
+        tooShort -> stringResource(R.string.pm_strength_too_short)
         weak -> stringResource(R.string.pm_strength_weak)
         s < 0.65f -> stringResource(R.string.pm_strength_fair)
         s < 0.85f -> stringResource(R.string.pm_strength_good)
@@ -404,7 +424,7 @@ fun VaultStrengthMeter(password: String) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.pm_password_strength), style = MaterialTheme.typography.labelLarge, color = VaultColors.TextPrimary, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (password.isNotEmpty()) {
-                Text("$label (${(s * 100).toInt()}%)", style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
+                Text(if (tooShort) label else "$label (${(s * 100).toInt()}%)", style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
             }
         }
         LinearProgressIndicator(

@@ -1,11 +1,14 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
 import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Column
@@ -18,23 +21,31 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewModelScope
 import com.qalsmartkeyboard.api.generated.models.PasswordVaultDevice
 import com.qalsmartkeyboard.app.R
@@ -43,12 +54,19 @@ import com.qalsmartkeyboard.app.autofill.AutofillEnablement
 import com.qalsmartkeyboard.app.creative.activityViewModel
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Screens that show decrypted vault data or act on the open vault: leaving them is forced when the vault locks. */
 private val UNLOCKED_SCREENS = setOf(
-    "dashboard", "add", "detail", "security", "devices", "changepw", "setnewpw", "recovery", "sync", "recentlydeleted",
+    "dashboard", "add", "detail", "security", "devices", "changepw", "setnewpw", "recovery", "sync", "recentlydeleted", "importold",
 )
+
+/** Where the list's contents stand (R3-10): the first read has not finished, it failed, or it did. */
+private enum class LoadState { LOADING, LOADED, FAILED }
 
 /** Screens that show the sync and read-only banners above their content. */
 private val BANNER_SCREENS = setOf("dashboard", "add", "detail", "security", "sync", "recentlydeleted")
@@ -69,7 +87,7 @@ private fun initialScreen(repository: PasswordVaultRepository): String = when {
  * generator and security settings. UI layer only — all cryptography, storage and sync live in the repository.
  * Navigation and busy/error state live in [VaultViewModel], so a rotation does not end a flow; no secret does.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun PasswordManagerHost(
     repository: PasswordVaultRepository,
@@ -79,20 +97,34 @@ fun PasswordManagerHost(
 ) {
     val vm = activityViewModel { VaultViewModel() }
     val scope = vm.viewModelScope
+    val uiScope = rememberCoroutineScope()
     // Only the first composition picks the start screen; later ones (rotation) keep the one the ViewModel holds.
     remember(vm) { if (vm.screen.isEmpty()) vm.screen = initialScreen(repository); true }
     var entries by remember { mutableStateOf<List<PasswordVaultRepository.EntryView>>(emptyList()) }
+    var entriesState by remember { mutableStateOf(LoadState.LOADING) }
+    var refreshing by remember { mutableStateOf(false) }
     var websites by remember { mutableStateOf<List<CachedWebsite>>(emptyList()) }
-    var vaultDevices by remember { mutableStateOf<List<PasswordVaultDevice>>(emptyList()) }
+    var websitesLoading by remember { mutableStateOf(false) }
+    var websitesFailed by remember { mutableStateOf(false) }
+    var vaultDevices by remember { mutableStateOf<List<PasswordVaultDevice>?>(null) }
+    var devicesFailed by remember { mutableStateOf(false) }
+    var devicesTick by remember { mutableIntStateOf(0) }
     var deletedItems by remember { mutableStateOf<List<DeletedEntryView>>(emptyList()) }
     var autoLockSeconds by remember { mutableIntStateOf(repository.autoLockSeconds) }
     var biometricUnlockOn by remember { mutableStateOf(repository.canUseBiometricUnlock()) }
     var showAutofillPrompt by remember { mutableStateOf(false) }
+    var showBiometricOffer by remember { mutableStateOf(false) }
     var recoveryTick by remember { mutableIntStateOf(0) }
     var leaveDialog by remember { mutableStateOf(false) }
+    var discardEditorDialog by remember { mutableStateOf(false) }
     var discardPrompt by remember { mutableStateOf<String?>(null) }
     var switchDialog by remember { mutableStateOf(false) }
     var reuploadDialog by remember { mutableStateOf(false) }
+    var orphanAvailable by remember { mutableStateOf(false) }
+    var startStatus by remember { mutableStateOf(StartStatus.CHECKING) }
+    var startTick by remember { mutableIntStateOf(0) }
+    var unlockFocusTick by remember { mutableIntStateOf(0) }
+    val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     val resources = LocalResources.current
     // Only a strong biometric can unlock a Keystore key per use; without one the toggle would have nothing to enrol.
@@ -104,6 +136,20 @@ fun PasswordManagerHost(
     val syncState by repository.syncState.collectAsState()
     val screen = vm.screen
     val editing = vm.editingId?.let { id -> entries.firstOrNull { it.id == id } }
+
+    fun notice(message: String) {
+        uiScope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message)
+        }
+    }
+    // The confirmation after a copy (R3-05): sensitive values also say when they leave the clipboard.
+    val onCopied = remember(resources) {
+        { kind: CopyNotice ->
+            val seconds = (VaultClipboard.CLEAR_AFTER_MS / 1000).toInt()
+            notice(if (kind == CopyNotice.SENSITIVE) resources.getString(R.string.pm_copied_sensitive, seconds) else resources.getString(R.string.pm_copied))
+        }
+    }
 
     // Vault screens never appear in screenshots, screen recordings, casts or the Recents thumbnail.
     val activity = remember(context) { context.findActivity() }
@@ -136,27 +182,158 @@ fun PasswordManagerHost(
         }
     }
 
+    /** Reads the entries again: loading until the first read ends, failed (with a retry) when it throws. */
+    suspend fun reloadEntries() {
+        try {
+            entries = repository.entries()
+            entriesState = LoadState.LOADED
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            entriesState = LoadState.FAILED
+        }
+    }
+
     LaunchedEffect(account) { if (account == AccountStatus.Registered) vm.needsSignIn = false }
-    // A lock from anywhere (auto-lock, sign-out, the lock button) drops every decrypted value held by this screen.
+    // A lock from anywhere (auto-lock, sign-out, the lock button) drops every decrypted value held by this screen. The
+    // form draft stays sealed in the repository; the next unlock offers it again (R3-04).
     LaunchedEffect(unlocked, screen) {
         if (!unlocked && screen in UNLOCKED_SCREENS) {
-            entries = emptyList(); vm.editingId = null; vaultDevices = emptyList(); deletedItems = emptyList()
-            vm.screen = if (repository.hasLocalVault()) "unlock" else "start"
+            entries = emptyList(); entriesState = LoadState.LOADING; vaultDevices = null; deletedItems = emptyList()
+            vm.onLocked()
+            vm.go(if (repository.hasLocalVault()) "unlock" else "start", keepError = true)
         }
     }
     LaunchedEffect(screen) {
         if (screen in setOf("dashboard", "detail", "add", "sync") && repository.isUnlocked()) {
-            entries = runCatching { repository.entries() }.getOrDefault(emptyList())
-            if (screen == "detail" && vm.editingId != null && entries.none { it.id == vm.editingId }) vm.screen = "dashboard"
+            if (screen == "dashboard" && entries.isEmpty()) entriesState = LoadState.LOADING
+            reloadEntries()
+            if (screen == "detail" && vm.editingId != null && entries.none { it.id == vm.editingId }) vm.go("dashboard")
         }
-        if (screen == "add") websites = runCatching { repository.catalogue() }.getOrDefault(emptyList())
-        if (screen == "security" || screen == "devices") vaultDevices = runCatching { repository.devices() }.getOrDefault(emptyList())
+        if (screen == "add" && vm.editor?.isEditing != true) {
+            // Show what this phone has at once, then refresh behind it (R3-10).
+            websitesFailed = false
+            websites = repository.cachedCatalogue()
+            websitesLoading = true
+            try {
+                websites = repository.catalogue()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                websitesFailed = true
+            }
+            websitesLoading = false
+        }
         if (screen == "recentlydeleted" && repository.isUnlocked()) deletedItems = runCatching { repository.recentlyDeleted() }.getOrDefault(emptyList())
         if (screen == "security") {
             autoLockSeconds = repository.autoLockSeconds
             biometricUnlockOn = repository.canUseBiometricUnlock()
         }
         if (screen == "unlock") biometricUnlockOn = repository.canUseBiometricUnlock()
+    }
+    LaunchedEffect(screen, devicesTick) {
+        if (screen == "devices") {
+            devicesFailed = false
+            try {
+                vaultDevices = repository.devices()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                devicesFailed = true
+            }
+        }
+    }
+    // The list syncs when it opens (a password saved on another phone shows up without locking) and says when it cannot.
+    LaunchedEffect(screen, unlocked) {
+        if (screen == "dashboard" && unlocked && !vm.needsSignIn) {
+            orphanAvailable = withContext(Dispatchers.IO) { repository.hasOrphanedVault() }
+            if (VaultHostPolicy.shouldSyncOnOpen(repository.syncState.value, System.currentTimeMillis())) {
+                repository.syncNow()
+                if (vm.screen == "dashboard") reloadEntries()
+            }
+        }
+    }
+    // The start screen asks the server whether this account already has a vault (R3-09).
+    LaunchedEffect(screen, registered, startTick) {
+        if (screen == "start" && registered) {
+            startStatus = StartStatus.CHECKING
+            startStatus = when (repository.accountVaultExists()) {
+                true -> StartStatus.HAS_VAULT
+                false -> StartStatus.NO_VAULT
+                null -> StartStatus.UNKNOWN
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the add/edit form's draft (R3-04)
+
+    fun sealEditor(editor: EditorDraftState) {
+        scope.launch {
+            runCatching {
+                if (editor.isDirty()) repository.sealDraft(ENTRY_DRAFT_NAME, editor.toJson()) else repository.clearDraft(ENTRY_DRAFT_NAME)
+            }
+        }
+    }
+    // While the form is open, what is typed is sealed with the vault key shortly after each change, so a lock, a Back swipe
+    // away from the app or a process death does not take it. Plain text never reaches disk.
+    val openEditor = vm.editor
+    if (screen == "add" && unlocked && openEditor != null) {
+        LaunchedEffect(openEditor) {
+            snapshotFlow { openEditor.snapshot() }.debounce(400).collect {
+                runCatching {
+                    if (openEditor.isDirty()) repository.sealDraft(ENTRY_DRAFT_NAME, openEditor.toJson()) else repository.clearDraft(ENTRY_DRAFT_NAME)
+                }
+            }
+        }
+    }
+    // Leaving the app seals at once: the auto-lock may follow within seconds.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, vm) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && vm.screen == "add" && repository.isUnlocked()) vm.editor?.let { sealEditor(it) }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun startEditor(existing: PasswordVaultRepository.EntryView?) {
+        vm.editingId = existing?.id
+        vm.editor = EditorDraftState(existing)
+        vm.go("add")
+    }
+
+    /** Closes the form for good (saved or discarded): the sealed copy goes too. Editing returns to the entry, adding to the list. */
+    fun closeEditor() {
+        val wasEditing = vm.editor?.isEditing == true
+        vm.editor = null
+        scope.launch { runCatching { repository.clearDraft(ENTRY_DRAFT_NAME) } }
+        if (!wasEditing) vm.editingId = null
+        vm.go(if (wasEditing) "detail" else "dashboard")
+    }
+
+    /** After an unlock: offer the form that was open when the vault locked, if it is still fresh (R3-04). */
+    suspend fun restoreDraftIfAny() {
+        val sealed = repository.openDraft(ENTRY_DRAFT_NAME) ?: return
+        if (!VaultHostPolicy.draftIsFresh(sealed.savedAt, System.currentTimeMillis())) {
+            repository.clearDraft(ENTRY_DRAFT_NAME)
+            return
+        }
+        val cached = repository.cachedCatalogue()
+        val restored = EditorDraftState.fromJson(sealed.text, { id -> entries.firstOrNull { it.id == id } }, { id -> cached.firstOrNull { it.id == id } })
+        if (restored == null) {
+            repository.clearDraft(ENTRY_DRAFT_NAME)
+            return
+        }
+        vm.editor = restored
+        vm.editingId = restored.initial?.id
+        vm.go("add")
+        notice(resources.getString(R.string.pm_draft_restored))
+    }
+    LaunchedEffect(screen, unlocked, entriesState) {
+        if (screen == "dashboard" && unlocked && entriesState == LoadState.LOADED && !vm.draftChecked && vm.editor == null) {
+            vm.draftChecked = true
+            runCatching { restoreDraftIfAny() }
+        }
     }
 
     // Android never enables autofill silently — the user must confirm a system dialog. Prompt once after
@@ -168,12 +345,17 @@ fun PasswordManagerHost(
         }
     }
 
-    /** The vault just opened (or was created): show the list, unless a new recovery key still waits for confirmation. */
-    suspend fun finishUnlock() {
-        entries = repository.entries()
+    /**
+     * The vault just opened (or was created): show the list, unless a new recovery key still waits for confirmation. A
+     * vault that was just created offers fingerprint unlock first, then autofill (R3-05).
+     */
+    suspend fun finishUnlock(created: Boolean = false) {
+        reloadEntries()
+        vm.lockedByUser = false
         vm.afterRecovery = "dashboard"
-        vm.screen = if (repository.recoveryKeyUnconfirmed) "recovery" else "dashboard"
-        maybePromptAutofill()
+        vm.go(if (repository.recoveryKeyUnconfirmed) "recovery" else "dashboard")
+        if (created && VaultHostPolicy.shouldOfferBiometric(biometricSupported, repository.canUseBiometricUnlock())) showBiometricOffer = true
+        else maybePromptAutofill()
     }
 
     /** One message per outcome (R1-02): a wrong password, a missing copy, a signed-out account and a server problem differ. */
@@ -181,7 +363,7 @@ fun PasswordManagerHost(
         when (result) {
             UnlockResult.Success -> finishUnlock()
             UnlockResult.SignedOut -> vm.needsSignIn = true
-            UnlockResult.NoVault -> { vm.error = R.string.pm_err_no_vault; vm.screen = "start" }
+            UnlockResult.NoVault -> { vm.error = R.string.pm_err_no_vault; vm.go("start", keepError = true) }
             UnlockResult.BiometricInvalidated -> {
                 vm.error = R.string.pm_err_biometric_invalidated
                 biometricUnlockOn = repository.canUseBiometricUnlock()
@@ -197,25 +379,39 @@ fun PasswordManagerHost(
             discardPrompt = typedLastGroup
             return
         }
-        finishUnlock()
+        finishUnlock(created = true)
     }
 
     suspend fun wipeVault() {
         repository.resetVault()
-        entries = emptyList(); vm.editingId = null; vaultDevices = emptyList()
-        vm.screen = "start"
+        entries = emptyList(); entriesState = LoadState.LOADING; vm.onLocked(); vaultDevices = null
+        vm.go("start")
     }
 
     fun goBack() {
         vm.error = null
         if (switchDialog) { switchDialog = false; return }
         when (screen) {
-            "setup" -> vm.screen = "start"
+            "setup" -> vm.go("start")
             "createkey" -> leaveDialog = true
-            "recovery" -> if (repository.pendingRecoveryKey() != null) leaveDialog = true else vm.screen = vm.afterRecovery
-            "devices", "changepw", "sync", "recentlydeleted" -> vm.screen = "security"
-            "setnewpw" -> vm.screen = "changepw"
-            "add", "detail", "security" -> { vm.editingId = null; vm.screen = "dashboard" }
+            "recovery" -> if (repository.pendingRecoveryKey() != null) leaveDialog = true else vm.go(vm.afterRecovery)
+            "devices", "changepw", "sync", "recentlydeleted" -> vm.go("security")
+            "setnewpw" -> vm.go("changepw")
+            "importold" -> vm.go("dashboard")
+            // Step 2 of a new entry returns to the website picker, an edit to the entry; anything typed asks first (R3-04).
+            "add" -> {
+                val editor = vm.editor
+                when {
+                    editor == null || editor.atPicker -> closeEditor()
+                    editor.isDirty() -> discardEditorDialog = true
+                    !editor.isEditing -> editor.backToPicker()
+                    else -> closeEditor()
+                }
+            }
+            "detail" -> { vm.editingId = null; vm.go("dashboard") }
+            "security" -> vm.go("dashboard")
+            // With no vault file on this phone, the unlock screen came from the start screen: back goes there.
+            "unlock" -> if (repository.hasLocalVault()) onBack() else vm.go("start")
             else -> onBack()
         }
     }
@@ -224,12 +420,14 @@ fun PasswordManagerHost(
     // A recovery key that was shown asks first: leaving keeps the pending key (the app asks again) but not silently.
     androidx.activity.compose.BackHandler { goBack() }
 
-    fun biometricPrompt(onCipher: (javax.crypto.Cipher) -> Unit, encrypt: Boolean) {
-        val host = context as? FragmentActivity ?: return
+    fun biometricPrompt(onCipher: (javax.crypto.Cipher) -> Unit, encrypt: Boolean, onDismissed: () -> Unit = {}) {
+        val host = context as? FragmentActivity
+        if (host == null) { onDismissed(); return }
         val cipher = if (encrypt) repository.biometricEncryptCipher() else repository.biometricDecryptCipher()
         if (cipher == null) {
             vm.error = if (encrypt) R.string.pm_biometric_unavailable else R.string.pm_err_biometric_invalidated
             biometricUnlockOn = repository.canUseBiometricUnlock()
+            onDismissed()
             return
         }
         val prompt = BiometricPrompt(host, ContextCompat.getMainExecutor(context),
@@ -237,6 +435,8 @@ fun PasswordManagerHost(
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     result.cryptoObject?.cipher?.let(onCipher)
                 }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onDismissed()
             })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
@@ -247,15 +447,55 @@ fun PasswordManagerHost(
         )
     }
 
+    fun unlockWithFingerprint() {
+        biometricPrompt(
+            onCipher = { cipher -> run { handle(repository.unlockWithBiometric(cipher)) } },
+            encrypt = false,
+            onDismissed = { unlockFocusTick++ },
+        )
+    }
+    // The fingerprint prompt opens by itself when the unlock screen does (not after the person pressed Lock): a fingerprint
+    // and one tap on a row is all it takes to get a password (R3-05).
+    LaunchedEffect(screen, biometricUnlockOn) {
+        if (VaultHostPolicy.shouldAutoPromptBiometric(screen, biometricUnlockOn, vm.lockedByUser, vm.biometricPromptShown, vm.needsSignIn)) {
+            vm.biometricPromptShown = true
+            unlockWithFingerprint()
+        }
+    }
+
+    // "Save as file" for a recovery key: the system's create-document picker, no storage permission. The vault is kept from
+    // locking while the picker is open (it backgrounds the app), and the key is read at the moment of writing.
+    val saveKeyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(RecoveryKeyFile.MIME_TYPE)) { uri ->
+        repository.endGrace()
+        if (uri != null) {
+            scope.launch {
+                val key = repository.pendingRecoveryKey() ?: repository.preparedRecoveryKey()
+                val saved = key != null && withContext(Dispatchers.IO) { RecoveryKeyFile.write(context, uri, key) }
+                notice(resources.getString(if (saved) R.string.pm_key_file_saved else R.string.pm_key_file_failed))
+            }
+        }
+    }
+    fun saveKeyAsFile() {
+        repository.grantGrace()
+        try {
+            saveKeyLauncher.launch(RecoveryKeyFile.SUGGESTED_NAME)
+        } catch (e: ActivityNotFoundException) {
+            repository.endGrace()
+            vm.error = R.string.pm_key_file_failed
+        }
+    }
+
     val recoveryUnconfirmed = remember(screen, recoveryTick, syncState) { repository.recoveryKeyUnconfirmed }
 
+    CompositionLocalProvider(LocalCopyNotice provides onCopied) {
     VaultBackdrop {
     Scaffold(
         containerColor = Color.Transparent,
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             if (screen == "dashboard" && !vm.needsSignIn && entries.isNotEmpty()) FloatingActionButton(
-                onClick = { vm.editingId = null; vm.screen = "add" },
+                onClick = { startEditor(null) },
                 shape = CircleShape,
                 containerColor = VaultColors.Primary,
                 contentColor = Color.White,
@@ -273,9 +513,12 @@ fun PasswordManagerHost(
                     onRestore = { run(creating = true) { repository.restoreVaultToAccount() } },
                     onSwitch = { switchDialog = true },
                     onReuploadKeys = { reuploadDialog = true },
-                    onConfirmRecovery = { vm.afterRecovery = "dashboard"; vm.screen = "recovery" },
-                    onOpenSync = { vm.screen = "sync" },
+                    onConfirmRecovery = { vm.afterRecovery = "dashboard"; vm.go("recovery") },
+                    onOpenSync = { vm.go("sync") },
                 )
+                if (screen == "dashboard" && orphanAvailable && !syncState.readOnly) {
+                    OrphanVaultBanner(enabled = !vm.busy) { vm.go("importold") }
+                }
             }
             when {
                 vm.needsSignIn || (!registered && (screen == "start" || screen == "setup")) -> SignInRequiredScreen(onSignIn)
@@ -284,19 +527,24 @@ fun PasswordManagerHost(
                     onConfirm = { password -> switchDialog = false; run { handle(repository.switchToAccountVault(password.toCharArray())) } },
                     onBack = { switchDialog = false },
                 )
-                screen == "start" -> VaultStartScreen(onCreate = { vm.screen = "setup" }, onUnlock = { vm.screen = "unlock" })
+                screen == "start" -> VaultStartScreen(
+                    status = startStatus,
+                    onCreate = { vm.go("setup") },
+                    onUnlock = { vm.go("unlock") },
+                    onCheckAgain = { startTick++ },
+                )
                 // Step 1 of creating: choose the password. Nothing is sent; the key is shown next (decision 4).
                 screen == "setup" -> VaultSetupScreen(busy = vm.busy, onBack = ::goBack) { password ->
                     run(creating = true) {
                         repository.prepareVault(password.toCharArray())
-                        vm.screen = "createkey"
+                        vm.go("createkey")
                     }
                 }
                 // Step 2: the key, and the vault is created on the server only after its last group is typed back.
                 screen == "createkey" -> {
                     val key = remember(screen) { repository.preparedRecoveryKey() }
                     if (key == null) {
-                        LaunchedEffect(Unit) { vm.screen = "setup" }
+                        LaunchedEffect(Unit) { vm.go("setup") }
                     } else {
                         RecoveryKeyConfirmScreen(
                             title = stringResource(R.string.pm_create_key_title),
@@ -306,6 +554,7 @@ fun PasswordManagerHost(
                             busy = vm.busy,
                             onConfirm = { typed -> run(creating = true) { createVault(typed, discardLocalEntries = false) } },
                             onBack = ::goBack,
+                            onSaveFile = ::saveKeyAsFile,
                         )
                     }
                 }
@@ -317,7 +566,7 @@ fun PasswordManagerHost(
                             unconfirmed = unconfirmed,
                             busy = vm.busy,
                             onCreate = { run { repository.createRecoveryKey(); recoveryTick++ } },
-                            onKeepCurrent = { repository.cancelRecoveryKey(); recoveryTick++; vm.screen = vm.afterRecovery },
+                            onKeepCurrent = { repository.cancelRecoveryKey(); recoveryTick++; vm.go(vm.afterRecovery) },
                             onBack = ::goBack,
                         )
                     } else {
@@ -331,40 +580,52 @@ fun PasswordManagerHost(
                                 run {
                                     repository.commitRecoveryKey(typed)
                                     recoveryTick++
-                                    vm.screen = vm.afterRecovery
+                                    vm.go(vm.afterRecovery)
                                 }
                             },
                             onBack = ::goBack,
+                            onSaveFile = ::saveKeyAsFile,
                         )
                     }
                 }
                 screen == "unlock" -> UnlockVaultScreen(
                     busy = vm.busy,
                     biometricAvailable = biometricUnlockOn,
+                    focusPasswordAtStart = !VaultHostPolicy.shouldAutoPromptBiometric("unlock", biometricUnlockOn, vm.lockedByUser, vm.biometricPromptShown, vm.needsSignIn),
+                    focusTick = unlockFocusTick,
                     onBack = ::goBack,
-                    onBiometric = {
-                        biometricPrompt(onCipher = { cipher -> run { handle(repository.unlockWithBiometric(cipher)) } }, encrypt = false)
-                    },
+                    onBiometric = ::unlockWithFingerprint,
                     onUnlock = { password -> run { handle(repository.unlockVault(password.toCharArray())) } },
                     onRecover = { key, password -> run { handle(repository.recoverVault(key, password.toCharArray())) } },
                     onReset = { run { wipeVault() } },
                 )
-                screen == "add" -> AddCredentialScreen(
-                    websites = websites,
-                    initial = editing,
-                    existing = entries,
-                    busy = vm.busy,
-                    onGenerate = { repository.generatePassword(it) },
-                    onBack = ::goBack,
-                    onCancel = { vm.editingId = null; vm.screen = "dashboard" },
-                    onSave = { payload, id ->
-                        if (!vm.busy) run {
-                            repository.saveEntry(payload, id)
-                            vm.editingId = null; entries = repository.entries(); vm.screen = "dashboard"
-                        }
-                    },
-                    saveBlockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
-                )
+                screen == "add" -> {
+                    val editor = vm.editor
+                    if (editor == null) {
+                        // Reached without a form (a restored screen name): start a fresh one for the entry in view.
+                        LaunchedEffect(Unit) { vm.editor = EditorDraftState(editing) }
+                    } else AddCredentialScreen(
+                        state = editor,
+                        websites = websites,
+                        websitesLoading = websitesLoading,
+                        websitesFailed = websitesFailed,
+                        existing = entries,
+                        busy = vm.busy,
+                        onGenerate = { repository.generatePassword(it) },
+                        generatorOptions = remember { repository.generatorOptions },
+                        onGeneratorOptions = { repository.generatorOptions = it },
+                        onBack = ::goBack,
+                        onCancel = { if (editor.isDirty()) discardEditorDialog = true else closeEditor() },
+                        onSave = { payload, id ->
+                            if (!vm.busy) run {
+                                repository.saveEntry(payload, id)
+                                reloadEntries()
+                                closeEditor()
+                            }
+                        },
+                        saveBlockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
+                    )
+                }
                 screen == "security" -> SecurityScreen(
                     onBack = ::goBack,
                     onExport = {
@@ -383,8 +644,8 @@ fun PasswordManagerHost(
                     },
                     autoLockSeconds = autoLockSeconds,
                     onAutoLockSeconds = { repository.autoLockSeconds = it; autoLockSeconds = it },
-                    onOpenDevices = { vm.screen = "devices" },
-                    onOpenChangePassword = { vm.screen = "changepw" },
+                    onOpenDevices = { vaultDevices = null; vm.go("devices") },
+                    onOpenChangePassword = { vm.go("changepw") },
                     biometricEnabled = biometricUnlockOn,
                     biometricSupported = biometricSupported,
                     onEnableBiometric = {
@@ -395,9 +656,9 @@ fun PasswordManagerHost(
                     },
                     onDisableBiometric = { repository.disableBiometricUnlock(); biometricUnlockOn = repository.canUseBiometricUnlock() },
                     syncState = syncState,
-                    onOpenSync = { vm.screen = "sync" },
-                    onOpenNewRecoveryKey = { vm.afterRecovery = "security"; vm.screen = "recovery" },
-                    onOpenRecentlyDeleted = { vm.screen = "recentlydeleted" },
+                    onOpenSync = { vm.go("sync") },
+                    onOpenNewRecoveryKey = { vm.afterRecovery = "security"; vm.go("recovery") },
+                    onOpenRecentlyDeleted = { vm.go("recentlydeleted") },
                     onDeleteVaultWithPassword = { password ->
                         run {
                             if (repository.verifyMasterPassword(password.toCharArray())) wipeVault() else vm.error = R.string.pm_err_wrong_password
@@ -426,50 +687,104 @@ fun PasswordManagerHost(
                         run {
                             repository.restoreDeleted(id)
                             deletedItems = repository.recentlyDeleted()
-                            entries = repository.entries()
+                            reloadEntries()
                         }
                     },
                 )
                 screen == "devices" -> DevicesScreen(
                     devices = vaultDevices,
+                    loadFailed = devicesFailed,
                     currentDeviceId = remember { repository.currentDeviceId() },
                     onBack = ::goBack,
+                    onRetry = { devicesTick++ },
                     onRevokeDevice = { deviceId -> if (!vm.busy) run { repository.revokeDevice(deviceId); vaultDevices = repository.devices() } },
                 )
                 screen == "changepw" -> ChangePasswordScreen(
                     busy = vm.busy,
                     biometricEnabled = biometricUnlockOn,
                     onBack = ::goBack,
-                    onForgotCurrent = { vm.screen = "setnewpw" },
+                    onForgotCurrent = { vm.go("setnewpw") },
                     // The recovery key is not rotated any more (decision 4): it keeps working after the change.
-                    onChangePassword = { old, new -> run { repository.changeMasterPassword(old.toCharArray(), new.toCharArray()); vm.screen = "security" } },
+                    onChangePassword = { old, new -> run { repository.changeMasterPassword(old.toCharArray(), new.toCharArray()); vm.go("security") } },
                 )
                 screen == "setnewpw" -> SetNewPasswordScreen(
                     busy = vm.busy,
                     onBack = ::goBack,
                     onSet = { new ->
                         biometricPrompt(onCipher = { cipher ->
-                            run { repository.setMasterPasswordFromSession(cipher, new.toCharArray()); vm.screen = "security" }
+                            run { repository.setMasterPasswordFromSession(cipher, new.toCharArray()); vm.go("security") }
                         }, encrypt = false)
                     },
+                )
+                screen == "importold" -> ImportOldVaultScreen(
+                    busy = vm.busy,
+                    onImport = { password ->
+                        run {
+                            val result = repository.importOrphanedVault(password.toCharArray())
+                            reloadEntries()
+                            orphanAvailable = false
+                            vm.go("dashboard")
+                            notice(
+                                when {
+                                    result.importedIds.isNotEmpty() -> resources.getQuantityString(R.plurals.pm_orphan_imported, result.importedIds.size, result.importedIds.size)
+                                    result.tooLargeIndexes.isNotEmpty() -> resources.getString(R.string.pm_orphan_too_large, result.tooLargeIndexes.size)
+                                    else -> resources.getString(R.string.pm_orphan_nothing_new)
+                                },
+                            )
+                        }
+                    },
+                    onDiscard = {
+                        run {
+                            withContext(Dispatchers.IO) { repository.discardOrphanedVault() }
+                            orphanAvailable = false
+                            vm.go("dashboard")
+                            notice(resources.getString(R.string.pm_orphan_discarded))
+                        }
+                    },
+                    onBack = ::goBack,
                 )
                 screen == "detail" && editing != null -> CredentialDetailScreen(
                     entry = editing,
                     onBack = ::goBack,
-                    onEdit = { vm.screen = "add" },
+                    onEdit = { startEditor(editing) },
                     onDelete = {
-                        if (!vm.busy) run { repository.deleteEntry(editing.id); vm.editingId = null; entries = repository.entries(); vm.screen = "dashboard" }
+                        if (!vm.busy) run { repository.deleteEntry(editing.id); vm.editingId = null; reloadEntries(); vm.go("dashboard") }
+                    },
+                    onToggleFavourite = {
+                        if (!vm.busy) run {
+                            repository.saveEntry(editing.payload.copy(favourite = !editing.payload.favourite, updatedAt = System.currentTimeMillis()), editing.id)
+                            reloadEntries()
+                        }
                     },
                     readOnly = syncState.readOnly,
                 )
                 screen == "detail" -> Unit
                 else -> VaultDashboard(
                     entries = entries,
-                    onOpen = { vm.editingId = it.id; vm.screen = "detail" },
-                    onAdd = { vm.editingId = null; vm.screen = "add" },
+                    state = vm.list,
+                    loading = entriesState == LoadState.LOADING,
+                    loadFailed = entriesState == LoadState.FAILED,
+                    pendingIds = syncState.pendingIds,
+                    refreshing = refreshing,
+                    onRetry = { entriesState = LoadState.LOADING; scope.launch { reloadEntries() } },
+                    onRefresh = {
+                        if (!refreshing) {
+                            refreshing = true
+                            scope.launch {
+                                try {
+                                    repository.syncNow()
+                                    reloadEntries()
+                                } finally {
+                                    refreshing = false
+                                }
+                            }
+                        }
+                    },
+                    onOpen = { vm.editingId = it.id; vm.go("detail") },
+                    onAdd = { startEditor(null) },
                     onBack = ::goBack,
-                    onLock = { repository.lock(); vm.screen = "unlock" },
-                    onOpenSecurity = { vm.screen = "security" },
+                    onLock = { vm.lockedByUser = true; repository.lock(); vm.go("unlock") },
+                    onOpenSecurity = { vm.go("security") },
                 )
             }
             if (showAutofillPrompt) {
@@ -484,6 +799,32 @@ fun PasswordManagerHost(
                     onDismiss = { showAutofillPrompt = false },
                 )
             }
+            if (showBiometricOffer) {
+                VaultConfirmDialog(
+                    title = stringResource(R.string.pm_biometric_offer_title),
+                    body = stringResource(R.string.pm_biometric_offer_body),
+                    confirmLabel = stringResource(R.string.pm_biometric_offer_confirm),
+                    onConfirm = {
+                        showBiometricOffer = false
+                        biometricPrompt(onCipher = { cipher ->
+                            if (runCatching { repository.enableBiometricUnlock(cipher) }.isFailure) vm.error = R.string.pm_biometric_unavailable
+                            biometricUnlockOn = repository.canUseBiometricUnlock()
+                            maybePromptAutofill()
+                        }, encrypt = true, onDismissed = { maybePromptAutofill() })
+                    },
+                    onDismiss = { showBiometricOffer = false; maybePromptAutofill() },
+                )
+            }
+            if (discardEditorDialog) {
+                VaultConfirmDialog(
+                    title = stringResource(R.string.pm_discard_changes_title),
+                    body = stringResource(R.string.pm_discard_changes_body),
+                    confirmLabel = stringResource(R.string.pm_discard),
+                    destructive = true,
+                    onConfirm = { discardEditorDialog = false; closeEditor() },
+                    onDismiss = { discardEditorDialog = false },
+                )
+            }
             if (leaveDialog) {
                 val creating = screen == "createkey"
                 VaultConfirmDialog(
@@ -492,7 +833,7 @@ fun PasswordManagerHost(
                     confirmLabel = stringResource(R.string.pm_leave),
                     onConfirm = {
                         leaveDialog = false
-                        if (creating) { repository.discardPreparedVault(); vm.screen = "setup" } else vm.screen = vm.afterRecovery
+                        if (creating) { repository.discardPreparedVault(); vm.go("setup") } else vm.go(vm.afterRecovery)
                     },
                     onDismiss = { leaveDialog = false },
                 )
@@ -518,6 +859,7 @@ fun PasswordManagerHost(
                 )
             }
         }
+    }
     }
     }
 }

@@ -20,8 +20,8 @@ internal data class EntryDraft(
     val favourite: Boolean,
 )
 
-/** Why a draft cannot be saved yet. */
-internal enum class EntryProblem { NAME_REQUIRED, URL_REQUIRED, URL_INVALID, PASSWORD_REQUIRED }
+/** Why a draft cannot be saved yet. The website address is optional (R3-11), so it is never one of the reasons. */
+internal enum class EntryProblem { NAME_REQUIRED, PASSWORD_REQUIRED }
 
 /** Canonicalises a user-entered URL; adds https:// when the scheme is missing, then applies the HTTPS-only rules. */
 internal fun normalizeUserUrl(input: String): String? {
@@ -38,20 +38,25 @@ internal fun normalizeUserUrl(input: String): String? {
  */
 internal object EntryPayloadBuilder {
 
-    /** One rule for new and edited entries. Empty means the draft can be saved. */
-    fun problems(draft: EntryDraft, initial: VaultEntryPayload?, selected: CachedWebsite?): Set<EntryProblem> = buildSet {
+    /**
+     * One rule for new and edited entries. Empty means the draft can be saved. A login needs a name and a password; the
+     * address is optional: Wi-Fi passwords, router pages (`http://192.168.1.1`), app PINs and bank codes have none that
+     * autofill could match. An address that is not an https one is kept as typed text with no autofill domains
+     * ([hasAutofillAddress] says so on the form), never dropped (R3-03, R3-11).
+     */
+    fun problems(draft: EntryDraft): Set<EntryProblem> = buildSet {
         if (draft.name.isBlank()) add(EntryProblem.NAME_REQUIRED)
         if (draft.isNote) return@buildSet
         if (draft.password.isEmpty()) add(EntryProblem.PASSWORD_REQUIRED)
-        if (selected != null) return@buildSet
+    }
+
+    /**
+     * False when the form holds an address autofill cannot use: text was typed but it is not an https address, so the login
+     * is saved without domains. A blank address is not a problem (nothing to match, nothing to warn about).
+     */
+    fun hasAutofillAddress(draft: EntryDraft): Boolean {
         val typed = draft.url.trim()
-        when {
-            typed.isEmpty() -> if (initial == null && draft.custom) add(EntryProblem.URL_REQUIRED)
-            // The stored URL is kept as it is while the user does not touch it, even if it is one the form would refuse
-            // (an entry from an older version or an import).
-            initial != null && typed == initial.websiteUrl -> Unit
-            normalizeUserUrl(typed) == null -> add(EntryProblem.URL_INVALID)
-        }
+        return typed.isEmpty() || normalizeUserUrl(typed) != null
     }
 
     /** Builds the payload to store. Call only when [problems] is empty. */
@@ -100,7 +105,8 @@ internal object EntryPayloadBuilder {
             )
         }
         val typed = draft.url.trim()
-        val url = if (initial != null && typed == initial.websiteUrl) initial.websiteUrl else normalizeUserUrl(typed).orEmpty()
+        // An https address is canonicalised; anything else the person typed is kept as it is (text, no domains).
+        val url = if (initial != null && typed == initial.websiteUrl) initial.websiteUrl else normalizeUserUrl(typed) ?: typed
         val host = CredentialMatcher.normalizeHost(url)
         val sameSite = initial != null && host == CredentialMatcher.normalizeHost(initial.websiteUrl)
         // Keep the stored domains while the site is the same; when the host changed, only those that still cover the new host.

@@ -32,13 +32,57 @@ class VaultViewModel : ViewModel() {
     /** Where a finished or abandoned recovery-key flow returns to. */
     var afterRecovery by mutableStateOf("security")
 
+    /**
+     * The add/edit form's fields (R3-04). They are secrets while the form is open: plain memory only (never saved instance
+     * state), dropped by [onLocked] with the sealed copy in the repository as the one that remains.
+     */
+    internal var editor by mutableStateOf<EditorDraftState?>(null)
+
+    /** Search text, filter chip and scroll position of the list, kept while an entry is open (R3-12). */
+    internal val list = VaultListState()
+
+    /** What the account has on the server, asked when the start screen opens (R3-09); null while asking. */
+    var accountHasVault by mutableStateOf<Boolean?>(null)
+
+    /** The person pressed Lock: the unlock screen then does not pop up the fingerprint prompt by itself. */
+    var lockedByUser by mutableStateOf(false)
+
+    /** The unlock screen already showed the fingerprint prompt for this lock, so a rotation or recomposition does not repeat it. */
+    var biometricPromptShown by mutableStateOf(false)
+
+    /** The sealed form draft was looked at since the vault opened, so it is restored once, not after every visit to the list. */
+    var draftChecked by mutableStateOf(false)
+
+    /** Moves to [target]. A message shown for the screen the person leaves is not carried over (R3-10) unless [keepError]. */
+    fun go(target: String, keepError: Boolean = false) {
+        if (!keepError) error = null
+        screen = target
+    }
+
+    /** The vault locked: nothing decrypted stays here. The sealed draft in the repository is what a later unlock restores. */
+    internal fun onLocked() {
+        editor?.wipe()
+        editor = null
+        editingId = null
+        list.reset()
+        biometricPromptShown = false
+        draftChecked = false
+    }
+
     /** Forgets everything when the user leaves the password manager, so the next visit starts clean. */
     fun reset() {
+        editor?.wipe()
+        editor = null
+        list.reset()
         screen = ""
         busy = false
         error = null
         needsSignIn = false
         editingId = null
         afterRecovery = "security"
+        accountHasVault = null
+        lockedByUser = false
+        biometricPromptShown = false
+        draftChecked = false
     }
 }

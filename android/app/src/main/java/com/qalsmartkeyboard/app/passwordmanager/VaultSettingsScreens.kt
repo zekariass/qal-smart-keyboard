@@ -197,8 +197,16 @@ internal fun SecurityScreen(
     }
 }
 
+/** What the Devices screen shows: not loaded yet, could not be loaded (offline: never "0 devices"), or the list. */
 @Composable
-internal fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: UUID, onBack: () -> Unit, onRevokeDevice: (UUID) -> Unit) {
+internal fun DevicesScreen(
+    devices: List<PasswordVaultDevice>?,
+    loadFailed: Boolean,
+    currentDeviceId: UUID,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onRevokeDevice: (UUID) -> Unit,
+) {
     var revoking by remember { mutableStateOf<PasswordVaultDevice?>(null) }
     revoking?.let { device ->
         VaultConfirmDialog(
@@ -216,22 +224,37 @@ internal fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: 
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val active = devices.filter { it.status == PasswordVaultDevice.Status.ACTIVE }
-            Text(stringResource(R.string.pm_device_count, active.size), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
-            active.forEach { device ->
-                VaultSectionCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(device.deviceName, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
-                            Text(device.platform, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
-                        }
-                        // Revocation addresses the client-generated deviceId (not the server row id); this device is
-                        // labelled instead of offering to revoke itself. Revoking asks first (decision 12).
-                        if (device.deviceId == currentDeviceId) {
-                            Text(stringResource(R.string.pm_this_device), style = MaterialTheme.typography.labelMedium, color = VaultColors.Primary)
-                        } else {
-                            TextButton(onClick = { revoking = device }) {
-                                Text(stringResource(R.string.pm_revoke), color = VaultColors.Error)
+            Text(stringResource(R.string.pm_devices_explain), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+            when {
+                loadFailed -> {
+                    Text(stringResource(R.string.pm_devices_load_failed), color = VaultColors.Error, style = MaterialTheme.typography.bodyMedium)
+                    VaultSecondaryButton(stringResource(R.string.pm_try_again), onClick = onRetry)
+                }
+                devices == null -> Text(stringResource(R.string.pm_devices_loading), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                else -> {
+                    val active = devices.filter { it.status == PasswordVaultDevice.Status.ACTIVE }
+                    Text(stringResource(R.string.pm_device_count, active.size), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
+                    active.forEach { device ->
+                        VaultSectionCard {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(device.deviceName, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
+                                    Text(platformLabel(device.platform), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                                    Text(
+                                        device.lastSyncAt?.let { stringResource(R.string.pm_device_last_sync, formatDeviceTime(it.toInstant().toEpochMilli())) }
+                                            ?: stringResource(R.string.pm_device_never_synced),
+                                        style = MaterialTheme.typography.labelSmall, color = VaultColors.TextSecondary,
+                                    )
+                                }
+                                // Revocation addresses the client-generated deviceId (not the server row id); this device is
+                                // labelled instead of offering to revoke itself. Revoking asks first (decision 12).
+                                if (device.deviceId == currentDeviceId) {
+                                    Text(stringResource(R.string.pm_this_device), style = MaterialTheme.typography.labelMedium, color = VaultColors.Primary)
+                                } else {
+                                    TextButton(onClick = { revoking = device }) {
+                                        Text(stringResource(R.string.pm_revoke), color = VaultColors.Error)
+                                    }
+                                }
                             }
                         }
                     }
@@ -239,6 +262,17 @@ internal fun DevicesScreen(devices: List<PasswordVaultDevice>, currentDeviceId: 
             }
         }
     }
+}
+
+private fun formatDeviceTime(millis: Long): String =
+    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(millis))
+
+/** The platform the server reports (`ANDROID`) as a person would write it. */
+internal fun platformLabel(platform: String): String = when (platform.uppercase()) {
+    "ANDROID" -> "Android"
+    "IOS" -> "iOS"
+    "WEB" -> "Web"
+    else -> platform.lowercase().replaceFirstChar { it.uppercase() }
 }
 
 @Composable
@@ -264,7 +298,7 @@ internal fun ChangePasswordScreen(
             VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirm, { confirm = it }, visible) { visible = !visible }
             if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
             ConfirmMatchText(new, confirm)
-            if (new.isNotEmpty()) VaultStrengthMeter(new)
+            if (new.isNotEmpty()) VaultStrengthMeter(new, minLength = MasterPasswordPolicy.MIN_LENGTH)
             Text(stringResource(R.string.pm_strength_guidance), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
             InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
             Spacer(Modifier.height(4.dp))
@@ -299,7 +333,7 @@ internal fun SetNewPasswordScreen(busy: Boolean, onBack: () -> Unit, onSet: (Str
             VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirm, { confirm = it }, visible) { visible = !visible }
             if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
             ConfirmMatchText(new, confirm)
-            if (new.isNotEmpty()) VaultStrengthMeter(new)
+            if (new.isNotEmpty()) VaultStrengthMeter(new, minLength = MasterPasswordPolicy.MIN_LENGTH)
             InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
             Spacer(Modifier.height(4.dp))
             VaultPrimaryButton(

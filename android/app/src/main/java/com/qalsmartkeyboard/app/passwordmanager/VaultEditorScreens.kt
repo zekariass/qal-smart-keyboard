@@ -29,13 +29,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -62,61 +62,67 @@ internal fun categoryLabel(category: VaultEntryPayload.Category): Int = when (ca
     VaultEntryPayload.Category.OTHER -> R.string.pm_category_other
 }
 
+/**
+ * The add/edit form. Its fields live in [state] (a draft outside composition, R3-04), so a rotation keeps them and the
+ * host seals them with the vault key against a lock. Step 1 is the website picker (new logins only); Back from step 2
+ * returns to it, and Back or Cancel with unsaved changes asks first (the host does both).
+ */
 @Composable
 internal fun AddCredentialScreen(
+    state: EditorDraftState,
     websites: List<CachedWebsite>,
-    initial: PasswordVaultRepository.EntryView?,
+    websitesLoading: Boolean,
+    websitesFailed: Boolean,
     existing: List<PasswordVaultRepository.EntryView>,
     busy: Boolean,
     onGenerate: (PasswordGenerator.Options) -> String,
+    generatorOptions: PasswordGenerator.Options,
+    onGeneratorOptions: (PasswordGenerator.Options) -> Unit,
     onBack: () -> Unit,
     onCancel: () -> Unit,
     onSave: (VaultEntryPayload, UUID) -> Unit,
     saveBlockedReason: String? = null,
 ) {
     var websiteQuery by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<CachedWebsite?>(null) }
-    var custom by remember { mutableStateOf(initial?.payload?.customWebsite ?: false) }
-    var name by remember { mutableStateOf(initial?.payload?.websiteName ?: "") }
-    var url by remember { mutableStateOf(initial?.payload?.websiteUrl ?: "") }
-    var username by remember { mutableStateOf(initial?.payload?.username ?: "") }
-    var email by remember { mutableStateOf(initial?.payload?.email ?: "") }
-    var password by remember { mutableStateOf(initial?.payload?.password ?: "") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf(initial?.payload?.notes ?: "") }
-    var secureNote by remember { mutableStateOf(initial?.payload?.secureNote ?: "") }
-    var isNote by remember { mutableStateOf(initial?.payload?.kind == VaultEntryPayload.Kind.SECURE_NOTE) }
-    var favourite by remember { mutableStateOf(initial?.payload?.favourite ?: false) }
-    var category by remember { mutableStateOf(initial?.payload?.category ?: VaultEntryPayload.Category.OTHER) }
     var generatorOpen by remember { mutableStateOf(false) }
     var categoryPickerOpen by remember { mutableStateOf(false) }
     var nameTouched by remember { mutableStateOf(false) }
     var pendingConfirm by remember { mutableStateOf<SaveConfirmation?>(null) }
-    // A new entry gets its id once, here: a second Save (a double tap, a retry after a lost answer) then rewrites the
-    // same entry instead of storing a duplicate.
-    val newEntryId = remember { UUID.randomUUID() }
-    val isEditing = initial != null
-    val draft = EntryDraft(isNote, custom, name, url, username, email, password, note, secureNote, category, favourite)
-    val problems = EntryPayloadBuilder.problems(draft, initial?.payload, selected)
-    val urlInvalid = EntryProblem.URL_INVALID in problems
+    val initial = state.initial
+    val isEditing = state.isEditing
+    val draft = state.draft()
+    val problems = EntryPayloadBuilder.problems(draft)
+    val addressWithoutAutofill = !EntryPayloadBuilder.hasAutofillAddress(draft)
 
-    // Step 1: website picker (only for brand-new catalogue-backed logins).
-    if (selected == null && !custom && !isEditing && !isNote) {
+    // Step 1: website picker (only for brand-new logins that have no site, custom entry or note yet).
+    if (state.atPicker) {
         Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
             VaultHeader(stringResource(R.string.pm_add_password), onBack)
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // What is being saved: a login (pick a site next) or a secure note (straight to its form).
+                VaultSegmentedControl(
+                    listOf(stringResource(R.string.pm_login_credential), stringResource(R.string.pm_secure_note)), 0,
+                ) { if (it == 1) state.isNote = true }
                 Text(stringResource(R.string.pm_choose_website), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary)
                 VaultSearchInput(websiteQuery, { websiteQuery = it }, stringResource(R.string.pm_search_websites))
                 val filtered = websites.filter { websiteQuery.isBlank() || it.name.contains(websiteQuery, true) || it.domains.any { d -> d.contains(websiteQuery, true) } }
                 if (filtered.isEmpty() && websiteQuery.isNotBlank()) {
-                    Text(stringResource(R.string.pm_no_websites_found), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+                    // Nothing matches: offering what was typed as a custom site comes first, not last (R3-11).
+                    VaultSecondaryButton(stringResource(R.string.pm_add_typed_as_custom, websiteQuery.trim())) { state.startCustom(websiteQuery) }
+                    Text(stringResource(R.string.pm_no_websites_found), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                } else if (websitesLoading && websites.isEmpty()) {
+                    Text(stringResource(R.string.pm_websites_loading), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
+                } else if (websitesFailed && websites.isEmpty()) {
+                    // No list and no saved copy of it: a custom website still works.
+                    Text(stringResource(R.string.pm_websites_failed), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(filtered, key = { it.id }) { site ->
-                        WebsiteListItem(site) { selected = site; name = site.name; url = site.canonicalUrl }
+                        WebsiteListItem(site) { state.pick(site) }
                     }
                 }
-                VaultSecondaryButton("+  " + stringResource(R.string.pm_add_custom_website)) { custom = true }
+                VaultSecondaryButton("+  " + stringResource(R.string.pm_add_custom_website)) { state.startCustom(websiteQuery) }
                 Text(
                     stringResource(R.string.pm_choose_type_later),
                     style = MaterialTheme.typography.bodySmall,
@@ -129,11 +135,11 @@ internal fun AddCredentialScreen(
         return
     }
 
-    // Step 2: the credential form. Notes need a title; logins need a name, a password and a valid website.
+    // Step 2: the credential form. Notes need a title; logins need a name and a password. The address is optional.
     val canSave = problems.isEmpty() && !busy && saveBlockedReason == null
     fun save() {
         if (!canSave) return
-        onSave(EntryPayloadBuilder.build(draft, initial?.payload, selected, System.currentTimeMillis()), initial?.id ?: newEntryId)
+        onSave(EntryPayloadBuilder.build(draft, initial?.payload, state.selectedSite, System.currentTimeMillis()), initial?.id ?: state.newEntryId)
     }
 
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
@@ -144,20 +150,23 @@ internal fun AddCredentialScreen(
         ) {
             VaultSegmentedControl(
                 listOf(stringResource(R.string.pm_login_credential), stringResource(R.string.pm_secure_note)),
-                if (isNote) 1 else 0,
-            ) { isNote = it == 1 }
+                if (state.isNote) 1 else 0,
+            ) { state.isNote = it == 1 }
 
-            if (!isNote) {
-                if (custom || isEditing) {
-                    VaultInput(name, { name = it; nameTouched = true }, stringResource(R.string.pm_website_name), isError = nameTouched && name.isBlank())
-                    if (nameTouched && name.isBlank()) {
+            if (!state.isNote) {
+                if (state.custom || isEditing) {
+                    VaultInput(state.name, { state.name = it; nameTouched = true }, stringResource(R.string.pm_website_name), isError = nameTouched && state.name.isBlank())
+                    if (nameTouched && state.name.isBlank()) {
                         Text(stringResource(R.string.pm_name_required), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall)
                     }
-                    VaultInput(url, { url = it }, stringResource(R.string.pm_website_url), isError = urlInvalid)
-                    if (urlInvalid) {
-                        Text(stringResource(R.string.pm_url_https_required), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall)
-                    }
-                } else selected?.let { site ->
+                    VaultInput(state.url, { state.url = it }, stringResource(R.string.pm_website_url_optional), keyboardOptions = UrlKeyboardOptions)
+                    // An address autofill cannot use is kept as text; say so instead of refusing it (R3-11).
+                    Text(
+                        stringResource(if (addressWithoutAutofill) R.string.pm_url_no_autofill else R.string.pm_url_optional_hint),
+                        color = if (addressWithoutAutofill) VaultColors.Amber else VaultColors.TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else state.selectedSite?.let { site ->
                     VaultSectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             VaultLetterIcon(site.name)
@@ -182,29 +191,29 @@ internal fun AddCredentialScreen(
                         }
                     }
                 }
-                VaultInput(username, { username = it }, stringResource(R.string.pm_username), keyboardOptions = NoLearningKeyboardOptions)
-                VaultInput(email, { email = it }, stringResource(R.string.pm_email), keyboardOptions = EmailKeyboardOptions)
-                VaultPasswordInput(stringResource(R.string.pm_password), password, { password = it }, passwordVisible) { passwordVisible = !passwordVisible }
-                if (password.isNotEmpty()) VaultStrengthMeter(password)
+                VaultInput(state.username, { state.username = it }, stringResource(R.string.pm_username), keyboardOptions = NoLearningKeyboardOptions)
+                VaultInput(state.email, { state.email = it }, stringResource(R.string.pm_email), keyboardOptions = EmailKeyboardOptions)
+                VaultPasswordInput(stringResource(R.string.pm_password), state.password, { state.password = it }, passwordVisible) { passwordVisible = !passwordVisible }
+                if (state.password.isNotEmpty()) VaultStrengthMeter(state.password)
                 VaultSecondaryButton(stringResource(R.string.pm_generate_password)) { generatorOpen = true }
-                CategoryRow(category) { categoryPickerOpen = true }
-                VaultInput(note, { note = it }, stringResource(R.string.pm_notes), singleLine = false, minLines = 2, keyboardOptions = SecretKeyboardOptions)
+                CategoryRow(state.category) { categoryPickerOpen = true }
+                LimitedNoteInput(state.notes, { state.notes = it }, stringResource(R.string.pm_notes), MAX_NOTES_CHARS, minLines = 2)
             } else {
-                VaultInput(name, { name = it; nameTouched = true }, stringResource(R.string.pm_note_title), isError = nameTouched && name.isBlank())
-                if (nameTouched && name.isBlank()) {
+                VaultInput(state.name, { state.name = it; nameTouched = true }, stringResource(R.string.pm_note_title), isError = nameTouched && state.name.isBlank())
+                if (nameTouched && state.name.isBlank()) {
                     Text(stringResource(R.string.pm_name_required), color = VaultColors.Error, style = MaterialTheme.typography.bodySmall)
                 }
-                VaultInput(secureNote, { secureNote = it }, stringResource(R.string.pm_secure_note), singleLine = false, minLines = 4, keyboardOptions = SecretKeyboardOptions)
+                LimitedNoteInput(state.secureNote, { state.secureNote = it }, stringResource(R.string.pm_secure_note), MAX_SECURE_NOTE_CHARS, minLines = 4)
             }
 
-            VaultSwitchRow(stringResource(R.string.pm_add_to_favourites), favourite, { favourite = it })
+            VaultSwitchRow(stringResource(R.string.pm_add_to_favourites), state.favourite, { state.favourite = it })
             Spacer(Modifier.height(2.dp))
             // A vault the server does not hold is read-only: say why Save is off before the user types anything (R1-03).
             saveBlockedReason?.let { Text(it, color = VaultColors.Error, style = MaterialTheme.typography.bodySmall) }
             VaultPrimaryButton(stringResource(if (busy) R.string.pm_saving else R.string.pm_save), enabled = canSave) {
                 pendingConfirm = when {
                     EntryPayloadBuilder.discardsLoginFields(draft, initial?.payload) -> SaveConfirmation.KIND_CHANGE
-                    EntryPayloadBuilder.duplicateOf(draft, initial?.payload, selected, existing, initial?.id) != null -> SaveConfirmation.DUPLICATE
+                    EntryPayloadBuilder.duplicateOf(draft, initial?.payload, state.selectedSite, existing, initial?.id) != null -> SaveConfirmation.DUPLICATE
                     else -> null
                 }
                 if (pendingConfirm == null) save()
@@ -226,10 +235,29 @@ internal fun AddCredentialScreen(
         )
     }
     if (generatorOpen) {
-        PasswordGeneratorDialog(onGenerate, onUse = { password = it; generatorOpen = false }, onClose = { generatorOpen = false })
+        PasswordGeneratorDialog(onGenerate, generatorOptions, onGeneratorOptions, onUse = { state.password = it; generatorOpen = false }, onClose = { generatorOpen = false })
     }
     if (categoryPickerOpen) {
-        CategoryPickerDialog(category, onSelect = { category = it; categoryPickerOpen = false }, onClose = { categoryPickerOpen = false })
+        CategoryPickerDialog(state.category, onSelect = { state.category = it; categoryPickerOpen = false }, onClose = { categoryPickerOpen = false })
+    }
+}
+
+/**
+ * A multi-line secret text field with a length cap (R3-08): an entry the server would refuse for size is stopped while
+ * typing, with a counter once the cap is close. Text already stored above the cap can still be shortened.
+ */
+@Composable
+private fun LimitedNoteInput(value: String, onValue: (String) -> Unit, label: String, max: Int, minLines: Int) {
+    Column {
+        VaultInput(value, { if (it.length <= max || it.length < value.length) onValue(it) }, label, singleLine = false, minLines = minLines, keyboardOptions = SecretKeyboardOptions)
+        if (value.length >= max * 4 / 5) {
+            Text(
+                stringResource(R.string.pm_chars_left, (max - value.length).coerceAtLeast(0)),
+                color = if (value.length >= max) VaultColors.Amber else VaultColors.TextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 
@@ -308,19 +336,28 @@ internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
 // -----------------------------------------------------------------------------------------------
 
 @Composable
-private fun PasswordGeneratorDialog(generate: (PasswordGenerator.Options) -> String, onUse: (String) -> Unit, onClose: () -> Unit) {
-    var length by remember { mutableFloatStateOf(20f) }
-    var uppercase by remember { mutableStateOf(true) }
-    var lowercase by remember { mutableStateOf(true) }
-    var numbers by remember { mutableStateOf(true) }
-    var symbols by remember { mutableStateOf(true) }
-    var ambiguous by remember { mutableStateOf(true) }
+private fun PasswordGeneratorDialog(
+    generate: (PasswordGenerator.Options) -> String,
+    saved: PasswordGenerator.Options,
+    onOptions: (PasswordGenerator.Options) -> Unit,
+    onUse: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    var length by remember { mutableFloatStateOf(saved.length.toFloat()) }
+    var uppercase by remember { mutableStateOf(saved.uppercase) }
+    var lowercase by remember { mutableStateOf(saved.lowercase) }
+    var numbers by remember { mutableStateOf(saved.numbers) }
+    var symbols by remember { mutableStateOf(saved.symbols) }
+    var ambiguous by remember { mutableStateOf(saved.excludeAmbiguous) }
     var password by remember { mutableStateOf("") }
-    val context = LocalContext.current
+    var again by remember { mutableIntStateOf(0) }
+    val copy = rememberVaultCopier()
 
     fun options() = PasswordGenerator.Options(length.toInt(), uppercase, lowercase, numbers, symbols, ambiguous)
     val anyClassSelected = uppercase || lowercase || numbers || symbols
-    LaunchedEffect(length, uppercase, lowercase, numbers, symbols, ambiguous) {
+    // The settings are remembered (nothing secret in them); "New password" draws again with the same settings.
+    LaunchedEffect(length, uppercase, lowercase, numbers, symbols, ambiguous, again) {
+        if (anyClassSelected) onOptions(options())
         password = if (anyClassSelected) runCatching { generate(options()) }.getOrDefault("") else ""
     }
 
@@ -337,7 +374,8 @@ private fun PasswordGeneratorDialog(generate: (PasswordGenerator.Options) -> Str
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Long translations and large fonts must not push the options off a short screen.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(shape = RoundedCornerShape(12.dp), color = VaultColors.PrimarySoft, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -348,7 +386,10 @@ private fun PasswordGeneratorDialog(generate: (PasswordGenerator.Options) -> Str
                             maxLines = 2,
                             modifier = Modifier.weight(1f).padding(start = 14.dp, top = 14.dp, bottom = 14.dp),
                         )
-                        IconButton(onClick = { copyToClipboard(context, "password", password, sensitive = true) }) {
+                        IconButton(onClick = { again++ }) {
+                            Icon(painterResource(R.drawable.ic_vault_refresh), stringResource(R.string.pm_regenerate), tint = VaultColors.Primary)
+                        }
+                        IconButton(onClick = { copy("password", password, true) }) {
                             Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.Primary)
                         }
                     }

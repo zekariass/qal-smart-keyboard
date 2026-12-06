@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,12 +12,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -25,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,37 +42,55 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
+import java.util.UUID
 
 // -----------------------------------------------------------------------------------------------
 // Dashboard
 // -----------------------------------------------------------------------------------------------
 
+/**
+ * The list of saved items. States (R3-10): [loading] until the first read finished, [loadFailed] with a retry, empty with
+ * an invitation, and the list with search, chips and pull-to-refresh (R3-08, R3-12). [pendingIds] marks entries whose
+ * latest change is not on the server yet. Each row copies its password with one tap (R3-05).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun VaultDashboard(
     entries: List<PasswordVaultRepository.EntryView>,
+    state: VaultListState,
+    loading: Boolean,
+    loadFailed: Boolean,
+    pendingIds: Set<UUID>,
+    refreshing: Boolean,
+    onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onOpen: (PasswordVaultRepository.EntryView) -> Unit,
     onAdd: () -> Unit,
     onBack: () -> Unit,
     onLock: () -> Unit,
     onOpenSecurity: () -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var favouritesOnly by remember { mutableStateOf(false) }
-    val favouritesCount = entries.count { it.payload.favourite }
-    val notesCount = entries.count { it.payload.kind == VaultEntryPayload.Kind.SECURE_NOTE }
-    val shown = entries.filter { e ->
-        (!favouritesOnly || e.payload.favourite) &&
-            (query.isBlank() || e.payload.websiteName.contains(query, true) || e.payload.username.contains(query, true) || e.payload.email.contains(query, true))
-    }
+    val resources = LocalResources.current
+    val categoryName = { c: VaultEntryPayload.Category -> resources.getString(categoryLabel(c)) }
+    val shown = remember(entries, state.query, state.filter) { VaultListLogic.apply(entries, state.query, state.filter, categoryName) }
     Column(Modifier.fillMaxSize()) {
         VaultHeader(stringResource(R.string.pm_vault_title), onBack) {
+            IconButton(onClick = onRefresh) {
+                Icon(painterResource(R.drawable.ic_vault_refresh), stringResource(R.string.pm_sync_now), tint = VaultColors.TextPrimary)
+            }
             IconButton(onClick = onLock) {
                 Icon(painterResource(R.drawable.ic_vault_lock), stringResource(R.string.pm_lock), tint = VaultColors.TextPrimary)
             }
@@ -72,31 +98,41 @@ internal fun VaultDashboard(
                 Icon(painterResource(R.drawable.ic_vault_gear), stringResource(R.string.pm_security), tint = VaultColors.TextPrimary)
             }
         }
-        if (entries.isEmpty()) {
-            VaultEmptyState(
+        when {
+            loadFailed -> Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text(stringResource(R.string.pm_list_load_failed), color = VaultColors.TextPrimary, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                VaultPrimaryButton(stringResource(R.string.pm_try_again), onClick = onRetry, modifier = Modifier.fillMaxWidth(0.7f))
+            }
+            loading && entries.isEmpty() -> Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                CircularProgressIndicator(color = VaultColors.Primary)
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.pm_list_loading), color = VaultColors.TextSecondary)
+            }
+            entries.isEmpty() -> VaultEmptyState(
                 title = stringResource(R.string.pm_empty_title),
                 body = stringResource(R.string.pm_empty_body),
                 actionLabel = stringResource(R.string.pm_add_password),
                 onAction = onAdd,
             )
-        } else {
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                VaultSearchInput(query, { query = it }, stringResource(R.string.pm_search))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterPill(
-                        selected = favouritesOnly,
-                        label = stringResource(R.string.pm_favourites) + if (favouritesCount > 0) " ($favouritesCount)" else "",
-                        icon = R.drawable.ic_vault_star,
-                        iconTint = VaultColors.Amber,
-                    ) { favouritesOnly = !favouritesOnly }
-                    FilterPill(selected = false, label = stringResource(R.string.pm_notes_count, notesCount), icon = R.drawable.ic_vault_note, iconTint = VaultColors.Primary, enabled = false) {}
-                    Spacer(Modifier.weight(1f))
-                    Text(stringResource(R.string.pm_saved_count, entries.size), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
-                }
-                Text(stringResource(R.string.pm_all_items), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
-                    items(shown, key = { it.id }) { entry ->
-                        CredentialCard(entry) { onOpen(entry) }
+            else -> Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                VaultSearchInput(state.query, { state.query = it }, stringResource(R.string.pm_search))
+                FilterChips(entries, state)
+                Text(
+                    pluralStringResource(R.plurals.pm_items_count, shown.size, shown.size),
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary,
+                )
+                PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    if (shown.isEmpty()) {
+                        Text(emptyResultText(state), color = VaultColors.TextSecondary, modifier = Modifier.padding(top = 24.dp).fillMaxWidth(), textAlign = TextAlign.Center)
+                    }
+                    LazyColumn(
+                        Modifier.fillMaxSize(), state = state.listState,
+                        verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 96.dp),
+                    ) {
+                        items(shown, key = { it.id }) { entry ->
+                            CredentialCard(entry, backedUp = entry.id !in pendingIds) { onOpen(entry) }
+                        }
                     }
                 }
             }
@@ -105,44 +141,109 @@ internal fun VaultDashboard(
 }
 
 @Composable
-private fun FilterPill(selected: Boolean, label: String, icon: Int, iconTint: Color, enabled: Boolean = true, onClick: () -> Unit) {
-    Surface(
-        onClick = { if (enabled) onClick() },
-        shape = RoundedCornerShape(10.dp),
-        color = if (selected) VaultColors.PrimarySoft else VaultColors.Surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) VaultColors.Primary else VaultColors.Border),
-    ) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(painterResource(icon), null, tint = iconTint, modifier = Modifier.size(14.dp))
-            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (selected) VaultColors.Primary else VaultColors.TextSecondary)
+private fun emptyResultText(state: VaultListState): String = when {
+    state.query.isNotBlank() -> stringResource(R.string.pm_no_results, state.query.trim())
+    state.filter == ListFilter.Favourites -> stringResource(R.string.pm_no_favourites)
+    state.filter == ListFilter.Notes -> stringResource(R.string.pm_no_notes_yet)
+    else -> stringResource(R.string.pm_no_items_in_category)
+}
+
+/** All, Favourites, Notes and one chip per category in use. Choosing the chip again does not clear it: All does. */
+@Composable
+private fun FilterChips(entries: List<PasswordVaultRepository.EntryView>, state: VaultListState) {
+    val favourites = entries.count { it.payload.favourite }
+    val notes = VaultListLogic.noteCount(entries)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilterPill(state.filter == ListFilter.All, stringResource(R.string.pm_filter_all), null, VaultColors.Primary) { state.filter = ListFilter.All }
+        FilterPill(
+            state.filter == ListFilter.Favourites,
+            stringResource(R.string.pm_favourites) + if (favourites > 0) " ($favourites)" else "",
+            R.drawable.ic_vault_star, VaultColors.Amber,
+        ) { state.filter = ListFilter.Favourites }
+        if (notes > 0) {
+            FilterPill(state.filter == ListFilter.Notes, stringResource(R.string.pm_filter_notes, notes), R.drawable.ic_vault_note, VaultColors.Primary) { state.filter = ListFilter.Notes }
+        }
+        VaultListLogic.usedCategories(entries).forEach { category ->
+            FilterPill(state.filter == ListFilter.InCategory(category), stringResource(categoryLabel(category)), null, VaultColors.Primary) {
+                state.filter = ListFilter.InCategory(category)
+            }
         }
     }
 }
 
 @Composable
-private fun CredentialCard(entry: PasswordVaultRepository.EntryView, onClick: () -> Unit) {
-    Card(
+private fun FilterPill(selected: Boolean, label: String, icon: Int?, iconTint: Color, onClick: () -> Unit) {
+    Surface(
         onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) VaultColors.PrimarySoft else VaultColors.Surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) VaultColors.Primary else VaultColors.Border),
+        modifier = Modifier.semantics { this.selected = selected },
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (icon != null) Icon(painterResource(icon), null, tint = iconTint, modifier = Modifier.size(14.dp))
+            Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (selected) VaultColors.Primary else VaultColors.TextSecondary, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * One saved item. The row opens the detail; the password has its own button on the row, the user name and email sit in the
+ * overflow menu, so getting a password out is one tap (R3-05). Nothing is copied by itself.
+ */
+@Composable
+private fun CredentialCard(entry: PasswordVaultRepository.EntryView, backedUp: Boolean, onClick: () -> Unit) {
+    val copy = rememberVaultCopier()
+    var menuOpen by remember { mutableStateOf(false) }
+    val p = entry.payload
+    Card(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = VaultColors.Surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, VaultColors.Border),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            VaultLetterIcon(entry.payload.websiteName)
-            Column(Modifier.weight(1f)) {
-                Text(entry.payload.websiteName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, color = VaultColors.TextPrimary)
-                Text(
-                    entry.payload.username.ifBlank { entry.payload.email }.ifBlank { entry.payload.websiteUrl },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = VaultColors.TextSecondary,
-                    maxLines = 1,
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Surface(onClick = onClick, color = Color.Transparent, modifier = Modifier.weight(1f)) {
+                Row(
+                    Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    VaultLetterIcon(p.websiteName)
+                    Column(Modifier.weight(1f)) {
+                        Text(p.websiteName, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, color = VaultColors.TextPrimary)
+                        Text(
+                            p.username.ifBlank { p.email }.ifBlank { p.websiteUrl },
+                            style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1,
+                        )
+                        if (!backedUp) {
+                            Text(stringResource(R.string.pm_not_backed_up), style = MaterialTheme.typography.labelSmall, color = VaultColors.Amber)
+                        }
+                    }
+                    if (p.favourite) Icon(painterResource(R.drawable.ic_vault_star), null, tint = VaultColors.Amber, modifier = Modifier.size(18.dp))
+                }
             }
-            if (entry.payload.favourite) {
-                Icon(painterResource(R.drawable.ic_vault_star), null, tint = VaultColors.Amber, modifier = Modifier.size(18.dp))
+            if (p.kind == VaultEntryPayload.Kind.LOGIN && p.password.isNotEmpty()) {
+                IconButton(onClick = { copy("password", p.password, true) }) {
+                    Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy_password_for, p.websiteName), tint = VaultColors.Primary)
+                }
             }
-            Icon(painterResource(R.drawable.ic_settings_arrow_forward), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+            if (p.username.isNotBlank() || p.email.isNotBlank()) {
+                Box {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(painterResource(R.drawable.ic_vault_more), stringResource(R.string.pm_more_actions_for, p.websiteName), tint = VaultColors.TextSecondary)
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = VaultColors.Surface) {
+                        if (p.username.isNotBlank()) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.pm_copy_username), color = VaultColors.TextPrimary) },
+                            onClick = { menuOpen = false; copy("username", p.username, false) },
+                        )
+                        if (p.email.isNotBlank()) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.pm_copy_email), color = VaultColors.TextPrimary) },
+                            onClick = { menuOpen = false; copy("email", p.email, false) },
+                        )
+                    }
+                }
+            } else Spacer(Modifier.width(4.dp))
         }
     }
 }
@@ -157,10 +258,14 @@ internal fun CredentialDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onToggleFavourite: () -> Unit,
     readOnly: Boolean = false,
 ) {
     val context = LocalContext.current
+    val copy = rememberVaultCopier()
     var reveal by remember { mutableStateOf(false) }
+    var revealNotes by remember { mutableStateOf(false) }
+    var revealSecureNote by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val isNote = entry.payload.kind == VaultEntryPayload.Kind.SECURE_NOTE
 
@@ -177,6 +282,14 @@ internal fun CredentialDetailScreen(
 
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(entry.payload.websiteName, onBack) {
+            // The star flips the favourite flag at once; the edit form is no longer needed for it (R3-20).
+            IconButton(onClick = onToggleFavourite, enabled = !readOnly) {
+                Icon(
+                    painterResource(R.drawable.ic_vault_star),
+                    stringResource(if (entry.payload.favourite) R.string.pm_remove_favourite else R.string.pm_add_favourite),
+                    tint = if (entry.payload.favourite) VaultColors.Amber else VaultColors.TextSecondary,
+                )
+            }
             IconButton(onClick = onEdit) {
                 Icon(painterResource(R.drawable.ic_vault_edit), stringResource(R.string.pm_edit), tint = VaultColors.TextPrimary)
             }
@@ -200,15 +313,16 @@ internal fun CredentialDetailScreen(
 
             VaultSectionCard {
                 if (!isNote && entry.payload.websiteUrl.isNotBlank()) {
+                    val openable = CredentialMatcherUrl.isOpenable(entry.payload.websiteUrl)
                     DetailActionRow(
                         label = stringResource(R.string.pm_website),
                         value = entry.payload.websiteUrl,
-                        actionIcon = R.drawable.ic_vault_open_in_new,
-                        actionDescription = stringResource(R.string.pm_open_website),
+                        actionIcon = if (openable) R.drawable.ic_vault_open_in_new else R.drawable.ic_vault_copy,
+                        actionDescription = stringResource(if (openable) R.string.pm_open_website else R.string.pm_copy),
                     ) {
-                        runCatching {
+                        if (openable) runCatching {
                             context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(entry.payload.websiteUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
+                        } else copy("website", entry.payload.websiteUrl, false)
                     }
                     HorizontalDivider(color = VaultColors.Border)
                 }
@@ -218,7 +332,7 @@ internal fun CredentialDetailScreen(
                         value = entry.payload.username,
                         actionIcon = R.drawable.ic_vault_copy,
                         actionDescription = stringResource(R.string.pm_copy),
-                    ) { copyToClipboard(context, "username", entry.payload.username) }
+                    ) { copy("username", entry.payload.username, false) }
                 }
                 if (entry.payload.email.isNotBlank()) {
                     DetailActionRow(
@@ -226,49 +340,44 @@ internal fun CredentialDetailScreen(
                         value = entry.payload.email,
                         actionIcon = R.drawable.ic_vault_copy,
                         actionDescription = stringResource(R.string.pm_copy),
-                    ) { copyToClipboard(context, "email", entry.payload.email) }
+                    ) { copy("email", entry.payload.email, false) }
                 }
                 if (!isNote && entry.payload.password.isNotEmpty()) {
                     HorizontalDivider(color = VaultColors.Border)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.pm_password), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
-                            Text(
-                                if (reveal) entry.payload.password else "••••••••••••",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = VaultColors.TextPrimary,
-                            )
-                        }
-                        IconButton(onClick = { reveal = !reveal }) {
-                            Icon(
-                                painterResource(if (reveal) R.drawable.ic_vault_eye_off else R.drawable.ic_vault_eye),
-                                stringResource(if (reveal) R.string.pm_hide_password else R.string.pm_reveal_password),
-                                tint = VaultColors.TextSecondary,
-                            )
-                        }
-                        IconButton(onClick = { copyToClipboard(context, "password", entry.payload.password, sensitive = true) }) {
-                            Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.TextSecondary)
-                        }
-                    }
+                    SecretRow(
+                        label = stringResource(R.string.pm_password),
+                        value = entry.payload.password,
+                        revealed = reveal,
+                        monospace = true,
+                        revealDescription = stringResource(R.string.pm_reveal_password),
+                        hideDescription = stringResource(R.string.pm_hide_password),
+                        onToggle = { reveal = !reveal },
+                        onCopy = { copy("password", entry.payload.password, true) },
+                    )
                 }
                 if (entry.payload.notes.isNotBlank()) {
                     HorizontalDivider(color = VaultColors.Border)
-                    Column {
-                        Text(stringResource(R.string.pm_notes), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
-                        Text(entry.payload.notes, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary)
-                    }
+                    SecretRow(
+                        label = stringResource(R.string.pm_notes),
+                        value = entry.payload.notes,
+                        revealed = revealNotes,
+                        revealDescription = stringResource(R.string.pm_reveal_notes),
+                        hideDescription = stringResource(R.string.pm_hide_notes),
+                        onToggle = { revealNotes = !revealNotes },
+                        onCopy = { copy("notes", entry.payload.notes, true) },
+                    )
                 }
                 if (entry.payload.secureNote.isNotBlank()) {
                     HorizontalDivider(color = VaultColors.Border)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.pm_secure_note), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
-                            Text(entry.payload.secureNote, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary)
-                        }
-                        IconButton(onClick = { copyToClipboard(context, "secure-note", entry.payload.secureNote, sensitive = true) }) {
-                            Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.TextSecondary)
-                        }
-                    }
+                    SecretRow(
+                        label = stringResource(R.string.pm_secure_note),
+                        value = entry.payload.secureNote,
+                        revealed = revealSecureNote,
+                        revealDescription = stringResource(R.string.pm_reveal_secure_note),
+                        hideDescription = stringResource(R.string.pm_hide_secure_note),
+                        onToggle = { revealSecureNote = !revealSecureNote },
+                        onCopy = { copy("secure-note", entry.payload.secureNote, true) },
+                    )
                 }
             }
 
@@ -282,6 +391,52 @@ internal fun CredentialDetailScreen(
             if (readOnly) {
                 Text(stringResource(R.string.pm_ro_save_blocked), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
+        }
+    }
+}
+
+/** True when the address is one the system can open for the person (an https or http page), not free text such as "Router". */
+internal object CredentialMatcherUrl {
+    fun isOpenable(url: String): Boolean {
+        val lower = url.trim().lowercase()
+        return (lower.startsWith("https://") || lower.startsWith("http://")) && !lower.contains(' ')
+    }
+}
+
+/**
+ * A value that stays hidden until the person taps the eye (passwords, notes, secure notes), with a copy button. A revealed
+ * password is monospaced so look-alike characters can be told apart (R3-20).
+ */
+@Composable
+private fun SecretRow(
+    label: String,
+    value: String,
+    revealed: Boolean,
+    revealDescription: String,
+    hideDescription: String,
+    onToggle: () -> Unit,
+    onCopy: () -> Unit,
+    monospace: Boolean = false,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
+            Text(
+                if (revealed) value else "••••••••••••",
+                style = MaterialTheme.typography.bodyLarge,
+                fontFamily = if (monospace) FontFamily.Monospace else null,
+                color = VaultColors.TextPrimary,
+            )
+        }
+        IconButton(onClick = onToggle) {
+            Icon(
+                painterResource(if (revealed) R.drawable.ic_vault_eye_off else R.drawable.ic_vault_eye),
+                if (revealed) hideDescription else revealDescription,
+                tint = VaultColors.TextSecondary,
+            )
+        }
+        IconButton(onClick = onCopy) {
+            Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.TextSecondary)
         }
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,14 +22,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -75,8 +77,16 @@ internal fun SignInRequiredScreen(onSignIn: () -> Unit) {
     }
 }
 
+/** What the account's server side says about a vault, as far as the start screen knows (R3-09). */
+internal enum class StartStatus { CHECKING, HAS_VAULT, NO_VAULT, UNKNOWN }
+
+/**
+ * The first screen when this phone has no vault file. It asks the server whether the account already has a vault and shows
+ * only the action that fits: unlock the existing one, or create the first. When that cannot be told (offline), both are
+ * offered with a note, and "Check again".
+ */
 @Composable
-internal fun VaultStartScreen(onCreate: () -> Unit, onUnlock: () -> Unit) {
+internal fun VaultStartScreen(status: StartStatus, onCreate: () -> Unit, onUnlock: () -> Unit, onCheckAgain: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) { VaultBrandMark() }
         Column(
@@ -88,10 +98,26 @@ internal fun VaultStartScreen(onCreate: () -> Unit, onUnlock: () -> Unit) {
             VaultShieldBadge(110)
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.pm_private_vault_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.pm_welcome_body_v2), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, textAlign = TextAlign.Center)
+            val body = when (status) {
+                StartStatus.HAS_VAULT -> R.string.pm_start_has_vault_body
+                StartStatus.UNKNOWN -> R.string.pm_start_unknown_body
+                else -> R.string.pm_welcome_body_v2
+            }
+            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, textAlign = TextAlign.Center)
             Spacer(Modifier.height(16.dp))
-            VaultPrimaryButton(stringResource(R.string.pm_create_vault), onClick = onCreate)
-            VaultSecondaryButton(stringResource(R.string.pm_unlock_existing), onClick = onUnlock)
+            when (status) {
+                StartStatus.CHECKING -> {
+                    CircularProgressIndicator(color = VaultColors.Primary)
+                    Text(stringResource(R.string.pm_start_checking), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                }
+                StartStatus.HAS_VAULT -> VaultPrimaryButton(stringResource(R.string.pm_unlock_existing), onClick = onUnlock)
+                StartStatus.NO_VAULT -> VaultPrimaryButton(stringResource(R.string.pm_create_vault), onClick = onCreate)
+                StartStatus.UNKNOWN -> {
+                    VaultPrimaryButton(stringResource(R.string.pm_unlock_existing), onClick = onUnlock)
+                    VaultSecondaryButton(stringResource(R.string.pm_create_vault), onClick = onCreate)
+                    TextButton(onClick = onCheckAgain) { Text(stringResource(R.string.pm_check_again), color = VaultColors.Primary) }
+                }
+            }
             Text(stringResource(R.string.pm_e2e_badge), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
         }
     }
@@ -120,9 +146,11 @@ internal fun VaultSetupScreen(busy: Boolean, onBack: () -> Unit, onCreate: (Stri
                 }
             }
             if (password.isNotEmpty()) MasterPasswordVerdictText(verdict)
-            VaultStrengthMeter(password)
+            VaultStrengthMeter(password, minLength = MasterPasswordPolicy.MIN_LENGTH)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 VaultChecklistItem(stringResource(R.string.pm_check_length), password.length >= MasterPasswordPolicy.MIN_LENGTH)
+                // Only the length is a requirement; the two below are advice (R3-19).
+                Text(stringResource(R.string.pm_check_tips_title), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
                 VaultChecklistItem(stringResource(R.string.pm_check_case_mix), password.any { it.isLowerCase() } && password.any { it.isUpperCase() })
                 VaultChecklistItem(stringResource(R.string.pm_check_numbers_symbols), password.any { it.isDigit() } || password.any { !it.isLetterOrDigit() })
             }
@@ -171,9 +199,12 @@ internal fun RecoveryKeyConfirmScreen(
     busy: Boolean,
     onConfirm: (String) -> Unit,
     onBack: () -> Unit,
+    /** Opens the system's "save as" picker; null hides the button. The screen warns first (the file IS the key). */
+    onSaveFile: (() -> Unit)? = null,
 ) {
     var typed by remember { mutableStateOf("") }
-    val context = LocalContext.current
+    var warnFile by remember { mutableStateOf(false) }
+    val copy = rememberVaultCopier()
     val matches = RecoveryKeys.matchesLastGroup(recoveryKey, typed)
     val tooLong = typed.filter { it != '-' && !it.isWhitespace() }.length >= RecoveryKeys.lastGroup(recoveryKey).length
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -190,10 +221,13 @@ internal fun RecoveryKeyConfirmScreen(
                         color = VaultColors.TextPrimary,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { copyToClipboard(context, "recovery-key", recoveryKey, sensitive = true) }) {
+                    IconButton(onClick = { copy("recovery-key", recoveryKey, true) }) {
                         Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.Primary)
                     }
                 }
+            }
+            if (onSaveFile != null) {
+                VaultSecondaryButton(stringResource(R.string.pm_save_key_file), enabled = !busy) { warnFile = true }
             }
             InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_safe_place))
             InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_recovery_loss_warning))
@@ -205,6 +239,15 @@ internal fun RecoveryKeyConfirmScreen(
             }
             VaultPrimaryButton(confirmLabel, enabled = !busy && matches) { onConfirm(typed) }
         }
+    }
+    if (warnFile && onSaveFile != null) {
+        VaultConfirmDialog(
+            title = stringResource(R.string.pm_save_key_file_title),
+            body = stringResource(R.string.pm_save_key_file_body),
+            confirmLabel = stringResource(R.string.pm_save_key_file_confirm),
+            onConfirm = { warnFile = false; onSaveFile() },
+            onDismiss = { warnFile = false },
+        )
     }
 }
 
@@ -239,10 +282,17 @@ internal fun InfoRow(icon: Int, tint: Color, text: String) {
     }
 }
 
+/**
+ * Unlocking. The password field is focused when the screen opens (unless the fingerprint prompt is about to show) and the
+ * keyboard's Done key unlocks, so typing the password and pressing Enter is all it takes (R3-05). The fingerprint is a
+ * button under the field, not a tab; [focusTick] counts the times the prompt was dismissed, which brings the keyboard up.
+ */
 @Composable
 internal fun UnlockVaultScreen(
     busy: Boolean,
     biometricAvailable: Boolean,
+    focusPasswordAtStart: Boolean,
+    focusTick: Int,
     onBack: () -> Unit,
     onBiometric: () -> Unit,
     onUnlock: (String) -> Unit,
@@ -256,20 +306,18 @@ internal fun UnlockVaultScreen(
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var newVisible by remember { mutableStateOf(false) }
-    val tabs = buildList {
-        add(R.string.pm_tab_password)
-        if (biometricAvailable) add(R.string.pm_tab_biometric)
-        add(R.string.pm_tab_recovery_key)
-    }
+    val tabs = listOf(R.string.pm_tab_password, R.string.pm_tab_recovery_key)
     var tab by remember { mutableStateOf(0) }
-    val passwordTab = 0
-    val biometricTab = if (biometricAvailable) 1 else -1
-    val recoveryTab = tabs.size - 1
+    val focus = remember { FocusRequester() }
+    val startFocused = remember { focusPasswordAtStart }
 
     if (showReset) {
         androidx.activity.compose.BackHandler { showReset = false }
         ResetVaultScreen(busy = busy, onConfirm = { showReset = false; onReset() }, onBack = { showReset = false })
         return
+    }
+    LaunchedEffect(focusTick, tab) {
+        if (tab == 0 && (startFocused || focusTick > 0)) runCatching { focus.requestFocus() }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -277,23 +325,19 @@ internal fun UnlockVaultScreen(
         Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             VaultSegmentedControl(tabs.map { stringResource(it) }, tab) { tab = it }
             when (tab) {
-                passwordTab -> {
-                    VaultPasswordInput(stringResource(R.string.pm_master_password), password, { password = it }, visible) { visible = !visible }
+                0 -> {
+                    VaultPasswordInput(
+                        stringResource(R.string.pm_master_password), password, { password = it }, visible,
+                        onImeDone = { if (!busy && password.isNotEmpty()) onUnlock(password) },
+                        focusRequester = focus,
+                    ) { visible = !visible }
                     VaultPrimaryButton(stringResource(R.string.pm_unlock), enabled = !busy && password.isNotEmpty()) { onUnlock(password) }
-                    TextButton(onClick = { tab = recoveryTab }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    if (biometricAvailable) {
+                        VaultSecondaryButton(stringResource(R.string.pm_unlock_biometric), enabled = !busy, onClick = onBiometric)
+                    }
+                    TextButton(onClick = { tab = 1 }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text(stringResource(R.string.pm_forgot_password), color = VaultColors.Primary)
                     }
-                }
-                biometricTab -> {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.pm_biometric_unlock_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = VaultColors.TextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    VaultPrimaryButton(stringResource(R.string.pm_unlock_biometric), enabled = !busy, onClick = onBiometric)
                 }
                 else -> {
                     // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.
