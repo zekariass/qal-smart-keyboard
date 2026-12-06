@@ -275,6 +275,25 @@ class AiRouterTest {
 		assertThat(r.attempts()).hasSize(2);
 	}
 
+	/** AI-04: an answer cut at the output-token cap falls back, never opens the breaker, ends as an output failure. */
+	@Test
+	void aTruncatedAnswerFallsBackWithoutHealthImpactAndEndsAsAnOutputCheckFailure() {
+		alpha.setBehavior(Behavior.failing(FailureMode.OUTPUT_TRUNCATED));
+		RouteResult<TranslateResult> served = translate();
+		assertThat(served.providerCode()).isEqualTo("beta");
+
+		beta.setBehavior(Behavior.failing(FailureMode.OUTPUT_TRUNCATED));
+		for (int i = 0; i < 6; i++) { // well past the window (2 calls, 50 percent) that a health failure would open
+			RouteResult<TranslateResult> r = translate();
+			assertThat(r.outcome()).isEqualTo(Outcome.OUTPUT_TRUNCATED);
+			assertThat(r.contractCode()).isEqualTo("OUTPUT_GUARDRAIL_FAILED");
+			assertThat(r.finalErrorKind()).isEqualTo(Kind.OUTPUT_TRUNCATED);
+			assertThat(r.attempts()).hasSize(2);
+		}
+		assertThat(breakers.forProvider("alpha").state()).isEqualTo(CircuitBreaker.State.CLOSED);
+		assertThat(breakers.forProvider("beta").state()).isEqualTo(CircuitBreaker.State.CLOSED);
+	}
+
 	@Test
 	void quotaExhaustedAndAuthenticationFailedFallBackAndTripTheBreakerAtOnce() {
 		alpha.setBehavior(Behavior.failing(FailureMode.QUOTA_EXHAUSTED));

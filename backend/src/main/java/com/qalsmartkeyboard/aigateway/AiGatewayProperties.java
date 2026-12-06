@@ -45,10 +45,12 @@ record AiGatewayProperties(@DefaultValue("30s") Duration registryCacheTtl, @Defa
 			Map<String, Integer> maxOutputTokensByFeature) {
 
 		/**
-		 * An e-mail or a chat answer (with a reasoning model's hidden tokens) needs more room than a grammar fix.
+		 * An e-mail or a chat answer (with a reasoning model's hidden tokens) needs more room than a grammar fix; so do
+		 * the other long-form answers (a summary or an explanation of 5000 characters, three to five replies), which a
+		 * reasoning model can otherwise cut at the cap (AI-04: a truncated answer is useless to every task but chat).
 		 */
 		static final Map<String, Integer> DEFAULT_MAX_OUTPUT_TOKENS_BY_FEATURE = Map.of("DRAFT_DOCUMENT", 8192,
-				"AI_CHAT", 8192);
+				"AI_CHAT", 8192, "SUMMARIZE", 8192, "EXPLAIN_TEXT", 8192, "SMART_REPLY", 8192);
 
 		/** The defaults overlaid with the configured values, keyed by feature; an unknown feature code fails startup. */
 		Map<AiFeature, Integer> featureMaxOutputTokens() {

@@ -43,7 +43,8 @@ add an `AiProvider` operation later.
 | `UnsupportedLanguagePair` | `LANGUAGE_PAIR_UNAVAILABLE` | no | no |
 | `QuotaExhaustedAtProvider` (our account, `retryAfter`) | `PROVIDER_UNAVAILABLE` | no | yes (ops alert) |
 | `AuthenticationFailed` (our credential) | `PROVIDER_UNAVAILABLE` | no | yes (page) |
-| `InvalidResponse` (malformed, empty, truncated) | `PROVIDER_UNAVAILABLE` | yes | yes |
+| `InvalidResponse` (malformed, empty) | `PROVIDER_UNAVAILABLE` | yes | yes |
+| `OutputTruncated` (cut at the output-token cap, `finish_reason: length`, for a task that needs the whole answer; AI-04, 2026-12) | `OUTPUT_GUARDRAIL_FAILED` | no | no |
 | `Cancelled` | none (not client visible) | no | no |
 
 The contract has no code for "provider quota" or "bad credential": clients see `PROVIDER_UNAVAILABLE` and no charge
@@ -136,6 +137,7 @@ transient; the next provider is the retry). Per error kind:
 | QUOTA_EXHAUSTED_AT_PROVIDER | next provider | failure and open for Retry-After (else open-duration) | PROVIDER_UNAVAILABLE |
 | AUTHENTICATION_FAILED | next provider | failure and open for open-duration, error log | PROVIDER_UNAVAILABLE |
 | UNSUPPORTED_LANGUAGE_PAIR | next provider (all candidates were matched to the pair by the registry) | none | LANGUAGE_PAIR_UNAVAILABLE if every attempt said so |
+| OUTPUT_TRUNCATED (AI-04) | next provider (it may allow more output) | none (the request was too big, the provider is fine) | OUTPUT_TRUNCATED, answered OUTPUT_GUARDRAIL_FAILED, when no provider failed |
 | CONTENT_REJECTED | none, route ends | none | CONTENT_REJECTED |
 | CANCELLED / thread interrupted | none, route ends | permit returned | CANCELLED (client abort, D29: release, no body) |
 | other RuntimeException (SPI breach) | next provider | failure, class name logged | PROVIDER_UNAVAILABLE |

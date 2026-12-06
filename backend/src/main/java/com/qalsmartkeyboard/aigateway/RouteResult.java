@@ -35,6 +35,8 @@ public record RouteResult<T>(Outcome outcome, T value, String providerCode, bool
 		LANGUAGE_PAIR_UNAVAILABLE("LANGUAGE_PAIR_UNAVAILABLE"),
 		/** The provider safety filter refused the content; never retried elsewhere. */
 		CONTENT_REJECTED("CONTENT_REJECTED"),
+		/** Every answer was cut at the output-token cap (and no provider failed): an output-check failure, no charge. */
+		OUTPUT_TRUNCATED("OUTPUT_GUARDRAIL_FAILED"),
 		/** The caller went away (interrupt). Release the reservation, send no body (ADR 0007 D29). */
 		CANCELLED("");
 

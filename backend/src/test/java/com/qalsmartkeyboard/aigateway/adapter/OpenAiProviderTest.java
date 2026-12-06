@@ -291,9 +291,18 @@ class OpenAiProviderTest {
 	}
 
 	@Test
-	void truncatedEmptyOrMalformedAnswersAreInvalidResponses() {
-		for (String body : List.of(completion("\"half an ans\"", "length", "null"),
-				completion("\"x\"", "tool_calls", "null"), completion("null", "stop", "null"),
+	void aTruncatedAnswerIsOutputTruncatedNotAProviderFault() {
+		// AI-04: finish_reason length on a task that needs the whole result is no health signal
+		answer(ok(completion("\"half an ans\"", "length", "null")));
+		ProviderException e = transformFails();
+		assertThat(e.kind()).isEqualTo(Kind.OUTPUT_TRUNCATED);
+		assertThat(e.kind().countsAgainstHealth()).isFalse();
+		assertThat(e.kind().contractCode()).isEqualTo("OUTPUT_GUARDRAIL_FAILED");
+	}
+
+	@Test
+	void emptyOrMalformedAnswersAreInvalidResponses() {
+		for (String body : List.of(completion("\"x\"", "tool_calls", "null"), completion("null", "stop", "null"),
 				completion("\"   \"", "stop", "null"), "{\"choices\":[]}", "{}", "not json", "[]", "")) {
 			server.resetAll();
 			answer(ok(body));

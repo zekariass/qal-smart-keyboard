@@ -43,7 +43,9 @@ import com.qalsmartkeyboard.aigateway.spi.RouteQuery;
  * deadline. The provider is never retried within a request: the next attempt is the next provider.</li>
  * <li><b>Failure handling</b> by {@link Kind}: UNAVAILABLE, TIMEOUT, INVALID_RESPONSE, QUOTA_EXHAUSTED_AT_PROVIDER and
  * AUTHENTICATION_FAILED fall back (the last two also trip that provider's breaker at once); UNSUPPORTED_LANGUAGE_PAIR
- * falls back (every remaining candidate was matched to the pair by the registry) without touching health;
+ * falls back (every remaining candidate was matched to the pair by the registry) without touching health, and so does
+ * OUTPUT_TRUNCATED (an answer cut at the output-token cap: the request was too big, the provider is fine; when nothing
+ * else failed the route ends as OUTPUT_TRUNCATED, answered {@code OUTPUT_GUARDRAIL_FAILED});
  * CONTENT_REJECTED ends the route (a refusal is not a provider fault and is not shopped around); CANCELLED ends it as a
  * client abort.</li>
  * <li><b>Request filters</b> ({@link RouteRequest#onlyProviders()}, {@link RouteRequest#excludedProviders()}) narrow the
@@ -124,6 +126,7 @@ public class AiRouter {
 		Duration attemptCap = request.attemptTimeout() != null ? request.attemptTimeout() : settings.attemptTimeout();
 		long deadlineNanos = (request.deadline() != null ? request.deadline() : settings.deadline()).toNanos();
 		Kind lastHealthKind = null;
+		boolean truncated = false;
 		boolean deadlineHit = false;
 
 		for (Candidate c : candidates) {
@@ -187,6 +190,12 @@ public class AiRouter {
 								feature);
 					}
 					case UNSUPPORTED_LANGUAGE_PAIR -> breaker.release();
+					case OUTPUT_TRUNCATED -> {
+						// the request did not fit the output cap: says nothing about the provider's health (AI-04); the
+						// next provider may have more room
+						breaker.release();
+						truncated = true;
+					}
 					case QUOTA_EXHAUSTED_AT_PROVIDER -> {
 						breaker.recordFailure();
 						Duration wait = e instanceof ProviderException.QuotaExhaustedAtProvider q
@@ -232,6 +241,9 @@ public class AiRouter {
 		} else if (lastHealthKind != null) {
 			outcome = lastHealthKind == Kind.TIMEOUT ? Outcome.PROVIDER_TIMEOUT : Outcome.PROVIDER_UNAVAILABLE;
 			finalKind = lastHealthKind;
+		} else if (truncated) {
+			outcome = Outcome.OUTPUT_TRUNCATED;
+			finalKind = Kind.OUTPUT_TRUNCATED;
 		} else if (!attempts.isEmpty()) {
 			outcome = Outcome.LANGUAGE_PAIR_UNAVAILABLE; // every call said it does not serve the pair
 			finalKind = Kind.UNSUPPORTED_LANGUAGE_PAIR;
