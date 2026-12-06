@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.app.autofill
 import com.qalsmartkeyboard.app.passwordmanager.LinkTarget
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
+import com.qalsmartkeyboard.data.passwordvault.CredentialMatcher
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import java.util.Locale
 
@@ -39,10 +40,20 @@ internal sealed interface SavePlan {
  *   nothing to do, another one means update. Without such an entry, an entry of the same site with no login and the same
  *   password is the one the generator saved a moment ago: the username is added to it. Otherwise a new login.
  * - No username (change-password pages): an entry with the same password is already saved; a single entry of the site is
- *   updated; with several the person must create one, since Zekey cannot tell which account changed.
+ *   updated; with several the person must create one, since Zekey cannot tell which account changed. That guess is made
+ *   only when [updateWithoutUsername] (the save prompt after a submitted form) and only for an entry stored for exactly
+ *   this host or app, never for a parent domain a subdomain page happens to match (V2 L1). The generator and a Credential
+ *   Manager create without an id never guess (V2 M3, L1): they create a new login, so an existing account's password is
+ *   never replaced by a sign-up page that has no username field yet.
  */
 internal object SaveMerge {
-    fun plan(origin: RequestOrigin, username: String, password: String, entries: List<PasswordVaultRepository.EntryView>): SavePlan {
+    fun plan(
+        origin: RequestOrigin,
+        username: String,
+        password: String,
+        entries: List<PasswordVaultRepository.EntryView>,
+        updateWithoutUsername: Boolean = true,
+    ): SavePlan {
         val same = entries.filter { origin.matches(it.payload) }
         val typed = username.normalised()
         if (typed.isNotEmpty()) {
@@ -53,7 +64,15 @@ internal object SaveMerge {
             return SavePlan.Create
         }
         same.firstOrNull { it.payload.password == password }?.let { return SavePlan.AlreadySaved(it) }
-        return same.singleOrNull()?.let { SavePlan.UpdatePassword(it) } ?: SavePlan.Create
+        if (!updateWithoutUsername) return SavePlan.Create
+        return same.singleOrNull()?.takeIf { storedForExactly(origin, it.payload) }?.let { SavePlan.UpdatePassword(it) } ?: SavePlan.Create
+    }
+
+    /** The entry names this very host (its address or a stored or linked domain), or this app (package and certificate). */
+    private fun storedForExactly(origin: RequestOrigin, p: VaultEntryPayload): Boolean {
+        if (!origin.isBrowser) return origin.matches(p)
+        val host = origin.verifiedWebHost ?: return false
+        return (listOfNotNull(CredentialMatcher.normalizeHost(p.websiteUrl)) + p.domains.mapNotNull(CredentialMatcher::normalizeHost)).contains(host)
     }
 
     private fun loginOf(e: PasswordVaultRepository.EntryView) = e.payload.username.ifBlank { e.payload.email }.normalised()

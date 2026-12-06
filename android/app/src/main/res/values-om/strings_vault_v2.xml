@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (V2 review fixes, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_search_mismatch_host">Seensi kun %1$s f\'a kuufameera, fuulli kun garuu %2$s dha. Osoo hin guutin dura teessoo mirkaneeffadhu.</string>
+    <string name="pm_search_mismatch_app">Seensi kun appii biraa (%1$s) waliin walqabateera, kana waliin miti.</string>
+    <string name="pm_linked_sites_title">Marsariitiiwwan walqabatan</string>
+    <string name="pm_linked_sites_body">Zekey seensa kana marsariitiiwwan kana irrattis ni dhiheessa. Kan hin beekne haqi.</string>
+    <string name="pm_linked_site_remove_title">Marsariitii walqabate haqi?</string>
+    <string name="pm_linked_site_remove_body">Zekey seensa kana %1$s irratti dhiheessuu ni dhaabata.</string>
+    <string name="pm_export_own_reauth_title">Ati ta\'uu kee mirkaneessi</string>
+    <string name="pm_export_own_reauth_body">Namni jecha icitii baasii beeku kamiyyuu faayilii kana banuu danda\'a. Baasuuf jecha icitii guddaa kee galchi ykn mallattoo qubaa kee fayyadami.</string>
+    <string name="pm_edit_merged">Yeroo ati gulaalaa turtetti seensi kun bakka biraatti jijjiirameera. Jijjiiramni kee kuufameera; dirreewwan ati hin jijjiirre gatii haaraa isaanii qabatu.</string>
+</resources>

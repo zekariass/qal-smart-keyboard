@@ -20,6 +20,7 @@ import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.passwordmanager.LinkLimitException
+import com.qalsmartkeyboard.app.passwordmanager.GraceOwner
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.passwordmanager.VaultBackdrop
@@ -95,9 +96,12 @@ class VaultSearchActivity : FragmentActivity() {
                             busy = true
                             error = null
                             scope.launch {
-                                val linkError = if (link) linkError(repository, t, entry) else null
-                                val result = withContext(Dispatchers.Default) { runCatching { release(repository, t, entry.id) }.getOrNull() }
-                                if (linkError != null && result != null) {
+                                val (result, linkError) = fillThenLink(
+                                    link,
+                                    release = { withContext(Dispatchers.Default) { runCatching { release(repository, t, entry.id) }.getOrNull() } },
+                                    link = { linkError(repository, t, entry) },
+                                )
+                                if (linkError != null) {
                                     // The fill still happens; the person is told the link was not stored.
                                     android.widget.Toast.makeText(this@VaultSearchActivity, linkError, android.widget.Toast.LENGTH_LONG).show()
                                 }
@@ -105,6 +109,7 @@ class VaultSearchActivity : FragmentActivity() {
                             }
                         },
                         onCancel = { finishWith(repository, null) },
+                        savedElsewhere = { e -> LinkContext.savedElsewhere(t.origin, e.payload) },
                     )
                 }
             }
@@ -122,7 +127,7 @@ class VaultSearchActivity : FragmentActivity() {
         finishing = true
         if (result != null) setResult(RESULT_OK, result) else setResult(RESULT_CANCELED)
         // Closes a grace window an "Immediately" unlock opened for this tap (R2-05).
-        repository.endGrace()
+        repository.endGrace(GraceOwner.AUTOFILL)
         finish()
     }
 
@@ -162,6 +167,17 @@ class VaultSearchActivity : FragmentActivity() {
             t.credentialManager -> login.isNotBlank() && e.payload.password.isNotEmpty()
             t.form?.isUsernameOnly == true -> login.isNotBlank()
             else -> e.payload.password.isNotEmpty()
+        }
+    }
+
+    internal companion object {
+        /**
+         * Releases first and links only when there is something to fill (V2 L6): a vault that locked, or an entry that
+         * changed or went away meanwhile, leaves no link behind. Returns the answer and the link's error string, if any.
+         */
+        suspend fun <R : Any> fillThenLink(remember: Boolean, release: suspend () -> R?, link: suspend () -> Int?): Pair<R?, Int?> {
+            val result = release() ?: return null to null
+            return result to if (remember) link() else null
         }
     }
 

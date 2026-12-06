@@ -274,6 +274,8 @@ internal fun CredentialDetailScreen(
     readOnly: Boolean = false,
     /** Removes the link to an app package (R2-01: linked apps are listed and removable here). */
     onUnlinkApp: (String) -> Unit = {},
+    /** Removes a linked website (V2 M2: hosts linked by "Search Zekey" are listed and removable here too). */
+    onUnlinkHost: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val copy = rememberVaultCopier()
@@ -282,9 +284,22 @@ internal fun CredentialDetailScreen(
     var revealSecureNote by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmUnlink by remember { mutableStateOf<String?>(null) }
+    var confirmUnlinkHost by remember { mutableStateOf<String?>(null) }
     val isNote = entry.payload.kind == VaultEntryPayload.Kind.SECURE_NOTE
     val linkedApps = entry.payload.androidPackageNames
     val appLabels = remember(linkedApps) { linkedApps.associateWith { appLabel(context, it) } }
+    val linkedHosts = remember(entry.payload) { LinkedHosts.of(entry.payload) }
+
+    confirmUnlinkHost?.let { host ->
+        VaultConfirmDialog(
+            title = stringResource(R.string.pm_linked_site_remove_title),
+            body = stringResource(R.string.pm_linked_site_remove_body, host),
+            confirmLabel = stringResource(R.string.pm_linked_app_remove_confirm),
+            destructive = true,
+            onConfirm = { confirmUnlinkHost = null; onUnlinkHost(host) },
+            onDismiss = { confirmUnlinkHost = null },
+        )
+    }
 
     confirmUnlink?.let { pkg ->
         VaultConfirmDialog(
@@ -429,6 +444,22 @@ internal fun CredentialDetailScreen(
                 }
             }
 
+            if (!isNote && linkedHosts.isNotEmpty()) {
+                VaultSectionCard {
+                    Text(stringResource(R.string.pm_linked_sites_title), style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary, modifier = Modifier.semantics { heading() })
+                    Text(stringResource(R.string.pm_linked_sites_body), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                    linkedHosts.forEach { host ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(host, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f))
+                            IconButton(onClick = { confirmUnlinkHost = host }, enabled = !readOnly) {
+                                Icon(painterResource(R.drawable.ic_vault_delete), stringResource(R.string.pm_linked_app_remove, host),
+                                    tint = if (readOnly) VaultColors.TextSecondary else VaultColors.Error)
+                            }
+                        }
+                    }
+                }
+            }
+
             Spacer(Modifier.height(4.dp))
             TextButton(onClick = { confirmDelete = true }, enabled = !readOnly, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -441,6 +472,23 @@ internal fun CredentialDetailScreen(
             }
         }
     }
+}
+
+/**
+ * The websites a login is offered on besides its own address (V2 M2): catalogue domains and hosts linked by "Search Zekey".
+ * Shown in the detail screen, each removable, so a host linked by mistake can be seen and taken away. The address's own
+ * host is not listed (it changes with the address in the editor).
+ */
+internal object LinkedHosts {
+    fun of(payload: VaultEntryPayload): List<String> {
+        val own = com.qalsmartkeyboard.data.passwordvault.CredentialMatcher.normalizeHost(payload.websiteUrl)
+        return payload.domains.mapNotNull(com.qalsmartkeyboard.data.passwordvault.CredentialMatcher::normalizeHost)
+            .distinct().filter { it != own }
+    }
+
+    /** The login without [host]: every stored spelling of it goes. */
+    fun without(payload: VaultEntryPayload, host: String): VaultEntryPayload =
+        payload.copy(domains = payload.domains.filter { com.qalsmartkeyboard.data.passwordvault.CredentialMatcher.normalizeHost(it) != host })
 }
 
 /** The installed app's name for a linked package, or the package itself when it is not installed (or not visible). */

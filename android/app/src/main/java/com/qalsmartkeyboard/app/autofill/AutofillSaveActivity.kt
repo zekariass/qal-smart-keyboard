@@ -23,6 +23,7 @@ import androidx.credentials.exceptions.CreateCredentialCancellationException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.passwordmanager.GraceOwner
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepository
 import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.passwordmanager.VaultBackdrop
@@ -63,6 +64,9 @@ class AutofillSaveActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         secureVaultWindow(this)
         val repository = PasswordVaultRepositoryProvider.get(this)
+        // V2 L5: a Credential Manager create is answered "cancelled" however the screen ends (Back, Home with noHistory, a
+        // lock), not with a bare RESULT_CANCELED; a later outcome replaces this answer.
+        cancellationResult(intent.action, Build.VERSION.SDK_INT)?.let { setResult(RESULT_OK, it) }
         PendingSecretHandoff.shared.bindTo(repository)
         lockHandle = repository.addLockListener { runOnUiThread { finishWith(repository, null) } }
         setContent {
@@ -86,7 +90,7 @@ class AutofillSaveActivity : FragmentActivity() {
                     if (!unlocked || l == null || plan != null) return@LaunchedEffect
                     if (l.mode == Mode.GENERATE && generated.isEmpty()) generated = generate(repository)
                     val password = if (l.mode == Mode.GENERATE) generated else pendingPassword()
-                    val p = password?.let { runCatching { SaveActions.plan(repository, l.origin, l.username, it) }.getOrNull() }
+                    val p = password?.let { runCatching { SaveActions.plan(repository, l.origin, l.username, it, l.mode == Mode.SAVE) }.getOrNull() }
                     when {
                         p == null -> gone = true
                         p is SavePlan.AlreadySaved && l.mode != Mode.GENERATE -> done(repository, l, R.string.pm_save_already, null)
@@ -106,7 +110,7 @@ class AutofillSaveActivity : FragmentActivity() {
                         unlockWithBiometric = { cipher -> runCatching { repository.unlockWithBiometric(cipher) }.getOrNull() },
                         onUnlocked = { unlocked = true },
                         onSignIn = { openSignIn(this@AutofillSaveActivity); finishWith(repository, null) },
-                        onCancel = { cancel(repository, l) },
+                        onCancel = { finishWith(repository, null) }, // a create gets its cancellation answer there
                         subtitle = stringResource(R.string.pm_save_unlock_for, l.requester.label),
                     )
                     p == null -> Unit
@@ -132,7 +136,7 @@ class AutofillSaveActivity : FragmentActivity() {
                                 }
                                 val notes = if (l.mode == Mode.GENERATE) getString(R.string.pm_gen_note) else ""
                                 val outcome = try {
-                                    SaveActions.commit(repository, p, l.origin, packageName, name, l.username, password, notes)
+                                    SaveActions.commit(repository, p, l.origin, packageName, name, l.username, password, notes, updateWithoutUsername = l.mode == Mode.SAVE)
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
                                 } catch (e: Exception) {
@@ -151,7 +155,7 @@ class AutofillSaveActivity : FragmentActivity() {
                                 }
                             }
                         },
-                        onCancel = { cancel(repository, l) },
+                        onCancel = { finishWith(repository, null) }, // a create gets its cancellation answer there
                     )
                 }
             }
@@ -175,16 +179,6 @@ class AutofillSaveActivity : FragmentActivity() {
         return runCatching { PasswordGenerator.generate(usable) }.getOrElse { PasswordGenerator.generate() }
     }
 
-    private fun cancel(repository: PasswordVaultRepository, l: Loaded) {
-        if (l.mode == Mode.CREATE_CREDENTIAL && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            // A valid exception is a valid answer: the sheet closes instead of coming back (the person said "not now").
-            val intent = Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreateCredentialCancellationException()) }
-            finishWith(repository, intent, RESULT_OK)
-        } else {
-            finishWith(repository, null)
-        }
-    }
-
     /** The save is finished (or there was nothing to do): say so, give the platform its answer, close. */
     private fun done(repository: PasswordVaultRepository, l: Loaded, @StringRes message: Int, generated: String?) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -206,10 +200,29 @@ class AutofillSaveActivity : FragmentActivity() {
     private fun finishWith(repository: PasswordVaultRepository, result: Intent?, code: Int = RESULT_OK) {
         if (finishing) return
         finishing = true
-        if (result != null) setResult(code, result) else setResult(RESULT_CANCELED)
+        val cancelled = cancellationResult(intent.action, Build.VERSION.SDK_INT)
+        when {
+            result != null -> setResult(code, result)
+            cancelled != null -> setResult(RESULT_OK, cancelled)
+            else -> setResult(RESULT_CANCELED)
+        }
         // Closes the grace window an "Immediately" unlock opened for the "Suggest strong password" tap (R2-05).
-        repository.endGrace()
+        repository.endGrace(GraceOwner.AUTOFILL)
         finish()
+    }
+
+    internal companion object {
+        /**
+         * The answer for a screen that ends without saving: for a Credential Manager create (API 34+) a valid cancellation
+         * exception, so the system sheet closes instead of coming back; null for the autofill doors (RESULT_CANCELED).
+         */
+        @android.annotation.SuppressLint("NewApi") // behind the SDK check
+        fun cancellationResult(action: String?, sdk: Int): Intent? =
+            if (action == CredentialRequests.ACTION_CREATE && sdk >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreateCredentialCancellationException()) }
+            } else {
+                null
+            }
     }
 
     @android.annotation.SuppressLint("NewApi") // the Credential Manager branch runs only for a request made on API 34+

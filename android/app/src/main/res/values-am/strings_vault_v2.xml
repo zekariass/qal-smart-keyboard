@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (V2 review fixes, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_search_mismatch_host">ይህ መግቢያ ለ%1$s ተቀምጧል፣ ይህ ገጽ ግን %2$s ነው። ከመሙላትዎ በፊት አድራሻውን ያረጋግጡ።</string>
+    <string name="pm_search_mismatch_app">ይህ መግቢያ ከሌላ መተግበሪያ (%1$s) ጋር ተገናኝቷል፣ ከዚህኛው ጋር አይደለም።</string>
+    <string name="pm_linked_sites_title">የተገናኙ ድረ-ገጾች</string>
+    <string name="pm_linked_sites_body">Zekey ይህን መግቢያ በእነዚህ ድረ-ገጾችም ላይ ያቀርባል። የማያውቁትን ያስወግዱ።</string>
+    <string name="pm_linked_site_remove_title">የተገናኘውን ድረ-ገጽ ይወገድ?</string>
+    <string name="pm_linked_site_remove_body">Zekey ይህን መግቢያ በ%1$s ላይ ማቅረብ ያቆማል።</string>
+    <string name="pm_export_own_reauth_title">እርስዎ መሆንዎን ያረጋግጡ</string>
+    <string name="pm_export_own_reauth_body">የወጪ ፋይሉን የይለፍ ቃል የሚያውቅ ማንኛውም ሰው ይህን ፋይል መክፈት ይችላል። ለማውጣት ዋና የይለፍ ቃልዎን ያስገቡ ወይም የጣት አሻራዎን ይጠቀሙ።</string>
+    <string name="pm_edit_merged">እያስተካከሉ ሳለ ይህ መግቢያ በሌላ ቦታ ተቀይሯል። ለውጦችዎ ተቀምጠዋል፤ ያልቀየሯቸው መስኮች አዲሶቹን እሴቶች ይይዛሉ።</string>
+</resources>

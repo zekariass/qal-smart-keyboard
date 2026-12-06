@@ -24,8 +24,9 @@ internal sealed interface SaveOutcome {
  * shows the new one. Throws what the repository throws (vault locked, read-only, entry too large).
  */
 internal object SaveActions {
-    suspend fun plan(repository: PasswordVaultRepository, origin: RequestOrigin, username: String, password: String): SavePlan =
-        SaveMerge.plan(origin, username, password, repository.entries())
+    /** [updateWithoutUsername]: see [SaveMerge.plan]; true only for the autofill save prompt. */
+    suspend fun plan(repository: PasswordVaultRepository, origin: RequestOrigin, username: String, password: String, updateWithoutUsername: Boolean = true): SavePlan =
+        SaveMerge.plan(origin, username, password, repository.entries(), updateWithoutUsername)
 
     suspend fun commit(
         repository: PasswordVaultRepository,
@@ -37,8 +38,9 @@ internal object SaveActions {
         password: String,
         notes: String,
         now: Long = System.currentTimeMillis(),
+        updateWithoutUsername: Boolean = true,
     ): SaveOutcome {
-        val current = plan(repository, origin, username, password)
+        val current = plan(repository, origin, username, password, updateWithoutUsername)
         if (current is SavePlan.AlreadySaved) return SaveOutcome.AlreadySaved(current.entry.id)
         if (!shown.sameAs(current)) return SaveOutcome.PlanChanged(current)
         val id = when (current) {

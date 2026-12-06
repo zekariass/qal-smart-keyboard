@@ -70,7 +70,7 @@ internal object RequesterVerifier {
         val info = runCatching { pm.getApplicationInfo(packageName, 0) }.getOrNull() ?: return false
         val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
         return CredentialMatcher.isTrustedBrowser(
-            packageName, signingCertificateSha256(pm, packageName), system, installerOf(pm, packageName) == PLAY_STORE,
+            packageName, signingCertificateSha256(pm, packageName), system, installedFromPlayStore(pm, packageName),
         )
     }
 
@@ -91,17 +91,24 @@ internal object RequesterVerifier {
     fun sha256Hex(signature: Signature): String =
         MessageDigest.getInstance("SHA-256").digest(signature.toByteArray()).joinToString("") { "%02X".format(it) }
 
-    /** True when Google Play installed [packageName] (shown before linking a login to it; "not from Play" is a warning). */
-    fun installedFromPlayStore(pm: PackageManager, packageName: String): Boolean = installerOf(pm, packageName) == PLAY_STORE
-
-    private fun installerOf(pm: PackageManager, packageName: String): String? = runCatching {
+    /**
+     * True when Google Play installed [packageName] (shown before linking a login to it; "not from Play" is a warning; an
+     * unpinned browser counts as genuine only then). On Android 11+ the package that *initiated* the install must be Play
+     * too (V2 L8): `pm install -i com.android.vending` over adb sets the installing package name, but the initiating one
+     * is recorded by the system and cannot be chosen by the installer.
+     */
+    fun installedFromPlayStore(pm: PackageManager, packageName: String): Boolean = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            pm.getInstallSourceInfo(packageName).installingPackageName
+            val source = pm.getInstallSourceInfo(packageName)
+            fromPlay(source.installingPackageName, source.initiatingPackageName)
         } else {
             @Suppress("DEPRECATION")
-            pm.getInstallerPackageName(packageName)
+            pm.getInstallerPackageName(packageName) == PLAY_STORE
         }
-    }.getOrNull()
+    }.getOrDefault(false)
+
+    /** Android 11+: both the installing and the initiating package are Google Play. */
+    internal fun fromPlay(installing: String?, initiating: String?): Boolean = installing == PLAY_STORE && initiating == PLAY_STORE
 
     fun label(context: Context, origin: RequestOrigin): String = origin.verifiedWebHost ?: runCatching {
         val pm = context.packageManager

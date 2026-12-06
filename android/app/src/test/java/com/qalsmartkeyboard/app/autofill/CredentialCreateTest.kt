@@ -49,6 +49,16 @@ class CredentialCreateTest {
         }
     }
 
+    @Test fun aCreateScreenThatEndsWithoutSavingAnswersCancelledNotABareCancel() {
+        // V2 L5: Back, Home (noHistory) or a lock must still give the system sheet a valid cancellation.
+        val answer = AutofillSaveActivity.cancellationResult(CredentialRequests.ACTION_CREATE, 34)
+        assertNotNull(answer)
+        assertTrue("the create exception travels in the extras", answer!!.extras!!.keySet().any { it.contains("EXCEPTION", ignoreCase = true) })
+        assertNull("not below 14", AutofillSaveActivity.cancellationResult(CredentialRequests.ACTION_CREATE, 33))
+        assertNull("autofill saves keep RESULT_CANCELED", AutofillSaveActivity.cancellationResult(AutofillSaving.ACTION_SAVE, 34))
+        assertNull(AutofillSaveActivity.cancellationResult(AutofillSaving.ACTION_GENERATE, 34))
+    }
+
     @Test fun everyEntryGetsItsOwnRequestCode() {
         val a = shadowOf(CredentialRequests.createEntry(app, bank)!!.pendingIntent).requestCode
         val b = shadowOf(CredentialRequests.createEntry(app, bank)!!.pendingIntent).requestCode

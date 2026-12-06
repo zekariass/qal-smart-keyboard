@@ -66,6 +66,18 @@ class AutofillServicePiecesTest {
         assertEquals(setOf(AutofillResponses.EXTRA_REQUEST_ID, AutofillResponses.EXTRA_MANUAL), sent.extras!!.keySet())
     }
 
+    @Test fun anInstallerNameSetOverAdbDoesNotCountAsPlay() {
+        // V2 L8: `pm install -i com.android.vending` sets the installing package, not the initiating one.
+        val pm = RuntimeEnvironment.getApplication().packageManager
+        shadowOf(pm).setInstallSourceInfo("com.vivaldi.browser", "com.android.shell", "com.android.vending")
+        shadowOf(pm).setInstallSourceInfo("com.example.bank", "com.android.vending", "com.android.vending")
+        assertFalse(RequesterVerifier.installedFromPlayStore(pm, "com.vivaldi.browser"))
+        assertTrue(RequesterVerifier.installedFromPlayStore(pm, "com.example.bank"))
+        assertFalse("unknown package", RequesterVerifier.installedFromPlayStore(pm, "com.not.installed"))
+        assertFalse(RequesterVerifier.fromPlay("com.android.vending", null))
+        assertFalse(RequesterVerifier.fromPlay(null, "com.android.vending"))
+    }
+
     @Test fun theSearchIntentCarriesNoExtras() {
         val search = AutofillResponses.searchIntent(app, 7)
         assertEquals(VaultSearchActivity::class.java.name, shadowOf(search).savedIntent.component!!.className)

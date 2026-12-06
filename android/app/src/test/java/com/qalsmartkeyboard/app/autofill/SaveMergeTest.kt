@@ -90,6 +90,33 @@ class SaveMergeTest {
         assertEquals(SavePlan.Create, SaveMerge.plan(site, "", "new-pw", emptyList()))
     }
 
+    @Test fun theGeneratorWithNoUsernameNeverReplacesTheOnlySavedLogin() {
+        // V2 M3: a sign-up page for a second account asks for the password first; alice's password must survive.
+        val alice = entry(user = "alice@example.com")
+        assertEquals(SavePlan.Create, SaveMerge.plan(site, "", "G3nerated-pass", listOf(alice), updateWithoutUsername = false))
+        // The save prompt after the sign-up then adds the username to the generated login.
+        val generated = entry(user = "", pw = "G3nerated-pass")
+        assertEquals(SavePlan.AddUsername(generated), SaveMerge.plan(site, "bob", "G3nerated-pass", listOf(alice, generated)))
+    }
+
+    @Test fun aCredentialManagerCreateWithoutAnIdIsAlwaysANewLogin() {
+        // V2 L1: createCredential(CreatePasswordRequest(id = "", password = known)).
+        val e = entry()
+        assertEquals(SavePlan.Create, SaveMerge.plan(site, "", "attacker-known", listOf(e), updateWithoutUsername = false))
+    }
+
+    @Test fun withoutAUsernameASubdomainPageNeverUpdatesTheParentSitesLogin() {
+        // V2 L1: user123.example-host.com must not replace the password stored for example-host.com.
+        val parent = entry(domains = listOf("example-host.com"))
+        val sub = site.copy(verifiedWebHost = "user123.example-host.com")
+        assertEquals(SavePlan.Create, SaveMerge.plan(sub, "", "attacker-known", listOf(parent)))
+        assertEquals("the stored host itself still updates", SavePlan.UpdatePassword(parent),
+            SaveMerge.plan(site.copy(verifiedWebHost = "example-host.com"), "", "new-pw", listOf(parent)))
+        val linkedHost = entry(domains = listOf("example-host.com", "user123.example-host.com"))
+        assertEquals("a host stored or linked exactly updates", SavePlan.UpdatePassword(linkedHost),
+            SaveMerge.plan(sub, "", "new-pw", listOf(linkedHost)))
+    }
+
     @Test fun plansAreComparedByActionAndEntry() {
         val a = entry()
         val b = entry()

@@ -41,6 +41,7 @@ import com.qalsmartkeyboard.app.passwordmanager.VaultSearchInput
 import com.qalsmartkeyboard.app.passwordmanager.VaultSecondaryButton
 import com.qalsmartkeyboard.app.passwordmanager.VaultSectionCard
 import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
+import com.qalsmartkeyboard.data.passwordvault.CredentialMatcher
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 
 /**
@@ -60,6 +61,13 @@ internal data class SearchRequester(
 ) {
     val canLink: Boolean get() = noLinkReason == null
 
+    /**
+     * Whether "Remember" starts checked for a login (V2 M2): only when it can link, the login is not saved for another site
+     * or app ([LinkContext.savedElsewhere]), and an app was installed by Google Play. A link is a lasting decision; a
+     * look-alike page or a sideloaded app must not get it by default.
+     */
+    fun rememberByDefault(savedElsewhere: String?): Boolean = canLink && savedElsewhere == null && (host != null || fromPlayStore)
+
     companion object {
         fun of(origin: RequestOrigin, label: String, fromPlayStore: Boolean, readOnly: Boolean, ownPackage: String) = SearchRequester(
             label = label,
@@ -76,12 +84,33 @@ internal data class SearchRequester(
     }
 }
 
+/** Where a picked login already belongs, compared with who asks for it (V2 M2). */
+internal object LinkContext {
+    /**
+     * The site or app a login is saved for when that is not the requester, or null when it matches the requester or says
+     * nothing about where it belongs. A page: the login's own address or linked hosts, when none covers the page's host
+     * (`bank.com` for a login picked on `bank-secure-login.com`). An app: the apps the login is linked to, when this app is
+     * not one of them. A login saved for a site, picked in an app, is the ordinary case linking exists for: no warning.
+     */
+    fun savedElsewhere(origin: RequestOrigin, payload: VaultEntryPayload): String? {
+        if (origin.matches(payload)) return null
+        return if (origin.isBrowser) {
+            val hosts = (listOfNotNull(CredentialMatcher.normalizeHost(payload.websiteUrl)) + payload.domains.mapNotNull(CredentialMatcher::normalizeHost)).distinct()
+            hosts.firstOrNull()
+        } else {
+            payload.androidPackageNames.firstOrNull { it.isNotBlank() && it != origin.packageName }
+        }
+    }
+}
+
 /**
  * The vault search of "Search Zekey": every usable login with a search box; picking one opens an inline confirmation
- * ("Fill … in …?", the requester's identity, "Remember for this app" on by default). Inline, not a dialog, so the screen
- * is testable and nothing covers the identity lines.
+ * ("Fill … in …?", the requester's identity, "Remember for this app"). Inline, not a dialog, so the screen is testable and
+ * nothing covers the identity lines. "Remember" starts checked only when it is safe to ([SearchRequester.rememberByDefault]);
+ * a login saved for another site or app is warned about (V2 M2).
  *
  * @param usable which entries can be filled here (a password form needs a password, Credential Manager a login name)
+ * @param savedElsewhere where a login belongs when that is not the requester ([LinkContext.savedElsewhere]), or null
  * @param onConfirm the picked entry and whether to remember it for the requester
  */
 @Composable
@@ -93,12 +122,13 @@ internal fun VaultSearchScreen(
     error: Int?,
     onConfirm: (PasswordVaultRepository.EntryView, Boolean) -> Unit,
     onCancel: () -> Unit,
+    savedElsewhere: (PasswordVaultRepository.EntryView) -> String? = { null },
 ) {
     var query by remember { mutableStateOf("") }
     var picked by remember { mutableStateOf<PasswordVaultRepository.EntryView?>(null) }
     val chosen = picked
     if (chosen != null) {
-        LinkConfirmation(requester, chosen, busy, error, onConfirm = { remember -> onConfirm(chosen, remember) }, onBack = { picked = null })
+        LinkConfirmation(requester, chosen, savedElsewhere(chosen), busy, error, onConfirm = { remember -> onConfirm(chosen, remember) }, onBack = { picked = null })
         return
     }
     val logins = remember(entries) { entries.filter { it.payload.kind == VaultEntryPayload.Kind.LOGIN && usable(it) } }
@@ -143,12 +173,13 @@ private fun EmptyText(@StringRes text: Int) {
 private fun LinkConfirmation(
     requester: SearchRequester,
     entry: PasswordVaultRepository.EntryView,
+    elsewhere: String?,
     busy: Boolean,
     error: Int?,
     onConfirm: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
-    var remember by remember { mutableStateOf(requester.canLink) }
+    var remember by remember(entry.id) { mutableStateOf(requester.rememberByDefault(elsewhere)) }
     val p = entry.payload
     val login = p.username.ifBlank { p.email }.ifBlank { p.websiteName }
     Column(Modifier.fillMaxSize()) {
@@ -160,6 +191,13 @@ private fun LinkConfirmation(
             Text(stringResource(R.string.pm_search_confirm_title, login, requester.label),
                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
             RequesterIdentityCard(requester)
+            if (elsewhere != null) {
+                Text(
+                    if (requester.host != null) stringResource(R.string.pm_search_mismatch_host, elsewhere, requester.host)
+                    else stringResource(R.string.pm_search_mismatch_app, elsewhere),
+                    color = VaultColors.Error, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium,
+                )
+            }
             if (requester.canLink) {
                 Row(
                     Modifier.fillMaxWidth().toggleable(value = remember, role = Role.Checkbox, onValueChange = { remember = it }),
