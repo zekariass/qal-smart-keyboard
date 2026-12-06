@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.FileOutputStream
+import java.util.UUID
 
 /**
  * Atomic file storage for the local encrypted vault and catalogue cache. Vault rows are already client-encrypted;
@@ -18,7 +19,12 @@ class LocalVaultStore internal constructor(private val dir: File) {
     constructor(context: Context) : this(File(context.noBackupFilesDir, "password-vault"))
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val vaultFile = File(dir, "vault.json")
+    private val cryptoFile = File(dir, "vault-crypto.json")
     private val catalogueFile = File(dir, "website-catalogue.json")
+    private val deviceIdFile = File(dir, "device.id")
+    private val pendingRecoveryFile = File(dir, "pending-recovery-wrap.json")
+    private val orphanVaultFile = File(dir, "orphan-vault.json")
+    private val orphanCryptoFile = File(dir, "orphan-vault-crypto.json")
 
     fun readVault(): LocalVaultFile? = read(vaultFile)?.let {
         runCatching { json.decodeFromString<LocalVaultFile>(it) }.getOrNull()
@@ -32,11 +38,11 @@ class LocalVaultStore internal constructor(private val dir: File) {
 
     fun writeCatalogue(catalogue: CachedCatalogue) = write(catalogueFile, json.encodeToString(catalogue))
 
-    fun readVaultCrypto(): CachedVaultCrypto? = read(File(dir, "vault-crypto.json"))?.let {
+    fun readVaultCrypto(): CachedVaultCrypto? = read(cryptoFile)?.let {
         runCatching { json.decodeFromString<CachedVaultCrypto>(it) }.getOrNull()
     }
 
-    fun writeVaultCrypto(crypto: CachedVaultCrypto) = write(File(dir, "vault-crypto.json"), json.encodeToString(crypto))
+    fun writeVaultCrypto(crypto: CachedVaultCrypto) = write(cryptoFile, json.encodeToString(crypto))
 
     fun readBiometricWrappedDek(): EncryptedVaultEntry? = read(File(dir, "biometric-dek.json"))?.let {
         runCatching { json.decodeFromString<EncryptedVaultEntry>(it) }.getOrNull()
@@ -45,23 +51,95 @@ class LocalVaultStore internal constructor(private val dir: File) {
     fun writeBiometricWrappedDek(vaultId: String, sealedNonce: String, ciphertext: String) =
         write(File(dir, "biometric-dek.json"), json.encodeToString(EncryptedVaultEntry(vaultId, sealedNonce, ciphertext)))
 
-    fun clearBiometricWrappedDek() {
-        File(dir, "biometric-dek.json").delete()
-        File(dir, "biometric-dek.json.tmp").delete()
+    fun clearBiometricWrappedDek() = delete(File(dir, "biometric-dek.json"))
+
+    /**
+     * This installation's vault-sync device id. A missing, empty or unparseable file (a process killed while an older
+     * version wrote it in place) yields a new id, written atomically like every other file here.
+     */
+    fun deviceId(): UUID {
+        read(deviceIdFile)?.trim()?.let { text -> runCatching { UUID.fromString(text) }.getOrNull() }?.let { return it }
+        return newDeviceId()
     }
 
+    /** Replaces the device id (a revoked installation enrols again under a new one). */
+    fun newDeviceId(): UUID = UUID.randomUUID().also { write(deviceIdFile, it.toString()) }
+
+    // ------------------------------------------------------------------ drafts
+
+    fun readDraft(name: String): SealedDraft? = read(draftFile(name))?.let {
+        runCatching { json.decodeFromString<SealedDraft>(it) }.getOrNull()
+    }
+
+    fun writeDraft(name: String, draft: SealedDraft) = write(draftFile(name), json.encodeToString(draft))
+
+    fun clearDraft(name: String) = delete(draftFile(name))
+
+    private fun clearDrafts() {
+        dir.listFiles { f -> f.name.startsWith(DRAFT_PREFIX) }?.forEach { it.delete() }
+    }
+
+    private fun draftFile(name: String): File {
+        require(DRAFT_NAME.matches(name)) { "draft names are 1-40 characters of a-z, 0-9 and -" }
+        return File(dir, "$DRAFT_PREFIX$name.json")
+    }
+
+    // ------------------------------------------------------------------ pending recovery wrap
+
+    fun readPendingRecoveryWrap(): PendingRecoveryWrap? = read(pendingRecoveryFile)?.let {
+        runCatching { json.decodeFromString<PendingRecoveryWrap>(it) }.getOrNull()
+    }
+
+    fun writePendingRecoveryWrap(wrap: PendingRecoveryWrap) = write(pendingRecoveryFile, json.encodeToString(wrap))
+
+    fun clearPendingRecoveryWrap() = delete(pendingRecoveryFile)
+
+    // ------------------------------------------------------------------ orphaned snapshot
+
+    /**
+     * Keeps a copy of the current snapshot and its crypto cache before they are replaced by another vault's, so entries
+     * that were never uploaded can still be opened (with that vault's master password) and imported. One copy is kept.
+     */
+    fun preserveOrphan() {
+        val vault = read(vaultFile) ?: return
+        val crypto = read(cryptoFile) ?: return
+        write(orphanCryptoFile, crypto)
+        write(orphanVaultFile, vault)
+    }
+
+    fun readOrphanVault(): LocalVaultFile? = read(orphanVaultFile)?.let {
+        runCatching { json.decodeFromString<LocalVaultFile>(it) }.getOrNull()
+    }
+
+    fun readOrphanCrypto(): CachedVaultCrypto? = read(orphanCryptoFile)?.let {
+        runCatching { json.decodeFromString<CachedVaultCrypto>(it) }.getOrNull()
+    }
+
+    fun clearOrphan() {
+        delete(orphanVaultFile)
+        delete(orphanCryptoFile)
+    }
+
+    // ------------------------------------------------------------------ clearing
+
+    /** Deletes the snapshot, the crypto cache, the biometric wrap, drafts, a pending recovery wrap and an orphan copy. */
     fun clearVault() {
-        vaultFile.delete()
-        File(dir, "vault.json.tmp").delete()
-        File(dir, "vault-crypto.json").delete()
-        File(dir, "vault-crypto.json.tmp").delete()
+        delete(vaultFile)
+        delete(cryptoFile)
         clearBiometricWrappedDek()
+        clearDrafts()
+        clearPendingRecoveryWrap()
+        clearOrphan()
     }
 
     fun clearAll() {
         clearVault()
-        catalogueFile.delete()
-        File(dir, "website-catalogue.json.tmp").delete()
+        delete(catalogueFile)
+    }
+
+    private fun delete(file: File) {
+        file.delete()
+        File(file.parentFile, file.name + ".tmp").delete()
     }
 
     private fun read(file: File): String? = try {
@@ -74,7 +152,7 @@ class LocalVaultStore internal constructor(private val dir: File) {
      */
     private fun recoverInterruptedWrite(file: File): String? {
         val tmp = File(file.parentFile, file.name + ".tmp")
-        if (!tmp.isFile) return null
+        if (!tmp.isFile || !file.name.endsWith(".json")) return null
         val content = tmp.readText(Charsets.UTF_8)
         if (runCatching { json.parseToJsonElement(content) }.isFailure) return null
         tmp.renameTo(file) // best effort: the recovered content is returned either way
@@ -95,5 +173,10 @@ class LocalVaultStore internal constructor(private val dir: File) {
             file.writeText(content, Charsets.UTF_8)
             tmp.delete()
         }
+    }
+
+    private companion object {
+        const val DRAFT_PREFIX = "draft-"
+        val DRAFT_NAME = Regex("[a-z0-9-]{1,40}")
     }
 }

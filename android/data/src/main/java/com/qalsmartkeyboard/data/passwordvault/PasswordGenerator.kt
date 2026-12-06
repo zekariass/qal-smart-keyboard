@@ -7,7 +7,8 @@ object PasswordGenerator {
     private val random = SecureRandom()
     private const val UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
     private const val UPPER_AMBIGUOUS = "IO"
-    private const val LOWER = "abcdefghijkmnopqrstuvwxyz"
+    // 'l' and 'o' live only in LOWER_AMBIGUOUS: listing one in both made it twice as likely as any other letter.
+    private const val LOWER = "abcdefghijkmnpqrstuvwxyz"
     private const val LOWER_AMBIGUOUS = "lo"
     private const val DIGITS = "23456789"
     private const val DIGITS_AMBIGUOUS = "01"
@@ -25,11 +26,7 @@ object PasswordGenerator {
 
     fun generate(options: Options = Options()): String {
         require(options.length in 8..128) { "password length must be 8..128" }
-        val classes = mutableListOf<String>()
-        if (options.uppercase) classes += filter(UPPER + UPPER_AMBIGUOUS, UPPER_AMBIGUOUS, options.excludeAmbiguous)
-        if (options.lowercase) classes += filter(LOWER + LOWER_AMBIGUOUS, LOWER_AMBIGUOUS, options.excludeAmbiguous)
-        if (options.numbers) classes += filter(DIGITS + DIGITS_AMBIGUOUS, DIGITS_AMBIGUOUS, options.excludeAmbiguous)
-        if (options.symbols) classes += filter(SYMBOLS + SYMBOLS_AMBIGUOUS, SYMBOLS_AMBIGUOUS, options.excludeAmbiguous)
+        val classes = classes(options)
         require(classes.isNotEmpty()) { "at least one character class is required" }
         val all = classes.joinToString("")
         val chars = CharArray(options.length)
@@ -44,6 +41,19 @@ object PasswordGenerator {
         return chars.concatToString()
     }
 
+    /** The character classes [generate] draws from, after the ambiguity filter. */
+    private fun classes(options: Options): List<String> {
+        val classes = mutableListOf<String>()
+        if (options.uppercase) classes += filter(UPPER + UPPER_AMBIGUOUS, UPPER_AMBIGUOUS, options.excludeAmbiguous)
+        if (options.lowercase) classes += filter(LOWER + LOWER_AMBIGUOUS, LOWER_AMBIGUOUS, options.excludeAmbiguous)
+        if (options.numbers) classes += filter(DIGITS + DIGITS_AMBIGUOUS, DIGITS_AMBIGUOUS, options.excludeAmbiguous)
+        if (options.symbols) classes += filter(SYMBOLS + SYMBOLS_AMBIGUOUS, SYMBOLS_AMBIGUOUS, options.excludeAmbiguous)
+        return classes
+    }
+
+    /** The distinct characters [generate] can produce with [options]. */
+    fun alphabet(options: Options): Set<Char> = classes(options).joinToString("").toSet()
+
     private fun filter(chars: String, ambiguous: String, exclude: Boolean): String =
         if (!exclude) chars else chars.filterNot { it in ambiguous }
 
@@ -55,13 +65,12 @@ object PasswordGenerator {
         }
     }
 
-    /** Coarse user-facing strength estimate in bits: length * log2(alphabet size). */
+    /**
+     * Coarse user-facing strength estimate in bits: length * log2(size of the alphabet [generate] actually uses, after
+     * the ambiguity filter and with the real symbol set). Slightly generous, since one character per class is forced.
+     */
     fun estimatedEntropyBits(options: Options): Double {
-        var alphabet = 0
-        if (options.uppercase) alphabet += 26
-        if (options.lowercase) alphabet += 26
-        if (options.numbers) alphabet += 10
-        if (options.symbols) alphabet += 32
+        val alphabet = alphabet(options).size
         if (alphabet == 0) return 0.0
         return options.length * (kotlin.math.ln(alphabet.toDouble()) / kotlin.math.ln(2.0))
     }

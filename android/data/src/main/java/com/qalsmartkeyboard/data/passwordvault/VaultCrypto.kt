@@ -104,6 +104,7 @@ object VaultCrypto {
         } finally {
             Arrays.fill(kek, 0)
             Arrays.fill(recoveryKey, 0)
+            Arrays.fill(dek, 0) // the caller owns the copy in VaultSecrets.dek
         }
     }
 
@@ -129,6 +130,26 @@ object VaultCrypto {
             Arrays.fill(recoveryKey, 0)
         }
     }
+
+    /** A new recovery secret and the wrap of [dek] under it; the master-password wrap is not touched. */
+    data class RecoveryWrap(val recoverySecret: ByteArray, val recoveryWrappedDek: SealedBytes)
+
+    /**
+     * Wraps [dek] under a fresh random recovery secret ("Create a new recovery key"). The caller shows
+     * [encodeRecoveryKey] of the secret, zeroes it, and uploads the wrap together with the unchanged master wrap.
+     */
+    fun newRecoveryWrap(dek: ByteArray): RecoveryWrap {
+        val recoverySecret = randomBytes(RECOVERY_SECRET_BYTES)
+        val recoveryKey = deriveRecoveryWrappingKey(recoverySecret)
+        try {
+            return RecoveryWrap(recoverySecret, encryptAesGcm(recoveryKey, dek, DEK_AAD))
+        } finally {
+            Arrays.fill(recoveryKey, 0)
+        }
+    }
+
+    /** AAD of an editor draft sealed under the DEK: ASCII `QPM1-DRAFT|<vault uuid>|<draft name>`. */
+    fun draftAad(vaultId: UUID, name: String): ByteArray = "QPM1-DRAFT|$vaultId|$name".toByteArray(Charsets.US_ASCII)
 
     /**
      * Re-wraps [dek] under a new master password and leaves the recovery wrap alone, so the recovery key the user already

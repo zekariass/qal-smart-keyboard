@@ -54,5 +54,43 @@ class LocalVaultStoreTest {
         assertNull(store.readVault()!!.ownerAccountId)
         assertEquals(32768, store.readVaultCrypto()!!.memoryKiB)
         assertNull(store.readVaultCrypto()!!.ownerAccountId)
+        // Files written before the rejected and recently-deleted lists existed decode with empty lists.
+        assertTrue(store.readVault()!!.rejectedUploads.isEmpty())
+        assertTrue(store.readVault()!!.recentlyDeleted.isEmpty())
+    }
+
+    @Test fun anEmptyOrBrokenDeviceIdIsReplacedAndAValidOneIsKept() {
+        val first = store.deviceId()
+        assertEquals(first, store.deviceId())
+        File(dir, "device.id").writeText("") // a process killed during an old in-place write
+        val second = store.deviceId()
+        assertTrue(second != first)
+        assertEquals(second, store.deviceId())
+        File(dir, "device.id").writeText("not-a-uuid")
+        assertTrue(store.deviceId() != second)
+        assertFalse(File(dir, "device.id.tmp").exists())
+    }
+
+    @Test fun clearingTheVaultRemovesDraftsThePendingRecoveryWrapAndTheOrphanButNotTheDeviceId() {
+        val device = store.deviceId()
+        store.writeVault(LocalVaultFile("v1", 1, listOf(row("a", 1))))
+        store.writeVaultCrypto(CachedVaultCrypto("v1", "s", 32768, 3, 1, "n", "c", "rn", "rc"))
+        store.writeDraft("editor", SealedDraft("v1", "n", "c", 5))
+        store.writePendingRecoveryWrap(PendingRecoveryWrap("v1", "n", "c", 5))
+        store.preserveOrphan()
+        assertEquals("v1", store.readOrphanVault()!!.vaultId)
+        assertEquals("v1", store.readOrphanCrypto()!!.vaultId)
+        assertEquals(5L, store.readDraft("editor")!!.savedAt)
+        store.clearVault()
+        assertNull(store.readVault())
+        assertNull(store.readDraft("editor"))
+        assertNull(store.readPendingRecoveryWrap())
+        assertNull(store.readOrphanVault())
+        assertEquals(device, store.deviceId())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun draftNamesCannotEscapeTheDirectory() {
+        store.writeDraft("../vault", SealedDraft("v1", "n", "c", 5))
     }
 }
