@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package H), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_clear_search">ፍለጋውን አጥፋ</string>
+    <string name="pm_close">ዝጋ</string>
+    <string name="pm_check_done">ተጠናቋል</string>
+    <string name="pm_check_not_done">ገና አልተጠናቀቀም</string>
+    <string name="pm_length_shorter">አጠር ያለ የይለፍ ቃል</string>
+    <string name="pm_length_longer">ረዘም ያለ የይለፍ ቃል</string>
+    <string name="pm_value_hidden">የተደበቀ</string>
+    <string name="pm_qa_title">ፈጣን መዳረሻን ያዘጋጁ</string>
+    <string name="pm_qa_row_subtitle">ራስ-ሙላ፣ አሳሾች፣ የጣት አሻራ እና ኪቦርድ</string>
+    <string name="pm_qa_intro">የይለፍ ቃሎችዎ በሚፈልጉበት ቦታ ሁሉ ቅርብ እንዲሆኑ እነዚህን ያብሩ። አንድሮይድ አብዛኞቹን በራሱ ቅንብሮች ውስጥ እንዲያረጋግጡ ይጠይቃል፤ Zekey ሊያበራልዎ አይችልም፣ አንዱን ማረጋገጥ ሲያቅተውም ይነግርዎታል።</string>
+    <string name="pm_qa_first_intro">ካዝናዎ ዝግጁ ነው። አንድ ደረጃ ይቀራል፦ የይለፍ ቃሎችዎ በሚፈልጉበት ቦታ ሁሉ ቅርብ እንዲሆኑ ፈጣን መዳረሻን ያብሩ። አንድሮይድ አብዛኞቹን በራሱ ቅንብሮች ውስጥ እንዲያረጋግጡ ይጠይቃል።</string>
+    <string name="pm_qa_checking">ስልክዎ እየተረጋገጠ ነው...</string>
+    <string name="pm_qa_summary">%2$d ውስጥ %1$d በርተዋል</string>
+    <string name="pm_qa_refresh_note">ከአንድሮይድ ቅንብሮች ሲመለሱ ሁኔታው እንደገና ይነበባል።</string>
+    <string name="pm_qa_done">ተጠናቋል</string>
+    <string name="pm_qa_state_on">በርቷል</string>
+    <string name="pm_qa_state_off">ጠፍቷል</string>
+    <string name="pm_qa_state_cannot_check">ማረጋገጥ አይቻልም</string>
+    <string name="pm_qa_state_unavailable">አይገኝም</string>
+    <string name="pm_qa_autofill_title">በመተግበሪያዎች እና አሳሾች ውስጥ ራስ-ሙላ</string>
+    <string name="pm_qa_autofill_on">Zekey የራስ-ሙላ አገልግሎትዎ ነው።</string>
+    <string name="pm_qa_autofill_off">ሌላ የራስ-ሙላ አገልግሎት ወይም ምንም አልተመረጠም።</string>
+    <string name="pm_qa_autofill_unknown">አንድሮይድ የትኛው የራስ-ሙላ አገልግሎት እንደተመረጠ ለ Zekey አይነግረውም። ለማየት ቅንብሮቹን ይክፈቱ።</string>
+    <string name="pm_qa_autofill_explain">አንድሮይድ በአንድ ጊዜ በአንድ የራስ-ሙላ አገልግሎት በኩል መግቢያዎችን ይሞላል። በሚከፈተው የስርዓት መስኮት ውስጥ Zekeyን ይምረጡ።</string>
+    <string name="pm_qa_cm_title">የምስክርነት አስተዳዳሪን (Credential Manager) ለሚጠቀሙ መተግበሪያዎች የይለፍ ቃሎች</string>
+    <string name="pm_qa_cm_on">Zekey እንደ የይለፍ ቃል አቅራቢ በርቷል።</string>
+    <string name="pm_qa_cm_off">Zekey እንደ የይለፍ ቃል አቅራቢ አልበራም።</string>
+    <string name="pm_qa_cm_unknown">ይህ ስልክ Zekey ይህን ቅንብር እንዲያነብ አይፈቅድም። Zekey መብራቱን ለማየት ቅንብሮቹን ይክፈቱ።</string>
+    <string name="pm_qa_cm_explain">አዳዲስ መተግበሪያዎች የይለፍ ቃሎችን ከአንድሮይድ በ Credential Manager በኩል ይጠይቃሉ (አንድሮይድ 14 እና ከዚያ በኋላ)። Zekeyን በ«የይለፍ ቃሎች፣ የይለፍ ቁልፎች እና መለያዎች» ስር ያብሩ።</string>
+    <string name="pm_qa_chrome_title">Chrome፦ ሌላ አገልግሎት በመጠቀም ራስ-ሙላ</string>
+    <string name="pm_qa_chrome_on">Chrome የድር ቅጾችን ለ Zekey ይሰጣል።</string>
+    <string name="pm_qa_chrome_off">Chrome የድር ቅጾችን ራሱ መሙላቱን ይቀጥላል።</string>
+    <string name="pm_qa_chrome_unknown">Chrome ይህንን ቅንብር ለሌሎች መተግበሪያዎች አይነግርም። ለማረጋገጥ የChrome ቅንብሮችን ይክፈቱ።</string>
+    <string name="pm_qa_chrome_explain">ሌላ አገልግሎት እንዲሞላ እስካልፈቀዱ ድረስ Chrome የድር ቅጾችን ራሱ ይሞላል። በChrome ውስጥ ቅንብሮችን፣ ከዚያ የራስ-ሙላ አገልግሎቶችን ይክፈቱ እና ሌላ አገልግሎት በመጠቀም ራስ-ሙላን ይምረጡ።</string>
+    <string name="pm_qa_bio_title">በጣት አሻራ ወይም በፊት ይክፈቱ</string>
+    <string name="pm_qa_bio_on">የጣት አሻራ ወይም የፊት መክፈቻ ለዚህ ካዝና በርቷል።</string>
+    <string name="pm_qa_bio_off">ጠፍቷል፦ ዋና የይለፍ ቃሉን በእያንዳንዱ ጊዜ ይጽፋሉ።</string>
+    <string name="pm_qa_bio_unavailable">ይህ ስልክ Zekey ሊጠቀምበት የሚችል የጣት አሻራ ወይም የፊት መክፈቻ የለውም። መጀመሪያ በስልኩ የደህንነት ቅንብሮች ውስጥ ያዘጋጁ።</string>
+    <string name="pm_qa_bio_explain">ካዝናውን በአንድ ንክኪ ይከፍታል። ዳሳሹ ባይሰራም ዋና የይለፍ ቃሉ ይሰራል።</string>
+    <string name="pm_qa_kb_title">በZekey ኪቦርድ ላይ የይለፍ ቃሎች</string>
+    <string name="pm_qa_kb_on">Zekey ኪቦርድዎ ነው፤ ስለዚህ የይለፍ ቃሎች አዝራሩ ይገኛል።</string>
+    <string name="pm_qa_kb_off">ሌላ ኪቦርድ በሥራ ላይ ነው፤ ስለዚህ የይለፍ ቃሎች አዝራሩ አይታይም።</string>
+    <string name="pm_qa_kb_unknown">አንድሮይድ የትኛው ኪቦርድ በሥራ ላይ እንዳለ ለ Zekey አይነግረውም።</string>
+    <string name="pm_qa_kb_explain">Zekey ኪቦርድዎ ሲሆን፣ የይለፍ ቃሎች አዝራሩ ከመግቢያ መስክ ካዝናዎን ይከፍታል፣ የይለፍ ቃልንም በአንድ ንክኪ ይሞላል።</string>
+    <string name="pm_qa_action_choose_zekey">Zekeyን ይምረጡ</string>
+    <string name="pm_qa_action_open_settings">ቅንብሮችን ክፈት</string>
+    <string name="pm_qa_action_open_chrome">የChrome ቅንብሮችን ክፈት</string>
+    <string name="pm_qa_action_turn_on">አብራ</string>
+    <string name="pm_qa_action_choose_keyboard">ኪቦርድ ምረጥ</string>
+    <string name="pm_qa_action_phone_security">የስልክ ደህንነት ቅንብሮችን ክፈት</string>
+</resources>

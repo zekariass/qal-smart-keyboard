@@ -25,8 +25,8 @@
     <string name="pm_search_link_failed">Guutameera, garuu Zekey filannoo kana yaadachuu hin dandeenye.</string>
 
     <string name="pm_af_nothing_to_fill">Zekey seensa asitti guutuu danda\'u hin qabu.</string>
-    <string name="pm_af_biometric_lockout">Yaaliin quba ashaaraa baay\'ee ta\'eera. Jecha icciitii ijoo kee fayyadami.</string>
-    <string name="pm_af_biometric_failed">Quba ashaaraatiin banuun hin hojjenne. Jecha icciitii ijoo kee fayyadami.</string>
+    <string name="pm_af_biometric_lockout">Yaaliin quba ashaaraa baay\'ee ta\'eera. jecha icitii guddaa kee fayyadami.</string>
+    <string name="pm_af_biometric_failed">Quba ashaaraatiin banuun hin hojjenne. jecha icitii guddaa kee fayyadami.</string>
     <string name="pm_af_row_autofill">Tajaajila ofumaan guutuu</string>
     <string name="pm_af_row_credential_manager">Bulchaa ragaa (jechoota icciitii appiiwwaniif)</string>
     <string name="pm_af_status_on">Banaadha. Bulchuuf tuqi</string>

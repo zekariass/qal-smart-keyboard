@@ -33,8 +33,11 @@
     <string name="pm_website_url_optional">Teessoo marsariitii (barbaachisaa miti)</string>
     <string name="pm_url_optional_hint">Fayyadamni ofumaa galmee kana marsariitii sana irratti akka dhiyeessu teessoo https dabali. Jechoonni icitii Wi-Fi fi PIN hin barbaachisu.</string>
     <string name="pm_url_no_autofill">Akkuma barreeffametti kuufameera. Fayyadamni ofumaa teessoo https barbaada, kanaaf galmee kana marsariitii irratti hin dhiyeessu.</string>
-    <string name="pm_chars_left">Qubeen hafe: %1$d</string>
-    <string name="pm_start_has_vault_body">Akkaawuntiin kun duraan vault qaba. Jecha darbii guddaa keetiin bani.</string>
+    <plurals name="pm_chars_left">
+        <item quantity="one">Qubeen hafe: %1$d</item>
+        <item quantity="other">Qubeen hafe: %1$d</item>
+    </plurals>
+    <string name="pm_start_has_vault_body">Akkaawuntiin kun duraan vault qaba. Jecha icitii guddaa keetiin bani.</string>
     <string name="pm_start_unknown_body">Akkaawuntii kee amma mirkaneeffachuu hin dandeenye, tarii toora interneetii alatti waan jirtuuf. Kan siif ta’u filadhu yookaan irra deebi’ii ilaali.</string>
     <string name="pm_start_checking">Akkaawuntii kee mirkaneessaa jira...</string>
     <string name="pm_check_again">Irra deebi’ii ilaali</string>
@@ -42,7 +45,7 @@
     <string name="pm_save_key_file_title">Furtuu deebisaa akka faayiliitti kuusuu?</string>
     <string name="pm_save_key_file_body">Faayiliin kun furtuu deebisaa kee barreeffama saaquu keessatti qaba. Namni faayilii kana argate kam iyyuu vault kee banuu danda’a. Iddoo ati qofti ittiin ga’uu dandeessu qofa kuusi, foldara waliinii yookaan ummataa keessa hin kuusin, koppiiwwan si hin barbaachifne haqi.</string>
     <string name="pm_save_key_file_confirm">Iddoo itti kuusuu filadhu</string>
-    <string name="pm_key_file_header">Furtuu deebisaa Zekey Smart Keyboard. Jecha darbii guddaa yoo irraanfatte vault jecha icitii kee banuuf oola. Faayilii kana dhuunfaa godhi.</string>
+    <string name="pm_key_file_header">Furtuu deebisaa Zekey Smart Keyboard. Jecha icitii guddaa yoo irraanfatte vault jecha icitii kee banuuf oola. Faayilii kana dhuunfaa godhi.</string>
     <string name="pm_key_file_saved">Furtuun deebisaa faayilii ati filatte keessatti kuufameera.</string>
     <string name="pm_key_file_failed">Furtuun deebisaa faayiliitti kuufamuu hin dandeenye. Kanaa mannaa kopii godhi yookaan barreessi.</string>
     <string name="pm_biometric_offer_title">Mallattoo quba keetiin ariitiidhaan banuu?</string>
@@ -52,17 +55,20 @@
     <string name="pm_orphan_body">Vault akkaawuntii kee ammaa hin taane, garuu jechoonni icitii isaa ammallee asuma jiru. Kanneen si barbaachisan vault kana keessatti galchi.</string>
     <string name="pm_orphan_action">Jechoota icitii isaa galchi</string>
     <string name="pm_orphan_screen_title">Vault duraanii galchi</string>
-    <string name="pm_orphan_screen_body">Jecha darbii guddaa vault duraanii sun qabu barreessi. Jechoonni icitii isaa vault kanatti dabalamu; kanneen asitti qabdu ni dabbifamu. Booda vault duraanii bilbila kana irraa ni haqama.</string>
-    <string name="pm_orphan_password_label">Jecha darbii guddaa vault duraanii</string>
+    <string name="pm_orphan_screen_body">Jecha icitii guddaa vault duraanii sun qabu barreessi. Jechoonni icitii isaa vault kanatti dabalamu; kanneen asitti qabdu ni dabbifamu. Booda vault duraanii bilbila kana irraa ni haqama.</string>
+    <string name="pm_orphan_password_label">Jecha icitii guddaa vault duraanii</string>
     <string name="pm_orphan_import">Galchi</string>
     <string name="pm_orphan_discard">Vault duraanii gatti</string>
     <string name="pm_orphan_discard_title">Vault duraanii gatta?</string>
     <string name="pm_orphan_discard_body">Jechoonni icitii isaa bilbila kana irraa bara baraan ni haqamu. Kun deebi’uu hin danda’u.</string>
     <string name="pm_orphan_discard_confirm">Gatti</string>
-    <string name="pm_orphan_too_large">Galmeewwan %1$d galchuuf baay’ee guddaa turan.</string>
+    <plurals name="pm_orphan_too_large">
+        <item quantity="one">Galmeewwan %1$d galchuuf baay’ee guddaa turan.</item>
+        <item quantity="other">Galmeewwan %1$d galchuuf baay’ee guddaa turan.</item>
+    </plurals>
     <string name="pm_orphan_nothing_new">Galchuuf wanti haaraan hin jiru: vault kun jechoota icitii sana duraan qaba.</string>
     <string name="pm_orphan_discarded">Vault duraanii bilbila kana irraa haqameera.</string>
-    <string name="pm_devices_explain">Bilbilootaa fi taablotoonni vault kana wal-simsiisan. Tokko baasuun wal-simsiisuu isaa dhaaba; koppiiwwan isa irra jiran jecha darbii guddaa keetiin cufamanii turu.</string>
+    <string name="pm_devices_explain">Bilbilootaa fi taablotoonni vault kana wal-simsiisan. Tokko baasuun wal-simsiisuu isaa dhaaba; koppiiwwan isa irra jiran jecha icitii guddaa keetiin cufamanii turu.</string>
     <string name="pm_devices_load_failed">Tarreen meeshaalee fe’amuu hin dandeenye. Walitti hidhamuu kee ilaali irra deebi’ii yaali.</string>
     <string name="pm_devices_loading">Meeshaaleen fe’amaa jiru...</string>
     <string name="pm_device_last_sync">Yeroo dhumaa wal-simsiise %1$s</string>

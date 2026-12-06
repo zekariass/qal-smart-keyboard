@@ -35,12 +35,21 @@
     <string name="pm_import_dup_title">Waan duraan vault kee keessa jiru</string>
     <string name="pm_import_dup_skip">Irra darbi</string>
     <string name="pm_import_dup_keep">Lamaanuu eegi</string>
-    <string name="pm_import_note_no_autofill">Wantoota %1$d teessoo Zekey ofumaan guutuu hin dandeenye qabu (https miti, teessoo IP ykn appii). Akka barruutti eegamu.</string>
-    <string name="pm_import_note_otp">Wantoota %1$d icitii koodii al tokkoo qabu. Yaadannoo keessatti eegama. Zekey koodii hin oomishu.</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">Wantoota %1$d teessoo Zekey ofumaan guutuu hin dandeenye qabu (https miti, teessoo IP ykn appii). Akka barruutti eegamu.</item>
+        <item quantity="other">Wantoota %1$d teessoo Zekey ofumaan guutuu hin dandeenye qabu (https miti, teessoo IP ykn appii). Akka barruutti eegamu.</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">Wantoota %1$d icitii koodii al tokkoo qabu. Yaadannoo keessatti eegama. Zekey koodii hin oomishu.</item>
+        <item quantity="other">Wantoota %1$d icitii koodii al tokkoo qabu. Yaadannoo keessatti eegama. Zekey koodii hin oomishu.</item>
+    </plurals>
     <string name="pm_import_note_quote">Mallattoon ibsa faayilii keessaa hin cufamne, kanaaf wanti dhumaa dogoggora ta’uu danda’a. Erga galchitee booda mirkaneeffadhu.</string>
     <string name="pm_import_nothing">Waan galchamu hin jiru.</string>
     <string name="pm_import_done_title">Galchuun xumurameera</string>
-    <string name="pm_import_done_too_large">Wantoonni %1$d olkaa’uuf baay’ee guddaa waan ta’aniif irra darbamaniiru.</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">Wantoonni %1$d olkaa’uuf baay’ee guddaa waan ta’aniif irra darbamaniiru.</item>
+        <item quantity="other">Wantoonni %1$d olkaa’uuf baay’ee guddaa waan ta’aniif irra darbamaniiru.</item>
+    </plurals>
     <string name="pm_import_done_plain">Faayiliin galchite jechoota icitii kee barruu salphaadhaan qaba. Amma haqi; Downloads, kuusaa kilaawudii fi qadaadaa keessaas.</string>
     <string name="pm_import_done_encrypted">Faayiliin ergame icitiidhaan eegameera. Naannoo amansiisaa keessa eegi, ykn yeroo hin barbaachifne haqi.</string>
     <string name="pm_import_done_action">Xumurameera</string>

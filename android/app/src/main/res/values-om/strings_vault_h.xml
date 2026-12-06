@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package H), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_clear_search">Barbaacha haqi</string>
+    <string name="pm_close">Cufi</string>
+    <string name="pm_check_done">Raawwatameera</string>
+    <string name="pm_check_not_done">Amma hin raawwatamne</string>
+    <string name="pm_length_shorter">Jecha icitii gabaabaa</string>
+    <string name="pm_length_longer">Jecha icitii dheeraa</string>
+    <string name="pm_value_hidden">Dhoksaa</string>
+    <string name="pm_qa_title">Seensa saffisaa qopheessi</string>
+    <string name="pm_qa_row_subtitle">Ofumaan guutuu, biraawzaroota, mallattoo qubaa fi kiiboordii</string>
+    <string name="pm_qa_intro">Jechoonni icitii kee bakka barbaaddu hundatti si bira akka jiraatan kana banuu. Android kanneen hedduu tajaajila isaa keessatti akka mirkaneessitu si gaafata; Zekey siif banuu hin danda\'u, tokko yoo mirkaneessuu dadhabe immoo sitti himata.</string>
+    <string name="pm_qa_first_intro">Vault kee qophiidha. Tarkaanfiin tokko hafeera: jechoonni icitii kee bakka barbaaddu hundatti si bira akka jiraatan seensa saffisaa banuu. Android kanneen hedduu tajaajila isaa keessatti akka mirkaneessitu si gaafata.</string>
+    <string name="pm_qa_checking">Bilbila kee ilaaluu jira...</string>
+    <string name="pm_qa_summary">%2$d keessaa %1$d banamaniiru</string>
+    <string name="pm_qa_refresh_note">Yeroo Settings Android irraa deebitu haalli deebi\'ee ni dubbifama.</string>
+    <string name="pm_qa_done">Xumurameera</string>
+    <string name="pm_qa_state_on">Banaadha</string>
+    <string name="pm_qa_state_off">Cufaadha</string>
+    <string name="pm_qa_state_cannot_check">Mirkaneessuun hin danda\'amu</string>
+    <string name="pm_qa_state_unavailable">Hin argamu</string>
+    <string name="pm_qa_autofill_title">Appii fi biraawzara keessatti ofumaan guutuu</string>
+    <string name="pm_qa_autofill_on">Zekey tajaajila ofumaan guutuu keeti.</string>
+    <string name="pm_qa_autofill_off">Tajaajilli ofumaan guutuu biraa yookaan tokkollee hin filatamne.</string>
+    <string name="pm_qa_autofill_unknown">Android tajaajilli ofumaan guutuu isa kam akka filatame Zekey hin himu. Ilaaluuf Settings bani.</string>
+    <string name="pm_qa_autofill_explain">Android yeroo tokko tajaajila ofumaan guutuu tokkoon seensota guuta. Dialogii sirnaa banamu keessatti Zekey filadhu.</string>
+    <string name="pm_qa_cm_title">Jechoota icitii appiiwwan Credential Manager fayyadamaniif</string>
+    <string name="pm_qa_cm_on">Zekey akka dhiheessaa jecha icitiitti banamee jira.</string>
+    <string name="pm_qa_cm_off">Zekey akka dhiheessaa jecha icitiitti hin banamne.</string>
+    <string name="pm_qa_cm_unknown">Bilbilli kun Zekey qindaa\'ina kana akka dubbisu hin eeyyamu. Zekey banamee jiraachuu isaa ilaaluuf Settings bani.</string>
+    <string name="pm_qa_cm_explain">Appiiwwan haaraan jechoota icitii Android irraa karaa Credential Manager gaafatu (Android 14 fi isaa booda). Zekey «Jechoota icitii, furtuuwwan darbii fi akkaawuntiiwwan» jala banuu.</string>
+    <string name="pm_qa_chrome_title">Chrome: tajaajila biraatiin ofumaan guutuu</string>
+    <string name="pm_qa_chrome_on">Chrome unkaa weebii Zekey\'f kenna.</string>
+    <string name="pm_qa_chrome_off">Chrome unkaa weebii ofiisaatti guutuu itti fufa.</string>
+    <string name="pm_qa_chrome_unknown">Chrome qindaa\'ina kana appii biraaf hin himu. Mirkaneessuuf Settings Chrome bani.</string>
+    <string name="pm_qa_chrome_explain">Hanga tajaajila biraa hayyamtutti Chrome unkaa weebii ofiisaatti guuta. Chrome keessatti Settings, itti aansee tajaajilawwan ofumaan guutuu bani, tajaajila biraatiin ofumaan guutuu filadhu.</string>
+    <string name="pm_qa_bio_title">Mallattoo qubaa yookaan fuulaan banaa</string>
+    <string name="pm_qa_bio_on">Banuun mallattoo qubaa yookaan fuulaa vaultii kanaaf banamee jira.</string>
+    <string name="pm_qa_bio_off">Cufaadha: jecha icitii guddaa yeroo hundaa ni barreessita.</string>
+    <string name="pm_qa_bio_unavailable">Bilbilli kun banuu mallattoo qubaa yookaan fuulaa Zekey fayyadamu hin qabu. Dura Settings nageenya bilbilaa keessatti qopheessi.</string>
+    <string name="pm_qa_bio_explain">Vault tuquun tokkoon banuu. Yoo sensariin hojjechuu dhiise illee jechi icitii guddaan ni hojjeta.</string>
+    <string name="pm_qa_kb_title">Jechoota icitii kiiboordii Zekey irratti</string>
+    <string name="pm_qa_kb_on">Zekey kiiboordii keeti; kanaaf butoonni jechoota icitii ni jira.</string>
+    <string name="pm_qa_kb_off">Kiiboordiin biraa hojii irra jira; kanaaf butoonni jechoota icitii hin mul\'atu.</string>
+    <string name="pm_qa_kb_unknown">Android kiiboordiin isa kam hojii irra akka jiru Zekey hin himu.</string>
+    <string name="pm_qa_kb_explain">Zekey kiiboordii kee yoo ta\'e, butoonni jechoota icitii bakka seensaatii vault kee banee jecha icitii tuquun tokkoon guuta.</string>
+    <string name="pm_qa_action_choose_zekey">Zekey filadhu</string>
+    <string name="pm_qa_action_open_settings">Settings bani</string>
+    <string name="pm_qa_action_open_chrome">Settings Chrome bani</string>
+    <string name="pm_qa_action_turn_on">Banuu</string>
+    <string name="pm_qa_action_choose_keyboard">Kiiboordii filadhu</string>
+    <string name="pm_qa_action_phone_security">Settings nageenya bilbilaa bani</string>
+</resources>

@@ -28,19 +28,28 @@
     <string name="pm_import_format_generic">CSV file with a password column</string>
     <string name="pm_import_format_zekey">Zekey encrypted export</string>
     <string name="pm_import_count_new">New passwords</string>
-    <string name="pm_import_count_duplicates">Already in your vault (same website and user name)</string>
+    <string name="pm_import_count_duplicates">Already in your vault (same website and username)</string>
     <string name="pm_import_count_invalid">Cannot be imported (no password, or no name)</string>
     <string name="pm_import_count_too_large">Too large for one entry</string>
     <string name="pm_import_count_unsupported">Not a login or note (cards, identities)</string>
     <string name="pm_import_dup_title">Entries that are already in your vault</string>
     <string name="pm_import_dup_skip">Skip them</string>
     <string name="pm_import_dup_keep">Keep both</string>
-    <string name="pm_import_note_no_autofill">%1$d entries have an address Zekey cannot autofill (not https, an IP address, or an app). They are kept as text.</string>
-    <string name="pm_import_note_otp">%1$d entries have a one-time code secret. It is kept in the notes. Zekey does not generate codes.</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">%1$d entry has an address Zekey cannot autofill (not https, an IP address, or an app). It is kept as text.</item>
+        <item quantity="other">%1$d entries have an address Zekey cannot autofill (not https, an IP address, or an app). They are kept as text.</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">%1$d entry has a one-time code secret. It is kept in the notes. Zekey does not generate codes.</item>
+        <item quantity="other">%1$d entries have a one-time code secret. It is kept in the notes. Zekey does not generate codes.</item>
+    </plurals>
     <string name="pm_import_note_quote">A quotation mark in the file was never closed, so the last entry may be wrong. Check it after importing.</string>
     <string name="pm_import_nothing">There is nothing to import.</string>
     <string name="pm_import_done_title">Import finished</string>
-    <string name="pm_import_done_too_large">%1$d entries were too large to store and were skipped.</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">%1$d entry was too large to store and was skipped.</item>
+        <item quantity="other">%1$d entries were too large to store and were skipped.</item>
+    </plurals>
     <string name="pm_import_done_plain">The file you imported holds your passwords as plain text. Delete it now, also from Downloads, cloud storage and the trash.</string>
     <string name="pm_import_done_encrypted">The export file is encrypted. Keep it safe, or delete it when you no longer need it.</string>
     <string name="pm_import_done_action">Done</string>

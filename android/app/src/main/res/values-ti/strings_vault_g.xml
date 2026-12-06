@@ -28,19 +28,28 @@
     <string name="pm_import_format_generic">ናይ መሕለፊ ቃል ዓምዲ ዘለዎ CSV ፋይል</string>
     <string name="pm_import_format_zekey">ዝተመስጠረ ናይ Zekey ፋይል</string>
     <string name="pm_import_count_new">ሓደስቲ መሕለፊ ቃላት</string>
-    <string name="pm_import_count_duplicates">ድሮ ኣብ vaultካ ኣለዉ (ተመሳሳሊ መርበብ ሳይትን ናይ ተጠቃሚ ስምን)</string>
+    <string name="pm_import_count_duplicates">ድሮ ኣብ ካዝናካ ኣለዉ (ተመሳሳሊ መርበብ ሳይትን ናይ ተጠቃሚ ስምን)</string>
     <string name="pm_import_count_invalid">ክኣትዉ ኣይክእሉን (መሕለፊ ቃል ወይ ስም የለን)</string>
     <string name="pm_import_count_too_large">ንሓደ ንጥፍ ኣዝዩ ዓቢ</string>
-    <string name="pm_import_count_unsupported">login ወይ መዘኻኸሪ ኣይኮነን (ካርዳት፣ መንነታት)</string>
-    <string name="pm_import_dup_title">ድሮ ኣብ vaultካ ዘለዉ ንጥፍታት</string>
+    <string name="pm_import_count_unsupported">መእተዊ ወይ መዘኻኸሪ ኣይኮነን (ካርዳት፣ መንነታት)</string>
+    <string name="pm_import_dup_title">ድሮ ኣብ ካዝናካ ዘለዉ ንጥፍታት</string>
     <string name="pm_import_dup_skip">ሕለፎም</string>
     <string name="pm_import_dup_keep">ክልቲኦም ሓዞም</string>
-    <string name="pm_import_note_no_autofill">%1$d ንጥፍታት Zekey ባዕሉ ክመልኦ ዘይክእል ኣድራሻ ኣለዎም (https ዘይኮነ፣ IP ኣድራሻ ወይ ኣፕሊኬሽን)። ከም ጽሑፍ ይተርፉ።</string>
-    <string name="pm_import_note_otp">%1$d ንጥፍታት ናይ ሓንቲ ሳዕ ኮድ ምስጢር ኣለዎም። ኣብ መዘኻኸሪታት ይተርፍ። Zekey ኮዳት ኣየፍሪን።</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="one">%1$d ንጥፍታት Zekey ባዕሉ ክመልኦ ዘይክእል ኣድራሻ ኣለዎም (https ዘይኮነ፣ IP ኣድራሻ ወይ ኣፕሊኬሽን)። ከም ጽሑፍ ይተርፉ።</item>
+        <item quantity="other">%1$d ንጥፍታት Zekey ባዕሉ ክመልኦ ዘይክእል ኣድራሻ ኣለዎም (https ዘይኮነ፣ IP ኣድራሻ ወይ ኣፕሊኬሽን)። ከም ጽሑፍ ይተርፉ።</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="one">%1$d ንጥፍታት ናይ ሓንቲ ሳዕ ኮድ ምስጢር ኣለዎም። ኣብ መዘኻኸሪታት ይተርፍ። Zekey ኮዳት ኣየፍሪን።</item>
+        <item quantity="other">%1$d ንጥፍታት ናይ ሓንቲ ሳዕ ኮድ ምስጢር ኣለዎም። ኣብ መዘኻኸሪታት ይተርፍ። Zekey ኮዳት ኣየፍሪን።</item>
+    </plurals>
     <string name="pm_import_note_quote">ኣብ ፋይል ዘሎ ምልክት ጥቕሲ ኣይተዓጽወን፣ ስለዚ እቲ መወዳእታ ንጥፍ ጌጋ ክኸውን ይኽእል። ድሕሪ ምእታው ርአዮ።</string>
     <string name="pm_import_nothing">ዝኣቱ ሓንቲ እኳ የለን።</string>
     <string name="pm_import_done_title">ምእታው ተወዲኡ</string>
-    <string name="pm_import_done_too_large">%1$d ንጥፍታት ንምዕቃብ ኣዝዮም ዓበይቲ ስለዝነበሩ ሓሊፎም።</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="one">%1$d ንጥፍታት ንምዕቃብ ኣዝዮም ዓበይቲ ስለዝነበሩ ሓሊፎም።</item>
+        <item quantity="other">%1$d ንጥፍታት ንምዕቃብ ኣዝዮም ዓበይቲ ስለዝነበሩ ሓሊፎም።</item>
+    </plurals>
     <string name="pm_import_done_plain">እቲ ዘእተኻዮ ፋይል መሕለፊ ቃላትካ ብተራ ጽሑፍ ሒዙ ኣሎ። ሕጂ ሰርዞ፤ ካብ Downloads፣ ክላውድ ኣቕሑን ጎሓፍን ድማ።</string>
     <string name="pm_import_done_encrypted">እቲ ዝተላእከ ፋይል ዝተመስጠረ እዩ። ብጥንቃቐ ሓዞ፣ ወይ ኣይደልዮን ምስ ኮንካ ሰርዞ።</string>
     <string name="pm_import_done_action">ወዲኡ</string>

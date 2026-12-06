@@ -13,7 +13,7 @@
     <string name="pm_not_backed_up">Not yet backed up</string>
     <string name="pm_copy_password_for">Copy password for %1$s</string>
     <string name="pm_more_actions_for">More actions for %1$s</string>
-    <string name="pm_copy_username">Copy user name</string>
+    <string name="pm_copy_username">Copy username</string>
     <string name="pm_copy_email">Copy email</string>
     <string name="pm_copied">Copied</string>
     <string name="pm_copied_sensitive">Copied. It is removed from the clipboard in %1$d seconds.</string>
@@ -33,7 +33,10 @@
     <string name="pm_website_url_optional">Website address (optional)</string>
     <string name="pm_url_optional_hint">Add an https address so autofill can offer this login on that site. Wi-Fi passwords and PINs need none.</string>
     <string name="pm_url_no_autofill">Saved as typed. Autofill needs an https address, so it will not offer this login on a site.</string>
-    <string name="pm_chars_left">%1$d characters left</string>
+    <plurals name="pm_chars_left">
+        <item quantity="one">%1$d character left</item>
+        <item quantity="other">%1$d characters left</item>
+    </plurals>
     <string name="pm_start_has_vault_body">This account already has a vault. Unlock it with your master password.</string>
     <string name="pm_start_unknown_body">We could not check your account just now, maybe because you are offline. Choose what fits, or check again.</string>
     <string name="pm_start_checking">Checking your account...</string>
@@ -59,7 +62,10 @@
     <string name="pm_orphan_discard_title">Discard the older vault?</string>
     <string name="pm_orphan_discard_body">Its passwords are removed from this phone for good. This cannot be undone.</string>
     <string name="pm_orphan_discard_confirm">Discard</string>
-    <string name="pm_orphan_too_large">%1$d entries were too large to import.</string>
+    <plurals name="pm_orphan_too_large">
+        <item quantity="one">%1$d entry was too large to import.</item>
+        <item quantity="other">%1$d entries were too large to import.</item>
+    </plurals>
     <string name="pm_orphan_nothing_new">Nothing new to import: this vault already has those passwords.</string>
     <string name="pm_orphan_discarded">The older vault was removed from this phone.</string>
     <string name="pm_devices_explain">Phones and tablets that sync this vault. Removing one stops it from syncing; copies already on it stay locked with your master password.</string>

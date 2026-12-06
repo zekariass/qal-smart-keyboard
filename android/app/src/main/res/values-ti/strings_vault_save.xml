@@ -4,7 +4,7 @@
     <string name="pm_name_required">ሽም የእትዉ።</string>
     <string name="pm_saving">ይኽዘን ኣሎ…</string>
     <string name="pm_kind_change_title">ከም ዝሕላለ ማስታወሻ ይኽዘን?</string>
-    <string name="pm_kind_change_body">እዚ መእተዊ ናብ ዝሕላለ ማስታወሻ ክቕየር ከሎ መርበብ፣ ናይ ተጠቃሚ ሽም፣ ኢሜይልን ይለፍ ቃልን ይጠፍኡ።</string>
+    <string name="pm_kind_change_body">እዚ መእተዊ ናብ ዝሕላለ ማስታወሻ ክቕየር ከሎ መርበብ፣ ናይ ተጠቃሚ ሽም፣ ኢሜይልን መሕለፊ ቃልን ይጠፍኡ።</string>
     <string name="pm_kind_change_confirm">ከም ማስታወሻ ኣካይድ</string>
     <string name="pm_duplicate_login_title">ድሮ ተኸዚኑ</string>
     <string name="pm_duplicate_login_body">ንዚ መርበብን መለያን ድሮ መእተዊ ኣለካ። ሓድሽ ብዘየገድስ ክትኽዝን ትደሊ ዲኻ?</string>

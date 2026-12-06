@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (package H), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_clear_search">ምድላይ ደምስስ</string>
+    <string name="pm_close">ዕጸው</string>
+    <string name="pm_check_done">ተወዲኡ</string>
+    <string name="pm_check_not_done">ገና ኣይተወድአን</string>
+    <string name="pm_length_shorter">ሓጺር መሕለፊ ቃል</string>
+    <string name="pm_length_longer">ነዊሕ መሕለፊ ቃል</string>
+    <string name="pm_value_hidden">ዝተሓብአ</string>
+    <string name="pm_qa_title">ቅልጡፍ መእተዊ ኣዳሉ</string>
+    <string name="pm_qa_row_subtitle">ባዕላዊ ምምላእ፣ ብራውዘራት፣ ኣሻራ ኣጻብዕን ኪቦርድን</string>
+    <string name="pm_qa_intro">መሕለፊ ቃላትካ ኣብ ዝደለኻዮ ቦታ ኩሉ ቀረባ ክኾኑ ንእዚኦም ኣንቅሕ። Android ንብዙሕኦም ኣብ ናቱ ቅጥዕታት ከተረጋግጽ ይሓትት፤ Zekey ክነቅሓልካ ኣይክእልን፣ ሓደ ክርግጽ ምስ ዘይኽእል ከኣ ይነግረካ።</string>
+    <string name="pm_qa_first_intro">ካዝናኻ ድሉው እዩ። ሓደ ደረጃ ይተርፍ፦ መሕለፊ ቃላትካ ኣብ ዝደለኻዮ ቦታ ኩሉ ቀረባ ክኾኑ ቅልጡፍ መእተዊ ኣንቅሕ። Android ንብዙሕኦም ኣብ ናቱ ቅጥዕታት ከተረጋግጽ ይሓትት።</string>
+    <string name="pm_qa_checking">ስልክኻ ይምርመር ኣሎ...</string>
+    <string name="pm_qa_summary">ካብ %2$d %1$d ተወሊዖም</string>
+    <string name="pm_qa_refresh_note">ካብ ቅጥዕታት Android ምስ ተመለስካ ኩነታት ደጊሙ ይንበብ።</string>
+    <string name="pm_qa_done">ተወዲኡ</string>
+    <string name="pm_qa_state_on">ተወሊዑ</string>
+    <string name="pm_qa_state_off">ጠፊኡ</string>
+    <string name="pm_qa_state_cannot_check">ክርጋገጽ ኣይከኣለን</string>
+    <string name="pm_qa_state_unavailable">ኣይርከብን</string>
+    <string name="pm_qa_autofill_title">ኣብ ኣፕታትን ብራውዘራትን ባዕላዊ ምምላእ</string>
+    <string name="pm_qa_autofill_on">Zekey ኣገልግሎት ባዕላዊ ምምላእካ እዩ።</string>
+    <string name="pm_qa_autofill_off">ካልእ ኣገልግሎት ባዕላዊ ምምላእ ወይ ዋላ ሓደ ኣይተመርጸን።</string>
+    <string name="pm_qa_autofill_unknown">Android ኣየናይ ኣገልግሎት ባዕላዊ ምምላእ ከም ዝተመርጸ ንZekey ኣይነግሮን። ንምርኣይ ቅጥዕታት ክፈት።</string>
+    <string name="pm_qa_autofill_explain">Android ብሓንቲ ግዜ ብሓደ ኣገልግሎት ባዕላዊ ምምላእ መእተዊታት ይመልእ። ኣብቲ ዝኽፈት ናይ ስርዓት መስኮት Zekey ምረጽ።</string>
+    <string name="pm_qa_cm_title">ንኣፕታት ምስክርነት ኣመሓዳሪ (Credential Manager) ዝጥቀሙ መሕለፊ ቃላት</string>
+    <string name="pm_qa_cm_on">Zekey ከም ወሃቢ መሕለፊ ቃል ተወሊዑ ኣሎ።</string>
+    <string name="pm_qa_cm_off">Zekey ከም ወሃቢ መሕለፊ ቃል ኣይተወልዐን።</string>
+    <string name="pm_qa_cm_unknown">እዚ ስልኪ Zekey እዚ ቅጥዒ ከንብብ ኣይፈቅድን። Zekey ተወሊዑ ድዩ ምዃኑ ንምርኣይ ቅጥዕታት ክፈት።</string>
+    <string name="pm_qa_cm_explain">ሓደስቲ ኣፕታት መሕለፊ ቃላት ካብ Android ብCredential Manager ይሓትቱ (Android 14 ን ድሕሪኡን)። Zekey ኣብ «መሕለፊ ቃላት፣ መሕለፊ መፍትሕታትን መለያታትን» ኣንቅሕ።</string>
+    <string name="pm_qa_chrome_title">Chrome፦ ካልእ ኣገልግሎት ብምጥቃም ባዕላዊ ምምላእ</string>
+    <string name="pm_qa_chrome_on">Chrome ፎርምታት መርበብ ንZekey የረክብ።</string>
+    <string name="pm_qa_chrome_off">Chrome ፎርምታት መርበብ ባዕሉ ምምላእ ይቕጽል።</string>
+    <string name="pm_qa_chrome_unknown">Chrome እዚ ቅጥዒ ንካልኦት ኣፕታት ኣይነግርን። ንምርግጋጽ ቅጥዕታት Chrome ክፈት።</string>
+    <string name="pm_qa_chrome_explain">ካልእ ኣገልግሎት ክመልእ ክሳብ ዘይፈቐድካ Chrome ፎርምታት መርበብ ባዕሉ ይመልእ። ኣብ Chrome ቅጥዕታት፣ ድሕሪኡ ኣገልግሎታት ባዕላዊ ምምላእ ክፈት ከኣ ብካልእ ኣገልግሎት ባዕላዊ ምምላእ ምረጽ።</string>
+    <string name="pm_qa_bio_title">ብኣሻራ ኣጻብዕ ወይ ገጽ ክፈት</string>
+    <string name="pm_qa_bio_on">መክፈቲ ብኣሻራ ኣጻብዕ ወይ ገጽ ንዚ ካዝና ተወሊዑ ኣሎ።</string>
+    <string name="pm_qa_bio_off">ጠፊኡ፦ ዋና መሕለፊ ቃል ኩሉ ግዜ ትጽሕፍ።</string>
+    <string name="pm_qa_bio_unavailable">እዚ ስልኪ Zekey ክጥቀመሉ ዝኽእል መክፈቲ ብኣሻራ ኣጻብዕ ወይ ገጽ የብሉን። ቅድም ኣብ ቅጥዕታት ውሕስነት ስልኪ ኣዳሉ።</string>
+    <string name="pm_qa_bio_explain">ካዝና ብሓንቲ ንክኪ ይከፍት። ሰንሰር እንተዘይሰርሐ እውን ዋና መሕለፊ ቃል ይሰርሕ።</string>
+    <string name="pm_qa_kb_title">ኣብ ኪቦርድ Zekey መሕለፊ ቃላት</string>
+    <string name="pm_qa_kb_on">Zekey ኪቦርድካ እዩ፤ ስለዚ ጠውቒ መሕለፊ ቃላት ይርከብ።</string>
+    <string name="pm_qa_kb_off">ካልእ ኪቦርድ ኣብ ተግባር ኣሎ፤ ስለዚ ጠውቒ መሕለፊ ቃላት ኣይርአን።</string>
+    <string name="pm_qa_kb_unknown">Android ኣየናይ ኪቦርድ ኣብ ተግባር ከም ዘሎ ንZekey ኣይነግሮን።</string>
+    <string name="pm_qa_kb_explain">Zekey ኪቦርድካ ምስ ዝኸውን፣ ጠውቒ መሕለፊ ቃላት ካብ መእተዊ ምድሪ ካዝናኻ ይኸፍት፣ መሕለፊ ቃል ከኣ ብሓንቲ ንክኪ ይመልእ።</string>
+    <string name="pm_qa_action_choose_zekey">Zekey ምረጽ</string>
+    <string name="pm_qa_action_open_settings">ቅጥዕታት ክፈት</string>
+    <string name="pm_qa_action_open_chrome">ቅጥዕታት Chrome ክፈት</string>
+    <string name="pm_qa_action_turn_on">ኣንቅሕ</string>
+    <string name="pm_qa_action_choose_keyboard">ኪቦርድ ምረጽ</string>
+    <string name="pm_qa_action_phone_security">ቅጥዕታት ውሕስነት ስልኪ ክፈት</string>
+</resources>

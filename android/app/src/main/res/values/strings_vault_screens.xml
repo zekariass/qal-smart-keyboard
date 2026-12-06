@@ -30,7 +30,7 @@
     <string name="pm_discard_local_body">This phone still holds saved passwords from a vault that is not on your account any more. Creating a new vault removes them from this phone.</string>
     <string name="pm_discard_local_confirm">Replace</string>
     <string name="pm_recovery_row_title">Create a new recovery key</string>
-    <string name="pm_recovery_row_subtitle">Replace the key you use if you forget your password</string>
+    <string name="pm_recovery_row_subtitle">Replace the key you use if you forget your master password</string>
     <string name="pm_recovery_intro_title">Replace your recovery key</string>
     <string name="pm_recovery_intro_body">A new key replaces your current one. The old key stops working once you confirm the new one. Your master password stays the same.</string>
     <string name="pm_recovery_intro_create">Create new key</string>
