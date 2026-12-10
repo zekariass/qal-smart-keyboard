@@ -52,41 +52,19 @@ class RemoteThemeCatalogTest {
         assertEquals(1, notified)
     }
 
-    @Test fun resolverFallsBackUntilTheRewardedEntitlementIsCached() {
+    @Test fun theResolverDrawsARemoteThemeAsChosenWhateverTheAccessSays() {
+        // The reward paid for the change, not for drawing it: once stored, a remote theme stays on the
+        // keyboard without re-checking entitlements at draw time.
         val rewarded = RemoteThemeParser.parse("remote_reward", "Remote Reward", "REWARDED_AD", manifest())!!
         RemoteThemeCatalog.replace(listOf(rewarded))
         val denied = object : ThemeAccess {
-            override val premium = PremiumThemeAccess.ALLOWED
+            override val premium = PremiumThemeAccess.NOT_ON_PLAN
             override fun rewardedThemeAllowed(themeId: String) = false
             override fun addListener(listener: () -> Unit) = AutoCloseable { }
         }
-        val locked = ThemeResolver.resolve("remote_reward", false, denied.premium, denied)
-        assertTrue(locked.lockedFallback)
-        assertSame(ThemeCatalog.classicDark, locked.theme)
-        val allowed = object : ThemeAccess {
-            override val premium = PremiumThemeAccess.ALLOWED
-            override fun rewardedThemeAllowed(themeId: String) = themeId == "remote_reward"
-            override fun addListener(listener: () -> Unit) = AutoCloseable { }
-        }
-        assertSame(rewarded, ThemeResolver.resolve("remote_reward", false, allowed.premium, allowed).theme)
-    }
-
-
-    @Test fun premiumAccessCanSatisfyARewardedThemeOnlyWhenTheBackendAllowsIt() {
-        val allowedByPremium = RemoteThemeParser.parse(
-            "remote_reward", "Remote Reward", "REWARDED_AD", manifest(), premiumAccessEnabled = true,
-        )!!
-        RemoteThemeCatalog.replace(listOf(allowedByPremium))
-        val premiumWithoutEntitlement = object : ThemeAccess {
-            override val premium = PremiumThemeAccess.ALLOWED
-            override fun rewardedThemeAllowed(themeId: String) = false
-            override fun addListener(listener: () -> Unit) = AutoCloseable { }
-        }
-        assertSame(allowedByPremium, ThemeResolver.resolve("remote_reward", false, premiumWithoutEntitlement.premium, premiumWithoutEntitlement).theme)
-
-        val noPremiumBypass = RemoteThemeParser.parse("remote_reward", "Remote Reward", "REWARDED_AD", manifest())!!
-        RemoteThemeCatalog.replace(listOf(noPremiumBypass))
-        assertTrue(ThemeResolver.resolve("remote_reward", false, premiumWithoutEntitlement.premium, premiumWithoutEntitlement).lockedFallback)
+        val resolved = ThemeResolver.resolve("remote_reward", false, denied.premium, denied)
+        assertSame(rewarded, resolved.theme)
+        assertFalse(resolved.lockedFallback)
     }
 
     private fun manifest(): String = """

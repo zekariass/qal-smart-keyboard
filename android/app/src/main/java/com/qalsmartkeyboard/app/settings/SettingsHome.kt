@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +32,7 @@ import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.languageName
 import com.qalsmartkeyboard.app.themes.ThemeStrip
 import com.qalsmartkeyboard.data.KeyboardSettings
+import com.qalsmartkeyboard.ime.theme.CustomTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 
 /** What the home page shows that does not come from [KeyboardSettings]. */
@@ -96,7 +98,10 @@ fun SettingsHomePage(
                 )
             }
         }
-        ThemeStrip(settings.theme, state.themeAccess, state.systemDark, onSelect = actions.selectTheme, onMore = actions.moreThemes)
+        val customTheme = remember(settings.customTheme) {
+            CustomTheme.build(CustomTheme.parse(settings.customTheme) ?: CustomTheme.DEFAULT_SPEC)
+        }
+        ThemeStrip(settings.theme, state.themeAccess, state.systemDark, onSelect = actions.selectTheme, onMore = actions.moreThemes, customTheme = customTheme)
         if (!state.keyboardReady) SetupPrompt(actions.runSetup)
 
         SettingsHeader(stringResource(R.string.settings_group_keyboard))

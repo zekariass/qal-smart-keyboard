@@ -396,6 +396,45 @@ class SettingsRepositoryTest {
         }
     }
 
+    @Test fun theCustomThemeSpecPersistsAcrossRestart() = runBlocking {
+        assertEquals("", open().current().customTheme) // never customized
+        closeAll()
+        val spec = "v1,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300"
+        open().update { it.copy(customTheme = spec, theme = "custom") }
+        closeAll()
+        val s = open().current()
+        assertEquals(spec, s.customTheme)
+        assertEquals("custom", s.theme)
+    }
+
+    @Test fun malformedCustomThemeSpecsAreNeverStored() = runBlocking {
+        for ((i, bad) in listOf(
+            "garbage",
+            "v1",
+            "v1,ff1a2b4a",
+            "v1,FF1A2B4A,ff0f1a2e,ff2e4468,ffffb300", // uppercase is not the canonical form
+            "v2,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300",
+            "v1,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300,ffaabbcc", // a fifth color is a newer version's format
+        ).withIndex()) {
+            val store = newStore(CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }, "custom-bad-$i.preferences_pb")
+            val repository = SettingsRepository(store)
+            repository.update { it.copy(customTheme = bad) }
+            assertEquals("stored '$bad'", "", repository.current().customTheme)
+            closeAll()
+        }
+    }
+
+    @Test fun filesWrittenBeforeTheCustomThemeDecodeToEmpty() = runBlocking {
+        val store = newStore(CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }, "old-custom.preferences_pb")
+        store.edit {
+            it[intPreferencesKey("schema_version")] = 1
+            it[stringPreferencesKey("theme")] = "midnight"
+        }
+        val s = SettingsRepository(store).current()
+        assertEquals("", s.customTheme)
+        assertEquals("midnight", s.theme)
+    }
+
     // ---------------------------------------------------------------- F14
 
     private fun catalog(vararg active: ProfileRef) = ProfileCatalog { lang -> active.filter { it.language == lang } }

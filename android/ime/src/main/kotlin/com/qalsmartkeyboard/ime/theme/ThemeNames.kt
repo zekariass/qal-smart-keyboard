@@ -49,6 +49,13 @@ object ThemeNames {
         "night_gradient" to R.string.theme_name_night_gradient,
         "sunrise_gradient" to R.string.theme_name_sunrise_gradient,
         "pastel_rainbow" to R.string.theme_name_pastel_rainbow,
+        "twilight" to R.string.theme_name_twilight,
+        "crimson_night" to R.string.theme_name_crimson_night,
+        "espresso" to R.string.theme_name_espresso,
+        "golden_hour" to R.string.theme_name_golden_hour,
+        "arctic" to R.string.theme_name_arctic,
+        "meadow" to R.string.theme_name_meadow,
+        CustomTheme.ID to R.string.theme_name_custom,
     )
 
     fun name(c: Context, theme: KeyboardTheme): String = RES[theme.id]?.let(c::getString) ?: theme.name

@@ -129,34 +129,49 @@ class SettingsScreenTest {
         assertEquals(listOf<String?>(null), themesOpened)
     }
 
-    @Test fun theStripScrollsToEveryThemeAndAppliesANewOne() {
-        show()
-        // The last free (new) theme is far along the row; it is reachable and applies.
-        stripTile("Pastel Rainbow").performClick()
-        waitFor { it.theme == "pastel_rainbow" }
+    @Test fun theStripScrollsToEveryTheme() {
+        show(access = PremiumThemeAccess.ALLOWED)
+        // The last gradient addition is far along the row; it is reachable, and premium applies it in place.
+        stripTile("Meadow").performClick()
+        waitFor { it.theme == "meadow" }
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Pastel Rainbow, Selected").assertIsSelected()
+        compose.onNodeWithContentDescription("Meadow, Selected").assertIsSelected()
     }
 
-    @Test fun tappingAFreeThemeAppliesIt() {
+    @Test fun tappingAClassicAppliesItForAnyone() {
         show()
+        stripTile("Classic Dark").performClick()
+        waitFor { it.theme == "classic_dark" }
+        compose.waitForIdle()
+        // The applied theme moves to the front and carries the mark.
+        compose.onNodeWithContentDescription("Classic Dark, Selected").assertIsSelected()
+        assertTrue(themesOpened.isEmpty())
+    }
+
+    @Test fun premiumAppliesAnyThemeStraightFromTheStrip() {
+        show(access = PremiumThemeAccess.ALLOWED)
         stripTile("Midnight").performClick()
         waitFor { it.theme == "midnight" }
         compose.waitForIdle()
-        // The applied theme moves to the front and carries the mark.
         compose.onNodeWithContentDescription("Midnight, Selected").assertIsSelected()
         assertTrue(themesOpened.isEmpty())
     }
 
-    @Test fun aLockedPremiumThemeOpensThePickerInsteadOfApplying() {
+    @Test fun anAdGatedThemeOpensThePickerInsteadOfApplying() {
         runBlocking { repository.update { it.copy(theme = "aurora") } }
         show(access = PremiumThemeAccess.NOT_ON_PLAN)
-        // The chosen premium theme stays first, with its lock, so the way to unlock it is one tap away.
-        compose.onNodeWithContentDescription("Aurora, Premium theme, locked, Selected").performClick()
+        // Without premium every non-classic change goes through the picker, where the rewarded ad plays.
+        compose.onNodeWithContentDescription("Aurora, Selected").performClick()
         assertEquals(listOf<String?>("aurora"), themesOpened)
         stripTile("Midnight").performClick()
-        waitFor { it.theme == "midnight" } // a free theme still applies
-        assertEquals(listOf<String?>("aurora"), themesOpened)
+        assertEquals(listOf<String?>("aurora", "midnight"), themesOpened) // ad-gated taps open the picker, nothing applies
+    }
+
+    @Test fun aClassicThemeAppliesStraightFromTheStrip() {
+        show(access = PremiumThemeAccess.NOT_ON_PLAN)
+        stripTile("Classic Dark").performClick()
+        waitFor { it.theme == "classic_dark" }
+        assertTrue(themesOpened.isEmpty())
     }
 
     @Test fun anEntitledAccountAppliesItsPremiumThemeFromTheStrip() {

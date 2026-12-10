@@ -79,17 +79,24 @@ object ThemeResolver {
     fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess): ResolvedTheme =
         resolve(storedId, systemDark, access, null)
 
-    fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess, themeAccess: ThemeAccess?): ResolvedTheme {
+    fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess, themeAccess: ThemeAccess?): ResolvedTheme =
+        resolve(storedId, systemDark, access, themeAccess, null)
+
+    /**
+     * [customSpec] is the `customTheme` setting (the user's own colors). It only matters when [storedId] is
+     * [CustomTheme.ID]: a valid spec resolves to the user's theme; a missing or malformed one (a device that
+     * never customized, e.g. the id arrived through sync) resolves to the default design — what the gallery's
+     * custom card shows — rather than the Classic fallback, so the choice always draws what the picker showed.
+     */
+    fun resolve(storedId: String?, systemDark: Boolean, access: PremiumThemeAccess, themeAccess: ThemeAccess?, customSpec: String?): ResolvedTheme {
+        if (storedId == CustomTheme.ID) {
+            val spec = CustomTheme.parse(customSpec) ?: CustomTheme.DEFAULT_SPEC
+            return ResolvedTheme(CustomTheme.build(spec), CustomTheme.ID, false, access)
+        }
+        // A stored choice is drawn as chosen, whatever the account: the choice itself was the paid act
+        // (one rewarded ad per change, or free with premium), so nothing is re-checked at draw time.
         val chosen = RemoteThemeCatalog.find(storedId) ?: ThemeCatalog.find(storedId)
             ?: return ResolvedTheme(ThemeCatalog.classic(!systemDark), storedId ?: ThemeCatalog.SYSTEM_ID, false, access)
-        if (chosen.isPremium && access != PremiumThemeAccess.ALLOWED) {
-            return ResolvedTheme(ThemeCatalog.classic(chosen.isLight), chosen.id, true, access)
-        }
-        val rewardedAllowed = (themeAccess?.rewardedThemeAllowed(chosen.id) ?: false) ||
-            (chosen.premiumAccessEnabled && access == PremiumThemeAccess.ALLOWED)
-        if (chosen.isRewardedAd && !rewardedAllowed) {
-            return ResolvedTheme(ThemeCatalog.classic(chosen.isLight), chosen.id, true, access)
-        }
         return ResolvedTheme(chosen, chosen.id, false, access)
     }
 }
