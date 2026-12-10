@@ -390,7 +390,7 @@
     <string name="language_name_ar">Arabic</string>
     <!-- Writing-mode selector of the bar (am/ti): the modes\' script names — Latin letters that type Ge\'ez, the
          Fidel grid, plain Latin. The same in every UI language. Short: three fit in the bar. -->
-    <string name="kb_mode_phonetic">abc→ሀ</string>
+    <string name="kb_mode_phonetic">A→አ</string>
     <string name="kb_mode_english">abc</string>
     <!-- Accessibility: spoken names of the layouts and keys. -->
     <string name="kb_spoken_fidel">Fidel</string>
@@ -486,6 +486,13 @@
     <string name="theme_name_night_gradient">Night Gradient</string>
     <string name="theme_name_sunrise_gradient">Sunrise Gradient</string>
     <string name="theme_name_pastel_rainbow">Pastel Rainbow</string>
+    <string name="theme_name_twilight">Twilight</string>
+    <string name="theme_name_crimson_night">Crimson Night</string>
+    <string name="theme_name_espresso">Espresso</string>
+    <string name="theme_name_golden_hour">Golden Hour</string>
+    <string name="theme_name_arctic">Arctic</string>
+    <string name="theme_name_meadow">Meadow</string>
+    <string name="theme_name_custom">Custom</string>
 
     <!-- Word Art style names (ADR 0030, ADR 0032): shown on the style rows and cards; ornament glyphs in a name stay as they are. -->
     <string name="wordart_style_bold">Bold</string>

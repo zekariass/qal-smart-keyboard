@@ -10,6 +10,7 @@ import com.qalsmartkeyboard.ime.vault.RequesterIdentity
 import com.qalsmartkeyboard.ime.vault.VaultLabel
 import com.qalsmartkeyboard.ime.vault.VaultNotice
 import com.qalsmartkeyboard.ime.vault.VaultPanelState
+import com.qalsmartkeyboard.ime.vault.keepsKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -139,13 +140,18 @@ class VaultPanelViewTest {
         var all = 0
         v.onShowAll = { all++ }
         v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, false, "", FieldRole.PASSWORD, requester = sideloaded), null, false)
+        assertEquals(s(R.string.vault_unlinked_title, "Google Security Check"), v.titleText.toString())
         assertEquals(s(R.string.vault_unlinked_body, "Google Security Check"), v.messageText.toString())
         assertTrue(v.shown.isEmpty())
-        assertNotNull(v.button("search"))
+        var searched = 0
+        v.onSearch = { searched++ }
+        v.button("search")!!.performClick()
+        assertEquals("the empty state has its own Search button", 1, searched)
         v.button("all")!!.performClick()
         assertEquals(1, all)
         val chrome = RequesterIdentity("Chrome", "com.android.chrome", fromPlayStore = true)
         v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, true, "", FieldRole.PASSWORD, requester = chrome), null, false)
+        assertEquals(s(R.string.vault_browser_title), v.titleText.toString())
         assertEquals(s(R.string.vault_browser_body, "Chrome"), v.messageText.toString())
     }
 
@@ -179,5 +185,65 @@ class VaultPanelViewTest {
         v.render(VaultPanelState.Ready(emptyList(), ListMode.SEARCH, browser = false, query = "zz", role = FieldRole.PASSWORD), null, busy = false)
         assertEquals(s(R.string.vault_empty), v.messageText.toString())
         assertFalse(v.shown.isNotEmpty())
+    }
+
+    private fun measuredHeightDp(v: VaultPanelView, maxDp: Float = 260f): Float {
+        val d = context.resources.displayMetrics.density
+        v.heightProvider = { (maxDp * d).toInt() }
+        v.measure(
+            View.MeasureSpec.makeMeasureSpec((360 * d).toInt(), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        return v.measuredHeight / d
+    }
+
+    @Test fun aStateWithNoLoginIsAStripNotAKeyAreaSizedWindow() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Locked, null, busy = false)
+        assertTrue("a locked vault takes a strip, not the key area", measuredHeightDp(v) < 130f)
+        v.render(VaultPanelState.NoVault, null, busy = false)
+        assertTrue(measuredHeightDp(v) < 130f)
+    }
+
+    @Test fun aListIsAsTallAsItsLoginsAndNeverTallerThanTheKeys() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, false, "", FieldRole.PASSWORD), null, busy = false)
+        val one = measuredHeightDp(v)
+        assertTrue("one login does not fill the key area ($one dp)", one < 240f)
+        val many = (1..12).map { VaultLabel("id$it", "Login $it", "u$it•••", hasLogin = true, hasPassword = true) }
+        v.render(VaultPanelState.Ready(many, ListMode.MATCHES, false, "", FieldRole.PASSWORD), null, busy = false)
+        assertEquals(260f, measuredHeightDp(v), 0.5f)
+    }
+
+    @Test fun unlockIsALockedPillAndEveryListOffersTheKeys() {
+        val v = VaultPanelView(context)
+        v.render(VaultPanelState.Locked, null, busy = false)
+        val unlock = v.button("unlock") as ViewGroup
+        assertEquals("the lock glyph and the label", 2, unlock.childCount)
+        assertEquals(s(R.string.vault_unlock), unlock.contentDescription)
+        var keys = 0
+        v.onUseKeys = { keys++ }
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, false, "", FieldRole.PASSWORD), null, busy = false)
+        v.button("keys")!!.performClick()
+        assertEquals(1, keys)
+    }
+
+    @Test fun onlyAListTakesTheKeysAway() {
+        assertTrue(VaultPanelState.Locked.keepsKeys)
+        assertTrue(VaultPanelState.Loading.keepsKeys)
+        assertTrue(VaultPanelState.NoVault.keepsKeys)
+        assertFalse(VaultPanelState.Ready(listOf(bank), ListMode.MATCHES, false, "", FieldRole.PASSWORD).keepsKeys)
+    }
+
+    @Test fun theBrowserAndUnlinkedWarningsAreNotRepeatedByTheMessageThatSaysTheSame() {
+        val v = VaultPanelView(context)
+        val chrome = RequesterIdentity("Chrome", "com.android.chrome", fromPlayStore = true)
+        v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, true, "", FieldRole.PASSWORD, requester = chrome), null, false)
+        assertEquals(s(R.string.vault_browser_body, "Chrome"), v.messageText.toString())
+        assertNull("the message already says it", v.bannerText)
+        v.render(VaultPanelState.Ready(emptyList(), ListMode.UNLINKED, false, "", FieldRole.PASSWORD, requester = RequesterIdentity("Bank", "com.example.bank", true)), null, false)
+        assertNull(v.bannerText)
+        v.render(VaultPanelState.Ready(listOf(bank), ListMode.ALL, true, "", FieldRole.PASSWORD, requester = chrome), null, false)
+        assertEquals("a list still carries the warning", s(R.string.vault_browser_banner), v.bannerText)
     }
 }

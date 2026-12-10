@@ -386,7 +386,7 @@
     <string name="language_name_om">Afaan Oromoo</string>
     <string name="language_name_en">Afaan Ingiliffaa</string>
     <string name="language_name_ar">Afaan Arabaa</string>
-    <string name="kb_mode_phonetic">abc→ሀ</string>
+    <string name="kb_mode_phonetic">A→አ</string>
     <string name="kb_mode_english">abc</string>
     <string name="kb_spoken_fidel">Fidala</string>
     <string name="kb_spoken_fidel_grid">gabatee Fidalaa</string>
@@ -474,6 +474,13 @@
     <string name="theme_name_night_gradient">Halkan Bifa Jijjiiramu</string>
     <string name="theme_name_sunrise_gradient">Bakka Bahaa Bifa Jijjiiramu</string>
     <string name="theme_name_pastel_rainbow">Salphaa Ravaa Kamiyyaa</string>
+    <string name="theme_name_twilight">Galgala</string>
+    <string name="theme_name_crimson_night">Halkan Diimaa</string>
+    <string name="theme_name_espresso">Espresso</string>
+    <string name="theme_name_golden_hour">Sa\'aatii Warqee</string>
+    <string name="theme_name_arctic">Arktik</string>
+    <string name="theme_name_meadow">Marga</string>
+    <string name="theme_name_custom">Dhuunfaa</string>
 
     <!-- Word Art style names -->
     <string name="wordart_style_bold">Furdaa</string>

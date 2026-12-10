@@ -119,3 +119,21 @@ own tiles — a redundant duplicate. The owner asked for a colour scheme per sec
 gained: one colour scheme per section, three distinct schemes, every tile coloured, Ask AI sharing reply's scheme, the
 fill a tint between key and hue, hue variants per theme lightness; the render test draws the coloured grid for the
 visual review. Users who opened Assist from the grid now open it on a concrete action — one tap less to a result.
+
+## Amendment (2026-12-08): tiles back to the theme's key colours, the hues only on the headers
+**Requested by:** product owner.
+
+**Cause.** Reviewed on a device, the three tinted tile families did not look good: twenty-odd tiles in three tint
+families read as noise and no longer like the keyboard's keys, while the grouping they were meant to show is carried
+by the section headers alone. The owner asked for the tiles in the default look — the theme's key fill and key-text
+glyph, as the tools and clipboard panels — keeping the per-section hues only on the section titles.
+
+**Decisions.**
+
+1. **Tiles carry no section colour scheme.** `GridTile` loses its `TileColors` override and `TileGridView` the fill /
+   pressed / glyph plumbing (it had no other user); `AiSectionColors` keeps only the header hues. Row-aligned sections
+   and the headers in their hues (blue Fix text, emerald Understand & reply, violet Change tone) are unchanged, so
+   the grid's grouping reads exactly as before.
+
+**Consequences.** `AiToolsGridTest` gained: the tiles draw in the theme's key fill whatever their section, the headers
+keep their per-section hues in light and dark themes; the render test draws the grid as before for the visual review.

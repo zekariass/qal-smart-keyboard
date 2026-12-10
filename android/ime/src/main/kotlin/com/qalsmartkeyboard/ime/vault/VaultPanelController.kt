@@ -65,6 +65,12 @@ sealed interface VaultPanelState {
     data object Failed : VaultPanelState
 }
 
+/**
+ * True where the panel has no login to list (locked, no vault, loading, ...): it is then a strip above the keys, not a
+ * replacement of them, so a password can still be typed by hand.
+ */
+val VaultPanelState.keepsKeys: Boolean get() = this !is VaultPanelState.Ready
+
 enum class ListMode {
     /** Logins linked to this app (package and signing certificate). */
     MATCHES,
@@ -165,6 +171,9 @@ class VaultPanelController(
 
     private var resume: Resume? = null
     private var next: String? = null
+
+    /** The password field that follows a login this panel filled has just taken focus: its password goes in by itself (once). */
+    private var autoNext = false
     /** The person chose "Show all logins" for this opening of the panel. */
     private var showAll = false
     private var seq = 0
@@ -208,6 +217,7 @@ class VaultPanelController(
         busy = false
         typing = false
         next = null
+        autoNext = false
         showAll = false
         searchCount = null
         seq++
@@ -233,6 +243,7 @@ class VaultPanelController(
         if (!reopen) return false
         resume = null
         next = r.next
+        autoNext = r.next != null
         return true
     }
 
@@ -260,11 +271,27 @@ class VaultPanelController(
                         if (my == seq && editor == field) {
                             state = result
                             onChanged()
+                            fillContinuedPassword()
                         }
                     },
                 )
             },
         )
+    }
+
+    /**
+     * The person tapped a login in the username field and the keyboard moved on: when the password field of the same app
+     * opens the panel and the login is one linked to that app, its password goes in without a second tap, so one tap fills
+     * both fields. Never in a browser, never for a login not linked to the app (those keep the confirmation), and not when
+     * the vault is locked (the panel then asks to unlock).
+     */
+    private fun fillContinuedPassword() {
+        if (!autoNext) return
+        val ready = state as? VaultPanelState.Ready ?: return
+        autoNext = false
+        val id = ready.next ?: return
+        if (ready.role != FieldRole.PASSWORD || ready.browser || id !in ready.linked) return
+        ready.items.firstOrNull { it.id == id }?.let { choose(it) }
     }
 
     private fun compute(field: VaultEditor, query: String, wanted: String?, all: Boolean): VaultPanelState {

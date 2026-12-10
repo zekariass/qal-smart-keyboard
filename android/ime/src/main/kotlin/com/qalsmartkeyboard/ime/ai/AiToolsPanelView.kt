@@ -53,7 +53,7 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
     init {
         gridTiles = {
             tiles().also { shown = it }.map {
-                GridTile(it.tool, it.tool.icon, AiMessages.tool(context, it.tool), it.locked, AiMessages.toolDescription(context, it.tool), AiSectionColors.tile(it.tool.section, theme), it.live)
+                GridTile(it.tool, it.tool.icon, AiMessages.tool(context, it.tool), it.locked, AiMessages.toolDescription(context, it.tool), it.live)
             }
         }
         onGridTile = { onTool(it) }
@@ -100,10 +100,10 @@ class AiToolsPanelView(context: Context) : TileGridView<AiTool>(context) {
     }
 
     /**
-     * Sections never share a row: a new row starts at every section boundary, so a coloured tile never sits under
+     * Sections never share a row: a new row starts at every section boundary, so a tile never sits under
      * another section's header (a partial row keeps its remaining slots empty — CHAT, the fifth understand tile,
      * gets a row of its own). A Write Email promoted to the front leads the fix block it precedes: it is packed
-     * with it (in its own section's colour) rather than alone in the first row.
+     * with it rather than alone in the first row.
      */
     override fun rowsOf(tiles: List<GridTile<AiTool>>): List<List<GridTile<AiTool>>> {
         val firstFix = tiles.indexOfFirst { it.key.section == AiSection.FIX_TEXT }.coerceAtLeast(0)

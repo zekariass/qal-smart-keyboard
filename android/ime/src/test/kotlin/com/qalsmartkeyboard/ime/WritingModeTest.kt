@@ -75,7 +75,7 @@ class WritingModeTest {
         assertEquals(LayoutKind.PHONETIC, c.writingMode) // ADR 0007 U3 default
         c.switchLanguage("ti")
         assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), c.writingModeOptions)
-        assertEquals(listOf("abc→ሀ", "ሀለመ", "abc"), c.writingModeOptions.map { LanguageCatalog.writingModeLabel(it) })
+        assertEquals(listOf("A→አ", "ሀለመ", "abc"), c.writingModeOptions.map { LanguageCatalog.writingModeLabel(it) })
     }
 
     @Test fun omAndEnHaveNoSelector() {

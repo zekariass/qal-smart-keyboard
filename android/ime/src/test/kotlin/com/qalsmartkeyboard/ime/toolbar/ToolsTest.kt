@@ -78,6 +78,32 @@ class ToolsTest {
         assertFalse(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0, false, 0, "Enter pwd").ambiguousPassword)
     }
 
+    @Test fun fieldsThatTakeALoginNameOfferPasswordsFirstToo() {
+        val email = InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 0, false, 0)
+        val named = InputProfile.from(T.TYPE_CLASS_TEXT, 0, false, 0, fieldHints = "Username")
+        val userId = InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0, false, 0, fieldHints = "User ID")
+        for (p in listOf(email, named, userId)) {
+            assertTrue(p.looksLikeLogin)
+            assertEquals(Tool.PASSWORD_MANAGER, ToolSet.shortcutCandidates(ToolContext(p)).first().tool)
+        }
+        // A web page's username box (Chrome, Samsung Internet): the browser gives no hint, only the web text type.
+        val web = InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, E.IME_ACTION_NEXT, false, 0)
+        assertTrue(web.looksLikeLogin)
+        assertEquals(Tool.PASSWORD_MANAGER, ToolSet.shortcutCandidates(ToolContext(web)).first().tool)
+        // A page's search box and a multi-line web box do not.
+        assertFalse(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT, E.IME_ACTION_SEARCH, false, 0).looksLikeLogin)
+        assertFalse(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT or T.TYPE_TEXT_FLAG_MULTI_LINE, 0, false, 0).looksLikeLogin)
+        // An ordinary text field, a search box and a raw key-event field do not.
+        for (p in listOf(
+            InputProfile.from(T.TYPE_CLASS_TEXT, 0, false, 0, fieldHints = "Write a message"),
+            InputProfile.from(T.TYPE_CLASS_TEXT, 0, false, 0),
+            InputProfile.from(T.TYPE_NULL, 0, false, 0, fieldHints = "username"),
+        )) {
+            assertFalse(p.looksLikeLogin)
+            assertFalse(Tool.PASSWORD_MANAGER in ToolSet.shortcutCandidates(ToolContext(p)).map { it.tool })
+        }
+    }
+
     @Test fun emailUrlNumberAndPhoneFieldsKeepTheClipboardButNotAiOrEmoji() {
         for (type in listOf(
             T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,

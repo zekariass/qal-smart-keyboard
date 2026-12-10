@@ -53,7 +53,7 @@ class CoreLayoutsTest {
         val s = session()
         assertEquals("አማ · ሀለመ", s.c.indicator)
         s.mode(amPhonetic)
-        assertEquals("አማ · abc→ሀ", s.c.indicator)
+        assertEquals("አማ · A→አ", s.c.indicator)
         s.tap(abcToggle)
         assertEquals("አማ · abc", s.c.indicator) // am/ti: ABC is the English writing mode
         // ADR 0035: no ABC key in the bottom row (the bar's pill switches writing modes).

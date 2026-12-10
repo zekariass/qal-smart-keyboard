@@ -129,3 +129,94 @@ Constraints that shaped the design:
   network, it depends only on `androidx.core`).
 - Needs a device to verify: chips in Zekey's bar from Zekey and from another autofill service (Android 11+), the unlock
   round trip with "Immediately", login-then-password on a real login form, `FLAG_SECURE` on the keyboard window.
+
+## Amendment (2026-12): the panel's visual redesign
+
+The first implementation drew the panel as bare strips of text: rows were plain lines, the warnings were indistinguishable
+from ordinary text, and the action links floated free. The panel is now drawn in the keyboard's card language (the
+clipboard panel's, ADR 0035):
+
+- **Login rows are cards**: the theme's key fill and corner radius, a ripple in the pressed colour, the site's initial in
+  a small accent squircle, the name over the masked login, and an outlined pill chip that says what a tap fills ("Fill
+  password", "Fill username", "Fill password next"). The card itself remains the tap target — the chip is a label, not a
+  button — so the target size and the single-tap rule are unchanged. The login that waits for the password field keeps
+  its accent ring, now a stroke on the card.
+- **The warnings are one warn-tinted rounded card** above the list, one line per warning, instead of loose text.
+- **The context line** (the app the field belongs to) gained the app's initial in a small squircle beside the label and
+  package, so it reads as a header rather than a caption.
+- **Search is an icon button** in the header; the text actions keep 40 dp minimum targets.
+- **States that cannot serve a login** (locked, no vault, nothing found) show the glyph in a key-coloured circle over the
+  message, and the whole message area lives in a scroll view so a small keyboard height or large text never pushes the
+  buttons out of reach.
+- **The confirmation is a focused prompt**: the list header and the warnings it repeats step out of the way, the slim
+  context line stays, and the question — which names the login, the app and its package — sits alone with Cancel and the
+  accent Fill button. This also settled a real defect the redesign exposed: with the old loose layout the confirmation's
+  buttons could be clipped away entirely when the warnings were long.
+
+Colours remain theme tokens only, and the contract the tests pin (tags, texts, dimming, the busy guard) is unchanged.
+
+A throwaway Robolectric harness (`VaultPanelRenderHarness`) renders the panel's states to PNGs under
+`build/vault-renders/`; it exists because the panel is `FLAG_SECURE` on device, so screenshots are impossible by design
+and visual iteration needs the harness. It is not a verification test.
+
+## Amendment (2026-12): the panel is as tall as what it shows, and the keys stay when it has no login to list
+
+Tried on a phone, the first redesign still took the whole key area for a one-line message: tapping the lock in a password
+field with a locked vault gave a tall, empty window with a plain Unlock link, and the keys were gone, so the password
+could not even be typed by hand.
+
+- **Content height.** The panel measures itself: as tall as what it shows, never taller than the keys it replaces
+  (`heightProvider` is now a maximum, not the height). One login is a short panel; a long list scrolls inside the keys'
+  height.
+- **A strip over the keys while there is nothing to list.** `VaultPanelState.keepsKeys` is true for every state but
+  `Ready` (locked, no vault, device locked, loading, unavailable, own app, no text field, failed). The panel is then one
+  card above the keys (lock badge, the message, the one button that helps) and the keys remain, so a password can be
+  typed by hand. The panel moved above the keys in the column for this; a list still hides the keys as before. The
+  window stays `FLAG_SECURE` while the panel is open, strip or not.
+- **Unlock is a pill with a lock glyph** (accent fill, `onAccent` label, a ripple); Open vault is the pill where the
+  vault has to be set up or reached in the app (no vault, unavailable, failed), and a plain link under the message
+  otherwise. The confirmation's Fill password uses the same pill.
+- **A way back to the keys from a list.** The footer of every list state has a keyboard button (`ToolIcon.KEYBOARD`, the
+  writing-mode keyboard outline) that closes the panel, besides the bar's back arrow.
+
+No string was added: the keyboard button speaks the existing "Back to keyboard" label.
+
+## Amendment (2026-12): an inline chip no longer stretches the keyboard window
+
+Found on a phone, signing in to an app whose field Zekey's autofill answers with "Unlock Zekey": the keyboard window grew
+to nearly the whole screen, covering the app, with only the tools button, the chip and the microphone at its top and no
+keys. The chips are system-drawn surfaces; a surface measures as large as it is allowed to when asked to wrap, and the bar
+(a `FrameLayout` whose inline row is `MATCH_PARENT`) took the largest child's height, so the chip's row filled the
+window's available height and pushed the keys off the bottom. Not the vault panel: it was reproduced with the panel
+closed, and with the fix reverted.
+
+`KeyboardBar` now measures itself as tall as its strip (always `CandidateStripView.HEIGHT_DP`) and gives the inline row
+exactly that height; the chips get a fixed height (`InlineSuggestionRow.CHIP_DP`) instead of wrap-content.
+
+## Amendment (2026-12): Passwords in username fields, and one tap fills both fields
+
+Passwords was a bar shortcut in password fields only, so a login form's username field had no way in except the tools
+panel's tile, and a login still took two taps (username, then the password's "Fill password next").
+
+- **The shortcut also shows in a field that takes a login name** (`InputProfile.looksLikeLogin`): an e-mail field, a text
+  field whose hint, label or name says user, login, e-mail, account or sign in, or a user-id field typed as a visible
+  password. Only the app's own description of the field is read, never its content.
+- **The password goes in by itself after the username** (supersedes decision 13's second tap, for linked logins only).
+  When a login's username was filled and the password field of the same app takes focus within two minutes, the panel
+  opens on that login and, if the login is linked to the app, fills its password at once; the first tap was the person's
+  consent. Everything else keeps the explicit step: a login not linked to the app still asks on the confirmation line that
+  names the app, a browser never opens the continuation, a locked vault shows Unlock, and nothing is ever submitted.
+  The attempt happens once per continuation.
+
+Follow-up, same amendment: browsers (Chrome, Samsung Internet) describe every page text box as `TYPE_TEXT_VARIATION_WEB_EDIT_TEXT`
+with no hint, label or name, so a site's username box matched none of the words above. A single-line web text box whose
+Enter is not Search now counts as a login field too (an e-mail box already did, as `WEB_EMAIL_ADDRESS`).
+
+## Amendment (2026-12): the empty state of an app or browser with no linked login
+
+The state shown when no login is linked to the app, or the field is in a browser, was a paragraph of text with a small link
+under a heading and a search icon that did the same job. It is now a focused empty state: the app line, a search glyph in
+an accent-tinted circle, a short title (what is wrong: "No login linked to Bank", or "Which site is this?" in a browser),
+one sentence on what to do, and two buttons, Search (the accent pill) and Show all logins (the outlined pill). The heading
+row gives way; the footer (keys, Open vault) stays. New strings `vault_unlinked_title` and `vault_browser_title` (en, am,
+ti, om); the two body strings are shorter and the unlinked one no longer names the app (the title does).
