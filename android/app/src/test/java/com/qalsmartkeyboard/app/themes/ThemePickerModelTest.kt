@@ -1,5 +1,7 @@
 package com.qalsmartkeyboard.app.themes
 
+import com.qalsmartkeyboard.ime.theme.CustomTheme
+import com.qalsmartkeyboard.ime.theme.CustomThemeSpec
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import kotlinx.coroutines.runBlocking
@@ -38,25 +40,57 @@ class ThemePickerModelTest {
         assertEquals("amoled_black", ThemePickerModel(store, initialPreview = "amoled_black").previewId)
     }
 
-    @Test fun applyingAFreeThemePersistsItWhateverTheEntitlement() = runBlocking {
-        for (access in PremiumThemeAccess.entries) {
-            assertEquals(ApplyResult.APPLIED, model.apply("forest_green", access))
+    @Test fun onlyTheClassicsAndSystemAreFreeForEveryone() = runBlocking {
+        for (id in listOf(ThemeCatalog.SYSTEM_ID, ThemeCatalog.CLASSIC_LIGHT_ID, ThemeCatalog.CLASSIC_DARK_ID)) {
+            assertTrue("$id must be free", ThemePickerModel.isFree(id))
+            for (access in PremiumThemeAccess.entries) {
+                assertTrue(model.canApply(id, access))
+                assertEquals(ApplyResult.APPLIED, model.apply(id, access))
+            }
         }
-        assertEquals(PremiumThemeAccess.entries.size, store.saved.size)
-        assertEquals("forest_green", store.saved.last())
-        assertEquals(ApplyResult.APPLIED, model.apply(ThemeCatalog.SYSTEM_ID, PremiumThemeAccess.SIGNED_OUT))
-        assertEquals("system", store.saved.last())
+        assertFalse(ThemePickerModel.isFree("forest_green"))
+        assertFalse(ThemePickerModel.isFree("custom"))
     }
 
-    @Test fun aPremiumThemeNeedsTheEntitlement() = runBlocking {
-        for (access in listOf(PremiumThemeAccess.SIGNED_OUT, PremiumThemeAccess.NOT_ON_PLAN, PremiumThemeAccess.NEEDS_CHECK)) {
-            assertEquals(ApplyResult.NEEDS_PREMIUM, model.apply("aurora", access))
-            assertFalse(model.canApply("aurora", access))
+    @Test fun everyOtherThemeChangeNeedsAnAdWithoutPremium() = runBlocking {
+        for (id in listOf("forest_green", "aurora", "twilight", "custom")) {
+            for (access in listOf(PremiumThemeAccess.SIGNED_OUT, PremiumThemeAccess.NOT_ON_PLAN, PremiumThemeAccess.NEEDS_CHECK)) {
+                assertTrue("$id must be ad-gated for $access", ThemePickerModel.isAdGated(id, access))
+                assertFalse(model.canApply(id, access))
+                assertEquals(ApplyResult.NEEDS_AD, model.apply(id, access))
+            }
         }
-        assertTrue(store.saved.isEmpty())
-        assertTrue(model.canApply("aurora", PremiumThemeAccess.ALLOWED))
-        assertEquals(ApplyResult.APPLIED, model.apply("aurora", PremiumThemeAccess.ALLOWED))
-        assertEquals(listOf("aurora"), store.saved)
+        assertTrue("nothing is stored while the ad is owed", store.saved.isEmpty())
+    }
+
+    @Test fun premiumNeverWatchesAds() = runBlocking {
+        for (id in listOf("forest_green", "aurora", "twilight", "custom")) {
+            assertFalse(ThemePickerModel.isAdGated(id, PremiumThemeAccess.ALLOWED))
+            assertTrue(model.canApply(id, PremiumThemeAccess.ALLOWED))
+            assertEquals(ApplyResult.APPLIED, model.apply(id, PremiumThemeAccess.ALLOWED))
+        }
+        assertEquals(listOf("forest_green", "aurora", "twilight", "custom"), store.saved)
+    }
+
+    @Test fun aVerifiedRewardPaysForExactlyOneChange() = runBlocking {
+        // The rewarded flow applies with rewarded = true after the backend verifies: the gate is satisfied
+        // for that one apply, not owned forever — the next change is ad-gated again.
+        assertEquals(ApplyResult.APPLIED, model.apply("midnight", PremiumThemeAccess.NOT_ON_PLAN, rewarded = true))
+        assertEquals(listOf("midnight"), store.saved)
+        assertEquals(ApplyResult.NEEDS_AD, model.apply("midnight", PremiumThemeAccess.NOT_ON_PLAN, rewarded = false))
+        assertEquals(ApplyResult.NEEDS_AD, model.apply("forest_green", PremiumThemeAccess.NOT_ON_PLAN))
+        assertEquals(1, store.saved.size)
+    }
+
+    @Test fun theCustomCardNeedsNoSpecToPreview() {
+        // Before the first customization the card shows the default design, exactly what the keyboard would draw.
+        val card = ThemePickerModel.previewTheme("custom", systemDark = false)
+        assertEquals("custom", card.id)
+        assertEquals(CustomTheme.DEFAULT_SPEC.bgTop, card.bgTop)
+        val spec = CustomThemeSpec(0xFF102030.toInt(), 0xFF102030.toInt(), 0xFFFFFFFF.toInt(), 0xFFFF0000.toInt())
+        val mine = CustomTheme.build(spec)
+        assertSame(mine, ThemePickerModel.previewTheme("custom", systemDark = false, customTheme = mine))
+        assertEquals(0xFFFFFFFF.toInt(), ThemePickerModel.previewTheme("custom", systemDark = false, customTheme = mine).key)
     }
 
     @Test fun systemPreviewFollowsTheDeviceMode() {

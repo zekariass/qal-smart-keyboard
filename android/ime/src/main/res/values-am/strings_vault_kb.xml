@@ -36,8 +36,10 @@
     <!-- V2 H1, M1, L2 (DRAFT) -->
     <string name="vault_for_app">በ%1$s · %2$s</string>
     <string name="vault_not_from_play">ከPlay Store አልተጫነም። ይህ የሚያስቡት መተግበሪያ መሆኑን ያረጋግጡ።</string>
-    <string name="vault_unlinked_body">ከ%1$s ጋር የተገናኘ መግቢያ የለም። የሚፈልጉትን መግቢያ ይፈልጉ ወይም ሁሉንም መግቢያዎች ያሳዩ።</string>
-    <string name="vault_browser_body">ቁልፍ ሰሌዳው %1$s የሚያሳየውን ድረ-ገጽ ማየት አይችልም። የሚፈልጉትን መግቢያ ይፈልጉ ወይም ሁሉንም መግቢያዎች ያሳዩ።</string>
+    <string name="vault_unlinked_body">የሚፈልጉትን መግቢያ በ vault ውስጥ ይፈልጉ ወይም ሁሉንም መግቢያዎች ይመልከቱ።</string>
+    <string name="vault_browser_body">%1$s የትኛው ድረ-ገጽ እንደተከፈተ ለቁልፍ ሰሌዳው አይነግርም። የአድራሻ አሞሌውን ያረጋግጡ፣ ከዚያ መግቢያውን ይፈልጉ ወይም ሁሉንም ይመልከቱ።</string>
+    <string name="vault_unlinked_title">ከ%1$s ጋር የተገናኘ መግቢያ የለም</string>
+    <string name="vault_browser_title">ይህ የትኛው ድረ-ገጽ ነው?</string>
     <string name="vault_show_all">ሁሉንም መግቢያዎች አሳይ</string>
     <string name="vault_confirm_app">የ%1$s የይለፍ ቃል በ%2$s (%3$s) ውስጥ ይሙላ? ይህ መግቢያ ከዚህ መተግበሪያ ጋር አልተገናኘም።</string>
     <string name="vault_confirm_browser">የ%1$s የይለፍ ቃል በ%2$s ውስጥ ይሙላ? የአድራሻ አሞሌው የዚህን መግቢያ ድረ-ገጽ ማሳየቱን ያረጋግጡ።</string>

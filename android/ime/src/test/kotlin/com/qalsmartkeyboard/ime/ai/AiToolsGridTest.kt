@@ -496,44 +496,44 @@ class AiToolsGridTest {
 
     // ---------------------------------------------------------------- section colours
 
-    @Test fun everySectionHasItsOwnColourSchemeAndEveryTileIsColoured() {
+    @Test fun everyTileDrawsInTheThemeKeyColoursWhateverItsSection() {
+        val theme = ThemeCatalog.classic(true)
         val r = Rig()
+        r.grid.theme = theme
         r.openFromBar()
-        val bySection = r.grid.shownTiles.groupBy { it.key.section }
-        assertEquals(setOf(AiSection.FIX_TEXT, AiSection.UNDERSTAND_REPLY, AiSection.CHANGE_TONE), bySection.keys)
-        for ((section, tiles) in bySection) {
-            val schemes = tiles.map { it.colors }.toSet()
-            assertEquals("$section: one colour scheme for the whole section", 1, schemes.size)
-            assertNotNull("$section: the tiles are coloured", schemes.single())
+        r.grid.measureAndLayout()
+        // The icon square's fill at its top edge (away from the centred glyph, the lock and the live dot).
+        fun fillOf(tool: AiTool): Int {
+            val icon = (r.tile(tool) as ViewGroup).getChildAt(0)
+            val bmp = Bitmap.createBitmap(icon.width, icon.height, Bitmap.Config.ARGB_8888)
+            icon.draw(Canvas(bmp))
+            return bmp.getPixel(icon.width / 2, icon.height / 10)
         }
-        val distinct = bySection.values.map { it.first().colors }.toSet()
-        assertEquals("the three sections are three different schemes", 3, distinct.size)
-        // The glyph is the section hue, the fill a tint of it over the theme's key, never the plain key colour.
-        val fix = r.grid.shownTiles.first { it.key == AiTool.TRANSLATE }.colors!!
-        assertTrue(fix.background != r.grid.theme.key)
-        assertTrue(fix.pressed != fix.background)
-        // Chat sits in understand & reply; a promoted Write Email keeps its own section's colour.
-        assertEquals(
-            r.grid.shownTiles.first { it.key == AiTool.REPLY }.colors,
-            r.grid.shownTiles.first { it.key == AiTool.CHAT }.colors,
-        )
+        for (tool in listOf(AiTool.TRANSLATE, AiTool.REPLY, AiTool.CHAT, AiTool.PROFESSIONAL)) {
+            assertEquals("$tool: the theme's key fill, no section tint", theme.key, fillOf(tool))
+        }
     }
 
-    @Test fun sectionColoursAdaptToLightAndDarkThemes() {
-        for ((theme, expectLight) in listOf(ThemeCatalog.classic(true) to true, ThemeCatalog.classic(false) to false)) {
+    @Test fun theSectionHeadersKeepTheirPerSectionHuesInLightAndDarkThemes() {
+        for ((theme, light) in listOf(ThemeCatalog.classic(true) to true, ThemeCatalog.classic(false) to false)) {
             val r = Rig()
             r.grid.theme = theme
             r.openFromBar()
-            val fix = r.grid.shownTiles.first { it.key == AiTool.TRANSLATE }.colors!!
-            assertEquals(AiSectionColors.hue(AiSection.FIX_TEXT, expectLight), fix.icon)
-            // The fill stays close to the theme's key (a tint, not a solid hue): the hue never dominates.
-            val key = theme.key
-            for (channel in listOf(16, 8, 0)) {
-                val keyC = (key ushr channel) and 0xFF
-                val bgC = (fix.background ushr channel) and 0xFF
-                val hueC = (fix.icon ushr channel) and 0xFF
-                assertTrue("the fill lies between key and hue", Math.abs(bgC - keyC) <= Math.abs(hueC - keyC))
+            r.grid.measureAndLayout()
+            val headers = mutableListOf<Pair<String, Int>>()
+            fun collect(v: View) {
+                if (v is TextView && v.isAllCaps) headers += v.text.toString() to v.currentTextColor
+                if (v is ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i))
             }
+            collect(r.grid)
+            assertEquals(
+                listOf(
+                    "Fix text" to AiSectionColors.hue(AiSection.FIX_TEXT, light),
+                    "Understand & reply" to AiSectionColors.hue(AiSection.UNDERSTAND_REPLY, light),
+                    "Change tone" to AiSectionColors.hue(AiSection.CHANGE_TONE, light),
+                ),
+                headers,
+            )
         }
     }
 

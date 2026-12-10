@@ -22,6 +22,9 @@ import kotlin.math.sin
 enum class ToolIcon {
     TOOLS, BACK, CLOSE, TRANSLATE, CLIPBOARD, EMOJI, MIC, SETTINGS, THEME, LANGUAGES, EMAIL, WORD_ART, WRITING_MODE,
 
+    /** The keys: the keyboard outline of [WRITING_MODE], for "back to the keys" buttons. */
+    KEYBOARD,
+
     /** ADR 0043: the key layouts: three rows of key outlines, offset like a keyboard's. */
     LAYOUT,
 
@@ -435,7 +438,7 @@ object ToolIcons {
             Path().apply { poly(3.5f, 20f, 9.5f, 5f, 15.5f, 20f); poly(5.7f, 14.5f, 13.3f, 14.5f) },
             Path().apply { sparkle(19f, 6f, 3.5f) },
         )
-        ToolIcon.WRITING_MODE -> Glyph(
+        ToolIcon.WRITING_MODE, ToolIcon.KEYBOARD -> Glyph(
             Path().apply {
                 rect(2.5f, 5.5f, 21.5f, 18.5f, 2.5f)
                 poly(8f, 15f, 16f, 15f)

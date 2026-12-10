@@ -68,6 +68,26 @@ class KeyboardBar(context: Context, val strip: CandidateStripView, val ai: AiToo
     }
 
     /**
+     * The bar is as tall as its [strip], whatever the inline row holds: a chip is a system-drawn surface that measures as
+     * large as it is allowed to, which stretched the whole keyboard window over the app (the keys pushed off the bottom).
+     */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        strip.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec.let {
+            if (MeasureSpec.getMode(it) == MeasureSpec.EXACTLY) MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(it), MeasureSpec.AT_MOST) else it
+        })
+        val height = strip.measuredHeight
+        if (inlineRow.visibility != GONE) {
+            val lp = inlineRow.layoutParams as LayoutParams
+            inlineRow.measure(
+                MeasureSpec.makeMeasureSpec((width - lp.leftMargin - lp.rightMargin).coerceAtLeast(0), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+            )
+        }
+        setMeasuredDimension(width, height)
+    }
+
+    /**
      * Shows or hides the inline chips' row. [micShown]: the microphone keeps its place at the right end. The strip then
      * leaves its middle empty ([CandidateStripView.inlineShown]).
      */

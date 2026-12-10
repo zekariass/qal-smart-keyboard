@@ -3,6 +3,8 @@ package com.qalsmartkeyboard.ime
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
 
+private val LOGIN_WORDS = listOf("user", "login", "log in", "email", "e-mail", "account", "sign in")
+
 /** Which key arrangement a host field wants (SD 6.2: email, URI and number fields get Latin/direct input). */
 enum class FieldKind { TEXT, EMAIL, URI, NUMBER, PHONE, PASSWORD }
 
@@ -45,6 +47,12 @@ data class InputProfile(
      * without another sign. The field still counts as a password field for privacy: no learning, candidates or clipboard.
      */
     val ambiguousPassword: Boolean = false,
+    /**
+     * A field that takes a login name: an e-mail field, a text field whose hint, label or name says user, login, e-mail or
+     * account or that is a web page's text box, or a user-id field typed as a visible password ([ambiguousPassword]). The bar offers Passwords there, so
+     * one tap on a login fills the username and, in the next field, the password.
+     */
+    val looksLikeLogin: Boolean = false,
 ) {
     /**
      * Word suggestions and next-word predictions may be shown (ADR 0039): plain text fields that did not ask for none.
@@ -177,7 +185,22 @@ data class InputProfile(
             return InputProfile(
                 kind, multiline, learning, enter, caps, noTextModel = inputType == InputType.TYPE_NULL,
                 noSuggestions = noSuggestions, noAutoCorrect = noAutoCorrect, ambiguousPassword = ambiguous,
+                looksLikeLogin = inputType != InputType.TYPE_NULL && when (kind) {
+                    FieldKind.EMAIL -> true
+                    // A web page's text box (Chrome, Samsung Internet, Firefox: WEB_EDIT_TEXT) carries no hint at all, and a
+                    // site's username box is one of them; a search box (Enter says Search) is not.
+                    FieldKind.TEXT -> saysLogin(fieldHints) ||
+                        (variation == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT && !multiline && action != EditorInfo.IME_ACTION_SEARCH)
+                    FieldKind.PASSWORD -> ambiguous && saysLogin(fieldHints)
+                    else -> false
+                },
             )
+        }
+
+        /** The hint, label or name says this field takes a login name (never reads the field's content). */
+        private fun saysLogin(hints: CharSequence?): Boolean {
+            val text = hints?.toString()?.lowercase(java.util.Locale.ROOT) ?: return false
+            return LOGIN_WORDS.any { text.contains(it) }
         }
 
         /** The autofill classifier's supporting signal (R2-11): the hint or name says "pass" or "pwd". */

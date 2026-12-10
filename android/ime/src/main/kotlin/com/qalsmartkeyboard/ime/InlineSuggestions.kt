@@ -73,8 +73,7 @@ class InlineRowState {
 object InlineSuggestionsSupport {
     const val MAX_SUGGESTIONS = 6
 
-    /** Chip height (dp): inside the bar in its compact landscape height too. */
-    const val CHIP_DP = 32f
+    const val CHIP_DP = InlineSuggestionRow.CHIP_DP
     const val MIN_WIDTH_DP = 48f
     const val MAX_WIDTH_DP = 240f
 

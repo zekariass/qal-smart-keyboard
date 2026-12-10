@@ -66,7 +66,9 @@ class InlineSuggestionRow(context: Context) : FrameLayout(context) {
                 break
             }
         }
-        target.addView(chip, at, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+        // A fixed chip height: a surface-backed chip measures as large as it may when asked to wrap.
+        val chipHeight = (CHIP_DP * resources.displayMetrics.density).toInt()
+        target.addView(chip, at, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, chipHeight).apply {
             gravity = Gravity.CENTER_VERTICAL
         })
     }
@@ -76,5 +78,10 @@ class InlineSuggestionRow(context: Context) : FrameLayout(context) {
         scrolling.removeAllViews()
         pinned.removeAllViews()
         scroll.scrollTo(0, 0)
+    }
+
+    companion object {
+        /** Chip height (dp): inside the bar in its compact landscape height too. */
+        const val CHIP_DP = 32f
     }
 }

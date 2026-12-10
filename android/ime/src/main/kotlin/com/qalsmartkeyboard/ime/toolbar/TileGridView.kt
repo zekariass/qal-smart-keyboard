@@ -25,15 +25,8 @@ import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
 /**
- * The colour scheme of one tile: [background] the icon square's fill ([pressed] when down), [icon] the glyph's colour.
- * Null on a tile means the theme's key fill and key-text glyph, as every tile was before.
- */
-data class TileColors(val background: Int, val pressed: Int, val icon: Int)
-
-/**
  * One tile of a [TileGridView]: [key] identifies it (a [Tool], an AI tool), [label] is the short name under the icon,
- * [description] its TalkBack name; [locked] adds a small lock (and ", locked" for TalkBack); [colors] overrides the
- * theme's tile colours (the AI grid's section colour schemes).
+ * [description] its TalkBack name; [locked] adds a small lock (and ", locked" for TalkBack).
  */
 data class GridTile<K : Any>(
     val key: K,
@@ -41,7 +34,6 @@ data class GridTile<K : Any>(
     val label: String,
     val locked: Boolean = false,
     val description: String = label,
-    val colors: TileColors? = null,
     /** The tile's task holds a kept session (ADR 0052): a dot marks it and TalkBack says "in progress"; a tap resumes it. */
     val live: Boolean = false,
 )
@@ -168,7 +160,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 onGridTile(e.key)
             }
         }
-        t.addView(IconTile(context, e.icon, e.locked, theme, e.colors, e.live), LinearLayout.LayoutParams(dp(TILE_DP), dp(TILE_DP)))
+        t.addView(IconTile(context, e.icon, e.locked, theme, e.live), LinearLayout.LayoutParams(dp(TILE_DP), dp(TILE_DP)))
         t.addView(
             TextView(context).apply {
                 text = e.label
@@ -200,14 +192,13 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
 
     /**
      * The tile's icon square: [icon] on the key fill (outlined in bordered themes), pressed = the pressed fill, a small
-     * lock at the corner when [locked]. [colors] overrides the fill and glyph colours (the AI grid's sections).
+     * lock at the corner when [locked].
      */
     internal class IconTile(
         context: Context,
         private val icon: ToolIcon,
         private val locked: Boolean,
         private val theme: KeyboardTheme,
-        private val colors: TileColors? = null,
         private val live: Boolean = false,
     ) : View(context) {
         private val d = resources.displayMetrics.density
@@ -236,7 +227,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
         override fun onDraw(canvas: Canvas) {
             r.set(0f, 0f, width.toFloat(), height.toFloat())
             val radius = width * 0.3f
-            fill.color = if (down) colors?.pressed ?: theme.pressed else colors?.background ?: theme.key
+            fill.color = if (down) theme.pressed else theme.key
             canvas.drawRoundRect(r, radius, radius, fill)
             if (theme.hasBorder) {
                 stroke.color = theme.border
@@ -244,7 +235,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 val hw = stroke.strokeWidth / 2
                 canvas.drawRoundRect(hw, hw, width - hw, height - hw, radius, radius, stroke)
             }
-            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, ICON_DP * d, colors?.icon ?: theme.keyText, iconPaint)
+            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, ICON_DP * d, theme.keyText, iconPaint)
             if (live) {
                 // A kept session: an accent dot with a ring in the key fill, so it reads on any tile colour.
                 val rad = 5f * d

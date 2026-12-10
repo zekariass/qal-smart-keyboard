@@ -45,19 +45,38 @@ class ThemeResolverTest {
         }
     }
 
-    @Test fun notEntitledSignedOutOrExpiredRenderTheFreeFallbackByLightness() {
-        for (a in listOf(PremiumThemeAccess.NOT_ON_PLAN, PremiumThemeAccess.SIGNED_OUT, PremiumThemeAccess.NEEDS_CHECK)) {
-            for (t in ThemeCatalog.premium) {
+    @Test fun aChosenThemeIsDrawnAsChosenWhateverTheEntitlement() {
+        // The ad or the premium account pays for the change, not for the drawing: once a theme is stored it
+        // stays on the keyboard, so the resolver never falls back for a known id.
+        for (a in PremiumThemeAccess.entries) {
+            for (t in ThemeCatalog.all) {
                 val r = resolve(t.id, dark = !t.isLight, access = a)
-                assertSame("${t.id} / $a", ThemeCatalog.classic(t.isLight), r.theme)
-                assertTrue(r.lockedFallback)
-                assertEquals(t.id, r.requestedId) // the choice is kept, only the drawing falls back
-                assertEquals(a, r.access)
+                assertSame("${t.id} / $a", t, r.theme)
+                assertFalse(r.lockedFallback)
+                assertEquals(t.id, r.requestedId)
             }
         }
-        // Light premium -> Classic Light, dark premium -> Classic Dark, whatever the device mode is.
-        assertSame(ThemeCatalog.classicLight, resolve("modern_gradient", dark = true, access = PremiumThemeAccess.NOT_ON_PLAN).theme)
-        assertSame(ThemeCatalog.classicDark, resolve("amoled_black", dark = false, access = PremiumThemeAccess.SIGNED_OUT).theme)
+    }
+
+    @Test fun aValidCustomSpecResolvesToTheUsersTheme() {
+        val spec = CustomThemeSpec(0xFF102030.toInt(), 0xFF203040.toInt(), 0xFF405060.toInt(), 0xFFFFCC00.toInt())
+        val r = ThemeResolver.resolve(CustomTheme.ID, false, PremiumThemeAccess.SIGNED_OUT, null, spec.encode())
+        assertEquals(CustomTheme.ID, r.theme.id)
+        assertEquals(spec.bgTop, r.theme.bgTop)
+        assertEquals(spec.accent, r.theme.accent)
+        assertFalse(r.lockedFallback) // the custom theme is free: the entitlement never gates it
+        assertEquals(CustomTheme.ID, r.requestedId)
+    }
+
+    @Test fun customWithoutASpecResolvesToTheDefaultDesign() {
+        // What the gallery's custom card shows before the first customization, incl. on a device that only
+        // received the id through sync: never the Classic fallback.
+        for (spec in listOf(null, "", "garbage")) {
+            val r = ThemeResolver.resolve(CustomTheme.ID, false, PremiumThemeAccess.ALLOWED, null, spec)
+            assertEquals("spec: $spec", CustomTheme.ID, r.theme.id)
+            assertEquals("spec: $spec", CustomTheme.DEFAULT_SPEC.bgTop, r.theme.bgTop)
+            assertFalse(r.lockedFallback)
+        }
     }
 
     @Test fun holderBuildsThePortOnceAndNeedsAFactory() {

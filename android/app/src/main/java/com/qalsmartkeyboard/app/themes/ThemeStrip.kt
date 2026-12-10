@@ -41,13 +41,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.settings.settingsPalette
+import com.qalsmartkeyboard.ime.theme.CustomTheme
+import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
-/** Every theme the settings home shows: the applied one first, then System, the free themes and the premium themes. */
+/** Every theme the settings home shows: the applied one first, then System and the catalogue themes, custom last. */
 internal fun stripThemeIds(appliedId: String): List<String> {
     val applied = normalizedApplied(appliedId)
-    val rest = (listOf(ThemeCatalog.SYSTEM_ID) + ThemePickerModel.themes().map { it.id }).filter { it != applied }
+    val rest = (listOf(ThemeCatalog.SYSTEM_ID) + ThemePickerModel.themes().map { it.id } + listOf(CustomTheme.ID)).filter { it != applied }
     return listOf(applied) + rest
 }
 
@@ -65,7 +67,7 @@ fun ThemeStrip(
     onSelect: (String) -> Unit,
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
-    rewardedAccess: (String) -> Boolean = rememberRewardedThemeAccess(),
+    customTheme: KeyboardTheme = CustomTheme.build(CustomTheme.DEFAULT_SPEC),
 ) {
     val palette = settingsPalette()
     val shape = RoundedCornerShape(22.dp)
@@ -95,25 +97,19 @@ fun ThemeStrip(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 3.dp, bottom = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(ids, key = { it }) { id -> ThemeTile(id, appliedId, access, systemDark, onSelect, rewardedAccess) }
+            items(ids, key = { it }) { id -> ThemeTile(id, appliedId, access, systemDark, onSelect, customTheme) }
         }
     }
 }
 
 @Composable
-private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess, systemDark: Boolean, onSelect: (String) -> Unit, rewardedAccess: (String) -> Boolean) {
-    val theme = ThemePickerModel.previewTheme(id, systemDark)
+private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess, systemDark: Boolean, onSelect: (String) -> Unit, customTheme: KeyboardTheme) {
+    val theme = ThemePickerModel.previewTheme(id, systemDark, customTheme)
     val system = id == ThemeCatalog.SYSTEM_ID
     val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
-    val premium = !system && theme.isPremium
-    val rewarded = !system && theme.isRewardedAd
-    val rewardLocked = !system && isRewardLocked(theme, access, rewardedAccess)
-    val locked = (premium && access != PremiumThemeAccess.ALLOWED) || rewardLocked
     val selected = id == normalizedApplied(appliedId)
     val description = buildString {
         append(name)
-        if (premium) append(", ").append(stringResource(if (locked) R.string.themes_premium_locked else R.string.themes_premium))
-        if (rewarded) append(", ").append(stringResource(if (rewardLocked) R.string.themes_rewarded_locked else R.string.themes_rewarded_unlocked))
         if (selected) append(", ").append(stringResource(R.string.settings_theme_selected))
     }
     val shape = RoundedCornerShape(10.dp)
@@ -140,7 +136,6 @@ private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess,
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (locked) LockIcon(colors.onSurfaceVariant, size = 12.dp)
             Text(
                 name,
                 style = MaterialTheme.typography.labelLarge,

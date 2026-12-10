@@ -82,7 +82,7 @@ object LanguageCatalog {
     fun writingModes(language: String): List<LayoutKind> =
         if (isEthiopic(language)) listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC) else emptyList()
 
-    /** The selector's name of a writing mode (am/ti): the script each mode types — ሀለመ, abc→ሀ, abc. */
+    /** The selector's name of a writing mode (am/ti): the script each mode types — ሀለመ, A→አ, abc. */
     fun writingModeLabel(kind: LayoutKind) = when (kind) {
         LayoutKind.FIDEL -> "ሀለመ"
         LayoutKind.PHONETIC -> KeyboardLabels.current.modePhonetic

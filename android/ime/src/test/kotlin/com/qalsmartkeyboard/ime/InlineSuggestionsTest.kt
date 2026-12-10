@@ -86,4 +86,32 @@ class InlineSuggestionsTest {
         assertEquals(View.GONE, bar.inlineRow.visibility)
         assertFalse(strip.inlineShown)
     }
+
+    /** A system-drawn chip is a surface that measures as large as it may; it must not stretch the bar over the app. */
+    private class GreedyChip(context: android.content.Context) : View(context) {
+        override fun onMeasure(w: Int, h: Int) {
+            setMeasuredDimension(View.MeasureSpec.getSize(w).coerceAtLeast(10), View.MeasureSpec.getSize(h))
+        }
+    }
+
+    @Test fun aChipThatMeasuresAsLargeAsItMayDoesNotStretchTheBar() {
+        val d = context.resources.displayMetrics.density
+        val strip = CandidateStripView(context)
+        val bar = KeyboardBar(context, strip, com.qalsmartkeyboard.ime.ai.AiToolbarView(context))
+        fun heightWithChips(show: Boolean): Int {
+            if (show) {
+                bar.inlineRow.add(GreedyChip(context), 0, isPinned = false)
+                bar.inlineRow.add(GreedyChip(context), 1, isPinned = true)
+            }
+            bar.showInline(show, micShown = true)
+            bar.measure(
+                View.MeasureSpec.makeMeasureSpec((360 * d).toInt(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec((2000 * d).toInt(), View.MeasureSpec.AT_MOST),
+            )
+            return bar.measuredHeight
+        }
+        val without = heightWithChips(false)
+        assertEquals("the bar keeps its strip's height with chips in it", without, heightWithChips(true))
+        assertTrue(without < 100 * d)
+    }
 }

@@ -36,8 +36,10 @@
     <!-- V2 H1, M1, L2 (DRAFT) -->
     <string name="vault_for_app">ኣብ %1$s · %2$s</string>
     <string name="vault_not_from_play">ካብ Play Store ኣይተጻዕነን። እዚ እትሓስብዎ መተግበሪ ምዃኑ ኣረጋግጹ።</string>
-    <string name="vault_unlinked_body">ምስ %1$s ዝተኣሳሰረ መእተዊ የለን። ዘድልየኩም መእተዊ ድለዩ ወይ ኩሎም መእተዊታት ኣርእዩ።</string>
-    <string name="vault_browser_body">ኪቦርድ %1$s ዘርእዮ መርበብ ክርኢ ኣይክእልን። ዘድልየኩም መእተዊ ድለዩ ወይ ኩሎም መእተዊታት ኣርእዩ።</string>
+    <string name="vault_unlinked_body">ዘድልየኩም መእተዊ ኣብ vault ድለዩ ወይ ኩሎም መእተዊታት ርኣዩ።</string>
+    <string name="vault_browser_body">%1$s ኣየናይ መርበብ ከም ዝተኸፍተ ንኪቦርድ ኣይነግሮን። ኣድራሻ ባር ርኣዩ፣ ደሓር መእተዊ ድለዩ ወይ ኩሎም ርኣዩ።</string>
+    <string name="vault_unlinked_title">ምስ %1$s ዝተኣሳሰረ መእተዊ የለን</string>
+    <string name="vault_browser_title">እዚ ኣየናይ መርበብ እዩ?</string>
     <string name="vault_show_all">ኩሎም መእተዊታት ኣርኢ</string>
     <string name="vault_confirm_app">ይለፍ ቃል %1$s ኣብ %2$s (%3$s) ይመላእ? እዚ መእተዊ ምስዚ መተግበሪ ኣይተኣሳሰረን።</string>
     <string name="vault_confirm_browser">ይለፍ ቃል %1$s ኣብ %2$s ይመላእ? መስመር ኣድራሻ ናይዚ መእተዊ መርበብ ከም ዘርኢ ኣረጋግጹ።</string>

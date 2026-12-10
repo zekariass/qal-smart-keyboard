@@ -177,12 +177,24 @@ class VaultPanelControllerTest {
         assertFalse(c.onFieldStarted(field(pkg = "com.other", id = 9)))
         assertTrue(c.onFieldStarted(pw))
         openOn(pw)
-        assertEquals("a", ready.next)
-        assertEquals("a", ready.items.first().id)
-        c.choose(ready.items.first())
-        drain()
+        // One tap filled both fields: the login is linked to this app, so its password goes in as the field opens.
         assertEquals(listOf("a@example.com", "pw-a"), host.committed)
+        assertEquals(listOf(FieldRole.USERNAME, FieldRole.PASSWORD), port.releases.map { it.third })
+        assertFalse(c.isOpen)
         assertEquals(1, port.finished)
+    }
+
+    @Test fun theContinuedPasswordIsFilledOnceAndNeverWhileTheVaultIsLocked() {
+        withBankLogin()
+        openOn(field(id = 1, type = email, action = EditorInfo.IME_ACTION_NEXT))
+        c.choose(ready.items.single())
+        drain()
+        port.vault = VaultState.LOCKED
+        val pw = field(id = 2)
+        assertTrue(c.onFieldStarted(pw))
+        openOn(pw)
+        assertEquals(VaultPanelState.Locked, c.state)
+        assertEquals("a locked vault fills nothing", listOf("a@example.com"), host.committed)
     }
 
     @Test fun theContinuationEndsWhenItIsTooLate() {
@@ -454,9 +466,6 @@ class VaultPanelControllerTest {
         val next = field(id = 2, type = visiblePassword)
         assertTrue(c.onFieldStarted(next))
         openOn(next)
-        assertEquals(FieldRole.PASSWORD, ready.role)
-        c.choose(ready.items.first())
-        drain()
         assertEquals(listOf("a@example.com", "pw-a"), host.committed)
     }
 

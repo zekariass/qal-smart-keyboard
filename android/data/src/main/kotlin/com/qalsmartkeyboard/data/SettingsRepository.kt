@@ -177,6 +177,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         private val NUMERALS_POLICY = intPreferencesKey("numeral_policy")
         private const val NUMERAL_POLICY_WESTERN_FIRST = 2
         private val THEME = stringPreferencesKey("theme")
+        private val CUSTOM_THEME = stringPreferencesKey("custom_theme")
         private val HAPTICS = booleanPreferencesKey("haptics_enabled")
         private val KEY_PREVIEW = booleanPreferencesKey("key_preview_enabled")
         private val KEY_HEIGHT = intPreferencesKey("key_height_percent")
@@ -224,6 +225,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[NUMERALS_CHOSEN] = s.numeralStyleChosen
             p[NUMERALS_POLICY] = NUMERAL_POLICY_WESTERN_FIRST
             p[THEME] = s.theme
+            p[CUSTOM_THEME] = s.customTheme
             p[HAPTICS] = s.hapticsEnabled
             p[KEY_PREVIEW] = s.keyPreviewEnabled
             p[KEY_HEIGHT] = s.keyHeightPercent
@@ -280,6 +282,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 // on long-press", today's WESTERN default): not a choice. Only a recorded choice keeps Ethiopic first.
                 numeralStyleChosen = numeralPolicyCurrent && (p[NUMERALS_CHOSEN] ?: false),
                 theme = ThemeIds.normalize(p[THEME]),
+                // Additive key (schema stays 1): files written before it have no custom theme.
+                customTheme = p[CUSTOM_THEME].orEmpty(),
                 hapticsEnabled = p[HAPTICS] ?: d.hapticsEnabled,
                 keyPreviewEnabled = p[KEY_PREVIEW] ?: d.keyPreviewEnabled,
                 keyHeightPercent = p[KEY_HEIGHT] ?: d.keyHeightPercent,

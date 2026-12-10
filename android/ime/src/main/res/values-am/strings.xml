@@ -385,7 +385,7 @@
     <string name="language_name_om">አፋን ኦሮሞ</string>
     <string name="language_name_en">እንግሊዝኛ</string>
     <string name="language_name_ar">ዓረብኛ</string>
-    <string name="kb_mode_phonetic">abc→ሀ</string>
+    <string name="kb_mode_phonetic">A→አ</string>
     <string name="kb_mode_english">abc</string>
     <string name="kb_spoken_fidel">ፊደል</string>
     <string name="kb_spoken_fidel_grid">የፊደል ሰሌዳ</string>
@@ -473,6 +473,13 @@
     <string name="theme_name_night_gradient">የሌሊት ቅልመት</string>
     <string name="theme_name_sunrise_gradient">የንጋት ቅልመት</string>
     <string name="theme_name_pastel_rainbow">ፓስቴል ቀስተ ደመና</string>
+    <string name="theme_name_twilight">ምሽት</string>
+    <string name="theme_name_crimson_night">የቀይ ሌሊት</string>
+    <string name="theme_name_espresso">ኤስፕሬሶ</string>
+    <string name="theme_name_golden_hour">የወርቅ ሰዓት</string>
+    <string name="theme_name_arctic">አርክቲክ</string>
+    <string name="theme_name_meadow">ሜዳ</string>
+    <string name="theme_name_custom">ብጁ</string>
 
     <!-- Word Art style names -->
     <string name="wordart_style_bold">ደማቅ</string>

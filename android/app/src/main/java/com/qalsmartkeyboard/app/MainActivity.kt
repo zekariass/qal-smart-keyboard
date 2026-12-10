@@ -88,6 +88,7 @@ import com.qalsmartkeyboard.app.wordart.WordArtHost
 import com.qalsmartkeyboard.app.voice.rememberDictation
 import com.qalsmartkeyboard.app.email.EmailWriterModel
 import com.qalsmartkeyboard.app.email.EmailWriterRoute
+import com.qalsmartkeyboard.app.themes.customThemeStore
 import com.qalsmartkeyboard.app.themes.themeStore
 import com.qalsmartkeyboard.ime.ai.AiLink
 import com.qalsmartkeyboard.ime.AppLanguage
@@ -490,8 +491,9 @@ class MainActivity : FragmentActivity() {
                         themesOpen && !showFlow -> ThemesHost(
                             appliedId = settings.theme,
                             store = repository.themeStore(),
+                            customSpec = settings.customTheme,
+                            customStore = repository.customThemeStore(),
                             systemDark = systemDark,
-                            onUnlock = { showPlans = true },
                             onBack = {
                                 if (themesFromKeyboard) finishAndRemoveTask()
                                 themesOpen = false; themesPreview = null; themesFromKeyboard = false

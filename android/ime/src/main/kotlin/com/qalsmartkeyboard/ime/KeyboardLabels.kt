@@ -19,7 +19,7 @@ data class KeyboardLabels(
     val languageOm: String,
     val languageEn: String,
     val languageAr: String,
-    /** The writing-mode selector's names (am/ti): script names — abc→ሀ, abc — the same in every UI language. */
+    /** The writing-mode selector's names (am/ti): script names — A→አ, abc — the same in every UI language. */
     val modePhonetic: String,
     val modeEnglish: String,
     val spokenFidel: String,
@@ -77,7 +77,7 @@ data class KeyboardLabels(
             languageOm = "Afaan Oromoo",
             languageEn = "English",
             languageAr = "Arabic",
-            modePhonetic = "abc→ሀ",
+            modePhonetic = "A→አ",
             modeEnglish = "abc",
             spokenFidel = "Fidel",
             spokenFidelGrid = "Fidel grid",

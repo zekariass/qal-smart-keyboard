@@ -133,6 +133,13 @@ data class KeyboardSettings(
     val numeralStyleChosen: Boolean = false,
     /** Id of the chosen keyboard theme ([ThemeIds]); stored under `theme`, synced as `keyboardTheme`. */
     val theme: String = ThemeIds.SYSTEM,
+    /**
+     * The user's own theme colors for the `custom` theme id, as the IME's opaque spec string (`v1,` plus four
+     * lowercase 8-digit hex colors: background top and bottom, key fill, accent). `:data` only keeps it well
+     * formed; the IME turns it into a theme. Empty = never customized. Device-local, not synced: another device
+     * that receives the `custom` id through sync without a spec falls back to the system theme.
+     */
+    val customTheme: String = "",
     /** Contract `hapticsEnabled`. */
     val hapticsEnabled: Boolean = true,
     /** Key press preview bubble above the pressed key (never shown in password fields). Device-local. */
@@ -299,6 +306,7 @@ data class KeyboardSettings(
         return copy(
             languages = cleaned,
             theme = ThemeIds.normalize(theme),
+            customTheme = if (CUSTOM_THEME_SPEC.matches(customTheme)) customTheme else "",
             keyHeightPercent = keyHeightPercent.coerceIn(KEY_HEIGHT_MIN, KEY_HEIGHT_MAX),
             lastModes = lastModes.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
             writingModes = writingModes.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
@@ -335,6 +343,9 @@ data class KeyboardSettings(
 
         private val PROFILE_CODE = Regex("[A-Za-z0-9_]{1,100}")
         private val MODE_TOKEN = Regex("[A-Z_]{1,24}")
+
+        /** The custom-theme spec as the IME encodes it (`v1,` + four AARRGGBB lowercase hex colors); anything else is dropped. */
+        private val CUSTOM_THEME_SPEC = Regex("v1(?:,[0-9a-f]{8}){4}")
 
         /** A destination id as the AI client makes them: `lang:en` or a destination profile's local id. */
         private val DESTINATION_ID = Regex("[A-Za-z0-9:_-]{1,80}")

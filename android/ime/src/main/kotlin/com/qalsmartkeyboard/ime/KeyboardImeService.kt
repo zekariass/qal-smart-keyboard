@@ -112,6 +112,7 @@ import com.qalsmartkeyboard.ime.vault.VaultEditor
 import com.qalsmartkeyboard.ime.vault.VaultFillHost
 import com.qalsmartkeyboard.ime.vault.VaultFillPortHolder
 import com.qalsmartkeyboard.ime.vault.VaultPanelController
+import com.qalsmartkeyboard.ime.vault.keepsKeys
 import com.qalsmartkeyboard.ime.sticker.PackAccess
 import com.qalsmartkeyboard.ime.sticker.StickerController
 import com.qalsmartkeyboard.ime.sticker.StickerSource
@@ -242,7 +243,7 @@ class KeyboardImeService : InputMethodService() {
         val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         val access = themeAccess?.premium ?: PremiumThemeAccess.NEEDS_CHECK
-        val resolved = ThemeResolver.resolve(snapshot.current.theme, dark, access, themeAccess)
+        val resolved = ThemeResolver.resolve(snapshot.current.theme, dark, access, themeAccess, snapshot.current.customTheme)
         resolvedTheme = resolved
         val t = resolved.theme
         surface?.theme = t
@@ -1853,6 +1854,7 @@ class KeyboardImeService : InputMethodService() {
             it.onShowAll = { vault.showAll() }
             it.onConfirm = { vault.confirmFill() }
             it.onCancelConfirm = { vault.cancelConfirm() }
+            it.onUseKeys = { tools.close() }
             it.onOpenVault = { toolHost.openPasswordManager() }
             it.haptics = { controller.prefs.hapticsEnabled }
             vaultPanel = it
@@ -1885,6 +1887,8 @@ class KeyboardImeService : InputMethodService() {
             addView(languagesView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             // T8.12 (the strip's place, directly above the keys; GONE unless there is a follow-up; see the merge point above):
             followUpStrip?.let { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
+            // The vault panel sits above the keys: a strip over them while it has no login to list, the key area's replacement otherwise.
+            addView(vaultView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(k, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(ai, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -1899,7 +1903,6 @@ class KeyboardImeService : InputMethodService() {
             // Translate takes the key area like the AI tools (ADR 0052), not a strip above the keys.
             addView(translateView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clipView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(vaultView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         val root = OverlayStack(ui).apply {
             addView(column)
@@ -2250,6 +2253,8 @@ class KeyboardImeService : InputMethodService() {
         val qrTyping = tools.panel == ToolPanel.QR && qrCode.typing
         // And so is the vault panel's search.
         val vaultTyping = tools.panel == ToolPanel.PASSWORDS && vaultCreated && vault.typing
+        // The vault panel with no login to list is a strip over the keys: the keys stay, so a password can be typed by hand.
+        val vaultStrip = tools.panel == ToolPanel.PASSWORDS && (!vaultCreated || vault.state.keepsKeys)
         strip?.let {
             it.visibility = View.VISIBLE
             // While an AI field is typed into the bar is hidden; its candidates would also close the AI row.
@@ -2415,7 +2420,7 @@ class KeyboardImeService : InputMethodService() {
         }
         syncActiveTools()
         bar?.sync() // the field's shortcuts (clipboard, emoji, voice) follow the field and the settings
-        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE
+        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE
         // T8.12: the follow-up strip sits above the keys and gives way to whatever panel hides them.
         syncFollowUpTimer()
         followUpStrip?.let {

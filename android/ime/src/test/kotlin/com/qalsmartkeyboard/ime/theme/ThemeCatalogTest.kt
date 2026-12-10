@@ -47,7 +47,8 @@ class ThemeCatalogTest {
     }
 
     @Test fun newThemesAreFreeVariedAndAboutTwentyStrong() {
-        val newOnes = ThemeCatalog.all.drop(20)
+        // ADR 0042's original gallery batch; the gradient additions of the later batch come after it.
+        val newOnes = ThemeCatalog.all.drop(20).take(20)
         assertEquals(20, newOnes.size)
         assertTrue(newOnes.all { it.tier == ThemeTier.FREE })
         assertTrue("at most 3 gradients", newOnes.count { it.isGradient } in 1..3)
@@ -56,6 +57,14 @@ class ThemeCatalogTest {
         // Visibly different from each other: no two share both the background and the key fill.
         assertEquals(newOnes.size, newOnes.map { it.bgTop to it.key }.toSet().size)
         assertEquals(ThemeCatalog.all.size, ThemeCatalog.all.map { it.bgTop to it.key to it.accent }.toSet().size)
+    }
+
+    @Test fun theGradientAdditionsAreFreeAndVaried() {
+        val additions = ThemeCatalog.all.drop(40)
+        assertEquals(6, additions.size)
+        assertTrue(additions.all { it.tier == ThemeTier.FREE && it.isGradient })
+        assertTrue(additions.any { it.isLight } && additions.any { !it.isLight })
+        assertEquals(additions.size, additions.map { it.bgTop to it.bgBottom }.toSet().size)
     }
 
     @Test fun everyThemeHasAnExplicitUiName() {
