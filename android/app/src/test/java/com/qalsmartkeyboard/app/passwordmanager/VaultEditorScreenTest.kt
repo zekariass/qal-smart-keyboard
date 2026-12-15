@@ -16,7 +16,9 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import org.junit.Assert.assertEquals
@@ -91,6 +93,26 @@ class VaultEditorScreenTest {
         assertEquals("Home Wi-Fi", payload.websiteName)
         assertEquals("", payload.websiteUrl)
         assertEquals(emptyList<String>(), payload.domains)
+    }
+
+    @Test fun aTapOnAddCustomWebsiteCountsWhenTheWebsiteListArrivesInTheMiddleOfIt() {
+        var websites by mutableStateOf(emptyList<CachedWebsite>())
+        var loading by mutableStateOf(true)
+        compose.setContent {
+            val state = remember { EditorDraftState(null) }
+            AddCredentialScreen(state, websites, loading, false, emptyList(), false, { "generated" }, PasswordGenerator.Options(), {}, {}, {}, { _, _ -> })
+        }
+        val button = compose.onNodeWithText(str(R.string.pm_add_custom_website))
+        val before = button.fetchSemanticsNode().boundsInRoot
+        button.performTouchInput { down(center) }
+        compose.runOnIdle {
+            websites = listOf(CachedWebsite("g", "gmail", "Gmail", "https://mail.google.com/", listOf("mail.google.com"), "EMAIL_AND_ACCOUNTS"))
+            loading = false
+        }
+        compose.onNodeWithText("Gmail").assertExists()
+        assertEquals("the button stays where the finger is", before, button.fetchSemanticsNode().boundsInRoot)
+        button.performTouchInput { up() }
+        compose.onNodeWithText(str(R.string.pm_website_name)).assertExists()
     }
 
     @Test fun aBlankNameOnAnEditShowsAFieldErrorAndBlocksSave() {
