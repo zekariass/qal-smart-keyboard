@@ -743,6 +743,11 @@ class BillingCreditPacksIT {
 				.andExpect(jsonPath("$.items[?(@.productCode == 'CREDITS_500')].productType").value("AI_CREDIT_PACK"))
 				.andExpect(jsonPath("$.items[?(@.productCode == 'CREDITS_500')].prices[?(@.salesChannel == 'ANDROID_DIRECT' && @.active == true)].amount.amountMinor")
 						.value(19900));
+		// every term the plan is sold in can be priced here, the 6-month one included
+		mvc.perform(put("/admin/v1/billing/products/PLAN_PREMIUM/prices/ET/ANDROID_DIRECT")
+				.header("Authorization", admin.bearer()).contentType(MediaType.APPLICATION_JSON).content("""
+						{"currency":"ETB","amountMinor":149900,"taxBehavior":"INCLUSIVE","billingPeriod":"SEMIANNUAL","renewalModel":"MANUAL_RENEW","active":true}"""))
+				.andExpect(status().isOk());
 		mvc.perform(get("/admin/v1/billing/products").param("marketCountry", "et").header("Authorization",
 				admin.bearer())).andExpect(status().isBadRequest());
 		mvc.perform(get("/admin/v1/billing/market-offerings/ET").header("Authorization", admin.bearer()))

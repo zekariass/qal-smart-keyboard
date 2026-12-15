@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -380,6 +381,31 @@ class BillingPaymentsIT {
 		assertThat(count("""
 				SELECT COUNT(*) FROM subscription_events e JOIN user_subscriptions s ON s.id = e.subscription_id
 				WHERE s.user_id = ? AND e.event_type = 'EXTENDED'""", u.id())).isEqualTo(1);
+	}
+
+	@Test
+	void everyPricedTermOfThePlanCanBeOrderedAndTheSixMonthPlanGrants182Days() throws Exception {
+		// what the app offers is what the server accepts: a period missing in the request validation blocks a sale
+		List<String> periods = jdbc.queryForList("""
+				SELECT DISTINCT pr.billing_period FROM billing_prices pr JOIN billing_products bp ON bp.id = pr.billing_product_id
+				WHERE bp.product_code = 'PLAN_PREMIUM' AND pr.market_country_code = 'ET'
+				  AND pr.sales_channel = 'ANDROID_DIRECT' AND pr.is_active""", String.class);
+		assertThat(periods).contains("MONTHLY", "SEMIANNUAL", "ANNUAL");
+		for (String period : periods) {
+			createOrder(registered(), UUID.randomUUID().toString(), period);
+		}
+
+		User u = registered();
+		String orderId = createOrder(u, UUID.randomUUID().toString(), "SEMIANNUAL");
+		assertThat(count("SELECT amount_minor FROM payment_orders WHERE id = ?::uuid", orderId)).isEqualTo(149_900);
+		String attemptId = createAttempt(u, orderId, UUID.randomUUID().toString());
+		Checkout c = new Checkout(orderId, attemptId, "ARP-" + attemptId);
+		session(c, "SUCCESS", "SIM-" + attemptId.substring(0, 8), "TELEBIRR_USSD", "1499.0", "1499.0");
+		webhook(notification(c, "SUCCESS"), token(attemptId)).andExpect(status().isOk());
+		await().atMost(Duration.ofSeconds(15)).until(() -> "PAID".equals(orderStatus(orderId)));
+		assertThat(count("""
+				SELECT COUNT(*) FROM user_subscriptions WHERE user_id = ? AND subscription_status = 'ACTIVE'
+				AND current_period_end - current_period_start = INTERVAL '182 days'""", u.id())).isEqualTo(1);
 	}
 
 	// ------------------------------------------------------------------------------------------------ refusals

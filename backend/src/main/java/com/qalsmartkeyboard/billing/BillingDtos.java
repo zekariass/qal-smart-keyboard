@@ -80,7 +80,7 @@ final class BillingDtos {
 
 	/** {@code CreateOrderRequest}. */
 	record CreateOrderRequest(@NotBlank @Size(max = 60) String productCode,
-			@NotNull @Pattern(regexp = "^(ONE_TIME|WEEKLY|MONTHLY|QUARTERLY|ANNUAL|LIFETIME)$") String billingPeriod,
+			@NotNull @Pattern(regexp = "^(ONE_TIME|WEEKLY|MONTHLY|QUARTERLY|SEMIANNUAL|ANNUAL|LIFETIME)$") String billingPeriod,
 			@NotNull @Pattern(regexp = "^[A-Z]{2}$") String marketCountry,
 			@NotNull @Pattern(regexp = "^(WEB|ANDROID_GOOGLE_PLAY|ANDROID_DIRECT|IOS_APP_STORE|IOS_DIRECT|ADMIN|PARTNER)$") String salesChannel,
 			@Pattern(regexp = "^(NONE|MANUAL_RENEW|AUTO_RENEW)$") String renewalPreference,
@@ -211,7 +211,7 @@ final class BillingDtos {
 			@NotNull @Min(0) @Max(100_000_000_000L) Long amountMinor,
 			@Pattern(regexp = "^(INCLUSIVE|EXCLUSIVE|NOT_APPLICABLE)$") String taxBehavior,
 			@Min(0) @Max(10_000) Integer taxRateBasisPoints,
-			@NotNull @Pattern(regexp = "^(ONE_TIME|WEEKLY|MONTHLY|QUARTERLY|ANNUAL|LIFETIME)$") String billingPeriod,
+			@NotNull @Pattern(regexp = "^(ONE_TIME|WEEKLY|MONTHLY|QUARTERLY|SEMIANNUAL|ANNUAL|LIFETIME)$") String billingPeriod,
 			@NotNull @Pattern(regexp = "^(NONE|MANUAL_RENEW|AUTO_RENEW|STORE_MANAGED)$") String renewalModel,
 			Boolean active) {
 	}
