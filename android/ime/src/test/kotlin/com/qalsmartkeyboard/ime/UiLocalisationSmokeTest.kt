@@ -242,7 +242,8 @@ class UiLocalisationSmokeTest {
     }
 
     @Test fun everyThemeAndStyleHasAResource() {
-        assertEquals(ThemeCatalog.all.map { it.id }.toSet(), ThemeNames.RES.keys)
+        // The custom theme is not in the catalogue (its colors are the user's) but has its own name resource.
+        assertEquals(ThemeCatalog.all.map { it.id }.toSet() + com.qalsmartkeyboard.ime.theme.CustomTheme.ID, ThemeNames.RES.keys)
         assertEquals(WordArtCatalog.all.map { it.id }.toSet(), WordArtStyleNames.RES.keys)
     }
 }

@@ -491,6 +491,7 @@ class MainActivity : FragmentActivity() {
                         themesOpen && !showFlow -> ThemesHost(
                             appliedId = settings.theme,
                             store = repository.themeStore(),
+                            onUnlock = { plansFromKeyboard = false; showPlans = true },
                             customSpec = settings.customTheme,
                             customStore = repository.customThemeStore(),
                             systemDark = systemDark,

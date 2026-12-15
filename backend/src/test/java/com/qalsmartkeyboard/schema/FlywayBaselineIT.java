@@ -38,7 +38,7 @@ class FlywayBaselineIT {
     @Test
     void baselineIsAppliedByTheBootedApplicationAndValidates() {
         MigrationInfo[] all = flyway.info().all();
-        assertEquals(39, all.length, "V1 baseline, V2 outbox/scheduler (B1.4), V3 OTP phone ciphertext (B2.1),"
+        assertEquals(40, all.length, "V1 baseline, V2 outbox/scheduler (B1.4), V3 OTP phone ciphertext (B2.1),"
                 + " V4 session SUPERSEDED_RETRY reason (B2.4 follow-up), V5 attestation nonces (B2.3), V6 language-resource discovery columns (B3.1), V7 preferences revisions (B3.3),"
                 + " V8 destination profiles and app rules (B3.4), V9 usage reservations (B4.2), V10 AI provider seeds (B5.1), V11 account deletion progress (B6.2), V12 AI provider cost control (B5.2), V13 dictionary sync (B3.6),"
                 + " V14 AI replay cache (B5.4), V15 language-resource datasets (B3.2),"
@@ -54,7 +54,8 @@ class FlywayBaselineIT {
                 + " V34 creative backup: CREATIVE_BACKUP consent and creative_backup_items (T8.15, ADR 0050),"
                 + " V35 simplified time-based billing (TIME_BASED_V3), V36 single-plan catalogue, V37 password manager,"
                 + " V38 advertising, rewarded ads and backend-managed themes,"
-                + " V39 password vault soft delete and crypto revision");
+                + " V39 password vault soft delete and crypto revision,"
+                + " V40 rewarded-ad gradient and custom themes");
         assertEquals("1", all[0].getVersion().getVersion());
         assertEquals("baseline", all[0].getDescription());
         assertEquals(MigrationState.SUCCESS, all[0].getState());
@@ -112,11 +113,31 @@ class FlywayBaselineIT {
         assertEquals("34", all[33].getVersion().getVersion());
         assertEquals("creative backup", all[33].getDescription());
         assertEquals(MigrationState.SUCCESS, all[33].getState());
-        for (int i = 34; i < 39; i++) {
+        for (int i = 34; i < 40; i++) {
             assertEquals(String.valueOf(i + 1), all[i].getVersion().getVersion());
             assertEquals(MigrationState.SUCCESS, all[i].getState());
         }
         flyway.validate(); // throws if an applied migration was edited
+    }
+
+    /**
+     * V38 seeds the 40 original themes (28 FREE, 12 PREMIUM, no rewarded ones); V40 adds the six gradient themes and
+     * `custom` as REWARDED_AD, each with a reward config that ships OFF: disabled, no ad unit (real ad units are
+     * operator configuration). The keyboard bundles the same seven ids as ad themes (BackendThemeSeedTest).
+     */
+    @Test
+    void rewardedAdThemesAreSeededWithTheirRewardOff() {
+        assertEquals(28, jdbc.queryForObject("select count(*) from themes where access_type = 'FREE'", Integer.class));
+        assertEquals(12, jdbc.queryForObject("select count(*) from themes where access_type = 'PREMIUM'", Integer.class));
+        assertEquals(java.util.List.of("arctic", "crimson_night", "custom", "espresso", "golden_hour", "meadow", "twilight"),
+                jdbc.queryForList("select theme_key from themes where access_type = 'REWARDED_AD'"
+                        + " and publication_status = 'PUBLISHED' order by theme_key", String.class));
+        assertEquals(7, jdbc.queryForObject("select count(*) from theme_reward_configs", Integer.class));
+        assertEquals(7, jdbc.queryForObject(
+                "select count(*) from theme_reward_configs c join themes t on t.id = c.theme_id"
+                        + " where t.access_type = 'REWARDED_AD' and c.enabled = false and c.ad_unit_profile_id is null"
+                        + " and c.active = true and c.reward_duration_type = 'TEMPORARY' and c.duration_seconds = 86400"
+                        + " and c.repeat_activation = true and c.daily_limit = 3 and c.cooldown_seconds = 0", Integer.class));
     }
 
     @Test
@@ -133,7 +154,7 @@ class FlywayBaselineIT {
         // + billing_provider_routes and billing_receipt_sequences from V25 (V26 adds no table)
         // + fx_rate_snapshots from V30 + billing_market_offerings from V31 (V32 adds columns, no table); V33 seeds rows only (the chat is stateless: no table)
         // + creative_backup_items from V34 (V35 and V36 change rows only)
-        // + 6 password-manager tables from V37 + 11 advertising/theme tables from V38 (V39 adds columns, no table)
+        // + 6 password-manager tables from V37 + 11 advertising/theme tables from V38 (V39 adds columns, V40 seeds rows, no table)
         assertEquals(125, tables);
         assertEquals("u", jdbc.queryForObject(
                 "select relpersistence::text from pg_class where relname = 'ai_replay_cache'", String.class));

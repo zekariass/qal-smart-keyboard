@@ -23,7 +23,11 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The theme picker on the JVM (Robolectric): sections, the applied mark, preview, Apply and the rewarded-ad gate. */
+/**
+ * The theme picker on the JVM (Robolectric): sections, the applied mark, preview, Apply, the Premium prompt and the
+ * rewarded-ad gate. Free themes apply directly, Premium-tier themes need Premium, the six gradients and the custom
+ * theme cost one ad.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h3000dp")
 class ThemesScreenTest {
@@ -32,6 +36,7 @@ class ThemesScreenTest {
     private val previewed = ArrayList<String>()
     private val applied = ArrayList<String>()
     private var closed = 0
+    private var unlocks = 0
     private val adWatches = ArrayList<String>()
 
     @After fun clearRemoteThemes() = RemoteThemeCatalog.clear()
@@ -45,7 +50,7 @@ class ThemesScreenTest {
         ThemesScreen(
             appliedId = appliedId, previewId = previewId, access = access, systemDark = systemDark,
             onPreview = { previewed += it }, onClosePreview = { closed++ }, onApply = { applied += it },
-            onBack = {}, onWatchAd = { adWatches += it },
+            onUnlock = { unlocks++ }, onBack = {}, onWatchAd = { adWatches += it },
         )
     }
 
@@ -67,11 +72,25 @@ class ThemesScreenTest {
         assertEquals("system", ThemePickerModel.idsIn(ThemeGroup.LIGHT).first())
     }
 
-    @Test fun noCardCarriesAPremiumBadgeOrLock() {
-        show()
-        compose.onAllNodesWithText("Premium").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Aurora").assertExists()
-        compose.onNodeWithContentDescription("Midnight").assertExists()
+    @Test fun premiumCardsAreBadgedAndLockedWithoutPremium() {
+        show(access = PremiumThemeAccess.NOT_ON_PLAN)
+        compose.onAllNodesWithText("Premium").assertCountEquals(ThemeCatalog.premium.size)
+        compose.onNodeWithContentDescription("Aurora, Premium theme, locked").assertExists()
+        compose.onNodeWithContentDescription("Midnight").assertExists() // free: no badge, no lock
+    }
+
+    @Test fun adCardsCarryTheWatchAdBadgeWithoutPremium() {
+        show(access = PremiumThemeAccess.SIGNED_OUT)
+        // The six gradient themes and the custom card.
+        compose.onAllNodesWithText("Watch ad").assertCountEquals(ThemeCatalog.rewardedAd.size + 1)
+        compose.onNodeWithContentDescription("Twilight, Watch ad to unlock").assertExists()
+    }
+
+    @Test fun aPremiumAccountSeesNoBadgesOrLocks() {
+        show(access = PremiumThemeAccess.ALLOWED)
+        compose.onAllNodesWithText("Watch ad").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Twilight").assertExists()
+        compose.onNodeWithContentDescription("Aurora, Premium theme").assertExists() // still labelled, no longer locked
     }
 
     @Test fun theAppliedThemeIsMarked() {
@@ -100,19 +119,60 @@ class ThemesScreenTest {
         assertEquals(1, closed)
     }
 
-    @Test fun aNonFreePreviewOffersTheAdInsteadOfApply() {
-        show(previewId = "forest_green", access = PremiumThemeAccess.NOT_ON_PLAN)
-        compose.onAllNodesWithText("Apply theme").assertCountEquals(0)
-        compose.onNodeWithText("Watch ad to apply").assertIsEnabled().performClick()
-        assertEquals(listOf("forest_green"), adWatches)
-        assertTrue("the reward, not the tap, applies", applied.isEmpty())
+    @Test fun aFreePreviewAppliesWithoutAnAdWhenSignedOut() {
+        // The account state does not matter for a free theme (the model test covers every state).
+        show(previewId = "forest_green", access = PremiumThemeAccess.SIGNED_OUT)
+        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+        compose.onAllNodesWithText("Unlock with Premium").assertCountEquals(0)
+        compose.onNodeWithText("Apply theme").assertIsEnabled().performClick()
+        assertEquals(listOf("forest_green"), applied)
+        assertTrue(adWatches.isEmpty() && unlocks == 0)
     }
 
-    @Test fun premiumAppliesDirectlyWithoutAnAd() {
+    @Test fun anAdThemePreviewOffersTheAdInsteadOfApply() {
+        show(previewId = "twilight", access = PremiumThemeAccess.NOT_ON_PLAN)
+        compose.onAllNodesWithText("Apply theme").assertCountEquals(0)
+        compose.onNodeWithText("Watch ad to apply").assertIsEnabled().performClick()
+        assertEquals(listOf("twilight"), adWatches)
+        assertTrue("the reward, not the tap, applies", applied.isEmpty())
+        assertEquals(0, unlocks)
+    }
+
+    @Test fun aPremiumThemePreviewOffersThePlansNotAnAd() {
+        show(previewId = "aurora", access = PremiumThemeAccess.NOT_ON_PLAN)
+        compose.onAllNodesWithText("Apply theme").assertCountEquals(0)
+        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+        compose.onNodeWithText("Your plan does not include Premium themes.").assertExists()
+        compose.onNodeWithText("Unlock with Premium").assertIsEnabled().performClick()
+        assertEquals(1, unlocks)
+        assertTrue(applied.isEmpty() && adWatches.isEmpty())
+    }
+
+    @Test fun thePremiumPromptSaysWhyWhenSignedOut() {
+        show(previewId = "emerald", access = PremiumThemeAccess.SIGNED_OUT)
+        compose.onNodeWithText("Sign in to use Premium themes that belong to your account.").assertExists()
+        compose.onNodeWithText("Unlock with Premium").assertExists()
+    }
+
+    @Test fun thePremiumPromptAsksToConnectWhenThePlanNeedsACheck() {
+        show(previewId = "emerald", access = PremiumThemeAccess.NEEDS_CHECK)
+        compose.onNodeWithText("Connect to the internet once so we can check your plan.").assertExists()
+        compose.onNodeWithText("Unlock with Premium").assertExists()
+    }
+
+    @Test fun premiumAppliesEveryTierDirectlyWithoutAnAdOrAPrompt() {
         show(previewId = "aurora", access = PremiumThemeAccess.ALLOWED)
         compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+        compose.onAllNodesWithText("Unlock with Premium").assertCountEquals(0)
         compose.onNodeWithText("Apply theme").performClick()
         assertEquals(listOf("aurora"), applied)
+    }
+
+    @Test fun premiumAppliesAnAdThemeWithoutWatching() {
+        show(previewId = "meadow", access = PremiumThemeAccess.ALLOWED)
+        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+        compose.onNodeWithText("Apply theme").performClick()
+        assertEquals(listOf("meadow"), applied)
     }
 
     @Test fun signedOutUsersWatchAdsToo() {
@@ -142,6 +202,16 @@ class ThemesScreenTest {
         assertTrue(applied.isEmpty())
     }
 
+    @Test fun whenTheBackendSaysTheAdIsOffTheScreenSaysSoInsteadOfOfferingIt() {
+        val theme = RemoteThemeParser.parse("twilight", "Twilight", "REWARDED_AD", rewardedManifest(), rewardEnabled = false)
+            ?: error("test theme manifest rejected")
+        RemoteThemeCatalog.replace(listOf(theme))
+        show(previewId = "twilight", access = PremiumThemeAccess.NOT_ON_PLAN)
+        compose.onNodeWithText("No advertisement is available right now.").assertExists()
+        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+        compose.onAllNodesWithText("Apply theme").assertCountEquals(0)
+    }
+
     @Test fun premiumAppliesABackendPublishedThemeDirectly() {
         installRewardedTestTheme()
         show(previewId = "rewarded_test", access = PremiumThemeAccess.ALLOWED)
@@ -155,7 +225,7 @@ class ThemesScreenTest {
         compose.setContent {
             ThemesScreen(
                 appliedId = "system", previewId = "rewarded_test", access = PremiumThemeAccess.NOT_ON_PLAN, systemDark = false,
-                onPreview = {}, onClosePreview = {}, onApply = {}, onBack = {},
+                onPreview = {}, onClosePreview = {}, onApply = {}, onUnlock = {}, onBack = {},
                 rewardedState = RewardedThemeState(message = "REWARDED", error = "REWARD_SESSION_UNAVAILABLE"),
             )
         }
@@ -167,12 +237,13 @@ class ThemesScreenTest {
     @Test fun theBusyAdDisablesTheWatchButton() {
         compose.setContent {
             ThemesScreen(
-                appliedId = "system", previewId = "forest_green", access = PremiumThemeAccess.NOT_ON_PLAN, systemDark = false,
-                onPreview = {}, onClosePreview = {}, onApply = {}, onBack = {},
+                appliedId = "system", previewId = "twilight", access = PremiumThemeAccess.NOT_ON_PLAN, systemDark = false,
+                onPreview = {}, onClosePreview = {}, onApply = {}, onUnlock = {}, onBack = {},
                 rewardedState = RewardedThemeState(busy = true),
             )
         }
         compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+        compose.onNodeWithText("Please wait…").assertIsNotEnabled()
     }
 
     private fun installRewardedTestTheme() {

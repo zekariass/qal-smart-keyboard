@@ -37,8 +37,8 @@ class ThemeResolverTest {
         }
     }
 
-    @Test fun entitledShowsThePremiumTheme() {
-        for (t in ThemeCatalog.premium) {
+    @Test fun entitledShowsThePremiumAndRewardedAdThemes() {
+        for (t in ThemeCatalog.premium + ThemeCatalog.rewardedAd) {
             val r = resolve(t.id, access = PremiumThemeAccess.ALLOWED)
             assertSame(t, r.theme)
             assertFalse(r.lockedFallback)
@@ -64,7 +64,7 @@ class ThemeResolverTest {
         assertEquals(CustomTheme.ID, r.theme.id)
         assertEquals(spec.bgTop, r.theme.bgTop)
         assertEquals(spec.accent, r.theme.accent)
-        assertFalse(r.lockedFallback) // the custom theme is free: the entitlement never gates it
+        assertFalse(r.lockedFallback) // drawn as chosen: the entitlement prices the change in the picker, never the drawing
         assertEquals(CustomTheme.ID, r.requestedId)
     }
 

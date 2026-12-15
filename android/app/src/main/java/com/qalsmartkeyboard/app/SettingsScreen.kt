@@ -140,7 +140,7 @@ fun SettingsScreen(
             actions = SettingsHomeActions(
                 open = { navigator.open(it) },
                 selectTheme = { id ->
-                    // A locked premium theme is not applied: the picker opens on it, with "Unlock with Premium".
+                    // A theme that still costs a plan or an ad is not applied: the picker opens on it ("Unlock with Premium" or the ad).
                     if (themes.canApply(id, themeAccess)) scope.launch { themes.apply(id, themeAccess) } else onOpenThemes(id)
                 },
                 moreThemes = { onOpenThemes(null) },

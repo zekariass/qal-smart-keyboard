@@ -1,6 +1,10 @@
 package com.qalsmartkeyboard.ime.theme
 
-/** Whether this device may use the premium themes right now, and if not, why (the app shows the reason). */
+/**
+ * Whether this device may use Premium right now, and if not, why (the app shows the reason). The picker reads it
+ * when a theme is applied: [ALLOWED] applies every theme directly (no ad), the other values leave Premium-tier
+ * themes locked and rewarded-ad themes behind one ad per change. It never changes how a stored choice is drawn.
+ */
 enum class PremiumThemeAccess {
     /** The cached, verified entitlement token grants `PREMIUM_THEMES` (valid, or offline inside its grace period). */
     ALLOWED,
@@ -21,7 +25,7 @@ enum class PremiumThemeAccess {
  * [ThemeAccessHolder], the same way [com.qalsmartkeyboard.ime.ai.AiActionsHolder] injects the AI.
  *
  * [premium] answers from memory (the cached verified token, including its offline grace): it never blocks,
- * touches the disk or the network. The keyboard reads it when it applies a theme, not per key.
+ * touches the disk or the network. It is read when a theme is applied, not per key.
  */
 interface ThemeAccess {
     val premium: PremiumThemeAccess
@@ -40,7 +44,7 @@ interface ThemeAccess {
 /**
  * Process-wide injection point. The system instantiates the IME service, so the app registers a factory in
  * `Application.onCreate`; the service calls [create] on a background thread (the app side may open
- * Keystore-backed files). Without a factory premium themes are locked.
+ * Keystore-backed files). Without a factory the picker treats the account as not entitled.
  */
 object ThemeAccessHolder {
     @Volatile var factory: (() -> ThemeAccess?)? = null
@@ -63,9 +67,9 @@ class ResolvedTheme(
     val theme: KeyboardTheme,
     /** The stored id, as chosen. */
     val requestedId: String,
-    /** A premium theme is chosen but not available: [theme] is the free fallback. */
+    /** Always false for a known id: a stored choice is drawn as chosen (the paid act was the change itself). */
     val lockedFallback: Boolean,
-    /** Why it is locked, when [lockedFallback]. */
+    /** What the port said when this was resolved; informational, it never changes what is drawn. */
     val access: PremiumThemeAccess,
 )
 

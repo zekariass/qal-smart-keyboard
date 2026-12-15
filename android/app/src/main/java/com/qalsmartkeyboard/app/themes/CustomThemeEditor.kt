@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.app.themes
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,6 +56,8 @@ fun CustomThemeEditor(
     modifier: Modifier = Modifier,
     /** A rewarded ad for the apply is loading, playing or verifying: the button waits for it. */
     applyBusy: Boolean = false,
+    /** Why the last Apply did not go through (no ad available, the reward failed): a string resource, or none. */
+    @StringRes applyNote: Int? = null,
 ) {
     // The draft is the four colors; it survives rotation as the encoded spec string.
     var encoded by rememberSaveable { mutableStateOf(initialSpec.encode()) }
@@ -123,6 +126,10 @@ fun CustomThemeEditor(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            if (applyNote != null) {
+                Text(stringResource(applyNote), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
 
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(onClick = { encoded = CustomTheme.DEFAULT_SPEC.encode() }) { Text(stringResource(R.string.custom_reset)) }

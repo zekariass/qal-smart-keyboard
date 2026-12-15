@@ -2,11 +2,13 @@ package com.qalsmartkeyboard.app.themes
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.ime.theme.CustomTheme
 import com.qalsmartkeyboard.ime.theme.CustomThemeSpec
 import org.junit.Assert.assertEquals
@@ -26,8 +28,8 @@ class CustomThemeEditorTest {
     private val applied = ArrayList<CustomThemeSpec>()
     private var backs = 0
 
-    private fun show(initialSpec: CustomThemeSpec = CustomTheme.DEFAULT_SPEC) = compose.setContent {
-        CustomThemeEditor(initialSpec, onApply = { applied += it }, onBack = { backs++ })
+    private fun show(initialSpec: CustomThemeSpec = CustomTheme.DEFAULT_SPEC, applyBusy: Boolean = false, applyNote: Int? = null) = compose.setContent {
+        CustomThemeEditor(initialSpec, onApply = { applied += it }, onBack = { backs++ }, applyBusy = applyBusy, applyNote = applyNote)
     }
 
     @Test fun sectionsSwatchesAndTheNoteAreThere() {
@@ -58,6 +60,24 @@ class CustomThemeEditorTest {
         show()
         compose.onNodeWithText("Apply theme").assertIsEnabled().performClick()
         assertEquals(listOf(CustomTheme.DEFAULT_SPEC), applied)
+    }
+
+    @Test fun whyApplyDidNothingIsShownInWordsAndApplyStaysAvailable() {
+        // The host passes this when the backend says the custom theme's ad is off (the same message the picker shows).
+        show(applyNote = R.string.rewarded_state_unavailable)
+        compose.onNodeWithText("No advertisement is available right now.").assertExists()
+        compose.onNodeWithText("Apply theme").assertIsEnabled()
+    }
+
+    @Test fun noNoteWithoutAProblem() {
+        show()
+        compose.onAllNodesWithText("No advertisement is available right now.").assertCountEquals(0)
+    }
+
+    @Test fun whileTheAdIsBusyApplyWaits() {
+        show(applyBusy = true)
+        compose.onAllNodesWithText("Apply theme").assertCountEquals(0)
+        compose.onNodeWithText("Please wait…").assertIsNotEnabled()
     }
 
     @Test fun resetRestoresTheDefaultDesign() {

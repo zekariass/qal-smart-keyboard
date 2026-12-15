@@ -2,7 +2,10 @@ package com.qalsmartkeyboard.ime.theme
 
 /**
  * The themes the keyboard ships, with stable ids. To add a theme append a [theme] entry to the right tier in
- * [all]: the picker, the settings and the contrast tests pick it up. Ids are lower-case snake case, at most
+ * [all]: the picker, the settings and the contrast tests pick it up. The tier is the access rule of the picker:
+ * [ThemeTier.FREE] applies directly, [ThemeTier.PREMIUM] needs a Premium account, [ThemeTier.REWARDED_AD] costs one
+ * rewarded ad per change (Premium skips the ad). The backend publishes the same ids with the same tiers and may
+ * override them (the remote catalogue wins); the keyboard always draws a stored choice as chosen. Ids are lower-case snake case, at most
  * [MAX_ID_LENGTH] characters (the synced `keyboardTheme` is a free string of at most 40), and never change
  * once released (a user's choice is stored by id; an unknown id falls back to [SYSTEM_ID]).
  */
@@ -711,11 +714,11 @@ object ThemeCatalog {
             shadow = 0xFF4A3A8A,
             cornerRadiusDp = 10f,
         ),
-        // ---- Free gradient additions after the gallery.
+        // ---- Rewarded-ad gradient additions after the gallery: one rewarded ad per change (the server seeds the same ids as REWARDED_AD, V40).
         theme(
             id = "twilight",
             name = "Twilight",
-            tier = ThemeTier.FREE,
+            tier = ThemeTier.REWARDED_AD,
             isLight = false,
             bgTop = 0xFF171236,
             bgBottom = 0xFF2E1B52,
@@ -733,7 +736,7 @@ object ThemeCatalog {
         theme(
             id = "crimson_night",
             name = "Crimson Night",
-            tier = ThemeTier.FREE,
+            tier = ThemeTier.REWARDED_AD,
             isLight = false,
             bgTop = 0xFF2A0E16,
             bgBottom = 0xFF4A1420,
@@ -751,7 +754,7 @@ object ThemeCatalog {
         theme(
             id = "espresso",
             name = "Espresso",
-            tier = ThemeTier.FREE,
+            tier = ThemeTier.REWARDED_AD,
             isLight = false,
             bgTop = 0xFF1D130E,
             bgBottom = 0xFF2E1D14,
@@ -769,7 +772,7 @@ object ThemeCatalog {
         theme(
             id = "golden_hour",
             name = "Golden Hour",
-            tier = ThemeTier.FREE,
+            tier = ThemeTier.REWARDED_AD,
             isLight = true,
             bgTop = 0xFFFFE3C2,
             bgBottom = 0xFFFFF4DE,
@@ -787,7 +790,7 @@ object ThemeCatalog {
         theme(
             id = "arctic",
             name = "Arctic",
-            tier = ThemeTier.FREE,
+            tier = ThemeTier.REWARDED_AD,
             isLight = true,
             bgTop = 0xFFD9EDF8,
             bgBottom = 0xFFF0FAFD,
@@ -805,7 +808,7 @@ object ThemeCatalog {
         theme(
             id = "meadow",
             name = "Meadow",
-            tier = ThemeTier.FREE,
+            tier = ThemeTier.REWARDED_AD,
             isLight = true,
             bgTop = 0xFFE4F2D8,
             bgBottom = 0xFFF4FAE8,
@@ -824,6 +827,7 @@ object ThemeCatalog {
 
     val free: List<KeyboardTheme> = all.filter { it.tier == ThemeTier.FREE }
     val premium: List<KeyboardTheme> = all.filter { it.tier == ThemeTier.PREMIUM }
+    val rewardedAd: List<KeyboardTheme> = all.filter { it.tier == ThemeTier.REWARDED_AD }
 
     val classicLight: KeyboardTheme = all.first { it.id == CLASSIC_LIGHT_ID }
     val classicDark: KeyboardTheme = all.first { it.id == CLASSIC_DARK_ID }
