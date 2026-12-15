@@ -48,6 +48,11 @@ data class InputProfile(
      */
     val ambiguousPassword: Boolean = false,
     /**
+     * A hidden (masked) text password field whose hint, label or name does not ask for another secret: a PIN, a one-time
+     * code, a card code, a new or repeated password. The only fields the vault panel may fill without a tap (ADR 0051).
+     */
+    val takesSavedPassword: Boolean = false,
+    /**
      * A field that takes a login name: an e-mail field, a text field whose hint, label or name says user, login, e-mail or
      * account or that is a web page's text box, or a user-id field typed as a visible password ([ambiguousPassword]). The bar offers Passwords there, so
      * one tap on a login fills the username and, in the next field, the password.
@@ -185,6 +190,7 @@ data class InputProfile(
             return InputProfile(
                 kind, multiline, learning, enter, caps, noTextModel = inputType == InputType.TYPE_NULL,
                 noSuggestions = noSuggestions, noAutoCorrect = noAutoCorrect, ambiguousPassword = ambiguous,
+                takesSavedPassword = kind == FieldKind.PASSWORD && !weakPasswordType && !asksForAnotherSecret(fieldHints),
                 looksLikeLogin = inputType != InputType.TYPE_NULL && when (kind) {
                     FieldKind.EMAIL -> true
                     // A web page's text box (Chrome, Samsung Internet, Firefox: WEB_EDIT_TEXT) carries no hint at all, and a
@@ -208,5 +214,17 @@ data class InputProfile(
             val text = hints?.toString()?.lowercase(java.util.Locale.ROOT) ?: return false
             return text.contains("pass") || text.contains("pwd")
         }
+
+        /** "PIN", "otp_code", "newPassword", "Confirm password": a masked field, but not for the saved password. */
+        private fun asksForAnotherSecret(hints: CharSequence?): Boolean {
+            val text = hints?.toString() ?: return false
+            return text.replace(CAMEL_HUMP, " ").lowercase(java.util.Locale.ROOT).split(NOT_A_LETTER).any { it in OTHER_SECRET_WORDS }
+        }
+
+        private val CAMEL_HUMP = Regex("(?<=[a-z0-9])(?=[A-Z])")
+        private val NOT_A_LETTER = Regex("[^\\p{L}]+")
+        private val OTHER_SECRET_WORDS = setOf(
+            "pin", "mpin", "passcode", "otp", "code", "token", "cvv", "cvc", "new", "confirm", "confirmation", "repeat", "retype", "again",
+        )
     }
 }

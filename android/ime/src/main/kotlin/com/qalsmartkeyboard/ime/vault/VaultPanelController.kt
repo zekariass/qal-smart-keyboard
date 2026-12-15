@@ -126,8 +126,10 @@ interface VaultFillHost {
  *   the panel was opened for still has focus when it arrives; the array is overwritten right after the commit, whatever
  *   happened. Nothing here keeps a value: the state holds labels (title, masked login) and entry ids only.
  * - After a login was filled into a field whose Enter is "Next", the panel moves to the next field and, when a password
- *   field of the same app takes focus within [CONTINUE_MS], opens again with that login first: a second tap fills the
- *   password. Nothing is filled or submitted without a tap.
+ *   field of the same app takes focus within [CONTINUE_MS], opens again with that login first. The password of a login
+ *   linked to the app then goes in by itself when the field is hidden and asks for nothing else
+ *   ([InputProfile.takesSavedPassword]); a PIN, code or visible field, and any other login, waits for a second tap.
+ *   Nothing is ever submitted.
  * - Unlock opens Zekey's unlock screen (the keyboard hides); when the same field takes focus again within [UNLOCK_MS] the
  *   panel opens again by itself.
  */
@@ -283,7 +285,8 @@ class VaultPanelController(
      * The person tapped a login in the username field and the keyboard moved on: when the password field of the same app
      * opens the panel and the login is one linked to that app, its password goes in without a second tap, so one tap fills
      * both fields. Never in a browser, never for a login not linked to the app (those keep the confirmation), and not when
-     * the vault is locked (the panel then asks to unlock).
+     * the vault is locked (the panel then asks to unlock). Never in a field that shows what is typed or that asks for a
+     * PIN, a code or a new password: there the panel lists the login first and waits for the tap.
      */
     private fun fillContinuedPassword() {
         if (!autoNext) return
@@ -291,6 +294,7 @@ class VaultPanelController(
         autoNext = false
         val id = ready.next ?: return
         if (ready.role != FieldRole.PASSWORD || ready.browser || id !in ready.linked) return
+        if (editor?.profile?.takesSavedPassword != true) return
         ready.items.firstOrNull { it.id == id }?.let { choose(it) }
     }
 

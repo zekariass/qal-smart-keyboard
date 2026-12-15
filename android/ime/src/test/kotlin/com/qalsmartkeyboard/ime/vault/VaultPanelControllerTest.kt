@@ -466,7 +466,34 @@ class VaultPanelControllerTest {
         val next = field(id = 2, type = visiblePassword)
         assertTrue(c.onFieldStarted(next))
         openOn(next)
+        assertEquals("shown as typed: never without a tap", listOf("a@example.com"), host.committed)
+        assertEquals(FieldRole.PASSWORD, ready.role)
+        assertEquals("the login comes first, one tap away", "a", ready.items.first().id)
+        c.choose(ready.items.first())
+        drain()
         assertEquals(listOf("a@example.com", "pw-a"), host.committed)
+    }
+
+    @Test fun theNextPasswordGoesInByItselfOnlyInAHiddenFieldThatAsksForIt() {
+        fun filledWithoutATap(type: Int, hint: String?): Boolean {
+            host.committed.clear()
+            openOn(field(id = 1, type = email, action = EditorInfo.IME_ACTION_NEXT))
+            c.choose(ready.items.single())
+            drain()
+            val next = field(id = 2, type = type, hint = hint)
+            assertTrue(c.onFieldStarted(next))
+            openOn(next)
+            return host.committed.contains("pw-a").also { c.close() }
+        }
+        withBankLogin()
+        for (hint in listOf(null, "Password", "txtPassword", "Enter your password")) assertTrue("$hint", filledWithoutATap(password, hint))
+        for (hint in listOf("PIN", "pin_code", "Enter OTP", "Verification code", "CVV", "newPassword", "New password", "Confirm password", "Passcode")) {
+            assertFalse(hint, filledWithoutATap(password, hint))
+        }
+        for (hint in listOf(null, "PIN", "Password")) {
+            assertFalse("number $hint", filledWithoutATap(numberPassword, hint))
+            assertFalse("visible $hint", filledWithoutATap(visiblePassword, hint))
+        }
     }
 
     @Test fun aLockedPhoneListsAndFillsNothing() {
