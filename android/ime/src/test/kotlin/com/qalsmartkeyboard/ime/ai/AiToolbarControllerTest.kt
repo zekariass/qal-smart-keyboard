@@ -38,6 +38,27 @@ class AiToolbarControllerTest {
 
     // ------------------------------------------------------------ flow
 
+    @Test fun replacingTheWholeFieldNeedsNoSelectAllAction() {
+        // Jetpack Compose fields select everything on the "select all" action and still answer false.
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi, how are you?"))
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("Hi, how are you?", h.ed.text.toString())
+        assertEquals("nothing stays selected", h.ed.selStart, h.ed.selEnd)
+    }
+
+    @Test fun aRefusedWholeFieldReplacePutsTheCursorBack() {
+        val h = H("Hello. How are you")
+        h.ed.selectsShort = true
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi, how are you?"))
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("the draft is untouched", "Hello. How are you", h.ed.text.toString())
+        assertNull("the draft is not left selected: the next key would overwrite it", h.ed.getSelectedText())
+        assertEquals(18, h.ed.selEnd)
+    }
+
     @Test fun rewriteTheWholeFieldThenReplace() {
         val h = H("Hello. How are you")
         h.c.run(AiQuickAction.REWRITE)

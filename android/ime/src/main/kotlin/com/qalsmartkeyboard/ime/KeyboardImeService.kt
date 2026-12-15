@@ -43,6 +43,7 @@ import com.qalsmartkeyboard.ime.wordart.WordArtPanelView
 import com.qalsmartkeyboard.ime.ai.AiActions
 import com.qalsmartkeyboard.ime.ai.AiActionsHolder
 import com.qalsmartkeyboard.ime.ai.AiBlock
+import com.qalsmartkeyboard.ime.ai.AiFieldIdentity
 import com.qalsmartkeyboard.ime.ai.AutoGuestHolder
 import com.qalsmartkeyboard.ime.ai.AutoGuestProvider
 import com.qalsmartkeyboard.ime.ai.AiApplied
@@ -215,7 +216,6 @@ class KeyboardImeService : InputMethodService() {
             val x = c.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = maxChars }, 0) ?: return null
             return wholeFieldText(x.text, x.startOffset, x.selectionStart, x.selectionEnd, { c.getTextBeforeCursor(it, 0) }, { c.getTextAfterCursor(it, 0) })
         }
-        override fun selectAll(): Boolean = ic?.performContextMenuAction(android.R.id.selectAll) ?: false
         override fun getCursorCapsMode(reqModes: Int): Int {
             val type = currentInputEditorInfo?.inputType ?: return 0
             return if (type == InputType.TYPE_NULL) 0 else ic?.getCursorCapsMode(reqModes) ?: 0
@@ -905,8 +905,7 @@ class KeyboardImeService : InputMethodService() {
 
     /** The task was opened from the AI tools grid: Back returns there (else to the keys). */
     private var aiOpenedFromGrid = false
-    private var lastAiProfile: InputProfile? = null
-    private var lastAiPackage: String? = null
+    private var lastAiField: AiFieldIdentity? = null
 
     /** The direction memory, the preferred destination and the e-mail sender name: device-local settings (ADR 0031). */
     private val aiPrefs = object : AiLanguagePrefs {
@@ -2071,9 +2070,9 @@ class KeyboardImeService : InputMethodService() {
         // ADR 0052: the same field started again (the app restarted its input) keeps the AI tasks as they are. A new field:
         // the AI tasks and their texts never carry over, a running call is cancelled, and translate starts again from
         // Detect and the app's rule (ADR 0031).
-        val sameField = restarting && profile == lastAiProfile && info.packageName == lastAiPackage
-        lastAiProfile = profile
-        lastAiPackage = info.packageName
+        val aiField = AiFieldIdentity.of(info, profile)
+        val sameField = restarting && aiField.provenSameAs(lastAiField)
+        lastAiField = aiField
         if (!sameField) {
             discardAi()
             aiToolbar?.onFieldStarted(profile, info.packageName)
