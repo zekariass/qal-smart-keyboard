@@ -29,8 +29,7 @@ class ThemeCatalogTest {
         assertTrue(premium.containsAll(premiumNames))
         assertTrue("3 to 5 more premium themes", premium.size - premiumNames.size in 3..5)
         assertTrue(ThemeCatalog.premium.all { it.isPremium })
-        assertTrue(ThemeCatalog.rewardedAd.all { it.isRewardedAd })
-        assertEquals(ThemeCatalog.all.size, ThemeCatalog.free.size + ThemeCatalog.premium.size + ThemeCatalog.rewardedAd.size)
+        assertEquals(ThemeCatalog.all.size, ThemeCatalog.free.size + ThemeCatalog.premium.size)
     }
 
     /** ADR 0042: the ids and tiers released before the theme gallery never change (a saved id must keep resolving). */
@@ -60,13 +59,10 @@ class ThemeCatalogTest {
         assertEquals(ThemeCatalog.all.size, ThemeCatalog.all.map { it.bgTop to it.key to it.accent }.toSet().size)
     }
 
-    /** The only rewarded-ad themes: the ids the server seeds as REWARDED_AD (V40); `BackendThemeSeedTest` holds both sides. */
-    @Test fun theGradientAdditionsAreRewardedAdAndVaried() {
+    @Test fun theGradientAdditionsAreFreeAndVaried() {
         val additions = ThemeCatalog.all.drop(40)
         assertEquals(6, additions.size)
-        assertEquals(listOf("twilight", "crimson_night", "espresso", "golden_hour", "arctic", "meadow"), additions.map { it.id })
-        assertTrue(additions.all { it.tier == ThemeTier.REWARDED_AD && it.isGradient })
-        assertEquals(additions, ThemeCatalog.rewardedAd)
+        assertTrue(additions.all { it.tier == ThemeTier.FREE && it.isGradient })
         assertTrue(additions.any { it.isLight } && additions.any { !it.isLight })
         assertEquals(additions.size, additions.map { it.bgTop to it.bgBottom }.toSet().size)
     }

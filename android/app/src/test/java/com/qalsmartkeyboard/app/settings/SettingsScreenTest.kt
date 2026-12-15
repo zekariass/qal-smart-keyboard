@@ -157,30 +157,14 @@ class SettingsScreenTest {
         assertTrue(themesOpened.isEmpty())
     }
 
-    @Test fun aLockedThemeOpensThePickerInsteadOfApplying() {
-        show(access = PremiumThemeAccess.NOT_ON_PLAN)
-        // A Premium-tier theme needs the plans, a rewarded-ad theme needs the ad: both are handled in the picker.
-        stripTile("Aurora, Premium theme, locked").performClick()
-        assertEquals(listOf<String?>("aurora"), themesOpened)
-        stripTile("Twilight, Watch ad to unlock").performClick()
-        assertEquals(listOf<String?>("aurora", "twilight"), themesOpened)
-        assertEquals("nothing is applied by a locked tap", "system", stored().theme)
-    }
-
-    @Test fun aFreeThemeAppliesStraightFromTheStripWithoutPremium() {
-        show(access = PremiumThemeAccess.SIGNED_OUT)
-        stripTile("Midnight").performClick()
-        waitFor { it.theme == "midnight" }
-        assertTrue(themesOpened.isEmpty())
-    }
-
-    @Test fun theAppliedThemeKeepsItsMarkWhateverTheAccount() {
-        // A stored choice is drawn as chosen: no lock on the applied tile, even for a Premium theme without Premium.
+    @Test fun anAdGatedThemeOpensThePickerInsteadOfApplying() {
         runBlocking { repository.update { it.copy(theme = "aurora") } }
         show(access = PremiumThemeAccess.NOT_ON_PLAN)
-        compose.onNodeWithContentDescription("Aurora, Selected").assertIsSelected()
+        // Without premium every non-classic change goes through the picker, where the rewarded ad plays.
         compose.onNodeWithContentDescription("Aurora, Selected").performClick()
-        assertEquals(listOf<String?>("aurora"), themesOpened) // re-tapping opens the picker; nothing is re-applied
+        assertEquals(listOf<String?>("aurora"), themesOpened)
+        stripTile("Midnight").performClick()
+        assertEquals(listOf<String?>("aurora", "midnight"), themesOpened) // ad-gated taps open the picker, nothing applies
     }
 
     @Test fun aClassicThemeAppliesStraightFromTheStrip() {

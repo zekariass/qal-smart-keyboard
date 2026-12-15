@@ -35,31 +35,17 @@ Gboard-style theme gallery with about 20 more themes.
 Catalogue, contrast, gallery and persistence tests; `ToolbarRenderTest` renders keys, tools and clipboard per new
 theme with `QAL_RENDER_DIR=<dir> QAL_RENDER_NEW=1`.
 
-## Amendment (2026-12-15): who pays for a theme change — free, Premium-only, or one rewarded ad
+## Amendment (2026-12-15): who pays for a theme change
 **Requested by:** product owner.
 
-**Cause.** The first version of the ad-per-change model (PR #5) made every theme except System and the two classics
-cost a rewarded ad. The server only opens a reward session for a theme that is `access_type = 'REWARDED_AD'` with an
-enabled `theme_reward_configs` row, and V38 seeds 28 FREE and 12 PREMIUM themes and none rewarded, so a non-Premium
-user could apply only three themes.
-
-**Decision.** The tier of a theme decides the price of a change, and nothing is hardcoded in the app:
-- **FREE** (the 28 themes of V38, System, the two classics): applies directly, offline, signed out or as a guest.
-- **PREMIUM** (the 12 themes that were Premium before): Premium account only, no ad. Without Premium the large preview
-  shows the reason and "Unlock with Premium" (the plans), and nothing is stored.
-- **REWARDED_AD** (the six gradient themes twilight, crimson_night, espresso, golden_hour, arctic, meadow, and the custom
-  theme): one verified rewarded ad per change; a Premium account applies them directly and never watches ads.
-- A remote (backend) tier wins over the bundled one, so the operator can change a theme's price without a release;
-  System is always free, the two classics are always free (they are the fallback), and `custom` is REWARDED_AD unless
-  the backend publishes a `custom` row with another tier.
-- A stored choice is still drawn as chosen: the price is for the change, never re-checked when the keyboard draws.
-
-**Server.** Migration V40 seeds the six gradients and `custom` as `REWARDED_AD`, published, with V38-format manifests and
-a `theme_reward_configs` row each that ships OFF (disabled, no ad unit, 24 h, repeat allowed, 3 a day), like every
-other V38 advertising control: real ad units are operator configuration. Until an operator enables a theme's reward the
-catalogue lists it as `REWARD_REQUIRED` with `reward.enabled = false`, the picker says "No advertisement is available
-right now." instead of offering the ad button (and the custom editor shows the same note), and a Premium account still
-applies it directly. Without a backend row (offline, signed out) the ad is attempted and the server answers.
-
-**Tests.** `BackendThemeSeedTest` (app) holds the app's tiers and the migrations' seeded ids and manifests in step;
-`FlywayBaselineIT` asserts the seeded rows.
+- **Free:** System, Classic Light and Classic Dark, for everyone, also offline and signed out. Every other theme, the
+  custom one included, costs **one rewarded ad per change**. A Premium account applies every theme without ads. A stored
+  choice is drawn as chosen and never checked again.
+- **The server prices themes the same way** (V40). It used to seed 28 FREE and 12 PREMIUM themes and no reward config, and
+  did not know the six gradients and `custom`, so it refused every ad the app asked for. Now all but the two classics are
+  `REWARDED_AD` with an enabled reward config.
+- **One ad unit is enough.** A theme without its own ad unit uses the default one of the `REWARDED_THEME` placement. Ads
+  stay off until an operator sets it and turns on the placement and the advertising switches; until then the picker says
+  that no ad is available.
+- `BackendThemeSeedTest` (app) holds the app's free themes and the migration in step; `MonetizationIT` opens a reward
+  session for every priced theme.

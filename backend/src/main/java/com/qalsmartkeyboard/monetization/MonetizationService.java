@@ -279,7 +279,11 @@ class MonetizationService {
 				}
 				permanent = "PERMANENT".equals(str(cfg, "reward_duration_type"));
 				durationSeconds = integer(cfg, "duration_seconds");
+				// the theme's own ad unit, else the placement's default: the one the placement listing already announces
 				profile = profileById(uuid(cfg, "ad_unit_profile_id"));
+				if (profile == null) {
+					profile = profileById(uuid(placement, "default_ad_unit_profile_id"));
+				}
 				if (profile == null || !"ACTIVE".equals(str(profile, "profile_status"))
 						|| !platform.equalsIgnoreCase(str(profile, "platform"))) {
 					throw new ApiException(ApiErrorCode.THEME_UNAVAILABLE);

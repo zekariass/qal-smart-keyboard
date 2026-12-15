@@ -55,7 +55,7 @@ class FlywayBaselineIT {
                 + " V35 simplified time-based billing (TIME_BASED_V3), V36 single-plan catalogue, V37 password manager,"
                 + " V38 advertising, rewarded ads and backend-managed themes,"
                 + " V39 password vault soft delete and crypto revision,"
-                + " V40 rewarded-ad gradient and custom themes");
+                + " V40 every theme but the classics costs one rewarded ad");
         assertEquals("1", all[0].getVersion().getVersion());
         assertEquals("baseline", all[0].getDescription());
         assertEquals(MigrationState.SUCCESS, all[0].getState());
@@ -120,24 +120,18 @@ class FlywayBaselineIT {
         flyway.validate(); // throws if an applied migration was edited
     }
 
-    /**
-     * V38 seeds the 40 original themes (28 FREE, 12 PREMIUM, no rewarded ones); V40 adds the six gradient themes and
-     * `custom` as REWARDED_AD, each with a reward config that ships OFF: disabled, no ad unit (real ad units are
-     * operator configuration). The keyboard bundles the same seven ids as ad themes (BackendThemeSeedTest).
-     */
+    /** V40: only the two classics are free; the other 45 have a reward config that uses the placement's ad unit, still off. */
     @Test
-    void rewardedAdThemesAreSeededWithTheirRewardOff() {
-        assertEquals(28, jdbc.queryForObject("select count(*) from themes where access_type = 'FREE'", Integer.class));
-        assertEquals(12, jdbc.queryForObject("select count(*) from themes where access_type = 'PREMIUM'", Integer.class));
-        assertEquals(java.util.List.of("arctic", "crimson_night", "custom", "espresso", "golden_hour", "meadow", "twilight"),
-                jdbc.queryForList("select theme_key from themes where access_type = 'REWARDED_AD'"
-                        + " and publication_status = 'PUBLISHED' order by theme_key", String.class));
-        assertEquals(7, jdbc.queryForObject("select count(*) from theme_reward_configs", Integer.class));
-        assertEquals(7, jdbc.queryForObject(
-                "select count(*) from theme_reward_configs c join themes t on t.id = c.theme_id"
-                        + " where t.access_type = 'REWARDED_AD' and c.enabled = false and c.ad_unit_profile_id is null"
-                        + " and c.active = true and c.reward_duration_type = 'TEMPORARY' and c.duration_seconds = 86400"
-                        + " and c.repeat_activation = true and c.daily_limit = 3 and c.cooldown_seconds = 0", Integer.class));
+    void everyThemeButTheClassicsCostsARewardedAd() {
+        assertEquals(java.util.List.of("classic_dark", "classic_light"),
+                jdbc.queryForList("select theme_key from themes where access_type = 'FREE' order by theme_key", String.class));
+        assertEquals(45, jdbc.queryForObject("select count(*) from themes t join theme_reward_configs c on c.theme_id = t.id"
+                + " where t.access_type = 'REWARDED_AD' and t.publication_status = 'PUBLISHED' and c.enabled and c.active"
+                + " and c.repeat_activation and c.ad_unit_profile_id is null", Integer.class));
+        assertEquals(47, jdbc.queryForObject("select count(*) from themes", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from advertising_settings where ads_enabled"
+                + " or rewarded_ads_enabled or theme_rewards_enabled", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from advertising_placements where enabled", Integer.class));
     }
 
     @Test

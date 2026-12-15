@@ -37,12 +37,6 @@ data class CustomThemeSpec(
 object CustomTheme {
     const val ID = "custom"
 
-    /**
-     * What applying the custom design costs unless the backend catalogue publishes a `custom` row with another
-     * tier (the remote tier wins): one rewarded ad per change, like the gradient themes.
-     */
-    val DEFAULT_TIER = ThemeTier.REWARDED_AD
-
     /** What the editor starts from, and what the card shows before the first customization. */
     val DEFAULT_SPEC = CustomThemeSpec(
         bgTop = 0xFF1A2B4A.toInt(),
@@ -153,7 +147,7 @@ object CustomTheme {
         return KeyboardTheme(
             id = ID,
             name = "Custom",
-            tier = DEFAULT_TIER,
+            tier = ThemeTier.FREE,
             isLight = isLight,
             bgTop = bgTop,
             bgBottom = bgBottom,

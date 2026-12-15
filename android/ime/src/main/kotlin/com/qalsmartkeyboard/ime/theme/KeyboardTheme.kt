@@ -1,11 +1,6 @@
 package com.qalsmartkeyboard.ime.theme
 
-/**
- * What applying a theme costs, as the picker enforces it: [FREE] applies directly, [PREMIUM] needs an account with
- * the `PREMIUM_THEMES` entitlement (no ad), [REWARDED_AD] costs one verified rewarded ad per change. A Premium
- * account applies every tier directly. Gating is a property of the change, not of drawing: the keyboard draws a
- * stored choice as chosen.
- */
+/** Who may use a theme: everyone, or accounts with the `PREMIUM_THEMES` entitlement. */
 enum class ThemeTier { FREE, PREMIUM, REWARDED_AD }
 
 /**
@@ -17,8 +12,8 @@ enum class ThemeTier { FREE, PREMIUM, REWARDED_AD }
  * `ThemeContrastTest` holds every entry to the contrast rules (WCAG 2.x relative luminance).
  *
  * @property id stable id, at most 40 characters, stored in the settings and synced as `keyboardTheme`
- * @property isLight the theme is a light one: picks the Classic Light / Dark preview of "System" and an unknown
- *   stored id, and the dark/light appearance of the navigation bar icons
+ * @property isLight the theme is a light one: picks the fallback (Classic Light / Dark) when it is not available
+ *   and the dark/light appearance of the navigation bar icons
  * @property bgTop background colour (the top stop of the gradient when [bgBottom] differs)
  * @property bgBottom bottom stop of the vertical background gradient; equal to [bgTop] for a solid background
  * @property key fill of character keys and the space bar

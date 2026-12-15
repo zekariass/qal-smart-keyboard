@@ -56,8 +56,8 @@ internal fun stripThemeIds(appliedId: String): List<String> {
 /**
  * The "Theme" section at the top of the settings home (ADR 0036): a heading with "View more", then a horizontally
  * scrolling lazy row (every theme) of miniature keyboards drawn from each theme's own tokens. The applied theme comes first and carries
- * an outline and a check. A lock marks a theme whose change still costs a plan (Premium tier) or an ad (rewarded-ad tier).
- * Tapping a theme calls [onSelect]; the host applies it, or opens the full picker on a locked one.
+ * an outline and a check. Tapping a theme calls [onSelect]; the host applies it, or opens the full picker on a locked
+ * premium theme.
  */
 @Composable
 fun ThemeStrip(
@@ -108,13 +108,8 @@ private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess,
     val system = id == ThemeCatalog.SYSTEM_ID
     val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
     val selected = id == normalizedApplied(appliedId)
-    val premiumLocked = ThemePickerModel.isPremiumLocked(id, access)
-    val adGated = ThemePickerModel.isAdGated(id, access)
-    // A lock marks the next change (a plan or an ad), so the applied theme, which is already on, carries none.
-    val locked = !selected && (premiumLocked || adGated)
     val description = buildString {
         append(name)
-        if (locked) append(", ").append(stringResource(if (premiumLocked) R.string.themes_premium_locked else R.string.themes_rewarded_locked))
         if (selected) append(", ").append(stringResource(R.string.settings_theme_selected))
     }
     val shape = RoundedCornerShape(10.dp)
@@ -149,7 +144,6 @@ private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics { }, // the tile's description says it
             )
-            if (locked) LockIcon(colors.onSurfaceVariant, size = 12.dp)
         }
     }
 }

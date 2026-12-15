@@ -4,17 +4,15 @@ import com.qalsmartkeyboard.ime.theme.CustomTheme
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
 /**
- * The app's theme tiers and the backend's seeded themes are one catalogue seen from two sides: the server only opens
- * a reward session for a `REWARDED_AD` theme with a reward config, and prices Premium themes by `PREMIUM`. This test
- * reads the Flyway migrations (the working directory of an `:app` unit test is `android/app`) and holds the two in
- * step: the same ids per tier, and the same colors in every seeded manifest (V38 for the original 40 themes, V40 for
- * the six gradients and `custom`).
+ * The app's themes and the backend's seeded themes are one catalogue seen from two sides. The server only opens a reward
+ * session for a theme it prices as `REWARDED_AD`, so a theme the app puts behind an ad and the server does not can never
+ * be applied. This test reads the Flyway migrations (the working directory of an `:app` unit test is `android/app`) and
+ * holds both in step: the same ids, the same free themes (V40) and the same colors in every seeded manifest.
  */
 class BackendThemeSeedTest {
     private class Seeded(val key: String, val access: String, val manifest: String)
@@ -60,20 +58,17 @@ class BackendThemeSeedTest {
         assertEquals("${theme.id}: cornerRadiusDp", theme.cornerRadiusDp, dims.getValue("cornerRadiusDp"), 0f)
     }
 
-    @Test fun theBackendSeedsTheSameIdsPerTierAsTheApp() {
-        val seeded = seeded().values
-        fun idsOf(access: String) = seeded.filter { it.access == access }.map { it.key }.toSet()
-        assertEquals("FREE", ThemeCatalog.free.map { it.id }.toSet(), idsOf("FREE"))
-        assertEquals("PREMIUM", ThemeCatalog.premium.map { it.id }.toSet(), idsOf("PREMIUM"))
-        // `custom` is a reward target only (the user's own colors), not a catalogue card.
-        assertEquals("REWARDED_AD", ThemeCatalog.rewardedAd.map { it.id }.toSet() + CustomTheme.ID, idsOf("REWARDED_AD"))
-        assertEquals(ThemeCatalog.all.size + 1, seeded.size)
+    @Test fun theServerKnowsEveryThemeTheAppOffers() {
+        assertEquals(ThemeCatalog.all.map { it.id }.toSet() + CustomTheme.ID, seeded().keys)
     }
 
-    @Test fun theAppsTierOfEveryBundledThemeIsTheSeededAccessType() {
-        val seeded = seeded()
-        for (theme in ThemeCatalog.all) assertEquals(theme.id, theme.tier.name, seeded.getValue(theme.id).access)
-        assertEquals(CustomTheme.DEFAULT_TIER.name, seeded.getValue(CustomTheme.ID).access)
+    @Test fun theServerAsksForAnAdExactlyWhereTheAppDoes() {
+        val repriced = migrations().map(::code).filter { "UPDATE themes SET access_type = 'REWARDED_AD'" in it }
+        assertEquals(1, repriced.size)
+        val left = Regex("""theme_key NOT IN \(([^)]*)\)""").find(repriced.single())!!.groupValues[1].split(",").map { it.trim().trim('\'') }.toSet()
+        val free = (ThemeCatalog.all.map { it.id } + CustomTheme.ID).filter(ThemePickerModel::isFree).toSet()
+        assertEquals(free, left)
+        assertEquals(setOf(ThemeCatalog.CLASSIC_LIGHT_ID, ThemeCatalog.CLASSIC_DARK_ID), free)
     }
 
     @Test fun everySeededManifestHoldsTheColorsTheAppBundles() {
@@ -84,24 +79,5 @@ class BackendThemeSeedTest {
     @Test fun theCustomManifestIsTheDefaultDesignTheEditorStartsFrom() {
         val manifest = seeded().getValue(CustomTheme.ID).manifest
         assertManifestMatches(CustomTheme.build(CustomTheme.DEFAULT_SPEC), manifest)
-    }
-
-    @Test fun everyRewardedThemeGetsARewardConfigThatShipsOff() {
-        val adIds = ThemeCatalog.rewardedAd.map { it.id } + CustomTheme.ID
-        val withConfig = migrations().map { code(it) }.filter { "INSERT INTO theme_reward_configs" in it }
-        assertEquals("exactly one migration seeds the reward configs", 1, withConfig.size)
-        val sql = withConfig.single()
-        val listed = Regex("""theme_key IN \(([^)]*)\)""").find(sql)!!.groupValues[1].split(",").map { it.trim().trim('\'') }
-        assertEquals(adIds, listed)
-        // Off by default, no ad unit: real ad units are operator configuration (like every V38 advertising control).
-        assertTrue(Regex("""SELECT id, FALSE, NULL::uuid, 'TEMPORARY', 86400, TRUE, 3, 0""").containsMatchIn(sql))
-        assertFalse("no migration may enable a reward", Regex("""theme_reward_configs[^;]*enabled\s*=\s*TRUE""", RegexOption.IGNORE_CASE).containsMatchIn(sql))
-    }
-
-    @Test fun noMigrationRetiersASeededThemeBehindTheSeedsBack() {
-        // The test reads INSERT rows only; an UPDATE of a theme's tier would make them stale.
-        for (file in migrations()) {
-            assertFalse(file.name, Regex("""UPDATE\s+themes\s+SET[^;]*access_type""", RegexOption.IGNORE_CASE).containsMatchIn(code(file)))
-        }
     }
 }

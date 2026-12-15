@@ -73,6 +73,7 @@ class MonetizationIT {
 		jdbc.update("DELETE FROM reward_region_countries");
 		jdbc.update("DELETE FROM reward_regions");
 		jdbc.update("DELETE FROM theme_reward_configs");
+		jdbc.update("UPDATE advertising_placements SET default_ad_unit_profile_id = NULL");
 		jdbc.update("DELETE FROM admob_ad_unit_profiles");
 		jdbc.update("DELETE FROM themes WHERE theme_key LIKE 'it_%'");
 		jdbc.update("""
@@ -323,6 +324,30 @@ class MonetizationIT {
 
 		assertThatThrownBy(() -> service.createSession(user, new CreateRewardSessionRequest("REWARDED_THEME", themeKey),
 				"ANDROID", "1.0.0", request(null, null, null))).isInstanceOf(ApiException.class);
+	}
+
+	@Test
+	void everySeededThemeButTheClassicsCanBeUnlockedWithThePlacementsOwnAdUnit() {
+		List<String> keys = jdbc.queryForList("""
+				SELECT theme_key FROM themes WHERE created_by_user_id IS NULL AND theme_key NOT LIKE 'it\\_%'
+				AND theme_key NOT IN ('classic_light', 'classic_dark')""", String.class);
+		assertThat(keys).hasSize(45).contains("ocean_blue", "aurora", "twilight", "custom");
+		// the configs as V40 seeds them (the reset above removed them): enabled, no ad unit of their own
+		jdbc.update("""
+				INSERT INTO theme_reward_configs (theme_id, enabled, ad_unit_profile_id, reward_duration_type, duration_seconds,
+				    repeat_activation, daily_limit, cooldown_seconds)
+				SELECT id, TRUE, NULL::uuid, 'TEMPORARY', 86400, TRUE, 3, 0 FROM themes
+				WHERE access_type = 'REWARDED_AD' AND theme_key NOT LIKE 'it\\_%'""");
+		// without an ad unit anywhere there is no ad to play
+		assertThatThrownBy(() -> themeSession(user(), "ocean_blue")).isInstanceOf(ApiException.class);
+		jdbc.update("""
+				UPDATE advertising_placements SET default_ad_unit_profile_id =
+				(SELECT id FROM admob_ad_unit_profiles WHERE profile_code='THEME') WHERE placement_code='REWARDED_THEME'""");
+		String adUnit = jdbc.queryForObject("SELECT ad_unit_id FROM admob_ad_unit_profiles WHERE profile_code='THEME'",
+				String.class);
+		for (String key : keys) {
+			assertThat(themeSession(user(), key).adUnitId()).as(key).isEqualTo(adUnit);
+		}
 	}
 
 	@Test

@@ -35,11 +35,11 @@ class CustomThemeTest {
         assertTrue(CustomTheme.SPEC_PATTERN.matches(CustomTheme.DEFAULT_SPEC.encode()))
     }
 
-    @Test fun buildProducesARewardedAdCustomThemeWithTheUsersColors() {
+    @Test fun buildProducesAFreeCustomThemeWithTheUsersColors() {
         val spec = CustomThemeSpec(0xFF102030.toInt(), 0xFF203040.toInt(), 0xFF405060.toInt(), 0xFFFFCC00.toInt())
         val t = CustomTheme.build(spec)
         assertEquals(CustomTheme.ID, t.id)
-        assertEquals(ThemeTier.REWARDED_AD, t.tier)
+        assertEquals(ThemeTier.FREE, t.tier)
         assertEquals(spec.bgTop, t.bgTop)
         assertEquals(spec.bgBottom, t.bgBottom)
         assertEquals(spec.key, t.key)

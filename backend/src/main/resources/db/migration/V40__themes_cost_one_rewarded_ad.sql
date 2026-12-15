@@ -1,18 +1,17 @@
--- Keyboard themes that cost one rewarded ad per change: the six gradient themes added after the V38 catalogue
--- (twilight, crimson_night, espresso, golden_hour, arctic, meadow) and `custom`, the user's own design.
+-- Every keyboard theme costs one rewarded ad per change, except Classic Light and Classic Dark (owner decision, the app's
+-- ThemePickerModel.isFree; "System" shows those two). A Premium account never watches ads.
 --
--- The app bundles the six gradients and applies a change to any of these seven only after a verified rewarded-ad
--- session, and the reward-session endpoint refuses a theme that is not access_type REWARDED_AD with an enabled
--- theme_reward_configs row. Without these rows the app could not even ask for a reward. `custom` is a reward target
--- only: the app never draws it from the catalogue (its colors are the user's, stored on the device); the manifest here
--- is the default design the editor starts from, so the row is a valid theme like any other.
+-- The app already asked for an ad, but the reward-session endpoint refuses a theme that is not REWARDED_AD with an enabled
+-- theme_reward_configs row, and V38 seeded 28 FREE and 12 PREMIUM themes and no config: no ad could ever be played. This
+-- migration adds the seven themes the server did not know (six gradients and `custom`, the user's own design, a reward
+-- target only), prices the built-in catalogue as the app does and gives each priced theme a reward config.
 --
--- Like everything in V38, the reward side ships OFF: each config row is disabled and has no ad unit. Turning a theme's
--- ad on (a real ad unit profile and enabled = TRUE) is operator configuration in the admin console. Until then the
--- themes are listed with access REWARD_REQUIRED and reward.enabled = false, and the app says that no ad is available.
+-- The configs name no ad unit, so they use the default one of the REWARDED_THEME placement; a theme may still be given its
+-- own. No ad plays until an operator sets that ad unit and turns on the placement and the advertising switches, which V38
+-- ships OFF.
 --
--- Manifests are in V38's remote visual-token format (schemaVersion 1) with the values of the app's ThemeCatalog
--- entries (and CustomTheme.DEFAULT_SPEC for `custom`); BackendThemeSeedTest in the app holds the two in step.
+-- Manifests are in V38's remote visual-token format (schemaVersion 1) with the values of the app's ThemeCatalog entries
+-- (and CustomTheme.DEFAULT_SPEC for `custom`); BackendThemeSeedTest in the app holds the two in step.
 
 INSERT INTO themes (theme_key, display_name, description, manifest, display_order, access_type, publication_status, published_at)
 VALUES
@@ -25,17 +24,14 @@ VALUES
     ('custom', 'Custom', NULL, '{"schemaVersion":1,"tokens":{"isLight":false,"bgTop":"FF1A2B4A","bgBottom":"FF0F1A2E","key":"FF2E4468","special":"FF263855","pressed":"FF5C6D89","accent":"FFFFB300","onAccent":"FF000000","accentText":"FFFFB300","keyText":"FFFFFFFF","specialText":"FFFFFFFF","hintText":"FFC0C7D2","border":"00000000","borderWidthDp":0,"shadow":"55000000","shadowDyDp":1,"cornerRadiusDp":8.0,"stripBg":"FF1A2B4A","stripText":"FFFFFFFF","stripDivider":"FF5F6B80","warn":"FFFFB74D","popupBg":"FF2E4468","popupText":"FFFFFFFF","popupBorder":"FF5C6D89"}}'::jsonb, 47, 'REWARDED_AD', 'PUBLISHED', NOW())
 ON CONFLICT (theme_key) DO NOTHING;
 
+-- Themes an administrator created keep the access they were given.
+UPDATE themes SET access_type = 'REWARDED_AD', updated_at = NOW()
+ WHERE access_type <> 'REWARDED_AD' AND created_by_user_id IS NULL
+   AND theme_key NOT IN ('classic_light', 'classic_dark');
+
 INSERT INTO theme_reward_configs
     (theme_id, enabled, ad_unit_profile_id, reward_duration_type, duration_seconds, repeat_activation, daily_limit, cooldown_seconds)
-SELECT id, FALSE, NULL::uuid, 'TEMPORARY', 86400, TRUE, 3, 0
-FROM themes
-WHERE access_type = 'REWARDED_AD'
-  AND theme_key IN (
-        'twilight',
-        'crimson_night',
-        'espresso',
-        'golden_hour',
-        'arctic',
-        'meadow',
-        'custom')
+SELECT id, TRUE, NULL::uuid, 'TEMPORARY', 86400, TRUE, 3, 0
+  FROM themes
+ WHERE access_type = 'REWARDED_AD' AND created_by_user_id IS NULL
 ON CONFLICT (theme_id) DO NOTHING;
