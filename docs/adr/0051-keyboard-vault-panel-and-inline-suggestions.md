@@ -207,6 +207,10 @@ panel's tile, and a login still took two taps (username, then the password's "Fi
   consent. Everything else keeps the explicit step: a login not linked to the app still asks on the confirmation line that
   names the app, a browser never opens the continuation, a locked vault shows Unlock, and nothing is ever submitted.
   The attempt happens once per continuation.
+- **Only in a field made for it** (2026-12-15). The password goes in without a tap only in a hidden text password field
+  whose hint, label or name does not ask for a PIN, a code or a new or repeated password (`InputProfile.takesSavedPassword`).
+  A visible-password or number-password field that follows the username, which may be a PIN or a one-time code and may show
+  what is typed, opens the panel with the login first and waits for the tap.
 
 Follow-up, same amendment: browsers (Chrome, Samsung Internet) describe every page text box as `TYPE_TEXT_VARIATION_WEB_EDIT_TEXT`
 with no hint, label or name, so a site's username box matched none of the words above. A single-line web text box whose

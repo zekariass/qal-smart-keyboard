@@ -46,6 +46,7 @@ class BillingMathAndStatesTest {
 	@Test
 	void manualRenewTerms() {
 		assertThat(OrderPricing.term("MONTHLY")).isEqualTo(Duration.ofDays(30));
+		assertThat(OrderPricing.term("SEMIANNUAL")).isEqualTo(Duration.ofDays(182));
 		assertThat(OrderPricing.term("ANNUAL")).isEqualTo(Duration.ofDays(365));
 		assertThat(OrderPricing.term("ONE_TIME")).isNull();
 		assertThat(OrderPricing.term("LIFETIME")).isNull();

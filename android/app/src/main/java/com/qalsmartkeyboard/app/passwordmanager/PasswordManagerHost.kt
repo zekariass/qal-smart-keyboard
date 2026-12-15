@@ -287,23 +287,32 @@ fun PasswordManagerHost(
 
     // ------------------------------------------------------------------ the add/edit form's draft (R3-04)
 
-    fun sealEditor(editor: EditorDraftState) {
-        scope.launch {
-            runCatching {
-                if (editor.isDirty()) repository.sealDraft(ENTRY_DRAFT_NAME, editor.toJson()) else repository.clearDraft(ENTRY_DRAFT_NAME)
+    /** Seals what is typed. A form that is back to unchanged takes its own sealed copy away, never one it did not write. */
+    suspend fun sealOrClear(editor: EditorDraftState) {
+        try {
+            if (editor.isDirty()) {
+                editor.hasSealedCopy = true
+                repository.sealDraft(ENTRY_DRAFT_NAME, editor.toJson())
+            } else if (editor.hasSealedCopy) {
+                repository.clearDraft(ENTRY_DRAFT_NAME)
+                editor.hasSealedCopy = false
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Best effort: the form stays open and the next change tries again.
         }
+    }
+
+    fun sealEditor(editor: EditorDraftState) {
+        scope.launch { sealOrClear(editor) }
     }
     // While the form is open, what is typed is sealed with the vault key shortly after each change, so a lock, a Back swipe
     // away from the app or a process death does not take it. Plain text never reaches disk.
     val openEditor = vm.editor
     if (screen == "add" && unlocked && openEditor != null) {
         LaunchedEffect(openEditor) {
-            snapshotFlow { openEditor.snapshot() }.debounce(400).collect {
-                runCatching {
-                    if (openEditor.isDirty()) repository.sealDraft(ENTRY_DRAFT_NAME, openEditor.toJson()) else repository.clearDraft(ENTRY_DRAFT_NAME)
-                }
-            }
+            snapshotFlow { openEditor.snapshot() }.debounce(400).collect { sealOrClear(openEditor) }
         }
     }
     // Leaving the app seals at once: the auto-lock may follow within seconds.
@@ -351,8 +360,14 @@ fun PasswordManagerHost(
     }
     LaunchedEffect(screen, unlocked, entriesState) {
         if (screen == "dashboard" && unlocked && entriesState == LoadState.LOADED && !vm.draftChecked && vm.editor == null) {
+            try {
+                restoreDraftIfAny()
+            } catch (e: CancellationException) {
+                throw e // interrupted (another screen opened): not checked yet, the next visit to the list tries again
+            } catch (_: Exception) {
+                // An unreadable draft is not offered.
+            }
             vm.draftChecked = true
-            runCatching { restoreDraftIfAny() }
         }
     }
 

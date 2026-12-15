@@ -172,6 +172,7 @@ fun ThemesHost(
             onBack = { editingCustom = false },
             modifier = modifier,
             applyBusy = rewardState?.busy == true,
+            applyNote = rewardState?.error?.let(::rewardStateTextRes),
         )
         return
     }

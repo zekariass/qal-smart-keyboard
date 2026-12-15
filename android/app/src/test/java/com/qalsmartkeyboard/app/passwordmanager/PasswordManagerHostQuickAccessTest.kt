@@ -103,26 +103,26 @@ class PasswordManagerHostQuickAccessTest {
     private fun shown(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun hasDescription(text: String) = compose.onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty()
 
-    private fun waitFor(timeoutMs: Long = 30_000, condition: () -> Boolean) {
+    private fun waitFor(what: String = "condition", timeoutMs: Long = 30_000, condition: () -> Boolean) {
         val end = System.nanoTime() + timeoutMs * 1_000_000
         while (!condition()) {
             ShadowLooper.idleMainLooper()
             compose.mainClock.advanceTimeByFrame()
             if (condition()) return
             Thread.sleep(10)
-            if (System.nanoTime() > end) throw AssertionError("Condition still not satisfied after $timeoutMs ms")
+            if (System.nanoTime() > end) throw AssertionError("Still waiting for $what after $timeoutMs ms")
         }
     }
-    private fun waitText(text: String) = waitFor { shown(text) }
-    private fun waitGone(text: String) = waitFor { !shown(text) }
-    private fun waitDescription(text: String) = waitFor { hasDescription(text) }
+    private fun waitText(text: String) = waitFor("the text \"$text\"") { shown(text) }
+    private fun waitGone(text: String) = waitFor("the text \"$text\" to go away") { !shown(text) }
+    private fun waitDescription(text: String) = waitFor("the description \"$text\"") { hasDescription(text) }
 
     /**
      * The edit form is gone. Waiting for the entry's "Show password" alone is not enough: the form's password field has a
      * toggle with the same description. The form closes only after a save was written; while it runs the button reads
      * "Saving…", so neither label nor the form's header may be left.
      */
-    private fun waitForTheEditFormToClose() = waitFor {
+    private fun waitForTheEditFormToClose() = waitFor("the edit form to close") {
         !shown(str(R.string.pm_edit_credential)) && !shown(str(R.string.pm_save)) && !shown(str(R.string.pm_saving))
     }
     private fun click(text: String) = compose.onNodeWithText(text).performClick()
@@ -253,7 +253,7 @@ class PasswordManagerHostQuickAccessTest {
         openNewCustomForm(repository)
         typeRouterForm()
         compose.mainClock.advanceTimeBy(1_000)
-        waitFor { runBlocking { repository.openDraft(ENTRY_DRAFT_NAME) } != null }
+        waitFor("the sealed draft") { runBlocking { repository.openDraft(ENTRY_DRAFT_NAME) } != null }
 
         assertTrue("no plain password on disk", plainTextOnDisk("wifi-pass-1").isEmpty())
         assertTrue("no plain name on disk", plainTextOnDisk("Router").isEmpty())
@@ -274,7 +274,7 @@ class PasswordManagerHostQuickAccessTest {
         openNewCustomForm(repository)
         typeRouterForm()
         compose.mainClock.advanceTimeBy(1_000)
-        waitFor { runBlocking { repository.openDraft(ENTRY_DRAFT_NAME) } != null }
+        waitFor("the sealed draft") { runBlocking { repository.openDraft(ENTRY_DRAFT_NAME) } != null }
 
         back()
         waitText(str(R.string.pm_discard_changes_title))

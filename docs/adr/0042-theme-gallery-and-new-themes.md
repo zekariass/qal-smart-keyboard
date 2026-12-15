@@ -34,3 +34,18 @@ Gboard-style theme gallery with about 20 more themes.
 ## Verification
 Catalogue, contrast, gallery and persistence tests; `ToolbarRenderTest` renders keys, tools and clipboard per new
 theme with `QAL_RENDER_DIR=<dir> QAL_RENDER_NEW=1`.
+
+## Amendment (2026-12-15): who pays for a theme change
+**Requested by:** product owner.
+
+- **Free:** System, Classic Light and Classic Dark, for everyone, also offline and signed out. Every other theme, the
+  custom one included, costs **one rewarded ad per change**. A Premium account applies every theme without ads. A stored
+  choice is drawn as chosen and never checked again.
+- **The server prices themes the same way** (V40). It used to seed 28 FREE and 12 PREMIUM themes and no reward config, and
+  did not know the six gradients and `custom`, so it refused every ad the app asked for. Now all but the two classics are
+  `REWARDED_AD` with an enabled reward config.
+- **One ad unit is enough.** A theme without its own ad unit uses the default one of the `REWARDED_THEME` placement. Ads
+  stay off until an operator sets it and turns on the placement and the advertising switches; until then the picker says
+  that no ad is available.
+- `BackendThemeSeedTest` (app) holds the app's free themes and the migration in step; `MonetizationIT` opens a reward
+  session for every priced theme.

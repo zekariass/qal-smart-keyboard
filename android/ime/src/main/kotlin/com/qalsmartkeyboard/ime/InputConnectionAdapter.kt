@@ -38,9 +38,6 @@ interface EditorOps {
      * ([wholeFieldText]). Read only on an explicit tap in an AI panel ("Use text from this field", ADR 0031).
      */
     fun getAllText(maxChars: Int): CharSequence? = null
-
-    /** Selects the whole field (`performContextMenuAction(selectAll)`); false when not supported. */
-    fun selectAll(): Boolean = false
 }
 
 /**
@@ -210,6 +207,9 @@ class InputConnectionAdapter(private val editor: () -> EditorOps?) : TextSink {
 
     /** The editor, for edits the user asked for explicitly (the AI toolbar's Replace/Insert). */
     fun editorOps(): EditorOps? = editor()
+
+    /** The selection start the editor last reported, or -1 when unknown. */
+    val selectionStart: Int get() = selStart
 
     /** The selection end the editor last reported, or -1 when unknown. */
     val selectionEnd: Int get() = selEnd

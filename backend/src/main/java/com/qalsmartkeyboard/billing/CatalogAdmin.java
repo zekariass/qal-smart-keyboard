@@ -48,7 +48,8 @@ final class CatalogAdmin {
 	static final String ACTION_PRODUCT = "BILLING_PRODUCT_UPDATE";
 	static final String ACTION_PRICE = "BILLING_PRICE_SET";
 
-	private static final Set<String> TERM_PERIODS = Set.of("WEEKLY", "MONTHLY", "QUARTERLY", "ANNUAL");
+	private static final Set<String> TERM_PERIODS = Set.of("WEEKLY", "MONTHLY", "QUARTERLY", "SEMIANNUAL",
+			"ANNUAL");
 
 	private final JdbcTemplate jdbc;
 	private final TransactionTemplate transactions;
@@ -256,8 +257,8 @@ final class CatalogAdmin {
 		if (!ok) {
 			throw BillingErrors.invalid("billingPeriod", "NOT_FOR_PRODUCT", switch (p.type()) {
 				case "AI_CREDIT_PACK" -> "Credit packs are priced ONE_TIME with renewal model NONE.";
-				case "SUBSCRIPTION" -> "Plans are priced per term (WEEKLY, MONTHLY, QUARTERLY, ANNUAL) with MANUAL_RENEW "
-						+ "or STORE_MANAGED.";
+				case "SUBSCRIPTION" -> "Plans are priced per term (WEEKLY, MONTHLY, QUARTERLY, SEMIANNUAL, ANNUAL) "
+						+ "with MANUAL_RENEW or STORE_MANAGED.";
 				default -> "This product type cannot be priced yet.";
 			});
 		}

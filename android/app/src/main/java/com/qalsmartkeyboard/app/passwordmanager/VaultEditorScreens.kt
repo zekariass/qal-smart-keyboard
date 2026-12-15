@@ -124,14 +124,15 @@ internal fun AddCredentialScreen(
                     // Nothing matches: offering what was typed as a custom site comes first, not last (R3-11).
                     item { VaultSecondaryButton(stringResource(R.string.pm_add_typed_as_custom, websiteQuery.trim())) { state.startCustom(websiteQuery) } }
                     item { Text(stringResource(R.string.pm_no_websites_found), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)) }
-                } else if (websitesLoading && websites.isEmpty()) {
-                    item { Text(stringResource(R.string.pm_websites_loading), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium) }
-                } else if (websitesFailed && websites.isEmpty()) {
-                    // No list and no saved copy of it: a custom website still works.
-                    item { Text(stringResource(R.string.pm_websites_failed), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium) }
                 }
-                // Right below the search, not after a long list: a site that is not listed is one tap away.
-                item { VaultSecondaryButton(stringResource(R.string.pm_add_custom_website)) { state.startCustom(websiteQuery) } }
+                // Right below the search, not after a long list: a site that is not listed is one tap away. It has a key and
+                // what loads goes below it: when the list arrived in the middle of a tap, the button moved and lost the tap.
+                item(key = "custom-website") { VaultSecondaryButton(stringResource(R.string.pm_add_custom_website)) { state.startCustom(websiteQuery) } }
+                if (filtered.isEmpty() && websiteQuery.isBlank()) {
+                    // No list and no saved copy of it: a custom website still works.
+                    val status = if (websitesLoading) R.string.pm_websites_loading else if (websitesFailed) R.string.pm_websites_failed else null
+                    if (status != null) item { Text(stringResource(status), color = VaultColors.TextSecondary, style = MaterialTheme.typography.bodyMedium) }
+                }
                 items(filtered, key = { it.id }) { site ->
                     WebsiteListItem(site) { state.pick(site) }
                 }

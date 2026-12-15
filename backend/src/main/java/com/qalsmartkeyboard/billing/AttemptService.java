@@ -279,6 +279,7 @@ final class AttemptService {
 			case "MONTHLY" -> "30 days";
 			case "ANNUAL" -> "1 year";
 			case "QUARTERLY" -> "90 days";
+			case "SEMIANNUAL" -> "6 months";
 			case "WEEKLY" -> "7 days";
 			default -> order.billingPeriod();
 		};

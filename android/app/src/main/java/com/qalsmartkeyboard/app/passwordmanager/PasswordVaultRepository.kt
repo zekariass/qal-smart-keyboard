@@ -1552,13 +1552,19 @@ class PasswordVaultRepository(
     // ------------------------------------------------------------------------------------------ drafts
 
     /**
+     * Draft files are written, read and deleted one at a time, in the order asked for. On the shared pool a save still
+     * being written when the person tapped Discard finished after the delete and brought the discarded form back.
+     */
+    private val draftIo = Dispatchers.IO.limitedParallelism(1)
+
+    /**
      * Stores an editor draft (any text, e.g. the form as JSON) encrypted with the vault key under [name] (1-40 of a-z,
      * 0-9, -), so it survives a lock, a re-creation and a process death; [openDraft] returns it after unlocking the same
      * vault (R3-04). At most 64 KiB.
      */
     suspend fun sealDraft(name: String, text: String) {
         val active = activeSession()
-        withContext(Dispatchers.IO) {
+        withContext(draftIo) {
             val bytes = text.toByteArray(Charsets.UTF_8)
             try {
                 require(bytes.size <= MAX_DRAFT_BYTES) { "draft too large" }
@@ -1573,7 +1579,7 @@ class PasswordVaultRepository(
     /** The draft stored under [name] for the open vault, or null (none, another vault, or unreadable). */
     suspend fun openDraft(name: String): VaultDraft? {
         val active = activeSession()
-        return withContext(Dispatchers.IO) {
+        return withContext(draftIo) {
             val draft = store.readDraft(name)?.takeIf { it.vaultId == active.vaultId.toString() } ?: return@withContext null
             val bytes = runCatching {
                 active.openBytes(VaultCrypto.draftAad(active.vaultId, name), VaultCrypto.SealedBytes(draft.nonce.unb64(), draft.ciphertext.unb64()))
@@ -1582,7 +1588,7 @@ class PasswordVaultRepository(
         }
     }
 
-    suspend fun clearDraft(name: String) = withContext(Dispatchers.IO) { store.clearDraft(name) }
+    suspend fun clearDraft(name: String) = withContext(draftIo) { store.clearDraft(name) }
 
     // ------------------------------------------------------------------------------------------ synchronisation
 

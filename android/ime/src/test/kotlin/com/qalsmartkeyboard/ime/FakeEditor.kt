@@ -173,6 +173,12 @@ class FakeEditor(initial: String = "") : EditorOps {
 
     override fun setSelection(start: Int, end: Int): Boolean {
         calls += "setSelection"
+        if (selectsShort && start != end) {
+            selStart = start
+            selEnd = end - 1
+            report()
+            return true
+        }
         selStart = start
         selEnd = end
         report()
@@ -185,13 +191,8 @@ class FakeEditor(initial: String = "") : EditorOps {
         return text.substring(0, minOf(text.length, maxChars))
     }
 
-    override fun selectAll(): Boolean {
-        calls += "selectAll"
-        selStart = 0
-        selEnd = text.length
-        report()
-        return true
-    }
+    /** An editor that answers "selected" but selects something else than it was asked for. */
+    var selectsShort = false
 
     /** What `getCursorCapsMode` answers (0: never capitalise; e.g. `TextUtils.CAP_MODE_SENTENCES`). */
     var capsMode = 0

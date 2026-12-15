@@ -77,6 +77,9 @@ internal class EditorDraftState(
     var favourite by mutableStateOf(initial?.payload?.favourite ?: false)
     var category by mutableStateOf(initial?.payload?.category ?: VaultEntryPayload.Category.OTHER)
 
+    /** This form was sealed at least once, so a sealed copy of it may exist. Not part of what the person typed. */
+    var hasSealedCopy = false
+
     val isEditing: Boolean get() = initial != null
 
     /** The website picker (step 1) is showing: a new login that has no site, custom entry or note chosen yet. */

@@ -429,7 +429,17 @@ class EditorAiAccess(private val adapter: InputConnectionAdapter, private val co
     override fun replaceAll(expected: String, replacement: String): Boolean {
         val e = ed ?: return false
         if (e.getAllText(expected.length + 1)?.toString() != expected) return false
-        if (!e.selectAll()) return false
+        // Select by offsets and read the selection back. The "select all" menu action is no use here: Jetpack Compose
+        // fields do select the text and then answer false, so the replace was refused with the whole draft selected and
+        // the next key wiped it.
+        val start = adapter.selectionStart
+        val end = adapter.selectionEnd
+        e.setSelection(0, expected.length)
+        if (e.getSelectedText()?.toString() != expected) {
+            // Refused: the cursor goes back where it was (to the end when it is unknown), so nothing stays selected.
+            if (start >= 0 && end >= 0) e.setSelection(start, end) else e.setSelection(expected.length, expected.length)
+            return false
+        }
         edit(e) { e.commitText(replacement) }
         return true
     }
