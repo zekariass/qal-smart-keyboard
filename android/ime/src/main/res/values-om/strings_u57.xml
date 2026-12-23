@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.7, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="u57_key_starts">%1$s, %2$s jalqaba</string>
+    <string name="u57_key_type_form">%1$s barreessi</string>
+    <string name="u57_key_deleted">%1$s haqameera</string>
+    <string name="u57_enter_previous_spoken">Duraa</string>
+    <string name="u57_suggestion">Yaada %1$d kan %2$d, %3$s</string>
+    <string name="u57_ai_tools_open">Meeshaaleen AI banamaniiru</string>
+    <string name="u57_voice_stopped">Dhaabbateera</string>
+</resources>

@@ -116,6 +116,8 @@ class CandidateStripView(context: Context) : View(context) {
             field = value
             invalidate()
             nodes.invalidateRoot()
+            // U5.7: opening is announced by the voice panel's own status ("Listening. Speak now."); closing says "Stopped".
+            if (!value && micShown) announceForAccessibility(context.getString(R.string.u57_voice_stopped))
         }
 
     /** While a tool panel replaces the keys: its title (the bar shows a back arrow and the title only). */
@@ -447,7 +449,8 @@ class CandidateStripView(context: Context) : View(context) {
         val writeWidth = max(WRITE_W_DP * d, writeLabel.measureText(writeText) + (WRITE_PAD_DP * 2 + WRITE_ICON_DP + WRITE_GAP_DP) * d)
         fun shortcutItem(e: ToolEntry): Item =
             if (e.tool == Tool.AI) Item(Target.Shortcut(e.tool), writeWidth, WRITE_H_DP * d, context.getString(R.string.top_bar_write_with_ai), e.locked)
-            else Item(Target.Shortcut(e.tool), button, h, toolLabel(context, e.tool), e.locked)
+            // U5.7 (Figma 36:948): the gear is "Keyboard settings" (the Tools hub's tile keeps its short "Settings").
+            else Item(Target.Shortcut(e.tool), button, h, if (e.tool == Tool.SETTINGS) context.getString(R.string.top_bar_settings) else toolLabel(context, e.tool), e.locked)
         val gridItem = Item(Target.Tools, button, h, toolsLabel)
         val micItem = if (micShown) Item(Target.Mic, button, h, context.getString(R.string.voice_mic)) else null
         val row = buildList {
@@ -871,7 +874,11 @@ class CandidateStripView(context: Context) : View(context) {
                         s.autocorrect -> context.getString(R.string.top_bar_candidate_autocorrect, word)
                         else -> word
                     }
-                    node.contentDescription = if (s.primary) context.getString(R.string.top_bar_candidate_insert, said) else said
+                    val spoken = if (s.primary) context.getString(R.string.top_bar_candidate_insert, said) else said
+                    // U5.7: "Suggestion 2 of 3, <word>" (its place among the shown slots, left to right).
+                    val shown = geometry(width).slots.filter { it.target is Target.Candidate }
+                    val place = shown.indexOfFirst { it.target == t } + 1
+                    node.contentDescription = if (place > 0) context.getString(R.string.u57_suggestion, place, shown.size, spoken) else spoken
                     node.addAction(click)
                     node.isLongClickable = true
                     node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, context.getString(R.string.top_bar_candidate_add)))

@@ -140,7 +140,7 @@ class SmartBarTest {
         assertEquals("Translate", s.name(Target.Shortcut(Tool.TRANSLATE)))
         assertEquals("Clipboard", s.name(Target.Shortcut(Tool.CLIPBOARD)))
         assertEquals("Emoji", s.name(Target.Shortcut(Tool.EMOJI)))
-        assertEquals("Settings", s.name(Target.Shortcut(Tool.SETTINGS)))
+        assertEquals("Keyboard settings", s.name(Target.Shortcut(Tool.SETTINGS)))
         assertEquals("Voice typing", s.name(Target.Mic))
     }
 
@@ -218,14 +218,15 @@ class SmartBarTest {
     @Test fun suggestionSlotsAnnounceTheWordAndTheMiddleOneSaysItIsInsertedWithSpace() {
         val s = strip(412)
         s.show(words("ሰላም", "ሰላማ", "ሰለ"))
-        assertEquals("ሰላም, will be inserted with space", s.name(Target.Candidate(0)))
-        assertEquals("ሰላማ", s.name(Target.Candidate(1)))
-        assertEquals("ሰለ", s.name(Target.Candidate(2)))
+        // U5.7: each reads its place among the slots, left to right; the middle one is what Space inserts.
+        assertEquals("Suggestion 2 of 3, ሰላም, will be inserted with space", s.name(Target.Candidate(0)))
+        assertEquals("Suggestion 1 of 3, ሰላማ", s.name(Target.Candidate(1)))
+        assertEquals("Suggestion 3 of 3, ሰለ", s.name(Target.Candidate(2)))
         assertEquals("Tools", s.name(Target.Tools))
         // An autocorrection says so, and the typed word offers to be kept.
         s.show(listOf(Suggestion("teh", SuggestionKind.TRANSLITERATION), Suggestion("the", SuggestionKind.CORRECTION)), autocorrect = 1)
-        assertEquals("the, auto-correction, will be inserted with space", s.name(Target.Candidate(1)))
-        assertEquals("Keep what you typed: teh", s.name(Target.Candidate(0)))
+        assertEquals("Suggestion 2 of 2, the, auto-correction, will be inserted with space", s.name(Target.Candidate(1)))
+        assertEquals("Suggestion 1 of 2, Keep what you typed: teh", s.name(Target.Candidate(0)))
     }
 
     // ---------------------------------------------------------------- Fidel row

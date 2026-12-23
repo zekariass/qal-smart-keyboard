@@ -2526,6 +2526,7 @@ class KeyboardImeService : InputMethodService() {
                     it.resetScroll() // a fresh open starts at the top; re-renders keep the position
                     if (!maybeStartAutoGuest()) it.render()
                     Motion.reveal(it, fromYPx = rise)
+                    it.announceOpened()
                 }
                 ToolPanel.CLIPBOARD -> clipPanel?.let {
                     clipCurrent = clipSource.currentText() // the user opened the panel: the current clip is read now

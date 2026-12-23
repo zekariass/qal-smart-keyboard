@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.7, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="u57_key_starts">%1$s፣ %2$s ይጀምራል</string>
+    <string name="u57_key_type_form">%1$s ተይብ</string>
+    <string name="u57_key_deleted">%1$s ተሰርዟል</string>
+    <string name="u57_enter_previous_spoken">ቀዳሚ</string>
+    <string name="u57_suggestion">ጥቆማ %1$d ከ%2$d፣ %3$s</string>
+    <string name="u57_ai_tools_open">የAI መሣሪያዎች ተከፍተዋል</string>
+    <string name="u57_voice_stopped">ቆሟል</string>
+</resources>

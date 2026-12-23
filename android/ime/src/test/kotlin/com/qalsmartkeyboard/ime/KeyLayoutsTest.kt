@@ -170,7 +170,9 @@ class KeyLayoutsTest {
         val dv = session(KeyboardSettings.DEFAULT.copy(latinLayouts = mapOf("en" to "DVORAK")))
         dv.mode(TypingMode("en", LayoutKind.ENGLISH))
         assertEquals("EN · Dvorak", dv.c.indicator)
-        assertTrue(dv.key(KeyKind.SPACE).spoken.endsWith("Dvorak"))
+        // U5.7: the space bar names the language; the globe says which arrangement it switches to.
+        assertEquals("Space, English", dv.key(KeyKind.SPACE).spoken)
+        assertTrue(dv.key(KeyKind.GLOBE).spoken.endsWith("Dvorak"))
         // A field that stays Latin (e-mail) uses the language's arrangement too.
         val mail = SettingsPreferences({ KeyboardSettings.DEFAULT.copy(latinLayouts = mapOf("am" to "QWERTZ")) })
         val m = CoreTestEnv.Session(type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, languages = mail, prefs = mail)

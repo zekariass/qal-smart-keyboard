@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import android.content.Intent
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -307,10 +308,10 @@ private fun CredentialRow(entry: PasswordVaultRepository.EntryView, backedUp: Bo
             ) {
                 VaultLetterIcon(p.websiteName, size = 40.dp)
                 Column(Modifier.weight(1f)) {
-                    Text(p.websiteName, style = MaterialTheme.typography.titleSmall, color = VaultColors.TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(p.websiteName, style = MaterialTheme.typography.titleSmall, color = VaultColors.TextPrimary, maxLines = linesFor(1), overflow = TextOverflow.Ellipsis)
                     Text(
                         p.username.ifBlank { p.email }.ifBlank { p.websiteUrl },
-                        style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, maxLines = linesFor(1), overflow = TextOverflow.Ellipsis,
                     )
                     if (!backedUp) {
                         Text(stringResource(R.string.pm_not_backed_up), style = MaterialTheme.typography.labelSmall, color = VaultColors.Amber)
@@ -531,8 +532,8 @@ internal fun CredentialDetailScreen(
                         val label = appLabels[pkg] ?: pkg
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(label, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = 1)
-                                if (label != pkg) Text(pkg, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1)
+                                Text(label, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = linesFor(1))
+                                if (label != pkg) Text(pkg, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = linesFor(1))
                             }
                             IconButton(onClick = { confirmUnlink = pkg }, enabled = !readOnly) {
                                 Icon(painterResource(R.drawable.ic_vault_delete), stringResource(R.string.pm_linked_app_remove, label),
@@ -549,7 +550,7 @@ internal fun CredentialDetailScreen(
                     Text(stringResource(R.string.pm_linked_sites_body), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
                     linkedHosts.forEach { host ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(host, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = 1, modifier = Modifier.weight(1f))
+                            Text(host, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary, maxLines = linesFor(1), modifier = Modifier.weight(1f))
                             IconButton(onClick = { confirmUnlinkHost = host }, enabled = !readOnly) {
                                 Icon(painterResource(R.drawable.ic_vault_delete), stringResource(R.string.pm_linked_app_remove, host),
                                     tint = if (readOnly) VaultColors.TextSecondary else VaultColors.Error)
@@ -662,7 +663,7 @@ private fun DetailActionRow(label: String, value: String, actionIcon: Int, actio
             Text(label, style = MaterialTheme.typography.labelMedium, color = VaultColors.TextSecondary)
             Text(
                 value, style = MaterialTheme.typography.bodyLarge, color = VaultColors.TextPrimary,
-                maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
+                maxLines = if (expanded) Int.MAX_VALUE else linesFor(2), overflow = TextOverflow.Ellipsis,
             )
         }
         IconButton(onClick = onAction, modifier = Modifier.size(48.dp)) {

@@ -119,6 +119,9 @@ class AiToolsPanelView(context: Context) : FrameLayout(context) {
     /** The chip (or the prompt line, for [AiTool.CHAT]) of [tool] in the current panel, or null. */
     fun tileFor(tool: AiTool): View? = chips[tool]
 
+    /** U5.7 (Figma 36:948): opening the panel from the Write pill is announced, "AI tools open". */
+    fun announceOpened() = announceForAccessibility(context.getString(R.string.u57_ai_tools_open))
+
     /** Back to the top and to the start of every row: called when the panel opens, so a new visit never inherits the last one. */
     fun resetScroll() {
         scroll.scrollTo(0, 0)

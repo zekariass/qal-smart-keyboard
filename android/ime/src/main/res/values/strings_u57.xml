@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U5.7 accessibility (Figma 36:948): what TalkBack says. -->
+<resources>
+    <string name="u57_key_starts">%1$s, starts %2$s</string>
+    <string name="u57_key_type_form">Type %1$s</string>
+    <string name="u57_key_deleted">Deleted %1$s</string>
+    <string name="u57_enter_previous_spoken">Previous</string>
+    <string name="u57_suggestion">Suggestion %1$d of %2$d, %3$s</string>
+    <string name="u57_ai_tools_open">AI tools open</string>
+    <string name="u57_voice_stopped">Stopped</string>
+</resources>

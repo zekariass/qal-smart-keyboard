@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.auth
 
 import androidx.compose.foundation.BorderStroke
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,7 +163,7 @@ private fun ProfileCard(status: AccountStatus, label: String?, onSignIn: () -> U
                                 label,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
-                                maxLines = 2,
+                                maxLines = linesFor(2),
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { heading() },
                             )

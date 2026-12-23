@@ -1,6 +1,8 @@
 package com.qalsmartkeyboard.app.themes
 
 import android.app.Activity
+import androidx.compose.ui.platform.LocalDensity
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -417,7 +419,7 @@ private fun RuleNote() {
         horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 1.dp).size(18.dp).border(1.5.dp, colors.iconMuted, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.padding(top = 1.dp).size(18.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)).border(1.5.dp, colors.iconMuted, CircleShape), contentAlignment = Alignment.Center) {
             Text("i", style = MaterialTheme.typography.labelSmall, color = colors.iconMuted)
         }
         Text(stringResource(R.string.themes_rule_note), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -448,7 +450,7 @@ private fun ThemeTile(id: String, applied: String, access: PremiumThemeAccess, s
                 .border(if (isApplied) 2.dp else 1.dp, if (isApplied) colors.accent else colors.borderSubtle, shape),
             showStrip = false,
         )
-        Text(name, style = MaterialTheme.typography.labelLarge, color = if (isApplied) colors.accentOnSoft else colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(name, style = MaterialTheme.typography.labelLarge, color = if (isApplied) colors.accentOnSoft else colors.textPrimary, maxLines = linesFor(2), overflow = TextOverflow.Ellipsis)
         Box(Modifier.heightIn(min = 22.dp)) {
             if (isApplied) ZekeyBadge(ZekeyBadgeKind.InUse) else CostBadge(ThemePickerModel.labelFor(id, access))
         }
