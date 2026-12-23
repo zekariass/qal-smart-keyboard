@@ -42,11 +42,13 @@ import com.qalsmartkeyboard.ime.vault.VaultPanelState
  * It draws the state the [com.qalsmartkeyboard.ime.vault.VaultPanelController] holds and reports taps; it never sees a
  * value and logs nothing.
  *
- * Layout: a context strip (the app's initial and name) over the warnings card (a warn-tinted rounded card, one per
- * line), the section header with the search icon button, the login cards (the site's initial in an accent squircle,
- * name and masked login, an outlined chip saying what a tap fills; the card itself is the tap target, with a ripple)
- * and the footer actions. States that cannot serve a login show a hero glyph in a key-coloured circle over the message
- * and its buttons. Colours: theme tokens only.
+ * Layout (U2.7, after the Figma frame `20:876`): a "Filling for <app>" card (the app's initial in an accent squircle, its
+ * package and, when Play installed it, "from Google Play", the shield) over the warnings card (a warn-tinted rounded
+ * card, one per line), the section header with "Show all logins" and the search icon button, the login cards (the
+ * login's initial in a muted circle, name and masked login, a tonal Fill chip saying what a tap fills; the card itself is
+ * the tap target, with a ripple) and a footer: back to the keys, "Passwords are filled, never shown here." and Open
+ * vault. States that cannot serve a login show a hero glyph in a key-coloured circle over the message and its buttons.
+ * Colours: theme tokens only (the tonal tint is the accent at low alpha, as the lock badge's).
  */
 class VaultPanelView(context: Context) : FrameLayout(context) {
     var heightProvider: () -> Int = { 0 }
@@ -77,18 +79,25 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     private var notice: VaultNotice? = null
     private var busy = false
 
-    /** Who the panel fills for (V2 H1): the app's initial in a squircle, its label and package beside it. */
+    /** Who the panel fills for (V2 H1): a card with the app's initial in a squircle, "Filling for <app>" and its package. */
     private val who = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(16f), dp(4f), dp(16f), dp(2f))
+        setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
     }
-    private val whoIcon = squircle(22f, 11f)
-    private val whoLabel = text(13f, bold = true).apply {
+    private val whoIcon = squircle(32f, 10f)
+    private val whoTitle = text(15f, bold = true).apply {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
-        setPadding(dp(10f), 0, 0, 0)
     }
+    private val whoSub = text(13f).apply {
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+    private val whoShield = FrameLayout(context)
+
+    /** What TalkBack and the tests read for the card: the same "In <app> · <package>" line as before the redesign. */
+    private var whoDescription: String = ""
     private val bannerCard = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
@@ -152,7 +161,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     private val footer = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL or Gravity.END
-        setPadding(dp(8f), 0, dp(10f), 0)
+        setPadding(dp(4f), 0, dp(6f), 0)
     }
 
     private val panelColumn = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -162,8 +171,15 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         private set
 
     init {
-        who.addView(whoIcon, LinearLayout.LayoutParams(dp(22f), dp(22f)))
-        who.addView(whoLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        who.addView(whoIcon, LinearLayout.LayoutParams(dp(32f), dp(32f)))
+        val whoTexts = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), 0, dp(8f), 0)
+        }
+        whoTexts.addView(whoTitle)
+        whoTexts.addView(whoSub)
+        who.addView(whoTexts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        who.addView(whoShield, LinearLayout.LayoutParams(dp(20f), dp(20f)))
         bannerCard.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         header.addView(heading, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         messageBox.addView(hero, LinearLayout.LayoutParams(dp(44f), dp(44f)))
@@ -175,7 +191,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         val column = panelColumn
         column.addView(who, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(bannerWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40f)))
+        column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48f)))
         column.addView(noticeView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // The message states sit in a scroll view that fills the middle: a small panel height or large text never
         // clips the buttons away.
@@ -185,7 +201,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         middle.addView(messageScroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         middle.addView(compactCard, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { setMargins(dp(8f), dp(6f), dp(8f), dp(6f)) })
         column.addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        column.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42f)))
+        column.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48f)))
         addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         render(state, notice, busy)
     }
@@ -204,9 +220,16 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         this.notice = notice
         this.busy = busy
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (theme.isGradient) theme.backgroundStops else intArrayOf(theme.bgTop, theme.bgTop))
-        listOf(heading, message, messageTitle, whoLabel).forEach { it.setTextColor(theme.stripText) }
+        listOf(heading, message, messageTitle).forEach { it.setTextColor(theme.stripText) }
         whoIcon.setTextColor(theme.onAccent)
         (whoIcon.background as? GradientDrawable)?.setColor(theme.accent)
+        whoTitle.setTextColor(theme.accentText)
+        whoSub.setTextColor(theme.accentText)
+        who.background = GradientDrawable().apply {
+            cornerRadius = 14f * d
+            setColor(withAlpha(theme.accent, 0.14f))
+            if (theme.hasBorder) setStroke(dp(theme.borderWidthDp), theme.border)
+        }
         banner.setTextColor(theme.warn)
         bannerCard.background = GradientDrawable().apply {
             cornerRadius = 10f * d
@@ -219,6 +242,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         messageButtons.removeAllViews()
         while (header.childCount > 1) header.removeViewAt(1)
         footer.removeAllViews()
+        compactCard.removeAllViews() // a stale hidden strip must not answer button("open") for the visible footer
         compactCard.visibility = GONE
         footer.visibility = if (state is VaultPanelState.Ready) VISIBLE else GONE
         noticeView.text = notice?.let { context.getString(noticeText(it)) }.orEmpty()
@@ -302,7 +326,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         (who.parent as? ViewGroup)?.removeView(who)
         (bannerWrap.parent as? ViewGroup)?.removeView(bannerWrap)
         val lp = { LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
-        target.addView(who, 0, lp())
+        target.addView(who, 0, lp().apply { setMargins(dp(12f), dp(6f), dp(12f), dp(2f)) })
         target.addView(bannerWrap, 1, lp())
     }
 
@@ -340,15 +364,27 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         }
         ViewCompat.setAccessibilityHeading(heading, true)
         if (s.mode == ListMode.SEARCH) header.addView(action(R.string.vault_clear_search, "clear", compact = true) { onClearSearch() })
+        // "Show all logins" sits by the search button where a list could hold more (added below, before it is known).
+        val showAllSlot = header.childCount
         header.addView(iconAction(ToolIcon.SEARCH, R.string.vault_search, "search") { onSearch() })
         footer.addView(iconAction(ToolIcon.KEYBOARD, R.string.emoji_back_to_keys, "keys") { onUseKeys() })
-        footer.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        footer.addView(action(R.string.vault_open_app, "open") { onOpenVault() })
+        footer.addView(lockNote(), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        footer.addView(action(R.string.vault_open_app, "open", glyph = ToolIcon.EXTERNAL) { onOpenVault() })
         val app = s.requester
         // Who the field belongs to, before anything is filled (V2 H1).
         if (app != null) {
-            whoLabel.text = context.getString(R.string.vault_for_app, app.label, app.packageName)
+            whoDescription = context.getString(R.string.vault_for_app, app.label, app.packageName)
+            whoTitle.text = context.getString(R.string.vault_filling_for, app.label)
+            whoSub.text = if (app.fromPlayStore) context.getString(R.string.vault_from_play, app.packageName) else app.packageName
             whoIcon.text = app.label.firstOrNull()?.uppercase() ?: "?"
+            whoShield.removeAllViews()
+            whoShield.visibility = if (app.fromPlayStore) VISIBLE else GONE
+            whoShield.addView(GlyphView(context, ToolIcon.SHIELD, theme.accentText, 20f), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            who.contentDescription = whoDescription
+            who.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+            whoIcon.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            whoTitle.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            whoSub.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
             who.visibility = VISIBLE
         }
         // Not installed by Play; the keyboard cannot see the site in a browser; an unlinked login could belong to another
@@ -383,7 +419,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         }
         shown = s.items
         if (s.mode == ListMode.MATCHES || (s.mode == ListMode.UNLINKED && s.items.isNotEmpty())) {
-            footer.addView(action(R.string.vault_show_all, "all") { onShowAll() }, footer.childCount - 1)
+            header.addView(action(R.string.vault_show_all, "all", compact = true) { onShowAll() }, showAllSlot)
         }
         if (s.items.isEmpty()) {
             if (s.mode == ListMode.UNLINKED) {
@@ -422,7 +458,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(58f)
+            minimumHeight = dp(56f)
             tag = label.id
             alpha = if (usable) 1f else 0.45f
             background = ripple(
@@ -444,14 +480,22 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
             }
         }
         asButton(row)
-        val initial = squircle(38f, 15f).apply {
+        val initial = TextView(context).apply {
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(theme.keyText)
             text = label.title.firstOrNull()?.uppercase() ?: "?"
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(withAlpha(theme.keyText, 0.08f))
+            }
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        row.addView(initial, LinearLayout.LayoutParams(dp(38f), dp(38f)).apply { marginStart = dp(10f) })
+        row.addView(initial, LinearLayout.LayoutParams(dp(36f), dp(36f)).apply { marginStart = dp(12f) })
         val texts = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(11f), 0, dp(4f), 0)
+            setPadding(dp(12f), 0, dp(6f), 0)
             importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         }
         texts.addView(text(15f, bold = true).apply {
@@ -461,7 +505,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
             ellipsize = TextUtils.TruncateAt.END
         })
         if (label.maskedLogin.isNotEmpty()) {
-            texts.addView(text(12.5f).apply {
+            texts.addView(text(13f).apply {
                 text = label.maskedLogin
                 setTextColor(theme.hintText)
                 maxLines = 1
@@ -469,20 +513,28 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
             })
         }
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // The tonal Fill chip (the accent at low alpha, accent text, the key glyph): it says what a tap fills; the row is the target.
         row.addView(
-            text(11.5f, bold = true).apply {
-                text = actionText
-                setTextColor(theme.accentText)
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                maxLines = 1
-                setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
+                minimumHeight = dp(36f)
+                setPadding(dp(12f), 0, dp(14f), 0)
                 background = GradientDrawable().apply {
-                    cornerRadius = 20f * d
-                    setStroke(dp(1f), withAlpha(theme.accentText, 0.55f))
+                    cornerRadius = 18f * d
+                    setColor(withAlpha(theme.accent, 0.14f))
                 }
                 importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+                addView(GlyphView(context, ToolIcon.KEY, theme.accentText, 16f), LinearLayout.LayoutParams(dp(16f), dp(16f)).apply { marginEnd = dp(6f) })
+                addView(
+                    text(13f, bold = true).apply {
+                        text = actionText
+                        setTextColor(theme.accentText)
+                        maxLines = 1
+                    },
+                )
             },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10f) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8f) },
         )
         return row
     }
@@ -505,19 +557,23 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
     internal val titleText: CharSequence? get() = messageTitle.text.takeIf { messageTitle.visibility == VISIBLE }
     internal val messageText: CharSequence get() = if (compactCard.visibility == VISIBLE) compactText.text else message.text
     internal val bannerText: CharSequence? get() = banner.text.takeIf { bannerWrap.visibility == VISIBLE }
-    internal val whoText: CharSequence? get() = whoLabel.text.takeIf { who.visibility == VISIBLE }
+    internal val whoText: CharSequence? get() = whoDescription.takeIf { who.visibility == VISIBLE }
     internal val noticeText: CharSequence? get() = noticeView.text.takeIf { noticeView.visibility == VISIBLE }
 
-    private fun action(text: Int, tag: String, compact: Boolean = false, click: () -> Unit): View = TextView(context).apply {
+    private fun action(text: Int, tag: String, compact: Boolean = false, glyph: ToolIcon? = null, click: () -> Unit): View = TextView(context).apply {
         this.text = context.getString(text)
         this.tag = "vault:$tag"
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 12.5f else 13.5f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) 12.5f else 13f)
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        minHeight = dp(40f)
+        minHeight = dp(48f)
         minWidth = dp(48f)
-        setPadding(dp(if (compact) 10f else 14f), 0, dp(if (compact) 10f else 14f), 0)
+        setPadding(dp(if (compact) 10f else 12f), 0, dp(if (compact) 10f else 12f), 0)
         setTextColor(theme.accentText)
+        if (glyph != null) {
+            setCompoundDrawables(ToolIconDrawable(context, glyph, theme.accentText, dp(16f)).also { it.setBounds(0, 0, dp(16f), dp(16f)) }, null, null, null)
+            compoundDrawablePadding = dp(6f)
+        }
         isClickable = true
         isFocusable = true
         setOnClickListener {
@@ -532,7 +588,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER
         this.tag = "vault:$tag"
-        minimumHeight = dp(42f)
+        minimumHeight = dp(48f)
         setPadding(dp(if (icon != null) 13f else 18f), 0, dp(18f), 0)
         background = ripple(GradientDrawable().apply { setColor(theme.accent); cornerRadius = 21f * d }, 21f)
         if (icon != null) addView(GlyphView(context, icon, theme.onAccent, 17f), LinearLayout.LayoutParams(dp(17f), dp(17f)).apply { marginEnd = dp(7f) })
@@ -562,7 +618,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(theme.accentText)
         gravity = Gravity.CENTER
-        minHeight = dp(42f)
+        minHeight = dp(48f)
         setPadding(dp(16f), 0, dp(16f), 0)
         background = ripple(GradientDrawable().apply { cornerRadius = 21f * d; setStroke(dp(1.5f), withAlpha(theme.accentText, 0.6f)) }, 21f)
         isClickable = true
@@ -574,7 +630,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         asButton(this)
     }
 
-    /** A header icon button: the glyph centred in a 40 dp target, the label spoken (and the tag the tests use). */
+    /** A header icon button: the glyph centred in a 48 dp target, the label spoken (and the tag the tests use). */
     private fun iconAction(icon: ToolIcon, label: Int, tag: String, click: () -> Unit): View {
         val v = GlyphView(context, icon, theme.stripText, 18f).apply {
             this.tag = "vault:$tag"
@@ -582,7 +638,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
             contentDescription = context.getString(label)
             isClickable = true
             isFocusable = true
-            background = ripple(GradientDrawable().apply { cornerRadius = 20f * d })
+            background = ripple(GradientDrawable().apply { cornerRadius = 24f * d }, 24f)
             setOnClickListener {
                 tap(this)
                 if (!busy) click()
@@ -590,8 +646,25 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         }
         asButton(v)
         return v.also {
-            it.layoutParams = LinearLayout.LayoutParams(dp(40f), dp(40f))
+            it.layoutParams = LinearLayout.LayoutParams(dp(48f), dp(48f))
         }
+    }
+
+    /** The footer's reassurance: a lock and "Passwords are filled, never shown here." (the design's frame `20:876`). */
+    private fun lockNote(): View = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4f), 0, dp(4f), 0)
+        addView(GlyphView(context, ToolIcon.LOCK, theme.hintText, 14f), LinearLayout.LayoutParams(dp(14f), dp(14f)).apply { marginEnd = dp(6f) })
+        addView(
+            text(12f).apply {
+                text = context.getString(R.string.vault_never_shown)
+                setTextColor(theme.hintText)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
     }
 
     /** The site's or app's initial on an accent squircle. */
