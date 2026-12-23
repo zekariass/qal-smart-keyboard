@@ -1220,4 +1220,16 @@
     <string name="pw_theme_unlock">ክፈቱ</string>
     <string name="pw_theme_daily_limit">ናይ መዓልቲ ደረት፦ %1$d</string>
     <string name="pw_no_theme_rewards">ኣብዚ እዋን ናይ ሽልማት ገጽታታት የለዉን።</string>
+    <!-- Shared companion components (ui/components) -->
+    <string name="zk_back">ተመለስ</string>
+    <string name="zk_badge_free">ናጻ</string>
+    <string name="zk_badge_one_ad">▶ 1 መወዓውዒ</string>
+    <string name="zk_badge_in_use">ኣብ ጥቅሚ ዘሎ</string>
+    <string name="zk_badge_ai">AI</string>
+    <string name="zk_badge_recommended">ዝምከር</string>
+    <string name="zk_pro">Pro</string>
+    <string name="zk_loading">ይጽዓን ኣሎ</string>
+    <string name="zk_meter_value">%1$d ካብ %2$d</string>
+    <string name="zk_status_success">ተዓዊቱ</string>
+    <string name="zk_status_warning">ማስጠንቀቂ</string>
 </resources>

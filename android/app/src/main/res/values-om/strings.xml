@@ -1220,4 +1220,16 @@
     <string name="pw_theme_unlock">Banaa</string>
     <string name="pw_theme_daily_limit">Daangaa guyyaa: %1$d</string>
     <string name="pw_no_theme_rewards">Yeroo ammaa bifni badhaasaa hin jiru.</string>
+    <!-- Shared companion components (ui/components) -->
+    <string name="zk_back">Deebi\'i</string>
+    <string name="zk_badge_free">Bilisa</string>
+    <string name="zk_badge_one_ad">▶ beeksisa 1</string>
+    <string name="zk_badge_in_use">Itti fayyadamamaa jira</string>
+    <string name="zk_badge_ai">AI</string>
+    <string name="zk_badge_recommended">Kan gorfamu</string>
+    <string name="zk_pro">Pro</string>
+    <string name="zk_loading">Fe\'amaa jira</string>
+    <string name="zk_meter_value">%2$d keessaa %1$d</string>
+    <string name="zk_status_success">Milkaa\'eera</string>
+    <string name="zk_status_warning">Akeekkachiisa</string>
 </resources>

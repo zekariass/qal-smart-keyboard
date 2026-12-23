@@ -1218,4 +1218,16 @@
     <string name="pw_theme_unlock">ይክፈቱ</string>
     <string name="pw_theme_daily_limit">የዕለት ገደብ፦ %1$d</string>
     <string name="pw_no_theme_rewards">በአሁኑ ጊዜ የሽልማት ገጽታዎች የሉም።</string>
+    <!-- Shared companion components (ui/components) -->
+    <string name="zk_back">ተመለስ</string>
+    <string name="zk_badge_free">ነጻ</string>
+    <string name="zk_badge_one_ad">▶ 1 ማስታወቂያ</string>
+    <string name="zk_badge_in_use">በአገልግሎት ላይ</string>
+    <string name="zk_badge_ai">AI</string>
+    <string name="zk_badge_recommended">የሚመከር</string>
+    <string name="zk_pro">Pro</string>
+    <string name="zk_loading">በመጫን ላይ</string>
+    <string name="zk_meter_value">%1$d ከ%2$d</string>
+    <string name="zk_status_success">ተሳክቷል</string>
+    <string name="zk_status_warning">ማስጠንቀቂያ</string>
 </resources>
