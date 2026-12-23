@@ -5,64 +5,45 @@
     <string name="app_name">Zekey Smart Keyboard</string>
 
     <!-- Onboarding -->
+    <string name="onb_skip_short">ሕለፉ</string>
+    <string name="onb_get_started">ጀምሩ</string>
+    <string name="onb_hero_title">ብቋንቋኹም ብቕልጡፍ ጽሓፉ</string>
+    <string name="onb_hero_body">ንኣማርኛ፣ ትግርኛ፣ ኣፋን ኦሮሞን እንግሊዝኛን ዝኸውን ኪቦርድ፣ ፎነቲክ ኣጻሕፋ፣ ሓላይ ሓሳባትን ምስ ደለኹም ሓገዝ AIን ዝሓዘ።</string>
+    <string name="onb_promise_offline">ብዘይ ኢንተርነት ይሰርሕ</string>
+    <string name="onb_promise_private">ኣብ ስልክኹም ይጸንሕ</string>
+    <string name="onb_promise_no_account">ኣካውንት ኣይድልን</string>
+    <string name="onb_turn_on_body">ኣብ ቅጥዕታት Android ክልተ ቀልጢፍ ዝበርሁ መቐያየሪታት። ብቐጥታ ናብዚ ንመልሰኩም።</string>
+    <string name="onb_check_enable_title">Zekey ኣብርሁ</string>
+    <string name="onb_check_enable_subtitle">ኣብ ዝርዝር ኪቦርዳት</string>
+    <string name="onb_check_switch_title">ናብ Zekey ቀይሩ</string>
+    <string name="onb_check_switch_subtitle">እትጽሕፉሉ ኪቦርድ ግበርዎ</string>
+    <string name="onb_system_warning_note">Android ንኩሉ ኪቦርድ ሓደ ዓይነት መጠንቀቕታ የርኢ። Zekey እትጽሕፍዎ ኣብ ስልክኹም የቐምጥ።</string>
+    <string name="onb_step_done">ተወዲኡ</string>
+    <string name="onb_lang_default_badge">ነባሪ</string>
+    <string name="onb_lang_footer">ቋንቋታት፣ ቅደም ተኸተልን ኣገባብ ኣጻሕፋን ኣብ ዝኾነ እዋን ካብ ቅጥዕታት ቀይሩ።</string>
+    <string name="onb_try_body">ድምጺ ብላቲን ፊደላት ጽሓፉ። Zekey ብግእዝ የጽሕፎ።</string>
+    <string name="onb_try_prompt">\"selam\" ኢልኩም ፈትኑ።</string>
+    <string name="onb_try_salam">ጽቡቕ! ሰላም ጸሓፍኩም። ሕጂ \"ameseginalehu\" ፈትኑ።</string>
+    <string name="onb_try_thanks">ብሉጽ! አመሰግናለሁ ጸሓፍኩም። Zekey ድሉው እዩ።</string>
+    <string name="onb_chip_longpress">ንሱ ሲ ሳ ጸቒጥኩም ሓዙ</string>
+    <string name="onb_chip_globe">🌐 ቋንቋ የቐይር</string>
+    <string name="onb_chip_space">ኣመልካቲ ንምንቅናቕ ባዶ ቦታ ሓዙ</string>
     <string name="onb_step_progress">ስጉምቲ %1$d ካብ %2$d</string>
-    <string name="onb_skip">ምድላው ሕለፉ</string>
     <string name="onb_skip_description">ምድላው ሕለፉ። ካብ ቅጥዕታት ደጊምኩም ከተካይድዎ ትኽእሉ ኢኹም።</string>
     <string name="onb_back">ተመለሱ</string>
     <string name="onb_continue">ቀጽሉ</string>
-    <string name="onb_welcome_title">እንቋዕ ናብ Zekey Smart Keyboard ብደሓን መጻእኩም</string>
-    <string name="onb_welcome_intro">ንኣማርኛ፣ ትግርኛ፣ ኣፋን ኦሮሞን እንግሊዝኛን ስማርት ኪቦርድ። ማዋቀርያ ሓደ ደቒቕ የወስድ።</string>
-    <string name="onb_privacy_title">ብሕታውነትኩም</string>
-    <string name="onb_privacy_offline">ዝተወከሱ ኣገባባት ምጽሓፍ ብዘይ ኢንተርነት ይሰርሓሉ።</string>
-    <string name="onb_privacy_keystrokes">እቲ እትጽሕፎ ጽሑፍ ኣብ ስልክኩም ይጸንሕ፤ ኦንላይን ባህሪ ምርጻፅ እንተ ምሪጽኩም ጥራይ እዩ ዝወጽእ።</string>
-    <string name="onb_privacy_ai">እዚ ስሪት ባህርያት AI የብሉን። እንተ ተወሲኾም፣ ኣማራጺ ክኾኑን ምስ ሓተትኩም ጥራይ ክሰርሑን እዮም።</string>
-    <string name="onb_privacy_settings">ቅጥዕታት ኪቦርድኩም ኣብዚ መሳርሒ ይዕቀቡ።</string>
     <string name="onb_privacy_link">ናይ ብሕታውነት ማስታወቂያ አንብቡ</string>
     <string name="onb_privacy_link_description">ናይ ብሕታውነት ማስታወቂያ ኣብ መቃጸሊኩም አንብቡ</string>
 
-    <string name="onb_feature_language_title">ቋንቋታት ከም እትደሊ ጸሓፍ</string>
-    <string name="onb_feature_language_body">ብፎነቲክ ጸሓፍ፣ ናይ ፊደል ሰሌዳታት ተጠቐም፣ ጽሑፍ ተርጕም፣ ካብ ኪቦርድ ዘይወጽእ ቋንቋ ቀይር።</string>
-    <string name="onb_feature_language_point_phonetic">ንዝተወ ሰናይ ቋንቋታት ፎነቲክ ጽሑፍ</string>
-    <string name="onb_feature_language_point_translate">ኣብ እዋን ጽሑፍ ትርጉም</string>
-    <string name="onb_feature_language_point_switch">ቅልጡፍ ለውጢ ቋንቋን ሰሌዳን</string>
-    <string name="onb_feature_passwords_title">ናይ ምስጢር ቃላት ኣብ ጻዕሪ ኢድካ</string>
-    <string name="onb_feature_passwords_body">Zekey Password Manager ናይ መእተዊ ሓበሬታ ንዝተወ ሰናይ autofillን ቅዳሕን ክዳለዉ ይኽእል።</string>
-    <string name="onb_feature_passwords_point_manager">ናይ ምስጢር ቃል መቆጻጸሪን ውሑስ ትኩረትን</string>
-    <string name="onb_feature_passwords_point_private">ብመራኸቢ ምርግጋእ ዝተሓለወ ምስራዕ</string>
-    <string name="onb_feature_creative_title">ኣብ ውሽጢ ኪቦርድ ፍጠር</string>
-    <string name="onb_feature_creative_body">ስእሊ ሰሓል ስደድ፣ QR ኮድ ፍጠር፣ ከምኡውን ካብ ካልእ ኣፕ ዘይወጽእ ናይ ጽሑፍ ዲዛይን ስራሕ።</string>
-    <string name="onb_feature_creative_point_draw">ብኢድ ዝተሰሓለ ስእሊ ስደድ</string>
-    <string name="onb_feature_creative_point_qr">ንጽሑፍ፣ ንልንክን ንWi-Fi QR ኮድ ፍጠር</string>
-    <string name="onb_feature_creative_point_art">Word artን ፈጠራዊ ናይ ጽሑፍ ዲዛይንን</string>
-    <string name="onb_feature_tools_title">ናይ መዓልቲ መሳርሒታት ብሓደ ጠቒሳ</string>
-    <string name="onb_feature_tools_body">ኣብ እዋን ጽሑፍ ካልኩሌተርን ናይ ኣሃዝ ለውጥን ከም ናይ ኪቦርድ መሳርሒታት ተጠቐም።</string>
-    <string name="onb_feature_tools_point_calculator">ዝርርብካ ከይተርፍ ስላት</string>
-    <string name="onb_feature_tools_point_units">ኣሃዛት ቀጥታ ካብ ኪቦርድ ቀይር</string>
-
     <string name="onb_enable_title">ኪቦርድ ኣበርኹ</string>
-    <string name="onb_enable_body">Android ኣፕሊኬሽናት ኪቦርድ ብኣውቶማቲክ ክኽፍቱ ኣይፍቅድን። ናይ ኪቦርድ ቅጥዒ ክፈት፣ Zekey ኣብር፣ እንተ ተመሊስካውም እዚ ስክሪን ብኣውቶማቲክ ይፍለጥ።</string>
     <string name="onb_enable_button">ቅጥዕታት ኪቦርድ ክፈቱ</string>
-    <string name="onb_enable_status_on">በሪኹ ኣሎ።</string>
-    <string name="onb_enable_status_off">ገና ኣይበርሀን።</string>
-    <string name="onb_enable_warning">Android ናይ ኪቦርድ ኣተኹሮ መጠንቀቕታ ክርኢ ይኽእል። እዚ ንካልኦት ኪቦርዳት ኩነት ኵሉ እዩ።</string>
 
-    <string name="onb_select_title">ኪቦርድ ምረጹ</string>
-    <string name="onb_select_body">Zekey ንቁ ኪቦርድ ክኸውን ግበር። እንተ ተመሊስካውም እዚ ስክሪን ምርጫኻ ብኣውቶማቲክ ይፍለጥ።</string>
     <string name="onb_select_button">ኪቦርድ ምረጹ</string>
-    <string name="onb_select_status_on">Zekey ተመሪጹ ኣሎ።</string>
-    <string name="onb_select_status_off">ካልእ ኪቦርድ ተመሪጹ ኣሎ።</string>
 
     <string name="onb_lang_title">ቋንቋታትኩም</string>
-    <string name="onb_lang_body">ዝደልይኩም ቋንቋታት ምረጹ እሞ ቅደም ተኸተሎም ኣሳስሩ። ድሕሪኡ ክትቕይርዎ ትኽእሉ ኢኹም።</string>
-    <string name="onb_lang_first_badge">ቀዳማይ</string>
-    <string name="onb_lang_make_first">ቀዳማይ ግበሩ</string>
-    <string name="onb_lang_make_first_description">%1$s ቀዳማይ ቋንቋ ግበሩ</string>
-    <string name="onb_lang_enabled_description">%1$s ተጠቐሙ</string>
-    <string name="onb_lang_up">ላዕሊ</string>
+    <string name="onb_lang_body">እትጽሕፉሎም ምረጹ። 🌐 ኣብ መንጎኦም ይቕይር፤ እቲ ቀዳማይ ነባሪ እዩ።</string>
     <string name="onb_lang_up_description">%1$s ናብ ላዕሊ ኣልዕሉ</string>
-    <string name="onb_lang_down">ታሕቲ</string>
     <string name="onb_lang_down_description">%1$s ናብ ታሕቲ ኣውርዱ</string>
-    <string name="onb_lang_mode_title">%1$s ብኸመይ ክትጽሕፉ ትደልዩ?</string>
     <string name="onb_mode_phonetic">ፎነቲክ QWERTY (ዝምከር)</string>
     <string name="onb_mode_phonetic_hint">ብላቲን ፊደላት ጽሓፉ፣ ንኣብነት selam፣ ሰላም ድማ ትረኽቡ።</string>
     <string name="onb_mode_fidel">ሰሌዳ ፊደል</string>
@@ -77,29 +58,16 @@
     <string name="lang_ti_short">ትግርኛ</string>
 
     <string name="onb_tutorial_title">ፈትንዎ</string>
-    <string name="onb_tutorial_body">ኪቦርድኩም ድልው እዩ። ንምርኣይ ኣብ ታሕቲ ጽሓፉ።</string>
     <string name="onb_tutorial_field_label">Zekey ንምርኣይ ኣብዚ ጽሓፉ…</string>
-    <string name="onb_tutorial_not_selected">Zekey ናይ ሕጂ ኪቦርድኩም ስለ ዘይኮነ፣ እቲ ኣብ ታሕቲ ዘሎ ሳጹን ካልእ ኪቦርድ ክጥቀም እዩ።</string>
-    <string name="onb_tips_title">ምኽርታት</string>
     <string name="onb_tip_phonetic">ንዝተወከሱ ፊደላት ግእዝ ብላቲን ፊደላት ጽሓፉ፣ ንኣብነት selam።</string>
-    <string name="onb_tip_fidel">ተጨማዲ ፊደላትን ቅርጽታትን ንምርካብ መጠቐሲ ከተትኩሉ ተጸቕጡ።</string>
-    <string name="onb_tip_globe_tap">ቋንቋ ንምቕያር ናይ ቋንቋ ለውጢ መጠቐሲ ጠውቑ።</string>
     <string name="onb_tip_globe_long">መጠወቒ ሉል: ኣብ መንጎ ሰሌዳታት ናይ ሕጂ ቋንቋ (ንኣብነት ፎነቲክ፣ ፊደልን ABCን) ንምቕያር ጸቒጥኩም ሓዙ።</string>
-    <string name="onb_tip_abc">ብእንግሊዝኛ ንምጽሓፍ ABC ጠውቑ።</string>
     <string name="onb_tip_space">ባዶ ቦታ: ካብ ዝርዝር ቋንቋ ንምምራጽ ጸቒጥኩም ሓዙ።</string>
-    <string name="onb_tip_punctuation">ተጨማዲ መረጽቲ ንምርካብ ስርዓተ ነጥቢ ተጸቕጡ።</string>
-    <string name="onb_tip_draft">ንድፊ ዝተባህሉ ቃላት ካብ ገና ዝምርመር ዘሎ ሓበሬታ ቋንቋ ዝመጹ እዮም።</string>
     <string name="onb_finish">ምድላው ወድኡ</string>
 
     <string name="onb_progress_description">የማዋቀርያ ምስሪሕ፡ ስጉምቲ %1$d ካብ %2$d</string>
-    <string name="onb_privacy_no_account">ነቲ ኪቦርድ ንምጥቃም ኣካውንት ኣይድልን።</string>
-    <string name="onb_lang_reorder_description">%1$s ኣሳስሩ። ስቐሩዎ ወይስ ናይ ምንቅስቃስ ተግባራት ተጠቐሙ።</string>
     <string name="onb_tutorial_missing_enabled">Zekey ኣይበርሀን። ማዋቀርያ ካብ ምውዳእኩም በፅሒ ተመሊስኩም ኣበርኽዎ።</string>
     <string name="onb_tutorial_missing_selected">ካልእ ኪቦርድ ንቁሕ እዩ። ማዋቀርያ ካብ ምውዳእኩም በፅሒ ተመሊስኩም Zekey ምረጹ።</string>
     <string name="onb_return_to_keyboard_setup">ናብ ማዋቀርያ ኪቦርድ ተመለሱ</string>
-    <string name="onb_auth_email">ብኢመይል ቀጽሉ</string>
-    <string name="onb_auth_phone">ብስልክ ቀጽሉ</string>
-    <string name="onb_auth_another_method">ካልእ ኣገባብ ምእታው ተጠቐሙ</string>
 
     <!-- Settings entry point -->
     <string name="settings_setup_title">ምድላው ኪቦርድ</string>
@@ -165,11 +133,6 @@
     <string name="pd_clear_message">ኩሎም ዝተወሰኹን ዝተማህሩን ቃላትን ጽምዲ ቃላትን፣ ብኹሉ ቋንቋታት፣ ካብዚ መሳርሒ ይድምሰሱ። እዚ ክምለስ ኣይከኣልን።</string>
     <string name="pd_clear_confirm">ኩሉ ኣጽርዩ</string>
     <string name="pd_cancel">ሰርዙ</string>
-
-    <!-- Onboarding account step and sign-in -->
-    <string name="onb_account_title">ኣካውንት (ምርጫ)</string>
-    <string name="onb_account_body">Zekey ንምጥቃም ኣካውንት ኣይድልየኩምን። ንኣካውንት ባህርያት ንምጥቃም እተዉ።</string>
-    <string name="onb_account_skip_hint">ብዘይ ምእታው ክትቕጽሉ ትኽእሉ ኢኹም።</string>
 
     <string name="sync_dict_title">ናይ ውልቀ መዝገበ ቃላት ኣሰማምዑ</string>
     <string name="sync_dict_body">ዝወሰኽኩምዎም ወይ ኪቦርድ ዝተማህሮም ቃላት ኣብ ኩሎም መሳርሒታትኩም ይጸንሑ። ቃላት ኣብ ሰርቨራትና ተመስጢሮም ይዕቀቡ፣ ብውሑስ ምትእስሳር ናብ መሳርሒታትኩም ንምብጻሕ ጥራይ ይፍትሑ። ኣብ ዝኾነ ግዜ ከተጥፍእዎ ትኽእሉ ኢኹም።</string>

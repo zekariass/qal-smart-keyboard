@@ -62,7 +62,7 @@ fun nativeLanguageName(code: String): String {
 }
 
 /** The supporting line of a language: its UI-language name when that differs from the self-name, plus [extra]. */
-private fun languageLine(native: String, uiName: String, extra: String? = null): String? =
+internal fun languageLine(native: String, uiName: String, extra: String? = null): String? =
     listOfNotNull(uiName.takeIf { !it.equals(native, ignoreCase = true) }, extra?.takeIf { !it.equals(uiName, ignoreCase = true) })
         .joinToString(" · ").ifEmpty { null }
 

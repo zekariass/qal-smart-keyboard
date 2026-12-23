@@ -52,7 +52,6 @@ import com.qalsmartkeyboard.app.billing.BillingGraph
 import com.qalsmartkeyboard.app.billing.PlansRoute
 import com.qalsmartkeyboard.app.billing.PlansViewModel
 import com.qalsmartkeyboard.app.onboarding.ImeStatusReader
-import com.qalsmartkeyboard.app.onboarding.OnboardingAccountContent
 import com.qalsmartkeyboard.app.link.DeepLinkAction
 import com.qalsmartkeyboard.app.link.DeepLinks
 import com.qalsmartkeyboard.app.packs.PackUpdateScheduler
@@ -186,7 +185,7 @@ class MainActivity : FragmentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     val step = onboarding.state.value.step
-                    if (step == OnboardingStep.ENABLE || step == OnboardingStep.SELECT) {
+                    if (step == OnboardingStep.TURN_ON || step == OnboardingStep.TRY_IT) {
                         onboarding.onSystemState(ImeStatusReader.read(this@MainActivity))
                     }
                     delay(IME_SETUP_POLL_MS)
@@ -366,9 +365,10 @@ class MainActivity : FragmentActivity() {
                     rerun = false
                 }
             }
-            // The app follows the keyboard theme's lightness, except onboarding, sign-in and the paywall: those are always
-            // branded dark surfaces, so their system bars must use light icons even when the keyboard theme is light.
-            val darkSurface = showFlow || shown is AppDestination.SignIn || shown is AppDestination.Plans
+            // The app follows the keyboard theme's lightness, except sign-in and the paywall: those are always branded dark
+            // surfaces, so their system bars must use light icons even when the keyboard theme is light. Setup (U3.2) is a
+            // light or dark screen like the rest of the app.
+            val darkSurface = shown is AppDestination.SignIn || shown is AppDestination.Plans
             LaunchedEffect(dark, darkSurface) {
                 val style = if (dark || darkSurface) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
@@ -588,16 +588,6 @@ class MainActivity : FragmentActivity() {
                                 onSkip = onboarding::skip,
                                 onEdit = onboarding::edit,
                                 onReturnToKeyboardSetup = onboarding::returnToKeyboardSetup,
-                                accountContent = {
-                                    OnboardingAccountContent(
-                                        state = signInState,
-                                        actions = actions,
-                                        googleAvailable = googleSource.isConfigured,
-                                        guestAvailable = graph.repository.guestSupported,
-                                        hasGuestSession = hasGuest,
-                                        accountStatus = accountStatus,
-                                    )
-                                },
                             )
                             AppGate.LOADING, AppGate.APP -> Unit
                         }

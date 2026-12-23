@@ -5,64 +5,45 @@
     <string name="app_name">Zekey Smart Keyboard</string>
 
     <!-- Onboarding -->
+    <string name="onb_skip_short">Irra darbaa</string>
+    <string name="onb_get_started">Jalqabaa</string>
+    <string name="onb_hero_title">Afaan keessaniin dafaa barreessaa</string>
+    <string name="onb_hero_body">Kiiboordii Afaan Amaaraa, Tigrinyaa, Afaan Oromoo fi Ingliziitiif; barreessuu foonetikii, yaada smart fi gargaarsa AI yeroo barbaaddan qabu.</string>
+    <string name="onb_promise_offline">Interneetii malee hojjeta</string>
+    <string name="onb_promise_private">Bilbila keessan irra hafa</string>
+    <string name="onb_promise_no_account">Herregni hin barbaachisu</string>
+    <string name="onb_turn_on_body">Qindaa\'ina Android keessatti jijjiirama gabaabaa lama. Battaluma as isin deebisna.</string>
+    <string name="onb_check_enable_title">Zekey banaa</string>
+    <string name="onb_check_enable_subtitle">Tarree kiiboordiiwwan keessatti</string>
+    <string name="onb_check_switch_title">Gara Zekey jijjiiraa</string>
+    <string name="onb_check_switch_subtitle">Kiiboordii itti barreessitan isa taasisaa</string>
+    <string name="onb_system_warning_note">Android kiiboordii hundaaf akeekkachiisa tokkicha agarsiisa. Zekey wanta barreessitan bilbila keessan irratti eega.</string>
+    <string name="onb_step_done">Xumurameera</string>
+    <string name="onb_lang_default_badge">Durtii</string>
+    <string name="onb_lang_footer">Afaanota, tartiiba fi haala barreessuu yeroo kamiyyuu Qindaa\'ina keessaa jijjiiraa.</string>
+    <string name="onb_try_body">Sagalee qubee Laatiniitiin barreessaa. Zekey Ge\'eziin isiniif barreessa.</string>
+    <string name="onb_try_prompt">\"selam\" jedhanii yaalaa.</string>
+    <string name="onb_try_salam">Gaarii dha! ሰላም barreessiteetta. Amma \"ameseginalehu\" yaalaa.</string>
+    <string name="onb_try_thanks">Baay\'ee gaarii! አመሰግናለሁ barreessiteetta. Zekey qophiidha.</string>
+    <string name="onb_chip_longpress">ሱ ሲ ሳ argachuuf turaa tuqaa</string>
+    <string name="onb_chip_globe">🌐 afaan jijjiira</string>
+    <string name="onb_chip_space">Kaasaa socho\'suuf iddoo duwwaa qabaa</string>
     <string name="onb_step_progress">Tarkaanfii %1$d kan %2$d keessaa</string>
-    <string name="onb_skip">Qophii irra darbaa</string>
     <string name="onb_skip_description">Qophii irra darbaa. Qindaa\'ina keessaa irra deebi\'uun gaggeessuu dandeessu.</string>
     <string name="onb_back">Deebi\'aa</string>
     <string name="onb_continue">Itti fufaa</string>
-    <string name="onb_welcome_title">Baga gara Zekey Smart Keyboard dhuftan</string>
-    <string name="onb_welcome_intro">Afaan Amaaraa, Tigrinyaa, Afaan Oromoo fi Ingliziitiif kiiboordii smart. Qindaa\'inni daqiiqaa tokko qofa fudhata.</string>
-    <string name="onb_privacy_title">Dhuunfaa keessan</string>
-    <string name="onb_privacy_offline">Amaloonni barreessuu deeggaraman interneeta maleessa hojjetu.</string>
-    <string name="onb_privacy_keystrokes">Barreeffamni isin barreessitan bilbila keessan irra hafa; amala toora irraa yoo filattan qofa malee hin bahu.</string>
-    <string name="onb_privacy_ai">Fooyya\'insi kun amaloota AI hin qabu. Yoo dabalaman, filannoo ta\'anii yeroo isin gaafattan qofa hojjetu.</string>
-    <string name="onb_privacy_settings">Qindaa\'inni kiiboordii keessanii meeshaa kana irratti kuufama.</string>
     <string name="onb_privacy_link">Beeksisaa dhuunfaa dubbisaa</string>
     <string name="onb_privacy_link_description">Beeksisaa dhuunfaa boruuzar keessan keessatti dubbisaa</string>
 
-    <string name="onb_feature_language_title">Afaanoota akkuma barbaaddanii barreessaa</string>
-    <string name="onb_feature_language_body">Fooneetiikaan barreessaa, qopheessitoota Fidel fayyadamaa, barreeffama hiikaa, kiiboordii keessa turuun afaan jijjiiraa.</string>
-    <string name="onb_feature_language_point_phonetic">Afaanota deeggaramaniif barreessuu fooneetikaa</string>
-    <string name="onb_feature_language_point_translate">Hiikuu yeroo barreessitan</string>
-    <string name="onb_feature_language_point_switch">Afaanii fi qopheessaa saffisaan jijjiiruu</string>
-    <string name="onb_feature_passwords_title">Jecha icciitii harkaa keessan jira</string>
-    <string name="onb_feature_passwords_body">Zekey Password Manager odeeffannoo seensaa autofill fi kaapii deeggaramaniif qopheessuu danda’a.</string>
-    <string name="onb_feature_passwords_point_manager">Password manager fi kuusaa nageenya qabu</string>
-    <string name="onb_feature_passwords_point_private">Mirkaneessitoota meeshaatiin eegama</string>
-    <string name="onb_feature_creative_title">Kiiboordii keessatti uumaa</string>
-    <string name="onb_feature_creative_body">Suuraa harkaan kaawwachuu fi erguu, QR koodii uumuu, akkasumas dizayinii barreeffamaa aplikeeshinii biraa banuu malee gochuu dandeessu.</string>
-    <string name="onb_feature_creative_point_draw">Suuraa harkaan kaawwatame ergaa</string>
-    <string name="onb_feature_creative_point_qr">Barreeffama, liinkii fi Wi-Fiif QR koodii uumaa</string>
-    <string name="onb_feature_creative_point_art">Word art fi dizayinii barreeffamaa</string>
-    <string name="onb_feature_tools_title">Meeshaalee guyyaa guyyaa cuqaasu tokkoon</string>
-    <string name="onb_feature_tools_body">Yeroo barreessitan kalkuleetaraa fi jijjiiraa yunitii akka meeshaa kiiboordiitiin fayyadamaa.</string>
-    <string name="onb_feature_tools_point_calculator">Haasawa kee dhiisuu malee herrega</string>
-    <string name="onb_feature_tools_point_units">Yuunitii kiiboordii irraa jijjiiraa</string>
-
     <string name="onb_enable_title">Kiiboordii banaa</string>
-    <string name="onb_enable_body">Android aplikeeshinni kiiboordii ofumaan banuu hin eeyyamu. Qindaa’ina kiiboordii banaa, Zekey banaa, achiis yoo deebitte marshaa kun ofumaan beeka.</string>
     <string name="onb_enable_button">Qindaa\'ina kiiboordii banaa</string>
-    <string name="onb_enable_status_on">Baneera.</string>
-    <string name="onb_enable_status_off">Ammallee hin banamne.</string>
-    <string name="onb_enable_warning">Android akeekkachiisa qaqqabummaa kiiboordii agarsiisuu danda\'a. Kun kiiboordiiwwan sadarkaa lammiitiif idilee.</string>
 
-    <string name="onb_select_title">Kiiboordii filadhaa</string>
-    <string name="onb_select_body">Zekey kiiboordii ammaa ta’e filadhaa. Yoo deebitte marshaa kun filannoo kee ofumaan beeka.</string>
     <string name="onb_select_button">Kiiboordii filadhaa</string>
-    <string name="onb_select_status_on">Zekey filatameera.</string>
-    <string name="onb_select_status_off">Kiiboordiin biraa filatameera.</string>
 
     <string name="onb_lang_title">Afaanota keessan</string>
-    <string name="onb_lang_body">Afaanota isin barbaaddan filadhaa, tartiiba isaanii qindeessaa. Achiis booda jijjiiruu dandeessu.</string>
-    <string name="onb_lang_first_badge">Jalqabaa</string>
-    <string name="onb_lang_make_first">Jalqabaa godhaa</string>
-    <string name="onb_lang_make_first_description">%1$s afaan jalqabaa godhaa</string>
-    <string name="onb_lang_enabled_description">%1$s fayyadamaa</string>
-    <string name="onb_lang_up">Ol</string>
+    <string name="onb_lang_body">Kanneen itti barreessitan filadhaa. 🌐 isaan gidduu jijjiira; inni jalqabaa durtii dha.</string>
     <string name="onb_lang_up_description">%1$s ol kaasaa</string>
-    <string name="onb_lang_down">Gadi</string>
     <string name="onb_lang_down_description">%1$s gadi buusaa</string>
-    <string name="onb_lang_mode_title">%1$s akkamitti barreessuu barbaaddu?</string>
     <string name="onb_mode_phonetic">QWERTY foonetikii (ni gorfama)</string>
     <string name="onb_mode_phonetic_hint">Qubee Laatiniitiin barreessaa, fakkeenyaaf selam, ሰላም argattu.</string>
     <string name="onb_mode_fidel">Gabatee Fidalaa</string>
@@ -77,29 +58,16 @@
     <string name="lang_ti_short">Tigiraay</string>
 
     <string name="onb_tutorial_title">Yaalaa ilaalaa</string>
-    <string name="onb_tutorial_body">Kiiboordiin keessan qophii dha. Qormaataaf gadii barreessaa.</string>
     <string name="onb_tutorial_field_label">Zekey qormaachuuf asii barreessaa…</string>
-    <string name="onb_tutorial_not_selected">Zekey kiiboordii keessan isa ammaa miti, kanaaf saanduqni armaan gadii kan biraa fayyadama.</string>
-    <string name="onb_tips_title">Gorsa</string>
     <string name="onb_tip_phonetic">Arfiiwwan Ge\'ez deeggaraman uumuuf qubee Laatiin barreessaa, fakkeenyaaf selam.</string>
-    <string name="onb_tip_fidel">Qubee fi bocca dabalataa argachuuf furtuweratii turaa.</string>
-    <string name="onb_tip_globe_tap">Afaan jijjiiruuf furtuu jijjiirraa afaanii tuqaa.</string>
     <string name="onb_tip_globe_long">Furtuu addunyaa: akkaataa barreessuu afaan ammaa gidduu jijjiiruuf tuqaatii qabadhaa (fakkeenyaaf foonetikii, Fidala fi ABC).</string>
-    <string name="onb_tip_abc">Afaan Ingliziin barreessuuf ABC tuqaa.</string>
     <string name="onb_tip_space">Furtuu iddoo duwwaa: tarree keessaa afaan filachuuf tuqaatii qabadhaa.</string>
-    <string name="onb_tip_punctuation">Filannoo dabalataa argachuuf mallattoo xiyyeeffannaa turaa.</string>
-    <string name="onb_tip_draft">Jechoonni WIXINEE jedhamanii mallatteeffaman daataa afaanii ammallee qoratamaa jiru irraa dhufu.</string>
     <string name="onb_finish">Qophii xumuraa</string>
 
     <string name="onb_progress_description">Adeemsa qindaa\'inaa: tarkaanfii %1$d irraa %2$d</string>
-    <string name="onb_privacy_no_account">Kiiboordii fayyadamuuf herreggi hin barbaachisu.</string>
-    <string name="onb_lang_reorder_description">%1$s tartiibeessaa. Harkisiisaa yookaan gocha sochoosaa fayyadamaa.</string>
     <string name="onb_tutorial_missing_enabled">Zekey hin banamne. Qindaa\'ina xumuruu dura deebi\'aa banaa.</string>
     <string name="onb_tutorial_missing_selected">Kiiboordiin biraa hojjetaa jira. Qindaa\'ina xumuruu dura deebi\'aa Zekey filadhaa.</string>
     <string name="onb_return_to_keyboard_setup">Gara qindaa\'ina kiiboordiitti deebi\'aa</string>
-    <string name="onb_auth_email">Imeelii itti fufaa</string>
-    <string name="onb_auth_phone">Bilbilaan itti fufaa</string>
-    <string name="onb_auth_another_method">Mala seensaa biraa fayyadamaa</string>
 
     <!-- Settings entry point -->
     <string name="settings_setup_title">Qophii kiiboordii</string>
@@ -165,11 +133,6 @@
     <string name="pd_clear_message">Jechoonni fi lameen jechootaa dabalaman fi baratame hundi, afaanota hunda keessatti, meeshaa kana irraa ni haqamu. Kana deebisuun hin danda\'amu.</string>
     <string name="pd_clear_confirm">Hunda haqaa</string>
     <string name="pd_cancel">Dhiisaa</string>
-
-    <!-- Onboarding account step and sign-in -->
-    <string name="onb_account_title">Herrega (filannoo)</string>
-    <string name="onb_account_body">Zekey fayyadamuuf herreggi hin barbaachisu. Amaloota herregaa fayyadamuuf seena.</string>
-    <string name="onb_account_skip_hint">Seennaa malee itti fufuu dandeessu.</string>
 
     <string name="sync_dict_title">Galmee jechootaa dhuunfaa walsimsiisaa</string>
     <string name="sync_dict_body">Jechoota isin dabaltan ykn kiiboordiin baratu meeshaalee keessan hunda irratti qabadhaa. Jechoonni sarvarii keenya irratti iccitiidhaan kuufamu, meeshaalee keessaniif walqunnamtii nagaa qabuun qofa ergamu. Yeroo kamiyyuu dhaabuu dandeessu.</string>
