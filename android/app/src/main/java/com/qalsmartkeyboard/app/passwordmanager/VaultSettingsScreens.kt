@@ -39,6 +39,7 @@ import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.autofill.AutofillEnablement
 import java.util.UUID
 import kotlinx.coroutines.launch
+import com.qalsmartkeyboard.ime.R as ImeR
 
 // -----------------------------------------------------------------------------------------------
 // Security settings, devices, change password
@@ -110,7 +111,7 @@ internal fun SecurityScreen(
                 VaultNavRow(
                     title = stringResource(R.string.pm_qa_title),
                     subtitle = stringResource(R.string.pm_qa_row_subtitle),
-                    icon = painterResource(R.drawable.ic_settings_shield),
+                    icon = painterResource(ImeR.drawable.zk_ic_shield),
                     onClick = onOpenQuickAccess,
                 )
             }
@@ -163,7 +164,7 @@ internal fun SecurityScreen(
                 VaultNavRow(
                     title = stringResource(R.string.pm_device_access),
                     subtitle = stringResource(R.string.pm_device_access_subtitle),
-                    icon = painterResource(R.drawable.ic_settings_phone),
+                    icon = painterResource(ImeR.drawable.zk_ic_phone),
                     onClick = onOpenDevices,
                 )
                 HorizontalDivider(color = VaultColors.Border)
@@ -327,7 +328,7 @@ internal fun ChangePasswordScreen(
             ConfirmMatchText(new, confirm)
             if (new.isNotEmpty()) VaultStrengthMeter(new, minLength = MasterPasswordPolicy.MIN_LENGTH)
             Text(stringResource(R.string.pm_strength_guidance), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
-            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
+            InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
             Spacer(Modifier.height(4.dp))
             VaultPrimaryButton(
                 stringResource(R.string.pm_change_master_password),
@@ -361,7 +362,7 @@ internal fun SetNewPasswordScreen(busy: Boolean, onBack: () -> Unit, onSet: (Str
             if (new.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(new))
             ConfirmMatchText(new, confirm)
             if (new.isNotEmpty()) VaultStrengthMeter(new, minLength = MasterPasswordPolicy.MIN_LENGTH)
-            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
+            InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_key_stays_valid))
             Spacer(Modifier.height(4.dp))
             VaultPrimaryButton(
                 stringResource(R.string.pm_set_new_password_button),

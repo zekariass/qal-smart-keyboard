@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.ime.R as ImeR
 
 // -----------------------------------------------------------------------------------------------
 // Sign-in gate, welcome, setup, recovery key, unlock
@@ -138,7 +139,7 @@ internal fun VaultSetupScreen(busy: Boolean, onBack: () -> Unit, onCreate: (Stri
             if (confirm.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (password == confirm) {
-                        Icon(painterResource(R.drawable.ic_settings_check), null, tint = VaultColors.Success, modifier = Modifier.size(16.dp))
+                        Icon(painterResource(ImeR.drawable.zk_ic_check), null, tint = VaultColors.Success, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.pm_passwords_match), style = MaterialTheme.typography.bodySmall, color = VaultColors.Success)
                     } else {
                         Text(stringResource(R.string.pm_passwords_differ), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
@@ -229,7 +230,7 @@ internal fun RecoveryKeyConfirmScreen(
             if (onSaveFile != null) {
                 VaultSecondaryButton(stringResource(R.string.pm_save_key_file), enabled = !busy) { warnFile = true }
             }
-            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_safe_place))
+            InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_recovery_safe_place))
             InfoRow(icon = R.drawable.ic_vault_warning, tint = VaultColors.Error, text = stringResource(R.string.pm_recovery_loss_warning))
             Text(stringResource(R.string.pm_recovery_type_prompt), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)
             // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.

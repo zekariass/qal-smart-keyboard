@@ -358,7 +358,7 @@ class EmojiPanelView(context: Context) : View(context) {
             if (i >= 2) {
                 val icon = if (i == 2) ToolIcon.BACKSPACE else enterIcon(c.profile.enterLabel)
                 val size = min(min(r.width(), r.height()) * 0.5f, 24f * d)
-                ToolIcons.draw(canvas, icon, r.centerX(), r.centerY(), size, if (i == 3) theme.onAccent else theme.specialText, iconPaint)
+                ToolIcons.draw(context, canvas, icon, r.centerX(), r.centerY(), size, if (i == 3) theme.onAccent else theme.specialText, iconPaint)
                 continue
             }
             val label = if (i == 0) "ABC" else c.indicator

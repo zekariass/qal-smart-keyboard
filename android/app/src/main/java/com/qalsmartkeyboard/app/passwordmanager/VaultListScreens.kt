@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import java.util.UUID
+import com.qalsmartkeyboard.ime.R as ImeR
 
 // -----------------------------------------------------------------------------------------------
 // Dashboard
@@ -191,7 +192,7 @@ private fun FilterPill(selected: Boolean, label: String, icon: Int?, iconTint: C
     ) {
         Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             // The chosen chip also shows a tick: its fill and border colour are not the only sign (R3-14).
-            if (selected) Icon(painterResource(R.drawable.ic_settings_check), null, tint = VaultColors.PrimaryText, modifier = Modifier.size(14.dp))
+            if (selected) Icon(painterResource(ImeR.drawable.zk_ic_check), null, tint = VaultColors.PrimaryText, modifier = Modifier.size(14.dp))
             else if (icon != null) Icon(painterResource(icon), null, tint = iconTint, modifier = Modifier.size(14.dp))
             Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (selected) VaultColors.PrimaryText else VaultColors.TextSecondary, maxLines = 1)
         }

@@ -72,6 +72,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Screens that show decrypted vault data or act on the open vault: leaving them is forced when the vault locks. */
 private val UNLOCKED_SCREENS = setOf(
@@ -759,7 +760,7 @@ fun PasswordManagerHost(
                 shape = CircleShape,
                 containerColor = VaultColors.Primary,
                 contentColor = Color.White,
-            ) { Icon(painterResource(R.drawable.ic_settings_add), stringResource(R.string.pm_add_password)) }
+            ) { Icon(painterResource(ImeR.drawable.zk_ic_plus), stringResource(R.string.pm_add_password)) }
         },
     ) { padding ->
         // The soft keyboard pushes the content up instead of covering the lower fields and the Save button (R3-16): the

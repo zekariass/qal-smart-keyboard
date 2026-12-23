@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.api.SignedOutReason
 import com.qalsmartkeyboard.app.R
 import kotlinx.coroutines.delay
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Everything the sign-in UI can ask for, as plain callbacks (so the composables are testable without a view model). */
 class SignInActions(
@@ -299,7 +300,7 @@ private fun PhonePrefix() {
         Text("🇪🇹", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.width(6.dp))
         Text(PhoneInput.DEFAULT_PREFIX, color = AuthText, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Icon(painterResource(R.drawable.ic_settings_arrow_down), contentDescription = null, tint = AuthTextMuted, modifier = Modifier.size(14.dp))
+        Icon(painterResource(ImeR.drawable.zk_ic_chevron_down), contentDescription = null, tint = AuthTextMuted, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(10.dp))
         Box(Modifier.width(1.dp).height(22.dp).background(AuthFieldBorder))
         Spacer(Modifier.width(10.dp))
@@ -351,7 +352,7 @@ private fun PhoneAuthForm(state: SignInState, actions: SignInActions, googleAvai
     PhoneAuthField(state.phoneInput, actions.onPhone)
     Row(verticalAlignment = Alignment.Top) {
         Icon(
-            painterResource(R.drawable.ic_settings_info),
+            painterResource(ImeR.drawable.zk_ic_info),
             contentDescription = null,
             tint = AuthTextMuted,
             modifier = Modifier.padding(top = 2.dp).size(15.dp),

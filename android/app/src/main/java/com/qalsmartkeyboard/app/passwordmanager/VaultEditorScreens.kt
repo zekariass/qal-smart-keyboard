@@ -56,6 +56,7 @@ import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
 import java.util.UUID
+import com.qalsmartkeyboard.ime.R as ImeR
 
 // -----------------------------------------------------------------------------------------------
 // Add / edit credential
@@ -293,7 +294,7 @@ private fun CategoryRow(category: VaultEntryPayload.Category, onClick: () -> Uni
         ) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(categoryLabel(category)), color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
-                Icon(painterResource(R.drawable.ic_settings_arrow_forward), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(16.dp))
+                Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -343,7 +344,7 @@ internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
                 Text(site.name, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary, style = MaterialTheme.typography.titleSmall)
                 Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1)
             }
-            Icon(painterResource(R.drawable.ic_settings_arrow_forward), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+            Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -386,7 +387,7 @@ internal fun PasswordGeneratorDialog(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.pm_generator_title), fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) {
-                    Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_close), tint = VaultColors.TextSecondary)
+                    Icon(painterResource(ImeR.drawable.zk_ic_x), stringResource(R.string.pm_close), tint = VaultColors.TextSecondary)
                 }
             }
         },

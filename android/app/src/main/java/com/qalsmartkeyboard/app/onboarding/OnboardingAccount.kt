@@ -40,6 +40,7 @@ import com.qalsmartkeyboard.app.auth.SignInState
 import com.qalsmartkeyboard.app.auth.SignInStepBackHandler
 import com.qalsmartkeyboard.app.auth.SignInStep
 import com.qalsmartkeyboard.app.auth.messageText
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
  * The compact account chooser of the onboarding reference. Only methods implemented by the app's sign-in
@@ -99,7 +100,7 @@ fun OnboardingAccountContent(
                     AgeConfirmation(state, actions)
                 }
                 OnboardingAuthChoiceButton(
-                    icon = R.drawable.ic_settings_mail,
+                    icon = ImeR.drawable.zk_ic_mail,
                     label = stringResource(R.string.onb_auth_email),
                     enabled = state.busy == null,
                     onClick = {
@@ -108,7 +109,7 @@ fun OnboardingAccountContent(
                     },
                 )
                 OnboardingAuthChoiceButton(
-                    icon = R.drawable.ic_settings_phone,
+                    icon = ImeR.drawable.zk_ic_phone,
                     label = stringResource(R.string.onb_auth_phone),
                     enabled = state.busy == null,
                     onClick = {

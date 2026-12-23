@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import com.qalsmartkeyboard.ime.R as ImeR
 
 private enum class PaywallTab { PREMIUM, CREDITS, ADS }
 
@@ -134,7 +135,7 @@ private fun PaywallHeader(onClose: () -> Unit, restoring: Boolean, onRestore: ()
                         .testTag("paywall_close"),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ic_settings_close), contentDescription = stringResource(R.string.pw_close), tint = PaywallText, modifier = Modifier.size(20.dp))
+                    Icon(painterResource(ImeR.drawable.zk_ic_x), contentDescription = stringResource(R.string.pw_close), tint = PaywallText, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -194,7 +195,7 @@ private fun CrownGlow(modifier: Modifier = Modifier, iconSize: androidx.compose.
                 radius = size.minDimension * 0.62f,
             )
         }
-        Icon(painterResource(R.drawable.ic_pw_crown), contentDescription = null, tint = PaywallLight, modifier = Modifier.size(iconSize))
+        Icon(painterResource(ImeR.drawable.zk_ic_crown), contentDescription = null, tint = PaywallLight, modifier = Modifier.size(iconSize))
     }
 }
 
@@ -208,7 +209,7 @@ private fun SegmentedControl(selected: PaywallTab, modifier: Modifier = Modifier
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Segment(selected == PaywallTab.PREMIUM, R.drawable.ic_pw_crown, stringResource(R.string.pw_tab_pro), Modifier.weight(1f).testTag("paywall_tab_pro")) { onSelect(PaywallTab.PREMIUM) }
+        Segment(selected == PaywallTab.PREMIUM, ImeR.drawable.zk_ic_crown, stringResource(R.string.pw_tab_pro), Modifier.weight(1f).testTag("paywall_tab_pro")) { onSelect(PaywallTab.PREMIUM) }
         Segment(selected == PaywallTab.CREDITS, R.drawable.ic_pw_coins, stringResource(R.string.pw_tab_credits), Modifier.weight(1f).testTag("paywall_tab_credits")) { onSelect(PaywallTab.CREDITS) }
         Segment(selected == PaywallTab.ADS, R.drawable.ic_pw_play, stringResource(R.string.pw_tab_ads), Modifier.weight(1f).testTag("paywall_tab_ads")) { onSelect(PaywallTab.ADS) }
     }
@@ -297,7 +298,7 @@ private fun PremiumTab(state: PlansState, actions: PlansActions, onManage: () ->
             val offer = state.storeOffers.firstOrNull { it.id == state.selectedOffer }
             PaywallPrimaryButton(
                 label = stringResource(R.string.pw_cta_pro),
-                icon = R.drawable.ic_pw_crown,
+                icon = ImeR.drawable.zk_ic_crown,
                 onClick = if (guest) actions.signIn else actions.buyFromStore,
                 enabled = !starting && (guest || offer != null),
                 loading = starting,
@@ -361,7 +362,7 @@ private fun CrownIllustration(modifier: Modifier = Modifier) {
             drawOval(Color(0xFF5B2B82), topLeft = androidx.compose.ui.geometry.Offset(cx - size.width * 0.31f, cy - size.height * 0.08f), size = androidx.compose.ui.geometry.Size(size.width * 0.62f, size.height * 0.16f))
         }
         Icon(
-            painterResource(R.drawable.ic_pw_crown),
+            painterResource(ImeR.drawable.zk_ic_crown),
             contentDescription = null,
             tint = PaywallLight,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).size(58.dp),
@@ -466,7 +467,7 @@ private fun ReassuranceRow(onManage: () -> Unit) {
         ReassuranceDivider()
         ReassuranceItem(R.drawable.ic_pw_play, stringResource(R.string.pw_manage_google_play), Modifier.weight(1.25f), onManage, "paywall_manage")
         ReassuranceDivider()
-        ReassuranceItem(R.drawable.ic_settings_shield, stringResource(R.string.pw_secure_private), Modifier.weight(1f), null, null)
+        ReassuranceItem(ImeR.drawable.zk_ic_shield, stringResource(R.string.pw_secure_private), Modifier.weight(1f), null, null)
     }
 }
 
@@ -512,11 +513,11 @@ private fun benefitRows(codes: List<String>): List<BenefitSpec> {
     return codes.mapNotNull {
         when (it) {
             "MONTHLY_AI_ALLOWANCES" -> BenefitSpec(R.drawable.ic_pw_infinity, R.string.pw_benefit_allowances_title, R.string.pw_benefit_allowances_body)
-            "ALL_AI_FEATURES" -> BenefitSpec(R.drawable.ic_pw_sparkle, R.string.pw_benefit_all_ai_title, R.string.pw_benefit_all_ai_body)
+            "ALL_AI_FEATURES" -> BenefitSpec(ImeR.drawable.zk_ic_sparkles, R.string.pw_benefit_all_ai_title, R.string.pw_benefit_all_ai_body)
             "PREMIUM_THEMES" -> BenefitSpec(R.drawable.ic_pw_layers, R.string.pw_benefit_themes_title, R.string.pw_benefit_themes_body)
-            "VOICE_AND_REALTIME_ALLOWANCES" -> BenefitSpec(R.drawable.ic_settings_mic, R.string.pw_benefit_voice_title, R.string.pw_benefit_voice_body)
-            "AD_FREE" -> BenefitSpec(R.drawable.ic_settings_shield, R.string.pw_benefit_ad_free_title, R.string.pw_benefit_ad_free_body)
-            "EARLY_ACCESS" -> BenefitSpec(R.drawable.ic_pw_sparkle, R.string.pw_benefit_early_access_title, R.string.pw_benefit_early_access_body)
+            "VOICE_AND_REALTIME_ALLOWANCES" -> BenefitSpec(ImeR.drawable.zk_ic_mic, R.string.pw_benefit_voice_title, R.string.pw_benefit_voice_body)
+            "AD_FREE" -> BenefitSpec(ImeR.drawable.zk_ic_shield, R.string.pw_benefit_ad_free_title, R.string.pw_benefit_ad_free_body)
+            "EARLY_ACCESS" -> BenefitSpec(ImeR.drawable.zk_ic_sparkles, R.string.pw_benefit_early_access_title, R.string.pw_benefit_early_access_body)
             else -> null
         }
     }.distinctBy { it.title }
@@ -540,7 +541,7 @@ private fun BenefitRow(benefit: BenefitSpec) {
             Text(stringResource(benefit.title), color = PaywallText, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(10.dp))
-        Icon(painterResource(R.drawable.ic_settings_check), contentDescription = null, tint = PaywallSuccess, modifier = Modifier.size(24.dp))
+        Icon(painterResource(ImeR.drawable.zk_ic_check), contentDescription = null, tint = PaywallSuccess, modifier = Modifier.size(24.dp))
     }
 }
 

@@ -15,10 +15,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.qalsmartkeyboard.ime.ai.AiAvailability
-import com.qalsmartkeyboard.ime.ai.AiIconDrawable
-import com.qalsmartkeyboard.ime.ai.AiIcons
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
+import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 
 /** What the compact monetisation strip can truthfully say from the backend entitlement snapshot. */
 enum class MonetisationBannerKind { CREDIT_BALANCE, NO_CREDITS }
@@ -150,7 +150,7 @@ class MonetisationBannerView(context: Context) : LinearLayout(context) {
             if (t.hasBorder) setStroke(dp(1f), t.border)
         }
         card.foreground = ripple(t.keyText, radius)
-        icon.setImageDrawable(AiIconDrawable(AiIcons.ASSIST, t.accentText, dp(15f)))
+        icon.setImageDrawable(ToolIconDrawable(context, ToolIcon.ASSIST, t.accentText, dp(15f)))
         message.setTextColor(t.keyText)
         cta.background = GradientDrawable().apply {
             cornerRadius = 14f * d

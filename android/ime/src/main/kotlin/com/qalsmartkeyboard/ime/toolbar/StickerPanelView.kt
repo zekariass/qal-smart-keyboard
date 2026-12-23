@@ -514,7 +514,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
         }
     }
 
-    private fun iconOf(icon: ToolIcon, color: Int) = ToolIconDrawable(icon, color, dp(18f)).apply { setBounds(0, 0, dp(18f), dp(18f)) }
+    private fun iconOf(icon: ToolIcon, color: Int) = ToolIconDrawable(context, icon, color, dp(18f)).apply { setBounds(0, 0, dp(18f), dp(18f)) }
 
     /** A sideways-scrolling row of equal-height controls. */
     private fun scrolling(views: List<View>): View {
@@ -557,7 +557,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
                 }
 
                 override fun onDraw(canvas: Canvas) {
-                    ToolIcons.draw(canvas, icon, width / 2f, height / 2f, 22f * d, tint, paint)
+                    ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, 22f * d, tint, paint)
                 }
             }.apply {
                 minimumHeight = dp(MIN_TARGET_DP)
@@ -652,7 +652,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
                 val by = h - b * 0.9f
                 paint.color = theme.special
                 canvas.drawCircle(bx, by, b * 0.75f, paint)
-                ToolIcons.draw(canvas, ToolIcon.LOCK, bx, by, b, theme.specialText, iconPaint, strokeScale = 1.4f)
+                ToolIcons.draw(context, canvas, ToolIcon.LOCK, bx, by, b, theme.specialText, iconPaint, strokeScale = 1.4f)
             }
         }
     }

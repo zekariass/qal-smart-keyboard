@@ -58,6 +58,7 @@ import com.qalsmartkeyboard.app.settings.SettingsHeader
 import com.qalsmartkeyboard.app.settings.SettingsNote
 import com.qalsmartkeyboard.app.settings.SettingsScaffold
 import com.qalsmartkeyboard.app.settings.SettingsValueRow
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** What the plans screen can ask its host to do. */
 data class PlansActions(
@@ -569,7 +570,7 @@ private fun StillConfirming(state: PlansState, actions: PlansActions) {
                 else -> R.string.pay_still_body
             },
         ),
-        R.drawable.ic_settings_info,
+        ImeR.drawable.zk_ic_info,
     ) {
         state.message?.let { Message(it, actions) }
         Button(onClick = actions.refresh, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pay_refresh)) }
@@ -582,7 +583,7 @@ private fun StillConfirming(state: PlansState, actions: PlansActions) {
 
 @Composable
 private fun NotCompleted(state: PlansState, actions: PlansActions) {
-    StatusPage(stringResource(R.string.pay_not_completed_title), stringResource(R.string.pay_not_completed_body), R.drawable.ic_settings_info) {
+    StatusPage(stringResource(R.string.pay_not_completed_title), stringResource(R.string.pay_not_completed_body), ImeR.drawable.zk_ic_info) {
         Button(onClick = actions.reopen, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pay_retry)) }
         OutlinedButton(onClick = actions.refresh, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pay_check_again)) }
         TextButton(onClick = actions.closeCheckout) { Text(stringResource(R.string.pay_back_to_plans)) }
@@ -595,12 +596,12 @@ private fun Paid(state: PlansState, actions: PlansActions) {
     val r = state.checkout.receipt
     val plan = r?.planName ?: state.current?.name
     if (r?.credits != null) {
-        StatusPage(stringResource(R.string.pay_credits_paid_title), stringResource(R.string.pay_credits_paid_body), R.drawable.ic_settings_check)
+        StatusPage(stringResource(R.string.pay_credits_paid_title), stringResource(R.string.pay_credits_paid_body), ImeR.drawable.zk_ic_check)
     } else {
         StatusPage(
             if (plan != null) stringResource(R.string.pay_paid_title, plan) else stringResource(R.string.pay_paid_title_generic),
             stringResource(R.string.pay_paid_body),
-            R.drawable.ic_settings_check,
+            ImeR.drawable.zk_ic_check,
         )
     }
     if (r != null) {
@@ -632,7 +633,7 @@ private fun Failed(state: PlansState, actions: PlansActions) {
             else -> R.string.pay_failed_other
         },
     )
-    StatusPage(stringResource(R.string.pay_failed_title), body, R.drawable.ic_settings_info) {
+    StatusPage(stringResource(R.string.pay_failed_title), body, ImeR.drawable.zk_ic_info) {
         Button(onClick = actions.closeCheckout, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pay_back_to_plans)) }
     }
 }

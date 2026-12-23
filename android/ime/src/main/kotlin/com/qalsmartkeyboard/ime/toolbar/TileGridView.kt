@@ -235,7 +235,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 val hw = stroke.strokeWidth / 2
                 canvas.drawRoundRect(hw, hw, width - hw, height - hw, radius, radius, stroke)
             }
-            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, ICON_DP * d, theme.keyText, iconPaint)
+            ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, ICON_DP * d, theme.keyText, iconPaint)
             if (live) {
                 // A kept session: an accent dot with a ring in the key fill, so it reads on any tile colour.
                 val rad = 5f * d
@@ -252,7 +252,7 @@ open class TileGridView<K : Any>(context: Context) : FrameLayout(context) {
                 val by = height - b * 0.9f
                 fill.color = theme.special
                 canvas.drawCircle(bx, by, b * 0.75f, fill)
-                ToolIcons.draw(canvas, ToolIcon.LOCK, bx, by, b, theme.specialText, iconPaint, strokeScale = 1.4f)
+                ToolIcons.draw(context, canvas, ToolIcon.LOCK, bx, by, b, theme.specialText, iconPaint, strokeScale = 1.4f)
             }
         }
     }
