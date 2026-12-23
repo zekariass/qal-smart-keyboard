@@ -1237,4 +1237,33 @@
     <string name="nav_themes">ገጽታታት</string>
     <string name="nav_create">ፍጠር</string>
     <string name="nav_settings">ቅጥዕታት</string>
+    <!-- Home dashboard (U3.3) -->
+    <string name="home_plan_free">ናጻ ጥቕል</string>
+    <string name="home_plan_premium">Premium</string>
+    <string name="home_status_ready_title">Zekey ናይ ኣኻ ኪቦርድ እዩ</string>
+    <string name="home_status_not_enabled_title">Zekey ኣይበርሀን</string>
+    <string name="home_status_not_enabled_body">ኣብ ቅጥዕታት ኪቦርድ Android ኣብርሁዎ።</string>
+    <string name="home_status_not_selected_title">Zekey ናይ ሕጂ ኪቦርድኩም ኣይኮነን</string>
+    <string name="home_status_not_selected_body">እትጽሕፍዎ ዅሉ Zekey ክጥቀም ምረጽዎ።</string>
+    <string name="home_status_pack_title">ጥቕሊ ቋንቋ ጎዶሎ እዩ</string>
+    <string name="home_status_pack_body">%1$s ቃላት ንምጥቃዕ ሓበሬታ ቋንቋኡ የድልዮ።</string>
+    <string name="home_status_mic_title">ብድምጺ ምጽሓፍ ማይክሮፎን የድልዮ</string>
+    <string name="home_status_mic_body">ብድምጽኹም ንምጽሓፍ ማይክሮፎን ፍቐዱ።</string>
+    <string name="home_fix">ኣስተኻኽል</string>
+    <string name="home_try_hint">ንምፍታን ኣብዚ ጽሓፉ…</string>
+    <string name="home_tile_passwords">መሕለፊ ቃላት</string>
+    <string name="home_ai_title">AI ጽሓፍ</string>
+    <string name="home_ai_left_today">ሎሚ ዝተረፉ ተበግሶታት</string>
+    <string name="home_ai_neutral">ጽሑፍኩም ብAI ኣመሓይሹ፣ ተርጉሙን ኣስተኻኽሉን።</string>
+    <string name="home_get_pro">Pro ርኸቡ</string>
+    <string name="home_tip_format">ምኽሪ፦ %1$s</string>
+    <string name="home_tip_fidel">ናይ ዝኾነ መጠቐሲ ምሉእ ስድራ ፊደል ንምርኣይ ጸቒጥኩም ሓዙ — ሰ ሱ ሲ ሳ ሴ ስ ሶ።</string>
+    <plurals name="home_languages_active">
+        <item quantity="one">%1$d ንጡፍ</item>
+        <item quantity="other">%1$d ንጡፋት</item>
+    </plurals>
+    <plurals name="home_logins">
+        <item quantity="one">%1$d መእተዊ</item>
+        <item quantity="other">%1$d መእተዊታት</item>
+    </plurals>
 </resources>

@@ -39,7 +39,7 @@ sealed interface AppDestination {
     /** Leaving returns to the app the user was typing in (finishes the task) rather than just closing the app. */
     val returnsToTyping: Boolean get() = false
 
-    /** Home: for now the settings home, as the app opened on it before the tabs (U3.3 builds the dashboard). */
+    /** Home: the dashboard (U3.3, `home` package). */
     data object Home : AppDestination {
         override val route = AppRoutes.HOME
         override val tab = AppTab.HOME

@@ -88,6 +88,7 @@ import com.qalsmartkeyboard.app.creative.activityViewModel
 import com.qalsmartkeyboard.app.navigation.AppDestination
 import com.qalsmartkeyboard.app.navigation.AppGate
 import com.qalsmartkeyboard.app.navigation.AppGates
+import com.qalsmartkeyboard.app.home.HomeRoute
 import com.qalsmartkeyboard.app.navigation.AppNavShell
 import com.qalsmartkeyboard.app.navigation.AppNavigator
 import com.qalsmartkeyboard.app.navigation.appDestination
@@ -378,7 +379,7 @@ class MainActivity : FragmentActivity() {
             }
             val openSignIn: (AppNavigator) -> Unit = { nav -> signIn.reset(); nav.open(AppDestination.SignIn()) }
 
-            // The keyboard settings, Home included until U3.3 (draw their own top app bar and handle the insets).
+            // The keyboard settings (draw their own top app bar and handle the insets).
             @Composable
             fun SettingsDestinationScreen(nav: AppNavigator, page: SettingsDestination?, fromKeyboard: Boolean) = SettingsScreen(
                 settings, repository,
@@ -428,7 +429,17 @@ class MainActivity : FragmentActivity() {
                         onLinkHandled = { pendingNav = null },
                     ) { destination, nav, innerPadding ->
                         when (destination) {
-                            AppDestination.Home -> SettingsDestinationScreen(nav, page = null, fromKeyboard = false)
+                            // U3.3: the dashboard (keyboard status, try field, tiles, AI allowance, tip). It draws under the
+                            // status bar's top padding; the bottom bar is applied around it.
+                            AppDestination.Home -> HomeRoute(
+                                settings = settings,
+                                ime = flow.ime,
+                                account = accountStatus,
+                                systemDark = systemDark,
+                                navigator = nav,
+                                onSignIn = { openSignIn(nav) },
+                                padding = innerPadding,
+                            )
                             is AppDestination.Settings -> SettingsDestinationScreen(nav, page = null, fromKeyboard = destination.fromKeyboard)
                             is AppDestination.SettingsPageRoute -> SettingsDestinationScreen(nav, destination.destination, fromKeyboard = false)
                             AppDestination.Create -> CreateScreen(onOpen = nav::open)
