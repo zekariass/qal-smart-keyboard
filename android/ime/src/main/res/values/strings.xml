@@ -1063,4 +1063,9 @@
     <string name="vault_filling_for">Filling for %1$s</string>
     <string name="vault_from_play">%1$s · from Google Play</string>
     <string name="vault_never_shown">Passwords are filled, never shown here.</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel -->
+    <string name="emoji_tab_role">Tab</string>
+    <string name="emoji_search_active">Search, current text: %1$s</string>
+    <string name="sticker_search">Search stickers</string>
+    <string name="sticker_no_results">No stickers found</string>
 </resources>

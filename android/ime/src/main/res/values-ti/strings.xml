@@ -1052,4 +1052,9 @@
     <string name="vault_filling_for">ንዓ %1$s ይምልእ ኣሎ</string>
     <string name="vault_from_play">%1$s · ካብ Google Play</string>
     <string name="vault_never_shown">ይለፍ ቃላት ይምለኡ እምበር ኣብዚ ኣይርአዩን።</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel (non-English: DRAFT until the G0 panel) -->
+    <string name="emoji_tab_role">ታብ</string>
+    <string name="emoji_search_active">ድለያ፣ ሕጂ ዘሎ ጽሑፍ፦ %1$s</string>
+    <string name="sticker_search">ተለጣፊታት ድለዩ</string>
+    <string name="sticker_no_results">ዋላ ሓደ ተለጣፊ ኣይተረኽበን</string>
 </resources>

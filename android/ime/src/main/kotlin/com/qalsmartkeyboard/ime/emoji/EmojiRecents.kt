@@ -12,6 +12,10 @@ interface EmojiStore {
     fun saveRecents(recents: List<String>)
     fun saveTones(tones: Map<String, String>)
 
+    /** U2.5: the panel tab used last (an [EmojiTab] name); the panel opens on it. */
+    val tab: String get() = EmojiTab.EMOJI.name
+    fun saveTab(tab: String) {}
+
     object None : EmojiStore {
         override val recents: List<String> get() = emptyList()
         override val tones: Map<String, String> get() = emptyMap()
@@ -29,6 +33,18 @@ class SettingsEmojiStore(
     override val tones: Map<String, String> get() = settings().emojiTones
     override fun saveRecents(recents: List<String>) = update { it.copy(recentEmoji = recents) }
     override fun saveTones(tones: Map<String, String>) = update { it.copy(emojiTones = tones) }
+    override val tab: String get() = settings().emojiPanelTab
+    override fun saveTab(tab: String) = update { it.copy(emojiPanelTab = tab) }
+}
+
+/** The three tabs of the one Emoji, Stickers and Word Art panel (U2.5, Figma `19:1023`). */
+enum class EmojiTab {
+    EMOJI, STICKERS, WORD_ART;
+
+    companion object {
+        /** The tab saved as [name]; an unknown or missing value is [EMOJI]. */
+        fun parse(name: String?): EmojiTab = entries.firstOrNull { it.name == name } ?: EMOJI
+    }
 }
 
 /** The most recently used emoji, newest first, at most [limit]. */

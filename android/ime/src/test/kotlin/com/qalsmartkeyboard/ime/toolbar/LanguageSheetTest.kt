@@ -55,7 +55,6 @@ class LanguageSheetTest {
             override fun runAiTool(tool: AiTool) {}
             override fun openEmoji() {}
             override fun startVoice() {}
-            override fun openWordArt() {}
             override fun openLanguages() { calls += "languages" }
             override fun openTheme() {}
             override fun openSettings() {}

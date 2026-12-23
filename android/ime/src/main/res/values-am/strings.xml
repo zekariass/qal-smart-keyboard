@@ -1050,4 +1050,9 @@
     <string name="vault_filling_for">ለ%1$s በመሙላት ላይ</string>
     <string name="vault_from_play">%1$s · ከGoogle Play</string>
     <string name="vault_never_shown">የይለፍ ቃሎች ይሞላሉ እንጂ እዚህ አይታዩም።</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel (non-English: DRAFT until the G0 panel) -->
+    <string name="emoji_tab_role">ትር</string>
+    <string name="emoji_search_active">ፍለጋ፣ አሁን ያለው ጽሑፍ፦ %1$s</string>
+    <string name="sticker_search">ተለጣፊዎችን ይፈልጉ</string>
+    <string name="sticker_no_results">ምንም ተለጣፊ አልተገኘም</string>
 </resources>

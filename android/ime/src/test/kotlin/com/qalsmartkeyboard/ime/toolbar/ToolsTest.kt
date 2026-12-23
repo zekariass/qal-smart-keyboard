@@ -11,6 +11,7 @@ import com.qalsmartkeyboard.ime.ai.AiToolEntry
 import com.qalsmartkeyboard.ime.ai.AiToolSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,7 +29,7 @@ class ToolsTest {
         assertEquals(
             listOf(
                 Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL,
-                Tool.EMOJI, Tool.STICKERS, Tool.CLIPBOARD, Tool.WORD_ART, Tool.DRAW,
+                Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW,
                 Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR,
                 Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.THEME, Tool.SETTINGS,
             ),
@@ -116,7 +117,7 @@ class ToolsTest {
             val p = profile(type)
             assertFalse(p.allowsAi)
             val c = ToolContext(p, voiceOffered = true)
-            assertEquals("$type", listOf(Tool.VOICE, Tool.STICKERS, Tool.CLIPBOARD, Tool.DRAW, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), tools(c))
+            assertEquals("$type", listOf(Tool.VOICE, Tool.CLIPBOARD, Tool.DRAW, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), tools(c))
         }
     }
 
@@ -159,7 +160,6 @@ class ToolsTest {
         override fun openAskAi() { calls += "askAi" }
         override fun openEmail() { calls += "email" }
         override fun startVoice() { calls += "voice" }
-        override fun openWordArt() { calls += "wordart" }
         override fun switchLanguage(language: String) { calls += "language $language" }
         override fun openLanguages() { calls += "languages" }
         override fun openTheme() { calls += "theme" }
@@ -192,7 +192,7 @@ class ToolsTest {
         assertEquals(
             listOf(
                 Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL,
-                Tool.EMOJI, Tool.STICKERS, Tool.CLIPBOARD, Tool.WORD_ART, Tool.DRAW,
+                Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW,
                 Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR,
                 Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.LAYOUT, Tool.THEME, Tool.SETTINGS,
             ),
@@ -236,7 +236,7 @@ class ToolsTest {
     @Test fun eachTileClosesThePanelAndOpensItsTool() {
         val expected = mapOf(
             Tool.TRANSLATE to "translate", Tool.EMOJI to "emoji",
-            Tool.VOICE to "voice", Tool.WORD_ART to "wordart", Tool.LANGUAGES to "languages",
+            Tool.VOICE to "voice", Tool.LANGUAGES to "languages",
             Tool.THEME to "theme", Tool.SETTINGS to "settings",
         )
         for ((tool, call) in expected) {
@@ -304,7 +304,7 @@ class ToolsTest {
 
     @Test fun aToolTheFieldDoesNotOfferDoesNothing() {
         val r = Rig(ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)))
-        for (t in listOf(Tool.ASK_AI, Tool.EMAIL, Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.WORD_ART, Tool.VOICE, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS)) {
+        for (t in listOf(Tool.ASK_AI, Tool.EMAIL, Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.VOICE, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW)) {
             r.c.activate(t)
         }
         r.c.openClipboard()
@@ -369,7 +369,7 @@ class ToolsTest {
         assertEquals(
             listOf(
                 listOf(Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL),
-                listOf(Tool.EMOJI, Tool.STICKERS, Tool.CLIPBOARD, Tool.WORD_ART, Tool.DRAW),
+                listOf(Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW),
                 listOf(Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR),
                 listOf(Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.LAYOUT, Tool.THEME, Tool.SETTINGS),
             ),
@@ -448,5 +448,61 @@ class ToolsTest {
         r.c.activate(Tool.ASK_AI)
         r.c.activate(Tool.EMAIL)
         assertEquals(listOf("askAi", "email"), r.host.calls)
+    }
+
+    // ---------------------------------------------------------------- one Emoji panel (U2.5)
+
+    @Test fun stickersAndWordArtAreNoToolsOfTheirOwnAnyMore() {
+        assertTrue(Tool.entries.none { it.name == "STICKERS" || it.name == "WORD_ART" })
+        assertTrue(ToolPanel.entries.none { it.name == "STICKERS" })
+        val everywhere = listOf(full, full.copy(layouts = true), ToolContext(text), ToolContext(profile(T.TYPE_CLASS_NUMBER), voiceOffered = true))
+        for (c in everywhere) {
+            val tiles = tools(c).map { it.name }
+            assertTrue("$tiles", "STICKERS" !in tiles && "WORD_ART" !in tiles)
+        }
+    }
+
+    @Test fun theHubHasOneEmojiTileWhereThreeWere() {
+        val insert = ToolSet.sections(full).first { it.first == ToolGroup.INSERT }.second.map { it.tool }
+        assertEquals(listOf(Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW), insert)
+        // Where emoji are not offered (a password field) the one tile is not offered either.
+        val password = ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD))
+        assertFalse(Tool.EMOJI in tools(password))
+    }
+
+    @Test fun theBarPinsEmojiOnceAndNeverAStickerOrWordArtShortcut() {
+        val pinned = ToolSet.pinned(full)
+        assertTrue(Tool.EMOJI in pinned)
+        assertEquals(1, pinned.count { it.name == "EMOJI" })
+        assertTrue(pinned.none { it.name == "STICKERS" || it.name == "WORD_ART" })
+        assertTrue(ToolSet.shortcutCandidates(full).none { it.tool.name == "STICKERS" || it.tool.name == "WORD_ART" })
+    }
+
+    @Test fun theEmojiTileOpensTheOnePanelThroughTheEmojiHostCall() {
+        val r = Rig(full)
+        r.c.toggleTools()
+        r.c.activate(Tool.EMOJI)
+        assertEquals(ToolPanel.NONE, r.c.panel)
+        assertEquals("emoji", r.host.calls.last())
+    }
+
+    @Test fun anOldSavedPinOfAStickersOrWordArtToolBecomesTheEmojiPin() {
+        assertEquals(Tool.EMOJI, ToolPins.migrateName("STICKERS"))
+        assertEquals(Tool.EMOJI, ToolPins.migrateName("WORD_ART"))
+        // Current names are kept, unknown ones dropped (never a crash).
+        assertEquals(Tool.CLIPBOARD, ToolPins.migrateName("CLIPBOARD"))
+        assertNull(ToolPins.migrateName("GIF_MAKER"))
+        assertNull(ToolPins.migrateName(""))
+        assertNull(ToolPins.migrateName("stickers"))
+    }
+
+    @Test fun aSavedListWithOldAndNewNamesMigratesInOrderWithoutRepeats() {
+        assertEquals(
+            listOf(Tool.AI, Tool.EMOJI, Tool.CLIPBOARD),
+            ToolPins.migrate(listOf("AI", "STICKERS", "CLIPBOARD", "WORD_ART", "EMOJI", "SOMETHING_NEW")),
+        )
+        assertEquals(listOf(Tool.EMOJI), ToolPins.migrate(listOf("WORD_ART", "STICKERS", "EMOJI")))
+        assertTrue(ToolPins.migrate(emptyList()).isEmpty())
+        assertTrue(ToolPins.migrate(listOf("", "GONE")).isEmpty())
     }
 }

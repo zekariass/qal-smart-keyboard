@@ -168,6 +168,8 @@ data class KeyboardSettings(
     val recentEmoji: List<String> = emptyList(),
     /** Emoji panel: the skin-tone form last chosen per base emoji (base to variant). Device-local. */
     val emojiTones: Map<String, String> = emptyMap(),
+    /** U2.5: the tab of the Emoji / Stickers / Word Art panel the person used last (`EMOJI`, `STICKERS` or `WORD_ART`); the panel opens on it. Device-local. */
+    val emojiPanelTab: String = EMOJI_TAB_DEFAULT,
     /** Voice typing (ADR 0029): the microphone in the keyboard bar. On by default. Device-local, not synced. */
     val voiceTypingEnabled: Boolean = true,
     /**
@@ -314,6 +316,7 @@ data class KeyboardSettings(
             fidelLayouts = fidelLayouts.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
             recentEmoji = recentEmoji.filter { emojiToken(it) }.distinct().take(EMOJI_RECENT_MAX),
             emojiTones = emojiTones.filter { (k, v) -> emojiToken(k) && emojiToken(v) }.entries.take(EMOJI_TONES_MAX).associate { it.key to it.value },
+            emojiPanelTab = emojiPanelTab.takeIf { it in EMOJI_TABS } ?: EMOJI_TAB_DEFAULT,
             voiceLanguages = voiceLanguages.filter { (k, v) -> LanguageRules.isKnown(k) && LANGUAGE_TAG.matches(v) },
             // ADR 0049 D4: a catalogue language code (lowercase primary tag of 2-3 letters, optional subtags such as zh-CN), else as spoken.
             voiceInsertLanguage = voiceInsertLanguage?.takeIf { INSERT_LANGUAGE.matches(it) },
@@ -330,6 +333,10 @@ data class KeyboardSettings(
         const val KEY_HEIGHT_DEFAULT = 100
         const val SCHEMA_VERSION = 1
         const val EMOJI_RECENT_MAX = 32
+
+        /** The panel tabs a saved [KeyboardSettings.emojiPanelTab] may name (an unknown value falls back to the first). */
+        val EMOJI_TABS = setOf("EMOJI", "STICKERS", "WORD_ART")
+        const val EMOJI_TAB_DEFAULT = "EMOJI"
         const val EMOJI_TONES_MAX = 400
 
         /**
