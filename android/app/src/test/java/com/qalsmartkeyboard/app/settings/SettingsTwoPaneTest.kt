@@ -222,7 +222,7 @@ class SettingsTwoPaneTest {
         compose.waitForIdle()
         val controls = compose.onNode(hasText("Key height") and hasAnyAncestor(hasTestTag(SETTINGS_DETAIL_PANE_TAG))).getUnclippedBoundsInRoot()
         val preview = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
-        compose.onNodeWithText("LIVE PREVIEW").assertExists()
+        compose.onNodeWithText("LIVE PREVIEW", useUnmergedTree = true).assertExists() // the preview's own header, once
         assertTrue("preview ($preview) is to the right of the controls ($controls)", preview.left >= controls.right)
         // In view without scrolling: the whole preview is inside the 800 dp window, next to the first controls.
         assertTrue("preview ($preview) is in view", preview.top.value >= 0f && preview.bottom.value <= 800f)

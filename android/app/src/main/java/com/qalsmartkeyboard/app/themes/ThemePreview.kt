@@ -129,7 +129,8 @@ private fun DrawScope.drawKeyboard(theme: KeyboardTheme, showStrip: Boolean, pho
     for (r in 0 until 3) {
         val letters = rows[r]
         val special = r == 2
-        val units = letters.length + if (special) 2.8f else 0f
+        // The middle row is indented by a quarter key on each side, so it is sized as half a key wider than its letters.
+        val units = letters.length + (if (special) 2.8f else 0f) + (if (r == 1) 0.5f else 0f)
         val unit = (inner - gap * (letters.length + (if (special) 2 else 0) - 1)) / units
         var x = pad + if (r == 1) unit * 0.25f else 0f
         val y = top + r * rowH + gap / 2

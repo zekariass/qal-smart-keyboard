@@ -18,17 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ui.components.ZekeyAppBar
 import com.qalsmartkeyboard.app.ui.components.ZekeyAppBarAction
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
-import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 
 /**
  * The frame of a redesigned settings page (U3.4): the shared app bar over the page background, then the content in a
@@ -87,12 +83,7 @@ fun SettingsPageFrame(
                                 .padding(end = ZekeySpacing.s16, top = ZekeySpacing.s4, bottom = ZekeySpacing.s24),
                             verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
                         ) {
-                            Text(
-                                stringResource(R.string.settings_live_preview).uppercase(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ZekeyTheme.colors.textTertiary,
-                                modifier = Modifier.padding(horizontal = ZekeySpacing.s4),
-                            )
+                            // The preview draws its own "Live preview" header.
                             Box(Modifier.clip(RoundedCornerShape(20.dp))) { bottom() }
                         }
                     }

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -287,7 +289,7 @@ fun ThemesScreen(
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         ZekeyAppBar(title = stringResource(R.string.nav_themes), onBack = onBack)
         LazyVerticalGrid(
-            columns = GridCells.Fixed(GRID_COLUMNS),
+            columns = ThemeGridCells,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = ZekeySpacing.s16, end = ZekeySpacing.s16, top = ZekeySpacing.s4, bottom = ZekeySpacing.s16),
             horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
@@ -345,7 +347,21 @@ fun ThemesScreen(
     }
 }
 
+/** Three columns on a phone (the frame); on wider windows (tablets, U5.6) one column per [GRID_CELL_MIN], at most six. */
+internal fun themeGridColumns(availableWidth: Dp): Int = (availableWidth / GRID_CELL_MIN).toInt().coerceIn(GRID_COLUMNS, GRID_COLUMNS_MAX)
+
+private val ThemeGridCells = object : GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val count = themeGridColumns(availableSize.toDp())
+        val cell = (availableSize - spacing * (count - 1)) / count
+        val extra = (availableSize - spacing * (count - 1)) - cell * count
+        return List(count) { i -> if (i < extra) cell + 1 else cell }
+    }
+}
+
 private const val GRID_COLUMNS = 3
+private const val GRID_COLUMNS_MAX = 6
+private val GRID_CELL_MIN = 200.dp
 
 private fun filterLabel(filter: ThemeFilter): Int = when (filter) {
     ThemeFilter.ALL -> R.string.themes_filter_all
