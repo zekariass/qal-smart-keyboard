@@ -63,14 +63,15 @@ class VaultRedesignTest {
 
     // ------------------------------------------------------------------ the palette follows the app theme
 
-    @Test fun theBackdropGivesTheDarkPaletteInDarkModeAndTheLightOneOtherwise() {
+    @Test fun theBackdropGivesTheDarkPaletteInDarkMode() {
         var seen: Boolean? = null
-        compose.setContent {
-            VaultBackdrop(dark = true) { seen = LocalVaultPalette.current.isDark; Text("x") }
-        }
+        compose.setContent { VaultBackdrop(dark = true) { seen = LocalVaultPalette.current.isDark; Text("x") } }
         compose.waitForIdle()
         assertEquals(true, seen)
-        compose.activityRule.scenario.recreate()
+    }
+
+    @Test fun theBackdropGivesTheLightPaletteInLightMode() {
+        var seen: Boolean? = null
         compose.setContent { VaultBackdrop(dark = false) { seen = LocalVaultPalette.current.isDark; Text("x") } }
         compose.waitForIdle()
         assertEquals(false, seen)
@@ -102,7 +103,7 @@ class VaultRedesignTest {
         unlock(biometric = false)
         assertFalse(exists(str(R.string.pm_unlock_biometric)))
         assertFalse(exists(str(R.string.pmu_or)))
-        assertTrue(exists(str(R.string.pm_master_password)))
+        compose.onNode(hasSetTextAction()).assertExists()
     }
 
     @Test fun theUnlockButtonNeedsAPasswordAndHandsItOver() {
@@ -123,14 +124,14 @@ class VaultRedesignTest {
     @Test fun withoutAProblemTheFieldIsNotInTheErrorState() {
         unlock(error = null)
         assertFalse(exists(str(R.string.pm_err_wrong_password)))
-        compose.onNode(hasSetTextAction()).assert(SemanticsMatcher.keyIsNotDefined(SemanticsProperties.Error))
+        compose.onNode(hasSetTextAction()).assert(!SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
     }
 
     @Test fun theRecoveryKeyIsBehindForgotAndBackLeavesIt() {
         unlock()
-        assertFalse(exists(str(R.string.pm_recovery_key)))
+        assertFalse(exists(str(R.string.pm_recover_vault)))
         compose.onNodeWithText(str(R.string.pm_forgot_password)).performClick()
-        assertTrue(exists(str(R.string.pm_recovery_key)))
+        assertTrue(exists(str(R.string.pm_recover_vault)))
         assertTrue(exists(str(R.string.pm_reset_vault)))
         compose.onNodeWithContentDescription(str(R.string.pm_back)).performClick()
         assertTrue("back on the unlock screen", exists(str(R.string.pm_unlock_title)))
@@ -193,8 +194,12 @@ class VaultRedesignTest {
 
     @Test fun everyRowShowsAMonogramOfItsNameAndNoPictureIsLoaded() {
         dashboard(listOf(entry("Gmail"), entry("telebirr")))
-        assertTrue(exists(LetterIcons.letterFor("Gmail")))
-        assertTrue(exists(LetterIcons.letterFor("telebirr")))
+        // The monogram is decoration (its semantics are cleared), so look for it in the unmerged tree.
+        for (letter in listOf("G", "T")) {
+            assertTrue(compose.onAllNodesWithText(letter, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        }
+        assertEquals("G", LetterIcons.letterFor("Gmail"))
+        assertEquals("T", LetterIcons.letterFor("telebirr"))
     }
 
     @Test fun theCopyButtonOfARowCopiesOnlyThePasswordAndMarksItSensitive() {

@@ -566,6 +566,9 @@ class PasswordManagerHostQuickAccessTest {
         val repository = openVaultWith(login("Gmail"))
         showHost(repository)
         waitFor("the security card") { compose.onAllNodesWithTag(VaultTestTags.SECURITY_CARD).fetchSemanticsNodes().isNotEmpty() }
+        // The list lays out over a few frames (the search field above the card gets its height after the first one); a tap during that
+        // would land on the card's old place.
+        repeat(30) { ShadowLooper.idleMainLooper(); compose.mainClock.advanceTimeByFrame() }
         compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performClick()
         waitText(str(R.string.pm_qa_row_subtitle))
         click(str(R.string.pm_qa_title))

@@ -434,6 +434,9 @@ class PasswordManagerHostScreensTest {
         val repository = lockedDeviceWithEntry()
         showHost(repository)
         waitText(str(R.string.pm_unlock_title))
+        // Resetting is the last resort and sits behind "Forgot..." next to the recovery key.
+        click(str(R.string.pm_forgot_password))
+        waitText(str(R.string.pm_reset_vault))
         click(str(R.string.pm_reset_vault))
         waitText(str(R.string.pm_reset_vault_title))
         compose.onNodeWithText(str(R.string.pm_reset_vault_confirm)).assertIsNotEnabled()
