@@ -202,3 +202,17 @@ they already say it (Translate, Voice typing, Word Art, Emoji, "Back to keyboard
 When the screen is wider than tall and under 500 dp high, the letter layouts leave out the number row (its digits
 are a long press on the top letter row, as with the setting off; letting go without sliding types the digit), no key row is taller than 35 dp and the bar is
 40 dp tall instead of 44 dp. Tablets and portrait are unchanged. The key-height setting still applies.
+
+## Amendment (2026-12): pinned clips (U2.4)
+
+The redesigned clipboard panel (Figma `19:846`, approved 23 Dec 2026) lets the person pin a clip so that it outlives the
+1-hour limit. Pinning is the only change to the rules above:
+
+- Long-press a clip, or use the TalkBack "Pin" action, to pin or unpin it. At most **3** clips are pinned; newer copies
+  never evict a pinned clip, and copying the same text again leaves it pinned in place.
+- A pinned clip is still **memory only**: Clear all, turning clipboard history off, and the end of the process drop it
+  like any other clip. Nothing is written to disk or sent.
+- Sensitive clips (passwords, OTPs, text from no-history fields) still never enter the history, so they cannot be pinned.
+
+Tests: `ClipboardHistoryTest` (pin survives the TTL, cap of 3, no eviction, re-copy, remove and clear drop the pin) and
+`ClipboardPanelLayoutTest`.
