@@ -585,6 +585,27 @@ class TranslateControllerTest {
         assertNotEquals(h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
     }
 
+    /** A Retry blocked offline keeps the key decision of the failure the server gave (an answered failure: a new key). */
+    @Test fun aRetryBlockedOfflineKeepsTheKeyDecisionOfTheSentRequest() {
+        val h = H()
+        h.c.open()
+        h.type("Hello")
+        h.c.translate()
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        assertEquals(AiFailure.Offline, h.failure())
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertNotEquals("the server would replay its failure", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals("an unanswered request keeps its key", h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
+    }
+
     @Test fun everyServerFailureIsShownAndKeepsTheFieldUntouched() {
         val failures = listOf(
             AiFailure.QuotaExceeded(1_800_000_000_000, true), AiFailure.RateLimited(30), AiFailure.NotEntitled, AiFailure.OnDeviceOnly,

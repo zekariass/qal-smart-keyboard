@@ -134,6 +134,23 @@ class AiEmailControllerTest {
         assertTrue(h.actions.submitted[1].cancelled)
     }
 
+    /** Regenerate while offline, then Retry online: the next version goes out with a new key, not the answered one again. */
+    @Test fun regenerateBlockedOfflineThenRetrySendsTheNextVersion() {
+        val h = H()
+        h.c.open()
+        h.c.instructions.set("say hello")
+        h.c.generate()
+        h.actions.answer(0, draftAnswer("Hello", "Hi [name],"))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.regenerate()
+        assertEquals("nothing is sent offline", 1, h.actions.submitted.size)
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertEquals(1, h.spec().variation)
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+    }
+
     @Test fun cancellingTheFirstGenerateGoesBackToTheInputs() {
         val h = H()
         h.c.open()

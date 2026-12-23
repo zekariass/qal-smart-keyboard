@@ -181,6 +181,13 @@ class AiAssistController(
     private var lastAction: AiAssistAction? = null
     private var lastOutput: String? = null
 
+    /**
+     * [lastRequest] was sent and its failure allows the same `Idempotency-Key` again (no final answer arrived). False for a
+     * request that never went out (blocked before sending), and kept when a Retry is blocked, so the key follows the failure
+     * of the request that was actually sent, never the block.
+     */
+    private var retrySameKey = false
+
     val availability: AiAvailability get() = actions.availability
     val busy: Boolean get() = runner.busy
 
@@ -277,6 +284,7 @@ class AiAssistController(
         format = AiFormat.BULLETS
         lastRequest = null
         lastAction = null
+        retrySameKey = false
     }
 
     // ------------------------------------------------------------------ source
@@ -469,6 +477,10 @@ class AiAssistController(
             return
         }
         AiGate.block(availability)?.let {
+            // Nothing went out: Retry runs the inputs as they are then, not an older request.
+            lastRequest = null
+            lastAction = null
+            retrySameKey = false
             step = AiAssistStep.Failed(a, it)
             onChanged()
             return
@@ -481,10 +493,16 @@ class AiAssistController(
         send(a, output, AiRequest(runner.key(), AiAssistAction.task(a, output, note.text, 0, replyIntent, format), source.text))
     }
 
-    private fun send(a: AiAssistAction, output: String?, request: AiRequest) {
+    /** [request] is the one a Retry repeats; it has not been sent (yet). */
+    private fun remember(a: AiAssistAction, output: String?, request: AiRequest) {
         lastRequest = request
         lastAction = a
         lastOutput = output
+        retrySameKey = false
+    }
+
+    private fun send(a: AiAssistAction, output: String?, request: AiRequest) {
+        remember(a, output, request)
         notice = AiNotice.NONE
         outputPickerOpen = false
         intentPickerOpen = false
@@ -496,6 +514,7 @@ class AiAssistController(
                 is AiOutcome.Success -> AiAssistStep.Result(a, output, outcome.result)
                 is AiOutcome.Failure -> {
                     hold.note(outcome.failure)
+                    retrySameKey = outcome.failure.retrySameKey
                     if (outcome.failure == AiFailure.NotEntitled) {
                         val generation = availability.accountGeneration
                         if (generation != locksGeneration) sessionLocks.clear()
@@ -514,16 +533,22 @@ class AiAssistController(
         val r = step as? AiAssistStep.Result ?: return
         val prev = lastRequest ?: return
         if (busy || !r.action.regenerable) return
+        // The new request (a new key, the next variation) is made first: when it cannot go out now, it is what a later
+        // Retry sends, never the answered request again (whose key the server would replay with the same answer).
+        val next = AiRequest(runner.key(), prev.task.withNextVariation(), prev.text)
         AiGate.block(availability)?.let {
+            remember(r.action, r.output, next)
             step = AiAssistStep.Failed(r.action, it)
             onChanged()
             return
         }
-        val task = prev.task.withNextVariation()
-        send(r.action, r.output, AiRequest(runner.key(), task, prev.text))
+        send(r.action, r.output, next)
     }
 
-    /** Retry after a failure: the same key when the first attempt may have reached the server, else a new one. */
+    /**
+     * Retry after a failure: the same key when the request was sent and may have reached the server without a final
+     * answer, else a new one. A Retry blocked again (still offline) keeps that decision.
+     */
     fun retry() {
         val f = step as? AiAssistStep.Failed ?: return
         val prev = lastRequest
@@ -544,7 +569,7 @@ class AiAssistController(
             onChanged()
             return
         }
-        send(a, lastOutput, AiRequest(if (f.failure.retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
+        send(a, lastOutput, AiRequest(if (retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
     }
 
     /** Cancel while working: the call is aborted; the inputs stay for another try. */

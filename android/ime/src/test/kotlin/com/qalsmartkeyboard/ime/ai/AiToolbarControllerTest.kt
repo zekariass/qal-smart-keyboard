@@ -318,6 +318,41 @@ class AiToolbarControllerTest {
         assertNotEquals(keys[1], keys[2])
     }
 
+    /** "Another result" while offline, then Retry online: the next variation goes out with a new key, not the old answer's key. */
+    @Test fun anotherResultBlockedOfflineThenRetrySendsTheNextVariation() {
+        val h = H("Hello there")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi there"))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry() // "another result"
+        assertEquals("nothing is sent offline", 1, h.actions.submitted.size)
+        assertEquals(AiFailure.Offline, h.failed())
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertNotEquals("the answered key would replay the same text", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        assertEquals(AiTask.Rewrite(null, variation = 1), h.actions.submitted[1].request.task)
+    }
+
+    /** A Retry blocked offline keeps the key decision of the failure the server gave: an answered failure gets a new key. */
+    @Test fun aRetryBlockedOfflineKeepsTheKeyDecisionOfTheSentRequest() {
+        val h = H("Hello")
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        assertEquals(1, h.actions.submitted.size)
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertNotEquals("the server would replay its failure", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals("an unanswered request keeps its key", h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
+    }
+
     @Test fun busyAndUnansweredRequestsRetrySameKey() {
         for (f in listOf(AiFailure.Busy(), AiFailure.Timeout, AiFailure.Unreachable, AiFailure.Offline)) {
             val h = H("Hello")
