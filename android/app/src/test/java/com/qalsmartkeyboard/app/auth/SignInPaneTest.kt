@@ -28,10 +28,21 @@ class SignInPaneTest {
 
     private val challenge = OtpChallengeInfo(UUID.randomUUID(), 6, 0, 0)
 
-    private fun show(state: SignInState, actions: SignInActions = SignInActions(), google: Boolean = true, guest: Boolean = true, hasGuest: Boolean = false, guestFirst: Boolean = false) =
-        compose.setContent {
-            Column(Modifier.verticalScroll(rememberScrollState())) { SignInPane(state, actions, google, guest, hasGuest, guestFirst = guestFirst) }
+    private fun show(
+        state: SignInState,
+        actions: SignInActions = SignInActions(),
+        google: Boolean = true,
+        guest: Boolean = true,
+        hasGuest: Boolean = false,
+        guestFirst: Boolean = false,
+        chooser: Boolean = false,
+        compact: Boolean = false,
+        onChoose: (SignInMethod) -> Unit = {},
+    ) = compose.setContent {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            SignInPane(state, actions, google, guest, hasGuest, guestFirst = guestFirst, chooser = chooser, compactOptions = compact, onChooseMethod = onChoose)
         }
+    }
 
     @Test fun optionsShowPhoneGoogleAndGuest() {
         var guestTaps = 0
@@ -70,15 +81,15 @@ class SignInPaneTest {
 
     @Test fun guestFirstPutsTheGuestButtonAboveTheAccountForms() {
         var guestTaps = 0
-        show(SignInState(), SignInActions(onGuest = { guestTaps++ }), guestFirst = true)
-        // The keyboard's no-account promise: the guest action leads, the phone form follows below it.
+        show(SignInState(), SignInActions(onGuest = { guestTaps++ }), guestFirst = true, chooser = true)
+        // The keyboard's no-account promise: the guest action leads, the account methods follow below it.
         val guestTop = compose.onNodeWithText("Continue as guest").getUnclippedBoundsInRoot().top
-        val formTop = compose.onNodeWithText("Send code").getUnclippedBoundsInRoot().top
-        assertTrue("guest above the form: $guestTop < $formTop", guestTop < formTop)
+        val formTop = compose.onNodeWithText("Continue with Phone").getUnclippedBoundsInRoot().top
+        assertTrue("guest above the methods: $guestTop < $formTop", guestTop < formTop)
         compose.onNodeWithText("Continue as guest").performScrollTo().performClick()
         assertEquals(1, guestTaps)
         // The account paths stay reachable below.
-        compose.onNodeWithText("Phone").assertExists()
+        compose.onNodeWithText("Continue with Email").assertExists()
         compose.onNodeWithText("Continue with Google").assertExists()
     }
 
@@ -139,13 +150,45 @@ class SignInPaneTest {
 
     // --- e-mail (ADR 0033) ------------------------------------------------------------------
 
-    @Test fun phoneAndEmailAreTwoOptionsNextToGoogle() {
+    @Test fun theChooserOffersGooglePhoneAndEmailAndTheTermsLine() {
         var picked: SignInMethod? = null
-        show(SignInState(), SignInActions(onMethod = { picked = it }))
-        compose.onNodeWithText("Phone").assertExists()
-        compose.onNodeWithText("Email").performClick()
+        var chosen: SignInMethod? = null
+        show(SignInState(), SignInActions(onMethod = { picked = it }), chooser = true, onChoose = { chosen = it })
+        compose.onNodeWithText("Continue with Google").assertIsEnabled()
+        compose.onNodeWithText("Continue with Phone").performClick()
+        assertEquals(SignInMethod.PHONE, picked)
+        assertEquals(SignInMethod.PHONE, chosen)
+        compose.onNodeWithText("Continue with Email").performClick()
         assertEquals(SignInMethod.EMAIL, picked)
-        compose.onNodeWithText("Continue with Google").assertExists()
+        assertEquals(SignInMethod.EMAIL, chosen)
+        compose.onNodeWithText("By continuing you accept the Terms of use and the Privacy notice.").assertExists()
+        // a form is not part of the chooser
+        compose.onNodeWithText("Send code").assertDoesNotExist()
+    }
+
+    @Test fun theChooserHasNoGoogleButtonWhenGoogleIsUnavailable() {
+        show(SignInState(), google = false, chooser = true)
+        compose.onNodeWithText("Continue with Google").assertDoesNotExist()
+        compose.onNodeWithText("Continue with Phone").assertExists()
+    }
+
+    @Test fun theChooserHidesTheAgeConfirmationUntilGoogleNeedsIt() {
+        show(SignInState(), chooser = true)
+        compose.onNodeWithText("I confirm that I am old enough to create an account where I live.").assertDoesNotExist()
+    }
+
+    @Test fun aRefusedGoogleSignUpOnTheChooserShowsTheAgeConfirmation() {
+        var confirmed: Boolean? = null
+        show(SignInState(message = SignInMessage.AgeRequired), SignInActions(onAgeConfirmed = { confirmed = it }), chooser = true)
+        compose.onNodeWithText("I confirm that I am old enough to create an account where I live.").performScrollTo().performClick()
+        assertEquals(true, confirmed)
+    }
+
+    @Test fun aMethodsFormAloneHasNoOtherWaysBelowIt() {
+        show(SignInState(), compact = true)
+        compose.onNodeWithText("Send code").assertExists()
+        compose.onNodeWithText("Continue with Google").assertDoesNotExist()
+        compose.onNodeWithText("Continue as guest").assertDoesNotExist()
     }
 
     @Test fun emailSignInFormHasPasswordToggleAndForgotLink() {
