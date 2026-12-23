@@ -29,10 +29,14 @@ data class RewardedThemeState(
     val unlockedThemeId: String? = null,
 )
 
+/** How many times the backend is asked (about 3 s) after an ad closed without the SDK's reward signal. */
+private const val UNEARNED_CHECKS = 3
+
 /**
- * What the state becomes when the ad screen closes: null when the ad was watched to its reward (the backend session is then
- * polled and is the only thing that can unlock a theme), otherwise "closed early" with nothing unlocked. [earned] is the
- * SDK's own signal that the viewer reached the reward; it only decides whether to ask the backend, never unlocks anything.
+ * What the state becomes when the backend has not confirmed the reward: null when the ad was watched to its reward (the
+ * caller keeps waiting for the server), otherwise "closed early" with nothing unlocked. [earned] is the SDK's own signal that
+ * the viewer reached the reward; it only shortens the wait and picks the message, never unlocks anything: the backend
+ * session is asked either way, because the SDK's reward callback is not guaranteed to fire before the ad screen closes.
  */
 internal fun RewardedThemeState.afterAdDismissed(earned: Boolean): RewardedThemeState? =
     if (earned) null else copy(busy = false, error = "AD_CLOSED_EARLY", message = null, unlockedThemeId = null)
@@ -96,11 +100,8 @@ class RewardedThemeController(
                 loaded.setServerSideVerificationOptions(ServerSideVerificationOptions.Builder().setCustomData(token).build())
                 var earned = false
                 loaded.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() {
-                        // An ad closed before its reward applies nothing and needs no backend poll.
-                        val closed = state.afterAdDismissed(earned)
-                        if (closed != null) state = closed else poll(sessionId, themeId)
-                    }
+                    // The backend is asked either way: a reward it verified unlocks the theme even if the SDK's callback came late.
+                    override fun onAdDismissedFullScreenContent() = poll(sessionId, themeId, earned)
                     override fun onAdFailedToShowFullScreenContent(error: AdError) {
                         state = state.copy(busy = false, error = "AD_FAILED", message = null)
                     }
@@ -115,10 +116,11 @@ class RewardedThemeController(
         })
     }
 
-    private fun poll(sessionId: UUID, themeId: String) {
+    private fun poll(sessionId: UUID, themeId: String, earned: Boolean = true) {
         scope.launch {
             state = state.copy(message = "VERIFYING")
-            repeat(12) { attempt ->
+            // Without the SDK's reward signal a short check is enough: an unverified session then means the ad was closed early.
+            repeat(if (earned) 12 else UNEARNED_CHECKS) { attempt ->
                 try {
                     val session = withContext(Dispatchers.IO) { api.session(sessionId) }
                     when (session.status) {
@@ -138,7 +140,7 @@ class RewardedThemeController(
                 }
                 delay(if (attempt < 4) 1_000 else 2_000)
             }
-            state = state.copy(busy = false, message = "VERIFICATION_PENDING")
+            state = state.afterAdDismissed(earned) ?: state.copy(busy = false, message = "VERIFICATION_PENDING")
         }
     }
 
