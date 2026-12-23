@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,6 +19,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.settings.SettingsPageFrame
@@ -35,6 +39,10 @@ import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Test tag of a consent's row; [ConsentCatalog] codes are the suffix. */
 internal fun consentRowTag(code: String) = "pv_consent_$code"
+
+/** Test tag of a consent's "Details" button; the full body text is tagged with [consentBodyTag] while it is open. */
+internal fun consentDetailsTag(code: String) = "pv_details_$code"
+internal fun consentBodyTag(code: String) = "pv_body_$code"
 
 internal const val PV_CRASH_TAG = "pv_crash_reports"
 internal const val PV_ROW_HISTORY_TAG = "pv_row_history"
@@ -117,14 +125,15 @@ fun PrivacyDashboardScreen(
             ConsentKind.SWITCH -> ListRowTrailing.Toggle(granted == true) { on -> if (on) onSet(def.code, true) else confirming = def.code }
             else -> ListRowTrailing.Value(consentStatus(granted, account))
         }
-        ListRow(
-            title = stringResource(def.title),
-            subtitle = stringResource(consentShortText(def)),
-            trailing = trailing,
-            enabled = def.kind != ConsentKind.SWITCH || switchesEnabled,
-            showDivider = showDivider,
-            modifier = Modifier.testTag(consentRowTag(def.code)),
-        )
+        ConsentItem(def, showDivider) {
+            ListRow(
+                title = stringResource(def.title),
+                subtitle = stringResource(consentShortText(def)),
+                trailing = trailing,
+                enabled = def.kind != ConsentKind.SWITCH || switchesEnabled,
+                modifier = Modifier.testTag(consentRowTag(def.code)),
+            )
+        }
     }
 
     SettingsPageFrame(title = stringResource(R.string.pvx_title), onBack = onBack, modifier = modifier) {
@@ -193,14 +202,15 @@ fun PrivacyDashboardScreen(
                 val rows = PrivacyGroups.required()
                 rows.forEachIndexed { i, def ->
                     val record = consents.current[def.code]
-                    ListRow(
-                        title = stringResource(def.title),
-                        subtitle = if (record?.granted == true) stringResource(R.string.pv_accepted, formatDay(record.recordedAtMs)) else stringResource(R.string.pv_required_state),
-                        trailing = ListRowTrailing.Chevron,
-                        onClick = { uri.openUri(if (def.code == ConsentCatalog.TERMS) termsUrl else privacyUrl) },
-                        showDivider = i < rows.lastIndex,
-                        modifier = Modifier.testTag(consentRowTag(def.code)),
-                    )
+                    ConsentItem(def, showDivider = i < rows.lastIndex) {
+                        ListRow(
+                            title = stringResource(def.title),
+                            subtitle = if (record?.granted == true) stringResource(R.string.pv_accepted, formatDay(record.recordedAtMs)) else stringResource(R.string.pv_required_state),
+                            trailing = ListRowTrailing.Chevron,
+                            onClick = { uri.openUri(if (def.code == ConsentCatalog.TERMS) termsUrl else privacyUrl) },
+                            modifier = Modifier.testTag(consentRowTag(def.code)),
+                        )
+                    }
                 }
             }
             Text(
@@ -280,6 +290,47 @@ fun PrivacyDashboardScreen(
             confirmButton = { TextButton(onClick = { confirming = null; onSet(code, false) }) { Text(stringResource(R.string.pv_withdraw)) } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.pd_cancel)) } },
         )
+    }
+}
+
+/**
+ * One consent's [row] with a "Details" button under it. The button expands the consent's full text (its catalog body,
+ * which carries the disclosures the one-line description leaves out) inline; collapsed by default. The button reports
+ * Expanded or Collapsed to TalkBack and names the consent, since the page has many "Details" buttons. The divider is
+ * drawn here, below the details, instead of by the row.
+ */
+@Composable
+private fun ConsentItem(def: ConsentDef, showDivider: Boolean, row: @Composable () -> Unit) {
+    val colors = ZekeyTheme.colors
+    var expanded by rememberSaveable(def.code) { mutableStateOf(false) }
+    val title = stringResource(def.title)
+    val label = stringResource(if (expanded) R.string.pvx_hide_details_for else R.string.pvx_details_for, title)
+    val state = stringResource(if (expanded) R.string.pvx_expanded else R.string.pvx_collapsed)
+    Column {
+        row()
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier
+                .padding(start = ZekeySpacing.s8)
+                .testTag(consentDetailsTag(def.code))
+                .semantics {
+                    contentDescription = label
+                    stateDescription = state
+                },
+        ) {
+            Text(stringResource(if (expanded) R.string.pvx_hide_details else R.string.pvx_details), style = MaterialTheme.typography.labelLarge, color = colors.accent)
+        }
+        if (expanded) {
+            Text(
+                stringResource(def.body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+                modifier = Modifier
+                    .padding(start = ZekeySpacing.s16, end = ZekeySpacing.s16, bottom = ZekeySpacing.s12)
+                    .testTag(consentBodyTag(def.code)),
+            )
+        }
+        if (showDivider) HorizontalDivider(Modifier.padding(start = ZekeySpacing.s16), color = colors.borderSubtle)
     }
 }
 

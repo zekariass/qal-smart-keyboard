@@ -22,4 +22,10 @@
     <string name="pvx_download">ዳታዬን አውርድ</string>
     <string name="pvx_delete_account">መለያ ሰርዝ</string>
     <string name="pvx_delete_account_sub">መለያዎን እና የደመና ዳታዎን ከ14 ቀናት በኋላ ያስወግዳል</string>
+    <string name="pvx_details">ዝርዝር</string>
+    <string name="pvx_hide_details">ዝርዝሩን ደብቅ</string>
+    <string name="pvx_details_for">ዝርዝር፦ %1$s</string>
+    <string name="pvx_hide_details_for">ዝርዝሩን ደብቅ፦ %1$s</string>
+    <string name="pvx_expanded">ተዘርግቷል</string>
+    <string name="pvx_collapsed">ተሰብስቧል</string>
 </resources>

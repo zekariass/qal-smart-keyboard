@@ -21,4 +21,10 @@
     <string name="pvx_download">Download my data</string>
     <string name="pvx_delete_account">Delete account</string>
     <string name="pvx_delete_account_sub">Removes your account and cloud data after 14 days</string>
+    <string name="pvx_details">Details</string>
+    <string name="pvx_hide_details">Hide details</string>
+    <string name="pvx_details_for">Details: %1$s</string>
+    <string name="pvx_hide_details_for">Hide details: %1$s</string>
+    <string name="pvx_expanded">Expanded</string>
+    <string name="pvx_collapsed">Collapsed</string>
 </resources>

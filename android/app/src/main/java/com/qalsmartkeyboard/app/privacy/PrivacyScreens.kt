@@ -335,7 +335,7 @@ fun ExportScreen(
     val limited = retryAt != null && clock < retryAt
     val usable = account !is AccountStatus.SignedOut
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = spacing) {
-        Title(stringResource(R.string.pv_export_title))
+        Title(stringResource(R.string.pvx_download))
         Text(stringResource(R.string.pv_export_intro))
         Small(stringResource(R.string.pv_export_contents))
         if (account == AccountStatus.Guest) Small(stringResource(R.string.pv_guest_note))
@@ -392,7 +392,7 @@ fun DeleteAccountScreen(
     val matches = typed.trim().equals(word, ignoreCase = true)
     val info = state.info
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = spacing) {
-        Title(stringResource(R.string.pv_delete_title))
+        Title(stringResource(R.string.pvx_delete_account))
         state.message?.let { ErrorText(messageText(it)) }
         when (state.phase) {
             DeletionPhase.SCHEDULED_SIGNED_OUT -> {
@@ -411,7 +411,7 @@ fun DeleteAccountScreen(
                 } else {
                     Text(stringResource(R.string.pv_delete_started))
                 }
-                OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pv_export_button)) }
+                OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pvx_download)) }
             }
             else -> {
                 if (account is AccountStatus.SignedOut) {
@@ -424,7 +424,7 @@ fun DeleteAccountScreen(
                     if (account == AccountStatus.Guest) Text(stringResource(R.string.pv_delete_guest_note), color = MaterialTheme.colorScheme.error)
                     Section(stringResource(R.string.pv_delete_export_first_title)) {
                         Text(stringResource(R.string.pv_delete_export_first))
-                        OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pv_export_button)) }
+                        OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pvx_download)) }
                     }
                     OutlinedTextField(
                         value = typed,

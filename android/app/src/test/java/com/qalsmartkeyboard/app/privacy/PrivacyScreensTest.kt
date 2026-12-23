@@ -3,7 +3,11 @@ package com.qalsmartkeyboard.app.privacy
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.qalsmartkeyboard.app.auth.AccountStatus
@@ -139,6 +144,55 @@ class PrivacyScreensTest {
         }
     }
 
+    @Test fun everyConsentWithABodyHasADetailsControlThatRevealsExactlyThatBody() {
+        page(syncCard = { androidx.compose.material3.Text("A2.4 sync card") })
+        val stateOf = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.StateDescription] }
+        var checked = 0
+        for (def in ConsentCatalog.all.filter { it.kind != ConsentKind.SYNC_CARD }) {
+            val body = str(def.body)
+            // Collapsed by default: the body is not on the page, the button says so.
+            compose.onNodeWithTag(consentBodyTag(def.code)).assertDoesNotExist()
+            assertEquals("${def.code} body hidden", 0, nodeCount(body))
+            assertEquals("Collapsed", stateOf(consentDetailsTag(def.code)))
+            compose.onNodeWithTag(consentDetailsTag(def.code)).assertExists().performClick()
+            // Expanded: exactly this consent's body, once, and no other consent's body opened with it.
+            compose.onNodeWithTag(consentBodyTag(def.code)).assert(hasText(body))
+            assertEquals("${def.code} body shown once", 1, nodeCount(body))
+            assertEquals("Expanded", stateOf(consentDetailsTag(def.code)))
+            assertEquals(1, compose.onAllNodes(hasTestTagPrefix("pv_body_")).fetchSemanticsNodes().size)
+            compose.onNodeWithTag(consentDetailsTag(def.code)).performClick()
+            compose.onNodeWithTag(consentBodyTag(def.code)).assertDoesNotExist()
+            checked++
+        }
+        assertEquals(ConsentCatalog.all.size - 1, checked)
+        // The sync card owns its own explanation; it gets no second Details control.
+        compose.onNodeWithTag(consentDetailsTag(ConsentCatalog.DICTIONARY_SYNC)).assertDoesNotExist()
+    }
+
+    @Test fun theDisclosuresOfTheFullTextAreReachable() {
+        page()
+        compose.onNodeWithTag(consentDetailsTag("CREATIVE_BACKUP")).performClick()
+        compose.onNodeWithText("Keeps an encrypted copy of your drawings on our server", substring = true).assertExists()
+        compose.onNodeWithText("we hold the key", substring = true).assertExists()
+        compose.onNodeWithTag(consentDetailsTag("AI_PROCESSING")).performClick()
+        compose.onNodeWithText("Providers may not train on it.", substring = true).assertExists()
+    }
+
+    @Test fun togglingTheSwitchDoesNotOpenDetailsAndViceVersa() {
+        val calls = mutableListOf<Pair<String, Boolean>>()
+        page(state = ConsentsState(loaded = true, current = mapOf("ANALYTICS" to granted("ANALYTICS", false))), onSet = { c, g -> calls += c to g })
+        compose.onNodeWithTag(consentDetailsTag("ANALYTICS")).performClick()
+        assertEquals(emptyList<Pair<String, Boolean>>(), calls)
+        compose.onNodeWithTag(consentRowTag("ANALYTICS")).performClick()
+        assertEquals(listOf("ANALYTICS" to true), calls)
+    }
+
+    @Test fun theDownloadAndDeleteScreensAreTitledLikeTheirRows() {
+        compose.setContent { ExportScreen(registered, ExportState(), {}, {}, {}, {}) }
+        compose.onNodeWithText("Download my data").assertExists()
+        compose.onNodeWithText("Export my data").assertDoesNotExist()
+    }
+
     @Test fun termsAndPrivacyAreAcceptedAndRequiredWithoutASwitch() {
         page(state = ConsentsState(loaded = true, current = mapOf("TERMS_ACCEPTANCE" to granted("TERMS_ACCEPTANCE", true))))
         compose.onNodeWithTag(consentRowTag("TERMS_ACCEPTANCE")).assertExists().assert(!isToggleable())
@@ -191,10 +245,11 @@ class PrivacyScreensTest {
         val opened = mutableListOf<PrivacyRoute>()
         page(historyOn = true, onOpen = { opened += it })
         compose.onNodeWithText("History is on").assertExists()
-        compose.onNodeWithTag(PV_ROW_HISTORY_TAG).performClick()
-        compose.onNodeWithTag(PV_ROW_CONSENT_HISTORY_TAG).performClick()
-        compose.onNodeWithText("Download my data").performClick()
-        compose.onNodeWithText("Delete account").performClick()
+        // The rows are far down the page (every consent has a Details button), so scroll to each first.
+        compose.onNodeWithTag(PV_ROW_HISTORY_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(PV_ROW_CONSENT_HISTORY_TAG).performScrollTo().performClick()
+        compose.onNodeWithText("Download my data").performScrollTo().performClick()
+        compose.onNodeWithText("Delete account").performScrollTo().performClick()
         assertEquals(listOf(PrivacyRoute.HISTORY, PrivacyRoute.CONSENT_HISTORY, PrivacyRoute.EXPORT, PrivacyRoute.DELETE), opened)
         compose.onNodeWithText("Removes your account and cloud data after 14 days").assertExists()
     }
@@ -357,11 +412,12 @@ class PrivacyScreensTest {
         compose.setContent { DeleteAccountScreen(registered, DeletionState(DeletionPhase.IDLE), { typed += it }, {}, { exports++ }, {}, {}, {}) }
         compose.onNodeWithText("You have 14 days to change your mind. AI features stop at once. After 14 days the deletion is final and your data cannot be recovered.").assertExists()
         compose.onNodeWithText("Download your data first").assertExists()
-        compose.onAllNodesWithText("Export my data")[0].performClick()
+        compose.onAllNodesWithText("Download my data")[0].performClick()
         assertEquals(1, exports)
-        compose.onAllNodesWithText("Delete my account")[1].assertIsNotEnabled() // [0] is the title
+        compose.onNodeWithText("Delete account").assertExists() // the title matches the row that opens this screen
+        compose.onNodeWithText("Delete my account").assertIsNotEnabled()
         compose.onNodeWithText("Type DELETE to confirm").performTextInput("delete")
-        compose.onAllNodesWithText("Delete my account")[1].assertIsEnabled().performClick()
+        compose.onNodeWithText("Delete my account").assertIsEnabled().performClick()
         assertEquals(listOf("delete"), typed)
     }
 
@@ -405,6 +461,10 @@ class PrivacyScreensTest {
     // ---- helpers
 
     private fun str(@StringRes id: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    private fun hasTestTagPrefix(prefix: String) = SemanticsMatcher("tag starts with $prefix") { node ->
+        node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
+    }
 
     private fun nodeCount(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
 

@@ -22,4 +22,10 @@
     <string name="pvx_download">ዳታይ ኣውርድ</string>
     <string name="pvx_delete_account">ኣካውንት ደምስስ</string>
     <string name="pvx_delete_account_sub">ኣካውንትካን ናይ ደበና ዳታኻን ድሕሪ 14 መዓልታት የወግድ</string>
+    <string name="pvx_details">ዝርዝር</string>
+    <string name="pvx_hide_details">ዝርዝር ሕባእ</string>
+    <string name="pvx_details_for">ዝርዝር፦ %1$s</string>
+    <string name="pvx_hide_details_for">ዝርዝር ሕባእ፦ %1$s</string>
+    <string name="pvx_expanded">ተዘርጊሑ</string>
+    <string name="pvx_collapsed">ተኣሪዙ</string>
 </resources>

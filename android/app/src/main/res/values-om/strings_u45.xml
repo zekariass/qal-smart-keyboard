@@ -22,4 +22,10 @@
     <string name="pvx_download">Daataa koo buusi</string>
     <string name="pvx_delete_account">Akaawuntii haqi</string>
     <string name="pvx_delete_account_sub">Akaawuntii fi daataa duumessaa guyyaa 14 booda baasa</string>
+    <string name="pvx_details">Bal\'ina</string>
+    <string name="pvx_hide_details">Bal\'ina dhoksi</string>
+    <string name="pvx_details_for">Bal\'ina: %1$s</string>
+    <string name="pvx_hide_details_for">Bal\'ina dhoksi: %1$s</string>
+    <string name="pvx_expanded">Bantee</string>
+    <string name="pvx_collapsed">Cufame</string>
 </resources>
