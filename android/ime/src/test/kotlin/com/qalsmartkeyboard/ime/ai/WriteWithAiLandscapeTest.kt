@@ -7,6 +7,7 @@ import com.qalsmartkeyboard.ime.FakeEditor
 import com.qalsmartkeyboard.ime.InputConnectionAdapter
 import com.qalsmartkeyboard.ime.InputProfile
 import com.qalsmartkeyboard.ime.KeyboardController
+import com.qalsmartkeyboard.ime.KeyboardMetrics
 import com.qalsmartkeyboard.ime.KeyboardSurface
 import com.qalsmartkeyboard.ime.TextSink
 import org.junit.Assert.assertEquals
@@ -42,6 +43,8 @@ class WriteWithAiLandscapeTest {
     /** The key area's height on this screen, as the service gives the panel (ADR 0052). */
     private fun keyArea(): Int {
         val c = KeyboardController(Sink()) {}
+        // As the service does (U5.4): a phone held sideways leaves out the number row, so four rows of 38 dp keys.
+        c.compactHeight = { KeyboardMetrics.isShortLandscape(ctx.resources.configuration.screenWidthDp, ctx.resources.configuration.screenHeightDp) }
         c.startField(InputProfile.DEFAULT)
         val k = KeyboardSurface(ctx).also { it.controller = c }
         k.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
