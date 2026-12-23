@@ -14,7 +14,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextReplacement
 import com.qalsmartkeyboard.api.generated.models.PasswordVaultDevice
 import com.qalsmartkeyboard.app.R
@@ -146,14 +148,14 @@ class VaultListScreensTest {
         assertEquals("copying does not open the entry", 0, opened)
     }
 
-    @Test fun theOverflowMenuCopiesTheUserNameAndEmailWithoutFlaggingThemSensitive() {
+    @Test fun aLongPressOnARowOffersTheUserNameAndEmailWithoutFlaggingThemSensitive() {
         val notices = mutableListOf<CopyNotice>()
         dashboard(listOf(entry("Gmail", username = "alice", email = "alice@example.com")), notices = notices)
-        compose.onNodeWithContentDescription(str(R.string.pm_more_actions_for, "Gmail")).performClick()
+        compose.onNodeWithText("Gmail").performTouchInput { longClick() }
         compose.onNodeWithText(str(R.string.pm_copy_username)).performClick()
         assertEquals("alice", clip())
         assertEquals(listOf(CopyNotice.PLAIN), notices)
-        compose.onNodeWithContentDescription(str(R.string.pm_more_actions_for, "Gmail")).performClick()
+        compose.onNodeWithText("Gmail").performTouchInput { longClick() }
         compose.onNodeWithText(str(R.string.pm_copy_email)).performClick()
         assertEquals("alice@example.com", clip())
     }
@@ -302,7 +304,7 @@ class VaultListScreensTest {
         assertEquals(33, generated.first().length)
         assertFalse(generated.first().symbols)
         assertTrue(exists("gen-1"))
-        compose.onNodeWithContentDescription(str(R.string.pm_regenerate)).performClick()
+        compose.onNodeWithText(str(R.string.pm_regenerate)).performClick()
         compose.waitForIdle()
         assertTrue("a new password was drawn", exists("gen-2"))
         assertEquals("the same settings", 33, generated.last().length)

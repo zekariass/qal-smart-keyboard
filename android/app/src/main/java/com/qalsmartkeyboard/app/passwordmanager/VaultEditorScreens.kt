@@ -23,16 +23,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,14 +38,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
@@ -148,6 +140,12 @@ internal fun AddCredentialScreen(
                 }
             }
         }
+        return
+    }
+
+    // The generator takes the whole screen (frame 33:698); the form's fields live in [state], so nothing typed is lost.
+    if (generatorOpen) {
+        PasswordGeneratorScreen(onGenerate, generatorOptions, onGeneratorOptions, onUse = { state.password = it; generatorOpen = false }, onClose = { generatorOpen = false })
         return
     }
 
@@ -250,9 +248,6 @@ internal fun AddCredentialScreen(
             onDismiss = { pendingConfirm = null },
         )
     }
-    if (generatorOpen) {
-        PasswordGeneratorDialog(onGenerate, generatorOptions, onGeneratorOptions, onUse = { state.password = it; generatorOpen = false }, onClose = { generatorOpen = false })
-    }
     if (categoryPickerOpen) {
         CategoryPickerDialog(state.category, onSelect = { state.category = it; categoryPickerOpen = false }, onClose = { categoryPickerOpen = false })
     }
@@ -347,122 +342,4 @@ internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
             Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
         }
     }
-}
-
-// -----------------------------------------------------------------------------------------------
-// Password generator dialog
-// -----------------------------------------------------------------------------------------------
-
-@Composable
-internal fun PasswordGeneratorDialog(
-    generate: (PasswordGenerator.Options) -> String,
-    saved: PasswordGenerator.Options,
-    onOptions: (PasswordGenerator.Options) -> Unit,
-    onUse: (String) -> Unit,
-    onClose: () -> Unit,
-) {
-    var length by remember { mutableFloatStateOf(saved.length.toFloat()) }
-    var uppercase by remember { mutableStateOf(saved.uppercase) }
-    var lowercase by remember { mutableStateOf(saved.lowercase) }
-    var numbers by remember { mutableStateOf(saved.numbers) }
-    var symbols by remember { mutableStateOf(saved.symbols) }
-    var ambiguous by remember { mutableStateOf(saved.excludeAmbiguous) }
-    var password by remember { mutableStateOf("") }
-    var again by remember { mutableIntStateOf(0) }
-    val copy = rememberVaultCopier()
-
-    fun options() = PasswordGenerator.Options(length.toInt(), uppercase, lowercase, numbers, symbols, ambiguous)
-    val anyClassSelected = uppercase || lowercase || numbers || symbols
-    // The settings are remembered (nothing secret in them); "New password" draws again with the same settings.
-    LaunchedEffect(length, uppercase, lowercase, numbers, symbols, ambiguous, again) {
-        if (anyClassSelected) onOptions(options())
-        password = if (anyClassSelected) runCatching { generate(options()) }.getOrDefault("") else ""
-    }
-
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onClose,
-        shape = RoundedCornerShape(20.dp),
-        containerColor = VaultColors.Surface,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.pm_generator_title), fontWeight = FontWeight.Bold, color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
-                IconButton(onClick = onClose) {
-                    Icon(painterResource(ImeR.drawable.zk_ic_x), stringResource(R.string.pm_close), tint = VaultColors.TextSecondary)
-                }
-            }
-        },
-        text = {
-            // Long translations and large fonts must not push the options off a short screen.
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = RoundedCornerShape(12.dp), color = VaultColors.PrimarySoft, modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            password,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 15.sp,
-                            color = VaultColors.TextPrimary,
-                            maxLines = 2,
-                            modifier = Modifier.weight(1f).padding(start = 14.dp, top = 14.dp, bottom = 14.dp),
-                        )
-                        IconButton(onClick = { again++ }) {
-                            Icon(painterResource(R.drawable.ic_vault_refresh), stringResource(R.string.pm_regenerate), tint = VaultColors.Primary)
-                        }
-                        IconButton(onClick = { copy("password", password, true) }) {
-                            Icon(painterResource(R.drawable.ic_vault_copy), stringResource(R.string.pm_copy), tint = VaultColors.Primary)
-                        }
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.pm_length, length.toInt()), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
-                    StepperButton("-", stringResource(R.string.pm_length_shorter)) { length = (length - 1).coerceAtLeast(12f) }
-                    Spacer(Modifier.width(8.dp))
-                    StepperButton("+", stringResource(R.string.pm_length_longer)) { length = (length + 1).coerceAtMost(64f) }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("12", fontSize = 11.sp, color = VaultColors.TextSecondary)
-                    val lengthLabel = stringResource(R.string.pm_length, length.toInt())
-                    Slider(
-                        length, { length = it },
-                        valueRange = 12f..64f,
-                        colors = SliderDefaults.colors(thumbColor = VaultColors.Primary, activeTrackColor = VaultColors.Primary, inactiveTrackColor = VaultColors.PrimarySoft),
-                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = lengthLabel },
-                    )
-                    Text("64", fontSize = 11.sp, color = VaultColors.TextSecondary)
-                }
-                GeneratorToggle(stringResource(R.string.pm_include_uppercase), uppercase) { uppercase = it }
-                GeneratorToggle(stringResource(R.string.pm_include_lowercase), lowercase) { lowercase = it }
-                GeneratorToggle(stringResource(R.string.pm_include_numbers), numbers) { numbers = it }
-                GeneratorToggle(stringResource(R.string.pm_include_symbols), symbols) { symbols = it }
-                GeneratorToggle(stringResource(R.string.pm_avoid_ambiguous), ambiguous) { ambiguous = it }
-            }
-        },
-        confirmButton = {
-            VaultPrimaryButton(
-                stringResource(R.string.pm_use_this_password),
-                enabled = password.isNotEmpty(),
-                onClick = { onUse(password) },
-            )
-        },
-    )
-}
-
-@Composable
-private fun StepperButton(label: String, description: String, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(8.dp),
-        color = VaultColors.SurfaceMuted,
-        border = androidx.compose.foundation.BorderStroke(1.dp, VaultColors.Border),
-        // "-" and "+" are read as "minus" and "plus" without a name; the box is a full touch target (R3-14).
-        modifier = Modifier.size(48.dp).semantics { contentDescription = description },
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = VaultColors.PrimaryText)
-        }
-    }
-}
-
-@Composable
-private fun GeneratorToggle(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    VaultSwitchRow(label, checked, onChecked)
 }
