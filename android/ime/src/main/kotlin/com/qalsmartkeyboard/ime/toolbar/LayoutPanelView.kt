@@ -24,6 +24,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.FidelVariant
 import com.qalsmartkeyboard.ime.KeyLayoutChoice
+import com.qalsmartkeyboard.ime.KeyboardShapes
 import com.qalsmartkeyboard.ime.LatinLayout
 import com.qalsmartkeyboard.ime.LayoutOption
 import com.qalsmartkeyboard.ime.R
@@ -68,17 +69,17 @@ fun layoutPreview(choice: KeyLayoutChoice): String = when (choice) {
     }
 }
 
-/** The keyboard's shape (U2.8, Figma `20:1224`). Only [FULL] is built; the others arrive with U2.9 (one-handed), U2.10 (floating) and U5.x (split). */
+/** The keyboard's shape (U2.8, Figma `20:1224`). [FULL] and [ONE_HANDED] (U2.9) are built; Floating arrives with U2.10, Split with U5.5. */
 enum class KeyboardMode { FULL, ONE_HANDED, FLOATING, SPLIT }
 
 /**
  * The Layout & size panel (ADR 0043, redesigned in U2.8 after the Figma frame `20:1224`), opened by the Tools grid's "Layout"
  * tile: in place of the keys, at the keyboard's height like the other tool panels (ADR 0035); the bar shows a back arrow and
  * the title. From the top:
- *  - **Mode**: cards for Full width, One-handed and Floating (and Split on tablets, smallest width 600 dp). Only Full width is
- *    built: while [modesEnabled] says no (the default), the others are shown dimmed and inert, marked "Soon", with the note
- *    "One-handed and floating are coming soon". With the flag on, the cards can be chosen ([mode], [onMode]); nothing else
- *    changes, the modes themselves are not built yet.
+ *  - **Mode**: cards for Full width, One-handed and Floating (and Split on tablets, smallest width 600 dp). [modeAvailable] says
+ *    which can be chosen: Full width and One-handed (U2.9; One-handed is marked "New"); the others are shown dimmed and inert,
+ *    marked "Soon", with the note "Floating is coming soon" (or "Floating and split ..."). A tap on an available card selects it
+ *    and reports it ([onMode]); the service applies it. [modeInForce] says which card is selected when the panel opens.
  *  - **Arrangement**: the current language's key layouts as chips (the old rows' names and descriptions; the chosen one's
  *    description is written under the chips). A tap applies the layout and returns to the keys ([onChoose]).
  *  - **Key height** (a slider, 80 to 130 percent, saved when the finger lifts) and **Number row** (a switch): both saved through
@@ -111,19 +112,22 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
     var onKeyHeight: (Int) -> Unit = {}
 
     /**
-     * THE FLAG (U2.8): whether One-handed, Floating and Split can be chosen. **Off by default** and nobody turns it on yet:
-     * U2.9 and U2.10 build the modes and switch it on. Off: those cards are dimmed, disabled and marked "Soon".
+     * Which mode cards can be chosen (U2.8's flag, per mode since U2.9): Full width and One-handed. The others are dimmed,
+     * disabled and marked "Soon" until U2.10 (floating) and U5.5 (split) build them and add them here.
      */
-    var modesEnabled: () -> Boolean = { false }
+    var modeAvailable: (KeyboardMode) -> Boolean = { it in KeyboardShapes.BUILT }
+
+    /** The mode in force when the panel renders (the keyboard's shape in this orientation). */
+    var modeInForce: () -> KeyboardMode = { KeyboardMode.FULL }
 
     /** Whether the Split card is listed: tablets only (smallest width 600 dp). A test supplies its own. */
     var showSplit: () -> Boolean = { resources.configuration.smallestScreenWidthDp >= TABLET_DP }
 
-    /** The mode in force; Full width until the other modes exist. Set by a card tap while [modesEnabled]. */
+    /** The selected card: [modeInForce] at the last [render], then the last card tapped. */
     var mode: KeyboardMode = KeyboardMode.FULL
         private set
 
-    /** A mode card was chosen (only with [modesEnabled]). */
+    /** An available mode card other than the selected one was tapped. */
     var onMode: (KeyboardMode) -> Unit = {}
 
     var theme: KeyboardTheme = ThemeCatalog.classic(
@@ -179,6 +183,7 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
 
     /** Rebuilds the panel from the settings and the theme. Called when the panel opens and when the theme changes. */
     fun render() {
+        mode = modeInForce()
         rebuild(resetScroll = true)
     }
 
@@ -189,21 +194,21 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
         shown = options()
         // Mode.
         content.addView(ui.rowLabel(context.getString(R.string.layout_section_mode)))
-        val enabled = modesEnabled()
         val modes = listOfNotNull(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING, KeyboardMode.SPLIT.takeIf { showSplit() })
         shownModes = modes
         val cards = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
         for (m in modes) {
             cards.addView(
-                modeCard(ui, m, available = m == KeyboardMode.FULL || enabled),
+                modeCard(ui, m, available = m == KeyboardMode.FULL || modeAvailable(m)),
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(3f), dp(4f), dp(3f), dp(2f)) },
             )
         }
         content.addView(cards, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        if (!enabled) {
+        val soon = modes.filter { it != KeyboardMode.FULL && !modeAvailable(it) }
+        if (soon.isNotEmpty()) {
             content.addView(
                 ui.label(
-                    context.getString(if (KeyboardMode.SPLIT in modes) R.string.layout_modes_soon_split else R.string.layout_modes_soon),
+                    context.getString(if (KeyboardMode.SPLIT in soon) R.string.layout_modes_soon_split else R.string.layout_modes_soon),
                     12f,
                     secondary = true,
                 ).apply { setPadding(dp(4f), dp(2f), dp(4f), 0) },

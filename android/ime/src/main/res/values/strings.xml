@@ -1077,9 +1077,15 @@
     <string name="layout_badge_new">New</string>
     <string name="layout_badge_soon">Soon</string>
     <string name="layout_mode_soon_desc">%1$s, coming soon</string>
-    <string name="layout_modes_soon">One-handed and floating are coming soon</string>
-    <string name="layout_modes_soon_split">One-handed, floating and split are coming soon</string>
+    <string name="layout_modes_soon">Floating is coming soon</string>
+    <string name="layout_modes_soon_split">Floating and split are coming soon</string>
     <string name="layout_key_height">Key height</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">Number row</string>
+    <!-- U2.9 one-handed rail -->
+    <string name="one_handed_move_left">Move keyboard to the left side</string>
+    <string name="one_handed_move_right">Move keyboard to the right side</string>
+    <string name="one_handed_full_width">Full-width keyboard</string>
+    <string name="one_handed_on_left">Keyboard on the left side</string>
+    <string name="one_handed_on_right">Keyboard on the right side</string>
 </resources>

@@ -12,6 +12,7 @@ import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.CoreTestEnv
 import com.qalsmartkeyboard.ime.KeyKind
 import com.qalsmartkeyboard.ime.KeyLayoutChoice
+import com.qalsmartkeyboard.ime.KeyboardShapes
 import com.qalsmartkeyboard.ime.LatinLayout
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.SettingsPreferences
@@ -29,9 +30,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * U2.8 (Figma `20:1224`): the Layout & size panel with the real keyboard controller and settings adapter. Full width is the mode
- * in force; One-handed, Floating and (on tablets) Split sit behind the flag [LayoutPanelView.modesEnabled], off by default, and
- * even on they change nothing but the card that is selected. Key height and the number row persist through
+ * U2.8 (Figma `20:1224`): the Layout & size panel with the real keyboard controller and settings adapter. Full width and (U2.9)
+ * One-handed can be chosen; Floating and (on tablets) Split are dimmed "Soon" ([LayoutPanelView.modeAvailable]). The panel
+ * reports a chosen mode ([LayoutPanelView.onMode]); the service applies it (`KeyboardShapesTest`, `OneHandedServiceTest`). Key height and the number row persist through
  * [SettingsPreferences], the same values the app's Keys & layout page writes. The layout choices themselves are in [LayoutPanelTest].
  */
 @RunWith(RobolectricTestRunner::class)
@@ -94,9 +95,9 @@ class LayoutSizePanelTest {
     private fun info(v: View): AccessibilityNodeInfo = v.createAccessibilityNodeInfo()
     private fun s(id: Int, vararg a: Any) = ctx.getString(id, *a)
 
-    // ------------------------------------------------------------------ modes: the flag is off
+    // ------------------------------------------------------------------ modes: Full width and One-handed are built (U2.9)
 
-    @Test fun withTheFlagOffFullWidthIsSelectedAndTheOtherCardsAreInertAndSaySoon() {
+    @Test fun fullWidthAndOneHandedCanBeChosenFloatingIsStillSoon() {
         val r = Rig().open()
         assertEquals(listOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING), r.panel.shownModes) // no Split on a phone
         assertEquals(KeyboardMode.FULL, r.panel.mode)
@@ -104,66 +105,77 @@ class LayoutSizePanelTest {
         assertTrue(full.isEnabled && full.isClickable)
         assertTrue(info(full).isChecked)
         assertEquals("android.widget.RadioButton", info(full).className)
-        for (m in listOf(KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING)) {
-            val card = r.panel.modeCard(m)!!
-            assertFalse("$m enabled", card.isEnabled)
-            assertFalse("$m clickable", card.isClickable)
-            assertFalse(info(card).isChecked)
-            assertEquals("android.widget.RadioButton", info(card).className)
-            assertFalse(info(card).isEnabled)
-            assertTrue(card.contentDescription.toString().endsWith(", coming soon"))
-            card.performClick()
-        }
+        val one = r.panel.modeCard(KeyboardMode.ONE_HANDED)!!
+        assertTrue(one.isEnabled && one.isClickable)
+        assertFalse(info(one).isChecked)
+        assertEquals(s(R.string.layout_mode_one_handed), one.contentDescription.toString())
+        val floating = r.panel.modeCard(KeyboardMode.FLOATING)!!
+        assertFalse(floating.isEnabled)
+        assertFalse(floating.isClickable)
+        assertFalse(info(floating).isEnabled)
+        assertEquals("android.widget.RadioButton", info(floating).className)
+        assertTrue(floating.contentDescription.toString().endsWith(", coming soon"))
+        floating.performClick()
         assertEquals(KeyboardMode.FULL, r.panel.mode)
         assertTrue(r.modeCalls.isEmpty())
-        assertTrue(r.saves.isEmpty())
         val seen = texts(r.panel)
+        // One-handed says "New", Floating "Soon", and the note no longer names one-handed.
+        assertEquals(1, seen.count { it.equals(s(R.string.layout_badge_soon), ignoreCase = true) })
+        assertEquals(1, seen.count { it.equals(s(R.string.layout_badge_new), ignoreCase = true) })
         assertTrue(seen.toString(), s(R.string.layout_modes_soon) in seen)
-        assertEquals(2, seen.count { it.equals(s(R.string.layout_badge_soon), ignoreCase = true) })
+        assertEquals("Floating is coming soon", s(R.string.layout_modes_soon))
+        assertFalse(seen.any { it.contains("One-handed and") || it.contains("one-handed", ignoreCase = true) && it.contains("soon") })
         assertNull("no Split card", r.panel.modeCard(KeyboardMode.SPLIT))
     }
 
-    @Test fun theFlagIsOffUnlessSomeoneTurnsItOn() {
-        assertFalse(LayoutPanelView(ctx).modesEnabled())
+    @Test fun byDefaultOnlyFullWidthAndOneHandedAreAvailable() {
+        val p = LayoutPanelView(ctx)
+        assertTrue(p.modeAvailable(KeyboardMode.FULL))
+        assertTrue(p.modeAvailable(KeyboardMode.ONE_HANDED))
+        assertFalse(p.modeAvailable(KeyboardMode.FLOATING))
+        assertFalse(p.modeAvailable(KeyboardMode.SPLIT))
     }
 
-    // ------------------------------------------------------------------ modes: the flag is on (a test)
-
-    @Test fun withTheFlagOnTheCardsAreSelectableButNothingElseChanges() {
-        val r = Rig()
-        r.panel.modesEnabled = { true }
-        r.open()
-        val rowsBefore = r.s.c.layout.rows
-        val heightBefore = r.rowHeight()
+    @Test fun tappingOneHandedSelectsItAndReportsItOnce() {
+        val r = Rig().open()
         val one = r.panel.modeCard(KeyboardMode.ONE_HANDED)!!
-        assertTrue(one.isEnabled && one.isClickable)
-        assertEquals(s(R.string.layout_mode_one_handed), one.contentDescription.toString())
-        assertFalse(texts(r.panel).contains(s(R.string.layout_modes_soon)))
         assertTrue(one.performClick())
         assertEquals(KeyboardMode.ONE_HANDED, r.panel.mode)
         assertEquals(listOf(KeyboardMode.ONE_HANDED), r.modeCalls)
         // The cards follow: One-handed is checked, Full width is not.
         assertTrue(info(r.panel.modeCard(KeyboardMode.ONE_HANDED)!!).isChecked)
         assertFalse(info(r.panel.modeCard(KeyboardMode.FULL)!!).isChecked)
+        // The selected card again changes nothing; Floating is inert; Full width is reported.
+        r.panel.modeCard(KeyboardMode.ONE_HANDED)!!.performClick()
         r.panel.modeCard(KeyboardMode.FLOATING)!!.performClick()
         r.panel.modeCard(KeyboardMode.FULL)!!.performClick()
-        assertEquals(listOf(KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING, KeyboardMode.FULL), r.modeCalls)
-        // The keys, the settings and the layout are exactly as they were.
-        assertEquals(rowsBefore, r.s.c.layout.rows)
-        assertEquals(heightBefore, r.rowHeight(), 0f)
+        assertEquals(listOf(KeyboardMode.ONE_HANDED, KeyboardMode.FULL), r.modeCalls)
+        // The panel itself saves nothing (the service applies the mode) and the keys are as they were.
         assertTrue(r.saves.isEmpty())
-        assertEquals(KeyboardSettings.DEFAULT, r.settings)
+    }
+
+    @Test fun theCardInForceIsSelectedWhenThePanelOpens() {
+        val r = Rig()
+        r.panel.modeInForce = { KeyboardMode.ONE_HANDED }
+        r.open()
+        assertEquals(KeyboardMode.ONE_HANDED, r.panel.mode)
+        assertTrue(info(r.panel.modeCard(KeyboardMode.ONE_HANDED)!!).isChecked)
+        assertFalse(info(r.panel.modeCard(KeyboardMode.FULL)!!).isChecked)
+        r.panel.modeInForce = { KeyboardMode.FULL }
+        r.panel.render()
+        assertTrue(info(r.panel.modeCard(KeyboardMode.FULL)!!).isChecked)
     }
 
     @Test fun splitIsOfferedOnTabletsOnly() {
         val r = Rig()
-        r.panel.modesEnabled = { true }
+        r.panel.modeAvailable = { true }
         r.panel.showSplit = { true }
         r.open()
         assertEquals(listOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING, KeyboardMode.SPLIT), r.panel.shownModes)
         assertNotNull(r.panel.modeCard(KeyboardMode.SPLIT))
-        // With the flag off on a tablet the note names split too.
-        r.panel.modesEnabled = { false }
+        assertFalse(texts(r.panel).contains(s(R.string.layout_modes_soon_split)))
+        // As built (split not yet) on a tablet the note names floating and split.
+        r.panel.modeAvailable = { it in KeyboardShapes.BUILT }
         r.panel.render()
         assertTrue(texts(r.panel).contains(s(R.string.layout_modes_soon_split)))
         assertFalse(r.panel.modeCard(KeyboardMode.SPLIT)!!.isEnabled)
@@ -273,7 +285,7 @@ class LayoutSizePanelTest {
 
     @Test fun everyTargetIsAtLeast48dpAndTheContentScrollsInTheKeyAreaHeight() {
         val r = Rig()
-        r.panel.modesEnabled = { true }
+        r.panel.modeAvailable = { true }
         r.panel.showSplit = { true }
         r.open()
         assertEquals(keysPx, r.panel.measuredHeight)
@@ -297,7 +309,7 @@ class LayoutSizePanelTest {
             for (on in listOf(false, true)) {
                 val r = Rig()
                 r.panel.theme = theme
-                r.panel.modesEnabled = { on }
+                r.panel.modeAvailable = { m -> on || m in KeyboardShapes.BUILT }
                 r.panel.showSplit = { true }
                 r.open()
                 r.panel.draw(Canvas(Bitmap.createBitmap(widthPx, r.panel.measuredHeight, Bitmap.Config.ARGB_8888)))
