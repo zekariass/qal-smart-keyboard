@@ -65,6 +65,7 @@ import com.qalsmartkeyboard.privacy.ConsentGate;
 import com.qalsmartkeyboard.privacy.ConsentType;
 import com.qalsmartkeyboard.usage.Metering;
 import com.qalsmartkeyboard.usage.QuotaExceededException;
+import com.qalsmartkeyboard.usage.Release;
 import com.qalsmartkeyboard.usage.ReleaseReason;
 import com.qalsmartkeyboard.usage.Reservation;
 import com.qalsmartkeyboard.usage.ReservationClosedException;
@@ -413,9 +414,12 @@ public class AiPipeline {
 
 	/** {@link #cancel}: what became of the request (contract {@code AiCancelResponse.outcome}). */
 	public enum CancelOutcome {
-		/** It had not completed: released, never charged, its result never delivered or cached. */
+		/** It had not completed (or had failed): released, never charged, its result never delivered or cached. */
 		CANCELLED,
-		/** It had already settled (charged); a replay of its key returns the result. */
+		/**
+		 * It had already settled (charged), or it ran on uncharged and the cancel could not stop it (its reservation had
+		 * expired, or it ended with nothing to charge): a replay of its key returns the result when there is one.
+		 */
 		COMPLETED,
 		/** No reservation of this user carries the key. */
 		NOT_FOUND
@@ -441,7 +445,7 @@ public class AiPipeline {
 		private boolean done;
 		private boolean cancelled;
 
-		/** @return true when the worker had not finished routing yet */
+		/** @return true when the worker had not finished routing: it drops its result whatever the providers answer */
 		synchronized boolean cancel() {
 			if (done) {
 				return false;
@@ -479,7 +483,12 @@ public class AiPipeline {
 
 	/**
 	 * AI-01 {@code cancelAiRequest}: the user abandoned the request with this key. Releases its reservation with reason
-	 * CANCELLED (unless it already settled) and interrupts its provider call when it runs on this instance. Idempotent.
+	 * CANCELLED (unless it already settled) and stops it when it is still routing on this instance (its provider call is
+	 * interrupted, its result dropped). Idempotent.
+	 *
+	 * <p>The answer follows the reservation's actual state: the release keeps an earlier reason, and a reservation the
+	 * expiry sweep released first (EXPIRED) is not cancelled by it, so a worker past its provider calls still answers,
+	 * uncharged, and caches the result. That is {@link CancelOutcome#COMPLETED} unless this instance stopped the worker.
 	 */
 	public CancelOutcome cancel(UUID user, String idempotencyKey) {
 		Objects.requireNonNull(user, "user");
@@ -490,13 +499,25 @@ public class AiPipeline {
 		}
 		Reservation reservation = found.get();
 		AiFeature feature = AiFeature.fromCode(reservation.featureCode());
-		if (metering.release(reservation.id(), ReleaseReason.CANCELLED).status() == ReservationStatus.SETTLED) {
+		Release release = metering.release(reservation.id(), ReleaseReason.CANCELLED);
+		if (release.status() == ReservationStatus.SETTLED) {
 			increment("qal.ai.cancel.completed", feature);
 			return CancelOutcome.COMPLETED;
 		}
 		InFlight running = inFlight.get(reservation.id());
-		if (running != null) {
-			running.cancel();
+		boolean stopped = running != null && running.cancel();
+		boolean ranOn = switch (release.reason()) {
+			// swept before the cancel: only a worker this instance stopped drops its result
+			case EXPIRED -> !stopped;
+			// settled with zero units: answered and cached, uncharged
+			case NOTHING_USED -> true;
+			// this cancel or an earlier one: the worker drops its result on any instance; FAILED delivered nothing
+			case CANCELLED, FAILED -> false;
+			case null -> false;
+		};
+		if (ranOn) {
+			increment("qal.ai.cancel.too-late", feature);
+			return CancelOutcome.COMPLETED;
 		}
 		increment("qal.ai.cancel.cancelled", feature);
 		return CancelOutcome.CANCELLED;
@@ -514,7 +535,8 @@ public class AiPipeline {
 	/**
 	 * Ends the routing part. The interrupt of a cancel was already cleared when its provider call ended.
 	 *
-	 * @return whether the request was cancelled while it routed
+	 * @return whether the request was cancelled while it routed: its result must be dropped (on an expired reservation
+	 *         the settle could not tell)
 	 */
 	private boolean leave(Reservation reservation, InFlight ticket) {
 		if (ticket == null) {
@@ -1078,6 +1100,7 @@ public class AiPipeline {
 	 */
 	private AiResult run(Prepared p, Reservation reservation, MeteringUnit unit, Instant started) {
 		Routed<?> routed;
+		boolean cancelledHere = false;
 		try {
 			InFlight ticket = enter(reservation); // AI-01: cancel interrupts only the provider calls (ADR 0017 5.)
 			try {
@@ -1095,7 +1118,7 @@ public class AiPipeline {
 					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null, ticket);
 				};
 			} finally {
-				leave(reservation, ticket);
+				cancelledHere = leave(reservation, ticket);
 			}
 		} catch (RuntimeException e) {
 			log.error("AI {} pipeline failed: {}", p.feature(), e.getClass().getSimpleName());
@@ -1104,7 +1127,9 @@ public class AiPipeline {
 			throw e;
 		}
 
-		if (routed.cancelled()) {
+		if (routed.cancelled() || cancelledHere) {
+			// cancelledHere: cancelAiRequest stopped this worker. Its release decided it, or (reservation already
+			// expired, so the release kept EXPIRED) its answer did: CANCELLED, so nothing is delivered or cached
 			boolean interrupted = Thread.interrupted(); // JDBC refuses to work on an interrupted thread
 			try {
 				closeFailed(p, reservation, unit, started, routed, null, ReleaseReason.CANCELLED,

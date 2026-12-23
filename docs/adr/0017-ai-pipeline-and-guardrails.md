@@ -242,7 +242,11 @@ endpoints"). Decisions:
    /api/v1/ai/requests/{idempotencyKey}/cancel` (`cancelAiRequest`, 60/min per user). `AiPipeline.cancel` finds the
    caller's reservation by key and releases it as CANCELLED (`COMPLETED` when it had already settled, `NOT_FOUND` when
    there is none). The release is the decision and holds across instances: the worker's settle then finds the
-   reservation closed and drops the result. On the instance running the request the worker is also interrupted, only
+   reservation closed and drops the result. The answer follows the reason the release reports, because a release keeps
+   an earlier one: FAILED is `CANCELLED` (nothing was delivered); EXPIRED (the sweep came first, so a worker past its
+   provider calls still answers uncharged and caches the result) and NOTHING_USED (answered with nothing to charge) are
+   `COMPLETED`, the closest contract value ("replay the key for the result"), unless this instance stopped the worker
+   while it was still routing: then it drops its result and the answer is `CANCELLED`. On the instance running the request the worker is also interrupted, only
    while it is inside a provider call (an in-memory registry by reservation id). The template, routing-policy and
    cost-store work around the calls is JDBC and is never interrupted: a cancel there only keeps the next provider call
    from being made, and the interrupt of a cancelled call is cleared when the call returns.

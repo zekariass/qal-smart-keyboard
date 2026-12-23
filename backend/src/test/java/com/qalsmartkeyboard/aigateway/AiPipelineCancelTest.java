@@ -29,6 +29,8 @@ import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import com.qalsmartkeyboard.aigateway.AiRouterCostBookingTest.ScriptedProvider;
 import com.qalsmartkeyboard.aigateway.ProviderRegistryTest.MutableClock;
@@ -46,8 +48,11 @@ import com.qalsmartkeyboard.aigateway.routing.KillSwitch;
 import com.qalsmartkeyboard.aigateway.routing.RoutingMetrics;
 import com.qalsmartkeyboard.aigateway.routing.RoutingPolicies;
 import com.qalsmartkeyboard.aigateway.routing.RoutingPolicy;
+import com.qalsmartkeyboard.aigateway.spi.ProviderCallMetadata;
 import com.qalsmartkeyboard.aigateway.spi.ProviderDescriptor;
 import com.qalsmartkeyboard.aigateway.spi.ProviderStatus;
+import com.qalsmartkeyboard.aigateway.spi.TranslateResult;
+import com.qalsmartkeyboard.aigateway.spi.UserText;
 import com.qalsmartkeyboard.entitlements.AccessState;
 import com.qalsmartkeyboard.entitlements.EntitlementResolver;
 import com.qalsmartkeyboard.entitlements.FeatureEntitlement;
@@ -58,6 +63,7 @@ import com.qalsmartkeyboard.usage.Metering;
 import com.qalsmartkeyboard.usage.Release;
 import com.qalsmartkeyboard.usage.ReleaseReason;
 import com.qalsmartkeyboard.usage.Reservation;
+import com.qalsmartkeyboard.usage.ReservationClosedException;
 import com.qalsmartkeyboard.usage.ReservationStatus;
 import com.qalsmartkeyboard.usage.UsageWindow;
 
@@ -66,7 +72,8 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 /**
  * AI-01 cancellation (ADR 0017 decision 5) with the real router and a mocked {@link Metering}: a cancel interrupts the
  * worker only inside a provider call, never in the template, routing-policy or cost-store work around it (JDBC fails on
- * an interrupted thread, and the request would end as a 500 instead of cancelled).
+ * an interrupted thread, and the request would end as a 500 instead of cancelled). The cancel answer follows the
+ * reservation's actual state: a reservation the expiry sweep released first is COMPLETED unless the worker was stopped.
  */
 class AiPipelineCancelTest {
 
@@ -78,6 +85,7 @@ class AiPipelineCancelTest {
 	AiRouterTest.MemoryCostStore costStore;
 	Metering metering;
 	AiRequestLog requests;
+	AiIdempotency idempotency;
 	UUID user;
 	Reservation reservation;
 	/** The template source the pipeline reads before routing (stands for the JDBC read). */
@@ -125,6 +133,7 @@ class AiPipelineCancelTest {
 		when(metering.release(any(), any())).thenAnswer(i -> new Release(i.getArgument(0), ReservationStatus.RELEASED,
 				i.getArgument(1), 1, false));
 		requests = mock(AiRequestLog.class);
+		idempotency = mock(AiIdempotency.class);
 
 		LanguageCatalog languages = new LanguageCatalog(() -> Map.of(
 				"en", new LanguageCatalog.Language("en", "English", UnicodeScript.LATIN, true),
@@ -133,7 +142,7 @@ class AiPipelineCancelTest {
 		PromptTemplates templates = new PromptTemplates(() -> templateSource.get(), renderer, Duration.ZERO, clock);
 		pipeline = new AiPipeline(entitlements, mock(ConsentGate.class), metering, router, registry, templates,
 				renderer, languages, users, new Guardrails(new Guardrails.Config(0.9)), requests,
-				mock(AiIdempotency.class), clock, new SimpleMeterRegistry(),
+				idempotency, clock, new SimpleMeterRegistry(),
 				new AiPipeline.Settings(Duration.ofSeconds(3), false, 5000, 1000));
 	}
 
@@ -141,20 +150,26 @@ class AiPipelineCancelTest {
 		return AiCommand.Translate.of(AiCommand.Caller.of(user, KEY), AiRouterCostBookingTest.TEXT, "en", "am");
 	}
 
-	/** Runs the request on a worker thread; what it threw, and whether its interrupt flag was left set. */
-	record Outcome(Throwable thrown, boolean interruptedAfter) {
+	/** Runs the request on a worker thread; what it answered or threw, and whether its interrupt flag was left set. */
+	record Outcome(AiResult result, Throwable thrown, boolean interruptedAfter) {
 	}
 
 	Thread start(AtomicReference<Outcome> outcome) {
 		return Thread.ofVirtual().start(() -> {
+			AiResult result = null;
 			Throwable thrown = null;
 			try {
-				pipeline.execute(command());
+				result = pipeline.execute(command());
 			} catch (Throwable t) {
 				thrown = t;
 			}
-			outcome.set(new Outcome(thrown, Thread.currentThread().isInterrupted()));
+			outcome.set(new Outcome(result, thrown, Thread.currentThread().isInterrupted()));
 		});
+	}
+
+	/** Every release answers with this state, as when the reservation was already closed so. */
+	void releasesAnswer(ReservationStatus status, ReleaseReason reason) {
+		when(metering.release(any(), any())).thenReturn(new Release(reservation.id(), status, reason, 0, true));
 	}
 
 	@Test
@@ -213,5 +228,88 @@ class AiPipelineCancelTest {
 		assertThat(costStore.spend.get("alpha")).isEqualByComparingTo(AiRouterCostBookingTest.ESTIMATE);
 		verify(metering, never()).settle(any(), anyLong());
 		verify(metering, atLeastOnce()).release(eq(reservation.id()), eq(ReleaseReason.CANCELLED));
+	}
+
+	// ------------------------------------------------------------------ the answer follows the release (ADR 0017 5.)
+
+	@ParameterizedTest
+	@CsvSource({ "CANCELLED, CANCELLED", "FAILED, CANCELLED", "EXPIRED, COMPLETED", "NOTHING_USED, COMPLETED" })
+	void theCancelAnswerFollowsTheReleaseReason(ReleaseReason reason, AiPipeline.CancelOutcome expected) {
+		releasesAnswer(ReservationStatus.RELEASED, reason);
+		assertThat(pipeline.cancel(user, KEY)).isEqualTo(expected);
+		verify(metering).release(reservation.id(), ReleaseReason.CANCELLED);
+	}
+
+	@Test
+	void aSettledRequestIsCompletedAndAnUnknownKeyNotFound() {
+		releasesAnswer(ReservationStatus.SETTLED, null);
+		assertThat(pipeline.cancel(user, KEY)).isEqualTo(AiPipeline.CancelOutcome.COMPLETED);
+		assertThat(pipeline.cancel(user, "6f1c2d3e-0000-4000-8000-0000000000ff"))
+				.isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND);
+	}
+
+	@Test
+	void aCancelAfterTheSweepIsCompletedWhenTheWorkerIsPastItsProviderCallsAndDeliversUncharged() throws Exception {
+		releasesAnswer(ReservationStatus.RELEASED, ReleaseReason.EXPIRED);
+		CountDownLatch settling = new CountDownLatch(1);
+		CountDownLatch cancelled = new CountDownLatch(1);
+		when(metering.settle(any(), anyLong())).thenAnswer(i -> {
+			settling.countDown();
+			cancelled.await(3, TimeUnit.SECONDS);
+			throw new ReservationClosedException(reservation.id(), ReservationStatus.RELEASED, "expired");
+		});
+		AtomicReference<Outcome> outcome = new AtomicReference<>();
+		Thread worker = start(outcome);
+		assertThat(settling.await(3, TimeUnit.SECONDS)).isTrue();
+
+		assertThat(pipeline.cancel(user, KEY)).isEqualTo(AiPipeline.CancelOutcome.COMPLETED);
+		cancelled.countDown();
+		worker.join(3000);
+
+		// the cancel could not stop it: answered uncharged and cached, as the COMPLETED answer says
+		assertThat(outcome.get().thrown()).isNull();
+		assertThat(outcome.get().result()).isInstanceOfSatisfying(AiResult.TranslateResponse.class,
+				r -> assertThat(r.usage().usageSource()).isEqualTo("UNMETERED"));
+		verify(idempotency).onCompleted(any(), eq(reservation.id()), any());
+	}
+
+	@Test
+	void aCancelAfterTheSweepStopsAWorkerStillInItsProviderCallAndDropsTheResult() throws Exception {
+		releasesAnswer(ReservationStatus.RELEASED, ReleaseReason.EXPIRED);
+		CountDownLatch entered = new CountDownLatch(1);
+		CountDownLatch cancelled = new CountDownLatch(1);
+		alpha.script = () -> {
+			entered.countDown();
+			// the provider answers although the call was interrupted (the answer was already on its way)
+			boolean interrupted = false;
+			while (true) {
+				try {
+					cancelled.await(3, TimeUnit.SECONDS);
+					break;
+				} catch (InterruptedException e) {
+					interrupted = true;
+				}
+			}
+			if (interrupted) {
+				Thread.currentThread().interrupt();
+			}
+			return new TranslateResult(UserText.of("ሰላም ዓለም"), null, null, List.of(),
+					new ProviderCallMetadata("alpha", "m", "alpha-1", Duration.ofMillis(5)),
+					AiRouterCostBookingTest.SUCCESS_USAGE);
+		};
+		AtomicReference<Outcome> outcome = new AtomicReference<>();
+		Thread worker = start(outcome);
+		assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
+
+		assertThat(pipeline.cancel(user, KEY)).isEqualTo(AiPipeline.CancelOutcome.CANCELLED);
+		cancelled.countDown();
+		worker.join(3000);
+
+		// as the CANCELLED answer says: nothing delivered, cached or charged, recorded CANCELLED
+		assertThat(outcome.get().thrown()).isInstanceOf(AiRequestCancelledException.class);
+		assertThat(outcome.get().interruptedAfter()).isFalse();
+		verify(metering, never()).settle(any(), anyLong());
+		verify(idempotency, never()).onCompleted(any(), any(), any());
+		verify(requests).write(argThat(e -> e.status() == AiRequestLog.Status.CANCELLED));
 	}
 }
