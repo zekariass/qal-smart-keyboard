@@ -547,6 +547,40 @@ class ChatControllerTest {
         assertEquals(r.actions.submitted[0].request.requestId, r.actions.submitted[1].request.requestId)
     }
 
+    /** A Retry tapped while still offline sends nothing and keeps Retry, so the question can go out once the connection is back. */
+    @Test fun retryWhileStillOfflineKeepsRetryAndTheSameKey() {
+        val r = Rig().open()
+        r.say("hello there")
+        r.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout))
+        r.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        r.chat.retry()
+        assertEquals("nothing is sent while offline", 1, r.actions.submitted.size)
+        val blocked = r.chat.step as ChatStep.Failed
+        assertEquals(AiFailure.Offline, blocked.failure)
+        assertTrue("Retry is still offered", blocked.retryable)
+        assertEquals("the question stays in the transcript", listOf("hello there"), r.chat.entries.map { it.text })
+        r.actions.availability = AiAvailability()
+        r.chat.retry()
+        assertEquals(2, r.actions.submitted.size)
+        assertEquals("the timed-out request is replayed, not charged again", r.actions.submitted[0].request.requestId, r.actions.submitted[1].request.requestId)
+        assertEquals(r.actions.submitted[0].request.task, r.actions.submitted[1].request.task)
+    }
+
+    /** The blocked Retry keeps the key decision of the failure the server gave: an answered failure gets a new key later. */
+    @Test fun retryBlockedOfflineAfterAServerAnswerStillUsesANewKey() {
+        val r = Rig().open()
+        r.say("hello there")
+        r.actions.answer(0, FakeAiActions.fail(AiFailure.GuardrailFailed))
+        assertTrue((r.chat.step as ChatStep.Failed).retryable)
+        r.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        r.chat.retry()
+        assertTrue((r.chat.step as ChatStep.Failed).retryable)
+        r.actions.availability = AiAvailability()
+        r.chat.retry()
+        assertEquals(2, r.actions.submitted.size)
+        assertNotEquals("the server would replay its failure for the old key", r.actions.submitted[0].request.requestId, r.actions.submitted[1].request.requestId)
+    }
+
     @Test fun aRateLimitOffersRetryAfterTheWaitAndNotBefore() {
         val r = Rig().open()
         r.say("hello there")
