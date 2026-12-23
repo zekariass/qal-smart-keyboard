@@ -78,6 +78,7 @@ const val PD_SEARCH_TAG = "pd_search"
 const val PD_ADD_FIELD_TAG = "pd_add_field"
 const val PD_CLEAR_TAG = "pd_clear_learned"
 const val PD_SHOW_MORE_TAG = "pd_show_more"
+const val PD_EMPTY_TAG = "pd_empty"
 
 fun personalWordTag(language: String, word: String) = "pd_word_${language}_$word"
 
@@ -112,7 +113,8 @@ object PersonalDictionaryList {
  * "Personal dictionary" (U3.6, Figma `30:1478`): the words the user added ("My words") and the words the keyboard learned
  * ("Learned") on two tabs with their counts, a search field, a language filter, one row per word (swipe it away, or use the
  * "Delete" action TalkBack offers), "+" in the bar to add a word, and "Clear learned words" with the count, after a
- * confirmation. Dictionary sync stays on the page ([syncContent]).
+ * confirmation. Dictionary sync stays on the page ([syncContent]). With no word at all (neither added nor learned) the page
+ * is the "No words yet" empty state with "Add a word" (U5.3, Figma `35:605`).
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -154,13 +156,17 @@ fun PersonalDictionaryPage(
             ) { showAdd = true },
         ),
     ) {
-        PersonalTabs(
-            labels = listOf(stringResource(R.string.pd_tab_mine, mine.size), stringResource(R.string.pd_tab_learned, learned.size)),
-            tags = listOf(PD_TAB_MINE_TAG, PD_TAB_LEARNED_TAG),
-            selected = tab,
-            onSelect = { tab = it },
-        )
-        SearchField(query, { query = it })
+        // U5.3: a dictionary with no words at all is one empty state; the tabs and the search come with the first word.
+        val nothingYet = words != null && all.isEmpty()
+        if (!nothingYet) {
+            PersonalTabs(
+                labels = listOf(stringResource(R.string.pd_tab_mine, mine.size), stringResource(R.string.pd_tab_learned, learned.size)),
+                tags = listOf(PD_TAB_MINE_TAG, PD_TAB_LEARNED_TAG),
+                selected = tab,
+                onSelect = { tab = it },
+            )
+            SearchField(query, { query = it })
+        }
         if (chips.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
                 ZekeyChip(stringResource(R.string.pd_filter_all), selected = language == null, onClick = { filter = null }, modifier = Modifier.testTag(personalLanguageChipTag(null)))
@@ -172,6 +178,17 @@ fun PersonalDictionaryPage(
 
         if (words == null) {
             Text(stringResource(R.string.pd_loading), style = MaterialTheme.typography.bodyMedium, color = ZekeyTheme.colors.textSecondary)
+        } else if (nothingYet) {
+            EmptyState(
+                icon = painterResource(ImeR.drawable.zk_ic_book),
+                title = stringResource(R.string.empty_dict_title),
+                body = stringResource(R.string.empty_dict_body),
+                primaryAction = ZekeyAction(
+                    stringResource(R.string.pd_add_action),
+                    icon = painterResource(ImeR.drawable.zk_ic_plus), variant = ZekeyButtonVariant.Tonal,
+                ) { showAdd = true },
+                modifier = Modifier.testTag(PD_EMPTY_TAG),
+            )
         } else if (tabWords.isEmpty()) {
             EmptyState(
                 icon = painterResource(if (learnedTab) ImeR.drawable.zk_ic_book else ImeR.drawable.zk_ic_plus),

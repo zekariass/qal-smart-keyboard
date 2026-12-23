@@ -82,22 +82,9 @@ class ClipboardPanelView(context: Context) : FrameLayout(context) {
         isVerticalScrollBarEnabled = true
         addView(list, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
-    private val emptyIcon = FrameLayout(context)
-    private val emptyTitle = TextView(context).apply {
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-        typeface = Typeface.DEFAULT_BOLD
-        setPadding(dp(24f), dp(10f), dp(24f), 0)
-    }
-    private val emptyNote = TextView(context).apply {
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        setPadding(dp(24f), dp(4f), dp(24f), 0)
-    }
-    private val empty = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-    }
+    /** The empty state (U5.3): the clipboard glyph, what will appear here and for how long, or that the history is off. */
+    val emptyState = KeyboardEmptyState(context)
+    private val empty = FrameLayout(context)
 
     /** The clips shown by the last [render] (tests). */
     var shown: List<Clip> = emptyList()
@@ -116,9 +103,7 @@ class ClipboardPanelView(context: Context) : FrameLayout(context) {
         private set
 
     init {
-        empty.addView(emptyIcon, LinearLayout.LayoutParams(dp(48f), dp(48f)))
-        empty.addView(emptyTitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        empty.addView(emptyNote, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        empty.addView(emptyState, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val middle = FrameLayout(context)
@@ -183,26 +168,12 @@ class ClipboardPanelView(context: Context) : FrameLayout(context) {
             if (pair.size == 1) row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
             list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        emptyIcon.removeAllViews()
-        emptyIcon.background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(theme.key)
-            if (theme.hasBorder) setStroke(dp(theme.borderWidthDp), theme.border)
-        }
-        emptyIcon.addView(
-            object : View(context) {
-                private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-                override fun onDraw(canvas: Canvas) {
-                    ToolIcons.draw(context, canvas, ToolIcon.CLIPBOARD, width / 2f, height / 2f, 24f * d, theme.accentText, paint)
-                }
-            }.apply { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO },
-            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        val hours = (ClipboardHistory.TTL_MS / 3_600_000L).toInt().coerceAtLeast(1)
+        emptyState.bind(
+            theme, ToolIcon.CLIPBOARD,
+            context.getString(if (on) R.string.empty_clip_title else R.string.clip_history_off),
+            if (on) context.resources.getQuantityString(R.plurals.empty_clip_body, hours, hours) else null,
         )
-        emptyTitle.text = context.getString(if (on) R.string.clip_empty else R.string.clip_history_off)
-        emptyTitle.setTextColor(theme.stripText)
-        emptyNote.text = if (on) context.getString(R.string.clip_empty_note, ClipboardHistory.MAX_ITEMS) else ""
-        emptyNote.setTextColor(theme.hintText)
-        emptyNote.visibility = if (on) VISIBLE else GONE
         empty.visibility = if (shown.isEmpty()) VISIBLE else GONE
         scroll.visibility = if (shown.isEmpty()) GONE else VISIBLE
     }

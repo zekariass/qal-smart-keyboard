@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.3, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="empty_dict_title">Ammaaf jecha hin jiru</string>
+    <string name="empty_dict_body">Jechoonni itti dabaltan fi jechoonni yeroo barreessitu Zekey barachuu asitti mul\'atu.</string>
+    <string name="empty_plans_offline_title">Toora ala jirtu</string>
+    <string name="empty_plans_offline_body">Karoorota ilaaluuf interneetii wajjin wal qabadhu.</string>
+    <string name="empty_plans_try_again">Irra deebi\'ii yaali</string>
+</resources>

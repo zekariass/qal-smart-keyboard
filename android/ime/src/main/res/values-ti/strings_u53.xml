@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.3, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="empty_ai_signed_out_title">AI ንምጥቃም እቶ</string>
+    <string name="empty_ai_signed_out_body">AI ኣብ ሰርቨራት ዜኪ እዩ ዝሰርሕ፣ ስለዚ ኣካውንት የድልዮ። ምጽሓፍ፣ ድምጺን ካልእ ኩሉን ብዘይ ኣካውንት ይሰርሑ።</string>
+    <string name="empty_ai_sign_in">እቶ</string>
+    <string name="empty_not_now">ሕጂ ኣይኮነን</string>
+    <string name="empty_offline_title">ካብ መስመር ወጻኢ ኢኹም</string>
+    <string name="empty_ai_offline_body">AI ኢንተርኔት የድልዮ። ጽሑፍኩም ገና ኣብ ሜዳ ኣሎ — ምስ ተራኸብኩም ደጊምኩም ፈትኑ።</string>
+    <string name="empty_try_again">ደጊምኩም ፈትኑ</string>
+    <string name="empty_clip_title">ክሳብ ሕጂ ዝተቐድሐ የለን</string>
+    <plurals name="empty_clip_body">
+        <item quantity="one">ትቐድሑዎ ነገር ን%1$d ሰዓት ኣብዚ ይርአ። ክትዕቅብዎ ዝደልዩ ሰኽሉ።</item>
+        <item quantity="other">ትቐድሑዎ ነገር ን%1$d ሰዓታት ኣብዚ ይርአ። ክትዕቅብዎ ዝደልዩ ሰኽሉ።</item>
+    </plurals>
+    <string name="empty_voice_title">ማይክሮፎን ፍቀዱ</string>
+    <string name="empty_voice_body">ዜኪ ዝሰምዕ እቲ ናይ ድምጺ ፓነል ክፉት ክኸውን ከሎ ጥራይ እዩ፣ ድምጽኹም ከኣ ኣይዕቅብን። ናይ ተሌፎንኩም ናይ ዝርርብ ኣገልግሎት ናብ ጽሑፍ ይቕይሮ።</string>
+    <string name="empty_voice_allow">ፍቀድ</string>
+    <string name="empty_vault_locked_title">ይለፍ ቃላት ተዓጽዮም ኣለዉ</string>
+    <string name="empty_vault_locked_body">እዚ ሜዳ ንምምላእ ብኣሻብዓ ኢድኩም ፍተሑ።</string>
+</resources>

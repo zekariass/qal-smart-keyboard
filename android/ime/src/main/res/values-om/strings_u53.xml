@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.3, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="empty_ai_signed_out_title">AI fayyadamuuf seeni</string>
+    <string name="empty_ai_signed_out_body">AI sarvarii Zekey irratti hojjeta, kanaaf herrega barbaada. Barreessuun, sagaleen fi kan biraa hundi herrega malee ni hojjetu.</string>
+    <string name="empty_ai_sign_in">Seeni</string>
+    <string name="empty_not_now">Amma miti</string>
+    <string name="empty_offline_title">Toora ala jirtu</string>
+    <string name="empty_ai_offline_body">AI interneetii barbaada. Barreeffamni kee ammallee dirree keessa jira — yeroo walqabattu irra deebi\'ii yaali.</string>
+    <string name="empty_try_again">Irra deebi\'ii yaali</string>
+    <string name="empty_clip_title">Ammaaf homtu hin garagalfamne</string>
+    <plurals name="empty_clip_body">
+        <item quantity="one">Wantoonni garagalchitan sa\'a %1$d asitti mul\'atu. Kanneen eegsisuu barbaaddan qabadhaa.</item>
+        <item quantity="other">Wantoonni garagalchitan sa\'a %1$d asitti mul\'atu. Kanneen eegsisuu barbaaddan qabadhaa.</item>
+    </plurals>
+    <string name="empty_voice_title">Maayikiroofoonii eeyyami</string>
+    <string name="empty_voice_body">Zekey yeroo paaneelli sagalee banamee qofa dhaggeeffata, sagalee kee hin kuusu. Tajaajilli haasaa bilbila kee gara barreeffamaatti jijjiira.</string>
+    <string name="empty_voice_allow">Eeyyami</string>
+    <string name="empty_vault_locked_title">Jechoonni darbaa cufamaniiru</string>
+    <string name="empty_vault_locked_body">Dirree kana guutuuf maxxansa quba keetiin bani.</string>
+</resources>

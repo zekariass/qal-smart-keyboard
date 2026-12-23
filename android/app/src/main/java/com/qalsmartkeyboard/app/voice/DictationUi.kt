@@ -222,7 +222,7 @@ fun DictationStatus(model: DictationModel) {
                 is VoiceState.Processing -> stringResource(ImeR.string.voice_processing)
                 VoiceState.Ready -> stringResource(ImeR.string.voice_ready)
                 is VoiceState.Failed -> VoicePanelView.errorText(context, s.kind, s.tag)
-                VoiceState.Idle -> ""
+                VoiceState.Idle, VoiceState.NeedsPermission -> "" // the app asks before it starts, so it never opens in NeedsPermission
             }
             Text(
                 line,

@@ -80,6 +80,9 @@ enum class ToolIcon {
 
     /** The one-handed rail (U2.9): switch side and back to full width. */
     MOVE_X, MAXIMIZE,
+
+    /** The empty and error states (U5.3): a person (signed out) and a fingerprint (the vault's Unlock). */
+    PERSON, FINGERPRINT,
 }
 
 object ToolIcons {
@@ -151,6 +154,8 @@ object ToolIcons {
         put(ToolIcon.KEY, R.drawable.zk_ic_key)
         put(ToolIcon.MOVE_X, R.drawable.zk_ic_move_x)
         put(ToolIcon.MAXIMIZE, R.drawable.zk_ic_maximize)
+        put(ToolIcon.PERSON, R.drawable.zk_ic_user)
+        put(ToolIcon.FINGERPRINT, R.drawable.zk_ic_fingerprint)
     }
 
     /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */

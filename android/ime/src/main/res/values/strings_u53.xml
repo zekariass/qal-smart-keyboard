@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U5.3 empty and error states of the keyboard panels (Figma 35:605): what happened, what still works, one next step. -->
+<resources>
+    <string name="empty_ai_signed_out_title">Sign in to use AI</string>
+    <string name="empty_ai_signed_out_body">AI runs on Zekey\'s servers, so it needs an account. Typing, voice and everything else work without one.</string>
+    <string name="empty_ai_sign_in">Sign in</string>
+    <string name="empty_not_now">Not now</string>
+    <string name="empty_offline_title">You\'re offline</string>
+    <string name="empty_ai_offline_body">AI needs the internet. Your text is still in the field — try again when you\'re connected.</string>
+    <string name="empty_try_again">Try again</string>
+    <string name="empty_clip_title">Nothing copied yet</string>
+    <!-- %1$d is the clipboard retention in hours (ClipboardHistory.TTL_MS), so the words cannot drift from the code. -->
+    <plurals name="empty_clip_body">
+        <item quantity="one">Things you copy show up here for %1$d hour. Pin the ones you want to keep.</item>
+        <item quantity="other">Things you copy show up here for %1$d hours. Pin the ones you want to keep.</item>
+    </plurals>
+    <string name="empty_voice_title">Allow the microphone</string>
+    <string name="empty_voice_body">Zekey listens only while the voice panel is open and never keeps your voice. Your phone\'s speech service turns it into text.</string>
+    <string name="empty_voice_allow">Allow</string>
+    <string name="empty_vault_locked_title">Passwords are locked</string>
+    <string name="empty_vault_locked_body">Unlock with your fingerprint to fill this field.</string>
+</resources>

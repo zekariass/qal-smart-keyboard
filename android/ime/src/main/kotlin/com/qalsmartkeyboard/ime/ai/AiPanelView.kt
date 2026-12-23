@@ -232,11 +232,27 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         val state = AiStates.forFailure(context, f, availability)
         if (state != null) {
             // U2.1 E: the daily limit, signed out, offline, update in plain words with their way on; Edit goes back.
+            if (state.emptyStyle) {
+                // U5.3: signed out and offline are the keyboard's empty states; their buttons are part of the view.
+                body.addView(
+                    ui.emptyState(state) { act ->
+                        when {
+                            act.retry -> onRetry()
+                            act.dismiss -> onClose()
+                            act.link != null -> onLink(act.link)
+                        }
+                    },
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+                )
+                buttons += ui.button(context.getString(R.string.ai_panel_edit_inputs), AiIcons.EDIT) { onBack() }
+                return
+            }
             body.addView(ui.stateMessage(state.title, state.body), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             state.actions.forEach { act ->
                 buttons += ui.button(act.label, primary = act.primary) {
                     when {
                         act.retry -> onRetry()
+                        act.dismiss -> onClose()
                         act.link != null -> onLink(act.link)
                     }
                 }

@@ -90,7 +90,8 @@ class VaultPanelViewTest {
         v.onUnlock = { unlocks++ }
         v.onOpenVault = { opens++ }
         v.render(VaultPanelState.Locked, VaultNotice.UNLOCK_FAILED, busy = false)
-        assertEquals(s(R.string.vault_locked_body), v.messageText.toString())
+        assertEquals("Passwords are locked", v.compactTitle.toString())
+        assertEquals("Unlock with your fingerprint to fill this field.", v.messageText.toString())
         assertEquals(s(R.string.vault_notice_unlock_failed), v.noticeText)
         v.button("unlock")!!.performClick()
         v.button("open")!!.performClick()
@@ -200,7 +201,7 @@ class VaultPanelViewTest {
     @Test fun aStateWithNoLoginIsAStripNotAKeyAreaSizedWindow() {
         val v = VaultPanelView(context)
         v.render(VaultPanelState.Locked, null, busy = false)
-        assertTrue("a locked vault takes a strip, not the key area", measuredHeightDp(v) < 130f)
+        assertTrue("a locked vault takes a strip, not the key area", measuredHeightDp(v) < 150f)
         v.render(VaultPanelState.NoVault, null, busy = false)
         assertTrue(measuredHeightDp(v) < 130f)
     }
@@ -218,8 +219,9 @@ class VaultPanelViewTest {
     @Test fun unlockIsALockedPillAndEveryListOffersTheKeys() {
         val v = VaultPanelView(context)
         v.render(VaultPanelState.Locked, null, busy = false)
-        val unlock = v.button("unlock") as ViewGroup
-        assertEquals("the lock glyph and the label", 2, unlock.childCount)
+        val unlock = v.button("unlock") as TextView
+        assertNotNull("the fingerprint glyph before the label", unlock.compoundDrawables[0])
+        assertEquals(s(R.string.vault_unlock), unlock.text.toString())
         assertEquals(s(R.string.vault_unlock), unlock.contentDescription)
         var keys = 0
         v.onUseKeys = { keys++ }
@@ -317,8 +319,8 @@ class VaultPanelViewTest {
         assertNull(v.button("keys"))
         val unlock = v.button("unlock")!!
         assertTrue(unlock.height >= (48 * d).toInt() - 1)
-        assertEquals(s(R.string.vault_locked_body), v.messageText.toString())
-        assertTrue(measuredHeightDp(v, 284f) < 130f)
+        assertEquals(s(R.string.empty_vault_locked_body), v.messageText.toString())
+        assertTrue(measuredHeightDp(v, 284f) < 150f)
     }
 
     @Test fun aNextPasswordLoginIsRingedAndDimmedLoginsStayTappableTargets() {

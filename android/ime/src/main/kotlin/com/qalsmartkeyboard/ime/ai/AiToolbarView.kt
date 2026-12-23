@@ -294,12 +294,28 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
         val state = AiStates.forFailure(context, p.failure, c.availability)
         if (state != null) {
             // The daily limit, signed out, offline, update: plain words and the one way on (U2.1 E).
+            if (state.emptyStyle) {
+                // U5.3: signed out and offline are the keyboard's empty states; their buttons are part of the view, and
+                // Try again re-runs the same request (the controller keeps it).
+                bodyBox.addView(
+                    ui.emptyState(state, compact = shortLandscape) { act ->
+                        when {
+                            act.retry -> c.retry()
+                            act.dismiss -> c.close()
+                            act.link != null -> onLink(act.link)
+                        }
+                    },
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT),
+                )
+                return
+            }
             bodyBox.addView(ui.stateMessage(state.title, state.body, compact = shortLandscape), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
             state.actions.forEach { act ->
                 buttons.addView(
                     ui.button(act.label, primary = act.primary) {
                         when {
                             act.retry -> c.retry()
+                            act.dismiss -> c.close()
                             act.link != null -> onLink(act.link)
                         }
                     },

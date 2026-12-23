@@ -46,6 +46,9 @@ import com.qalsmartkeyboard.app.settings.SettingsHeader
 import com.qalsmartkeyboard.app.settings.SettingsNote
 import com.qalsmartkeyboard.app.settings.SettingsScaffold
 import com.qalsmartkeyboard.app.settings.SettingsValueRow
+import com.qalsmartkeyboard.app.ui.components.EmptyState
+import com.qalsmartkeyboard.app.ui.components.ZekeyAction
+import com.qalsmartkeyboard.app.ui.components.ZekeyButtonVariant
 import com.qalsmartkeyboard.ime.R as ImeR
 
 /** What the plans screen can ask its host to do. */
@@ -136,6 +139,9 @@ fun PlansRoute(
     )
 }
 
+/** The offline plans page (U5.3), for tests. */
+const val PLANS_OFFLINE_TAG = "plans_offline"
+
 /** The checkout steps whose page is the paywall itself (a checkout that is starting, or whose page is opening). */
 private val PAYWALL_STEPS = setOf(CheckoutStep.IDLE, CheckoutStep.STARTING, CheckoutStep.CHECKOUT)
 
@@ -170,9 +176,14 @@ fun PlansScreen(state: PlansState, actions: PlansActions, modifier: Modifier = M
                     stringResource(R.string.pay_signed_out_title), stringResource(R.string.pay_signed_out_body),
                     stringResource(R.string.pay_sign_in), actions.signIn,
                 )
-                PlansPhase.OFFLINE -> Notice(
-                    stringResource(R.string.pay_offline_title), stringResource(R.string.pay_offline_body),
-                    stringResource(R.string.pay_retry), actions.retry,
+                // U5.3 (Figma `35:605`): offline is the empty state with Try again. It shows no plan and no price: the
+                // offers exist only once the server has answered.
+                PlansPhase.OFFLINE -> EmptyState(
+                    icon = painterResource(ImeR.drawable.zk_ic_refresh),
+                    title = stringResource(R.string.empty_plans_offline_title),
+                    body = stringResource(R.string.empty_plans_offline_body),
+                    primaryAction = ZekeyAction(stringResource(R.string.empty_plans_try_again), variant = ZekeyButtonVariant.Secondary, onClick = actions.retry),
+                    modifier = Modifier.testTag(PLANS_OFFLINE_TAG).semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 PlansPhase.ERROR -> Notice(
                     stringResource(R.string.pay_error_title), stringResource(R.string.pay_error_body),

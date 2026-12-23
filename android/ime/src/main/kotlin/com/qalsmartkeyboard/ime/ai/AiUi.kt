@@ -18,6 +18,8 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
+import com.qalsmartkeyboard.ime.toolbar.EmptyStateAction
+import com.qalsmartkeyboard.ime.toolbar.KeyboardEmptyState
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 
@@ -372,6 +374,23 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         )
         if (body != null) addView(label(body, 13f, secondary = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4f), 0, 0) })
     }
+
+    /**
+     * An [AiStateCopy] with [AiStateCopy.emptyStyle] (signed out, offline) as the keyboard's empty state (U5.3): the glyph in
+     * a circle, the title, the body and the state's buttons in the view itself. [onAction] gets the button tapped (the
+     * panel opens the app, retries or closes). The first action is the filled one, a second one is the quiet "Not now".
+     */
+    fun emptyState(state: AiStateCopy, compact: Boolean = false, haptics: () -> Boolean = { false }, onAction: (AiStateAction) -> Unit): KeyboardEmptyState =
+        KeyboardEmptyState(context).apply {
+            this.haptics = haptics
+            fun button(a: AiStateAction) = EmptyStateAction(a.label, tag = if (a.dismiss) "ai:dismiss" else if (a.retry) "ai:retry" else "ai:link") { onAction(a) }
+            bind(
+                theme, state.icon, state.title, state.body,
+                primary = state.actions.firstOrNull()?.let(::button),
+                secondary = state.actions.getOrNull(1)?.let(::button),
+                compact = compact,
+            )
+        }
 
     /** A vertical scroll view whose content fills the width. */
     fun scroll(content: View): ScrollView = ScrollView(context).apply {

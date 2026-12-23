@@ -14,6 +14,8 @@ import com.qalsmartkeyboard.ime.FakeEditor
 import com.qalsmartkeyboard.ime.InputConnectionAdapter
 import com.qalsmartkeyboard.ime.InputProfile
 import com.qalsmartkeyboard.ime.R
+import com.qalsmartkeyboard.ime.toolbar.KeyboardEmptyState
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -247,8 +249,6 @@ class WriteWithAiTest {
 
     @Test fun signedOutOfflineAndUpdateShareTheLayoutWithOneActionEach() {
         val cases = listOf(
-            AiFailure.SignInRequired to (ctx.getString(R.string.ai_status_signed_out) to ctx.getString(R.string.ai_link_sign_in)),
-            AiFailure.Offline to (ctx.getString(R.string.ai_status_offline) to "Retry"),
             AiFailure.UpdateRequired to (ctx.getString(R.string.ai_status_update) to ctx.getString(R.string.ai_link_update)),
         )
         for ((failure, copy) in cases) {
@@ -259,12 +259,43 @@ class WriteWithAiTest {
             assertTrue("$failure: the title is a heading", ViewCompat.isAccessibilityHeading(title))
             assertEquals("$failure: one action", listOf(copy.second), h.labels())
         }
-        // Offline: Retry tries again.
+    }
+
+    private fun emptyState(h: H): KeyboardEmptyState = all(h.view).filterIsInstance<KeyboardEmptyState>().single()
+
+    @Test fun signedOutIsTheEmptyStateWithSignInAndNotNowWhichClosesThePanel() {
+        val h = H()
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.SignInRequired))
+        val s = emptyState(h)
+        assertEquals(ToolIcon.PERSON, s.icon)
+        assertEquals("Sign in to use AI", s.titleView!!.text.toString())
+        assertTrue(ViewCompat.isAccessibilityHeading(s.titleView!!))
+        assertEquals("Sign in", s.primaryButton!!.text.toString())
+        assertEquals("Not now", s.secondaryButton!!.text.toString())
+        assertTrue("the buttons are in the view, not the footer", h.labels().isEmpty())
+        s.primaryButton!!.performClick()
+        assertEquals(listOf(AiLink.SIGN_IN), h.links)
+        assertTrue(h.c.panel is AiPanel.Failed)
+        s.secondaryButton!!.performClick()
+        assertEquals("Not now closes the panel and opens nothing else", listOf(AiLink.SIGN_IN), h.links)
+        assertFalse(h.c.panel is AiPanel.Failed)
+    }
+
+    @Test fun offlineIsTheEmptyStateAndTryAgainRunsTheSameRequestAgain() {
         val h = H()
         h.c.run(AiQuickAction.REWRITE)
         h.actions.answer(0, FakeAiActions.fail(AiFailure.Offline))
-        h.buttons().single().performClick()
-        assertEquals(2, h.actions.submitted.size)
+        val s = emptyState(h)
+        assertEquals(ToolIcon.REFRESH, s.icon)
+        assertEquals("You're offline", s.titleView!!.text.toString())
+        assertEquals("AI needs the internet. Your text is still in the field — try again when you're connected.", s.bodyView!!.text.toString())
+        assertNull("one next step only", s.secondaryButton)
+        assertEquals("Try again", s.primaryButton!!.text.toString())
+        s.primaryButton!!.performClick()
+        assertEquals("the same request went out again", 2, h.actions.submitted.size)
+        assertEquals(h.actions.submitted[0].request.task.kind, h.actions.submitted[1].request.task.kind)
+        assertEquals(h.actions.submitted[0].request.text, h.actions.submitted[1].request.text)
     }
 
     @Test fun otherFailuresKeepTheirMessageWithRetryAndClose() {

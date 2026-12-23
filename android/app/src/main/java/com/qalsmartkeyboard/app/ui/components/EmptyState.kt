@@ -22,8 +22,16 @@ import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 
-/** A labelled action of an [EmptyState]. */
-class ZekeyAction(val label: String, val onClick: () -> Unit)
+/**
+ * A labelled action of an [EmptyState]. [icon] shows before the label and [variant] overrides the button style (the
+ * primary action is filled and the secondary one a ghost button unless told otherwise); both are optional.
+ */
+class ZekeyAction(
+    val label: String,
+    val icon: Painter? = null,
+    val variant: ZekeyButtonVariant? = null,
+    val onClick: () -> Unit,
+)
 
 /**
  * The centred "nothing here" or "something went wrong" block: [icon] on an accent tile, [title], [body] and up to two
@@ -81,10 +89,16 @@ fun EmptyState(
                 modifier = Modifier.padding(top = ZekeySpacing.s8),
             ) {
                 if (primaryAction != null) {
-                    ZekeyButton(primaryAction.label, primaryAction.onClick)
+                    ZekeyButton(
+                        primaryAction.label, primaryAction.onClick,
+                        variant = primaryAction.variant ?: ZekeyButtonVariant.Primary, leadingIcon = primaryAction.icon,
+                    )
                 }
                 if (secondaryAction != null) {
-                    ZekeyButton(secondaryAction.label, secondaryAction.onClick, variant = ZekeyButtonVariant.Ghost)
+                    ZekeyButton(
+                        secondaryAction.label, secondaryAction.onClick,
+                        variant = secondaryAction.variant ?: ZekeyButtonVariant.Ghost, leadingIcon = secondaryAction.icon,
+                    )
                 }
             }
         }

@@ -1934,6 +1934,8 @@ class KeyboardImeService : InputMethodService() {
                 aiToolsPanel?.render()
             }
             it.onLink = ::openCompanion
+            // The signed-out state's "Not now" (U5.3): back to the keys, nothing else.
+            it.onDismiss = { tools.close() }
             it.haptics = { controller.prefs.hapticsEnabled }
             it.autoGuestPending = { autoGuestPending }
             aiToolsPanel = it

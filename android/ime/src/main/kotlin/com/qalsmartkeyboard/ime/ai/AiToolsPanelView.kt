@@ -65,6 +65,9 @@ class AiToolsPanelView(context: Context) : FrameLayout(context) {
     /** The offline state's Retry: the service refreshes the plan state and renders again. */
     var onRetry: () -> Unit = { render() }
 
+    /** The signed-out state's "Not now" (U5.3): the panel closes and nothing else happens. */
+    var onDismiss: () -> Unit = {}
+
     /**
      * True while an automatic guest session is being created in the background. The signed-out state then says "Starting
      * free AI session…" without the "Try now" action, so the user does not tap an already-running action.
@@ -254,6 +257,16 @@ class AiToolsPanelView(context: Context) : FrameLayout(context) {
 
     /** A full-panel state: the message, then its buttons under it (the panel scrolls when the screen is short). */
     private fun statePane(ui: AiUi, s: AiStateCopy): View {
+        if (s.emptyStyle) {
+            // U5.3: signed out and offline are the keyboard's empty states: a glyph, what happened, what still works, one step.
+            return ui.emptyState(s, haptics = haptics) { act ->
+                when {
+                    act.retry -> onRetry()
+                    act.dismiss -> onDismiss()
+                    act.link != null -> onLink(act.link)
+                }
+            }
+        }
         val pane = ui.column(4f, 4f).apply { gravity = Gravity.CENTER_HORIZONTAL }
         pane.addView(ui.stateMessage(s.title, s.body), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         s.actions.forEach { act ->
@@ -261,6 +274,7 @@ class AiToolsPanelView(context: Context) : FrameLayout(context) {
                 ui.button(act.label, primary = act.primary) {
                     when {
                         act.retry -> onRetry()
+                        act.dismiss -> onDismiss()
                         act.link != null -> onLink(act.link)
                     }
                 },
