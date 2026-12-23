@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.ime
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -21,6 +22,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.customview.widget.ExploreByTouchHelper
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
+import com.qalsmartkeyboard.ime.theme.ThemeBackgrounds
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolIcons
@@ -70,8 +72,25 @@ class KeyboardSurface(context: Context) : View(context) {
             bgShader = null
             borderPaint.strokeWidth = value.borderWidthDp * d
             vowelFill = vowelTint(value)
+            loadPhoto(value.backgroundImageId)
             invalidate()
         }
+
+    /** The custom theme's photo (already cropped and dimmed by the editor), once decoded; until then the colors show. */
+    private var photo: Bitmap? = null
+    private val photoSrc = Rect()
+    private val photoDst = RectF()
+
+    private fun loadPhoto(id: Int) {
+        photo = ThemeBackgrounds.cachedBitmap(id)
+        if (id == 0 || photo != null) return
+        ThemeBackgrounds.load(context, id) { bitmap ->
+            if (theme.backgroundImageId == id) {
+                photo = bitmap
+                invalidate()
+            }
+        }
+    }
 
     /** The Fidel vowel-order row's fill: a light accent tint on the plain key colour, so ሀ ሁ ሂ … read as their own row. */
     private var vowelFill = vowelTint(theme)
@@ -280,6 +299,19 @@ class KeyboardSurface(context: Context) : View(context) {
     }
 
     private fun drawBackground(canvas: Canvas) {
+        val picture = photo
+        if (picture != null && theme.backgroundImageId != 0) {
+            // Center-crop the picture to the surface: its aspect was chosen for a phone keyboard, other shapes trim the edges.
+            val scale = maxOf(width.toFloat() / picture.width, height.toFloat() / picture.height)
+            val sw = (width / scale).toInt().coerceAtMost(picture.width)
+            val sh = (height / scale).toInt().coerceAtMost(picture.height)
+            val sx = (picture.width - sw) / 2
+            val sy = (picture.height - sh) / 2
+            photoSrc.set(sx, sy, sx + sw, sy + sh)
+            photoDst.set(0f, 0f, width.toFloat(), height.toFloat())
+            canvas.drawBitmap(picture, photoSrc, photoDst, null)
+            return
+        }
         if (!theme.isGradient) {
             canvas.drawColor(bg)
             return

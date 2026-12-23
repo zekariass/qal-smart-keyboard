@@ -451,13 +451,22 @@ class SettingsRepositoryTest {
         assertEquals("custom", s.theme)
     }
 
+    @Test fun aV2CustomThemeSpecWithKeyStyleAndPhotoPersistsToo() = runBlocking {
+        val spec = "v2,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300,1,1234abcd"
+        open().update { it.copy(customTheme = spec, theme = "custom") }
+        closeAll()
+        assertEquals(spec, open().current().customTheme)
+    }
+
     @Test fun malformedCustomThemeSpecsAreNeverStored() = runBlocking {
         for ((i, bad) in listOf(
             "garbage",
             "v1",
             "v1,ff1a2b4a",
             "v1,FF1A2B4A,ff0f1a2e,ff2e4468,ffffb300", // uppercase is not the canonical form
-            "v2,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300",
+            "v2,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300", // v2 without its style and photo fields
+            "v2,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300,3,00000000", // no such key style
+            "v3,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300,1,00000000",
             "v1,ff1a2b4a,ff0f1a2e,ff2e4468,ffffb300,ffaabbcc", // a fifth color is a newer version's format
         ).withIndex()) {
             val store = newStore(CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }, "custom-bad-$i.preferences_pb")

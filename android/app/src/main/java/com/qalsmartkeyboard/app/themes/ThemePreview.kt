@@ -6,12 +6,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.min
+import com.qalsmartkeyboard.ime.theme.ThemeBackgrounds
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
@@ -29,17 +44,53 @@ private val rows = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
  * like. Decorative in the cards (they carry the description); the large preview passes its own [description].
  */
 @Composable
-fun KeyboardThemePreview(theme: KeyboardTheme, modifier: Modifier = Modifier, showStrip: Boolean = true, description: String? = null) {
+fun KeyboardThemePreview(
+    theme: KeyboardTheme,
+    modifier: Modifier = Modifier,
+    showStrip: Boolean = true,
+    description: String? = null,
+    /** The photo behind the keys; by default the custom theme's stored picture when [theme] has one. */
+    backgroundImage: ImageBitmap? = null,
+) {
+    val photo = backgroundImage ?: rememberStoredThemePhoto(theme.backgroundImageId)
     Canvas(modifier.aspectRatio(if (showStrip) 1.55f else 1.9f).clearAndSetSemantics { if (description != null) contentDescription = description }) {
-        drawKeyboard(theme, showStrip)
+        drawKeyboard(theme, showStrip, photo)
     }
 }
 
-private fun DrawScope.drawKeyboard(theme: KeyboardTheme, showStrip: Boolean) {
+/** The applied custom photo for [id] (the keyboard's own file), decoded off the main thread; null for 0 or while loading. */
+@Composable
+internal fun rememberStoredThemePhoto(id: Int): ImageBitmap? {
+    if (id == 0) return null
+    val context = LocalContext.current
+    val photo by produceState<ImageBitmap?>(null, id) {
+        value = withContext(Dispatchers.IO) { ThemeBackgrounds.decode(ThemeBackgrounds.file(ThemeBackgrounds.dir(context), id))?.asImageBitmap() }
+    }
+    return photo
+}
+
+private fun DrawScope.drawKeyboard(theme: KeyboardTheme, showStrip: Boolean, photo: ImageBitmap? = null) {
     val w = size.width
     val h = size.height
-    val bg = if (theme.isGradient) Brush.verticalGradient(listOf(Color(theme.bgTop), Color(theme.bgBottom))) else Brush.verticalGradient(listOf(Color(theme.bgTop), Color(theme.bgTop)))
-    drawRoundRect(bg, size = size, cornerRadius = CornerRadius(w * 0.03f))
+    val frame = RoundRect(0f, 0f, w, h, CornerRadius(w * 0.03f))
+    if (photo != null) {
+        // The picture center-cropped to the preview, as the keyboard draws it.
+        val scale = max(w / photo.width, h / photo.height)
+        val sw = min(photo.width.toFloat(), w / scale).toInt()
+        val sh = min(photo.height.toFloat(), h / scale).toInt()
+        val path = Path().apply { addRoundRect(frame) }
+        clipPath(path) {
+            drawImage(
+                photo,
+                srcOffset = IntOffset((photo.width - sw) / 2, (photo.height - sh) / 2),
+                srcSize = IntSize(sw, sh),
+                dstSize = IntSize(w.toInt(), h.toInt()),
+            )
+        }
+    } else {
+        val bg = if (theme.isGradient) Brush.verticalGradient(listOf(Color(theme.bgTop), Color(theme.bgBottom))) else Brush.verticalGradient(listOf(Color(theme.bgTop), Color(theme.bgTop)))
+        drawRoundRect(bg, size = size, cornerRadius = CornerRadius(w * 0.03f))
+    }
 
     val pad = w * 0.025f
     val stripH = if (showStrip) h * 0.15f else 0f

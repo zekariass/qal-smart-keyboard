@@ -66,6 +66,7 @@ import com.qalsmartkeyboard.app.ui.components.ZekeyIcons
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.ime.theme.CustomTheme
+import com.qalsmartkeyboard.ime.theme.CustomThemeSpec
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.theme.ThemeAccessHolder
@@ -156,16 +157,28 @@ fun ThemesHost(
     val rewardState = rewardController?.state
     val customTheme = remember(customSpec) { CustomTheme.build(CustomTheme.parse(customSpec) ?: CustomTheme.DEFAULT_SPEC) }
     var editingCustom by rememberSaveable { mutableStateOf(false) }
+    val photoFiles = remember(appContext) { CustomThemePhotoFiles.of(appContext) }
     // The custom theme applies through the editor, which writes the spec; the reward only unlocks the write.
     var pendingCustomSpec by remember { mutableStateOf<String?>(null) }
+    var customError by remember { mutableStateOf<Int?>(null) }
+    val saver = remember(photoFiles, customStore) { CustomThemeSaver(photoFiles, customStore) }
+    // Writes the design (photo first, then the spec); a missing photo is said in words and nothing is stored.
+    suspend fun saveCustom(encoded: String) {
+        if (saver.save(encoded)) {
+            customError = null
+            editingCustom = false
+        } else {
+            customError = R.string.custom_photo_missing
+        }
+    }
     LaunchedEffect(rewardState?.unlockedThemeId) {
         val state = rewardState ?: return@LaunchedEffect
         val unlocked = state.unlockedThemeId ?: return@LaunchedEffect
-        val pending = pendingCustomSpec
+        val pending = CustomThemeSaver.verifiedSpec(state, pendingCustomSpec)
         if (unlocked == CustomTheme.ID && pending != null) {
-            withContext(Dispatchers.IO) { customStore?.save(pending) }
             pendingCustomSpec = null
-            editingCustom = false
+            saveCustom(pending)
+            rewardController?.reset()
         } else {
             val result = withContext(Dispatchers.Default) { model.applyVerified(state, access) }
             if (result == ApplyResult.APPLIED) {
@@ -182,27 +195,30 @@ fun ThemesHost(
 
     if (editingCustom) {
         BackHandler { editingCustom = false }
+        // Saving costs an ad when it changes what the keyboard draws: a new design, or custom was not the applied theme.
+        // Re-applying the identical design changes nothing, so it stays free; Premium never watches ads.
+        val costsAd = { spec: CustomThemeSpec -> CustomThemeSaver.costsAd(access, appliedId, customSpec, spec) }
         CustomThemeEditor(
             initialSpec = CustomTheme.parse(customSpec) ?: CustomTheme.DEFAULT_SPEC,
             onApply = { spec ->
                 val encoded = spec.encode()
-                // Saving costs an ad when it changes what the keyboard draws: a new design, or custom was not
-                // the applied theme. Re-applying the identical design changes nothing, so it stays free.
-                val changesLook = appliedId != CustomTheme.ID || customSpec != encoded
-                if (!changesLook || access == PremiumThemeAccess.ALLOWED) {
-                    scope.launch {
-                        withContext(Dispatchers.IO) { customStore?.save(encoded) }
-                        editingCustom = false
-                    }
+                customError = null
+                if (!costsAd(spec)) {
+                    scope.launch { saveCustom(encoded) }
                 } else {
                     pendingCustomSpec = encoded
                     (localContext as? Activity)?.let { activity -> rewardController?.show(activity, CustomTheme.ID) }
                 }
             },
-            onBack = { editingCustom = false },
+            onBack = {
+                editingCustom = false
+                if (rewardState?.busy != true) photoFiles.discardDrafts()
+            },
             modifier = modifier,
             applyBusy = rewardState?.busy == true,
-            applyNote = rewardState?.error?.let(::rewardStateTextRes),
+            status = customError?.let { SheetStatus(it, isError = true) } ?: sheetStatus(rewardState),
+            costsAd = costsAd,
+            photos = photoFiles,
         )
         return
     }
