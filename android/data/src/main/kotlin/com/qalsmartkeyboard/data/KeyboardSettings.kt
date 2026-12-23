@@ -236,6 +236,15 @@ data class KeyboardSettings(
      */
     val oneHandedSidePortrait: String = ONE_HANDED_SIDE_DEFAULT,
     val oneHandedSideLandscape: String = ONE_HANDED_SIDE_DEFAULT,
+    /**
+     * U2.10: where the floating keyboard sits in portrait and in landscape, as fractions (0..1) of the free space left and
+     * right of it ([floatingXPortrait]) and above and below it ([floatingYPortrait]) inside the usable screen: resolution
+     * independent, so another screen size or key height still lands inside. Centred at the bottom by default. Device-local.
+     */
+    val floatingXPortrait: Float = FLOATING_X_DEFAULT,
+    val floatingYPortrait: Float = FLOATING_Y_DEFAULT,
+    val floatingXLandscape: Float = FLOATING_X_DEFAULT,
+    val floatingYLandscape: Float = FLOATING_Y_DEFAULT,
 ) {
     /** Enabled language codes in the user's order. */
     val enabledLanguages: List<String> get() = languages.filter { it.enabled }.map { it.languageCode }
@@ -330,6 +339,10 @@ data class KeyboardSettings(
             keyboardModeLandscape = keyboardModeLandscape.takeIf { it in KEYBOARD_MODES } ?: KEYBOARD_MODE_DEFAULT,
             oneHandedSidePortrait = oneHandedSidePortrait.takeIf { it in ONE_HANDED_SIDES } ?: ONE_HANDED_SIDE_DEFAULT,
             oneHandedSideLandscape = oneHandedSideLandscape.takeIf { it in ONE_HANDED_SIDES } ?: ONE_HANDED_SIDE_DEFAULT,
+            floatingXPortrait = floatingFraction(floatingXPortrait, FLOATING_X_DEFAULT),
+            floatingYPortrait = floatingFraction(floatingYPortrait, FLOATING_Y_DEFAULT),
+            floatingXLandscape = floatingFraction(floatingXLandscape, FLOATING_X_DEFAULT),
+            floatingYLandscape = floatingFraction(floatingYLandscape, FLOATING_Y_DEFAULT),
             recentEmoji = recentEmoji.filter { emojiToken(it) }.distinct().take(EMOJI_RECENT_MAX),
             emojiTones = emojiTones.filter { (k, v) -> emojiToken(k) && emojiToken(v) }.entries.take(EMOJI_TONES_MAX).associate { it.key to it.value },
             emojiPanelTab = emojiPanelTab.takeIf { it in EMOJI_TABS } ?: EMOJI_TAB_DEFAULT,
@@ -362,6 +375,13 @@ data class KeyboardSettings(
         /** U2.9: the sides a one-handed keyboard docks to; right by default (most people are right-handed). */
         val ONE_HANDED_SIDES = setOf("LEFT", "RIGHT")
         const val ONE_HANDED_SIDE_DEFAULT = "RIGHT"
+
+        /** U2.10: the floating keyboard's default place: centred left to right, at the bottom of the free space. */
+        const val FLOATING_X_DEFAULT = 0.5f
+        const val FLOATING_Y_DEFAULT = 1f
+
+        /** A stored floating fraction kept to 0..1; not a number is the default. */
+        fun floatingFraction(v: Float, default: Float): Float = if (v.isNaN()) default else v.coerceIn(0f, 1f)
 
         /**
          * ADR 0044 (reverses ADR 0043's default): am/ti typed natively put Western digits on the keys and Ethiopic numerals

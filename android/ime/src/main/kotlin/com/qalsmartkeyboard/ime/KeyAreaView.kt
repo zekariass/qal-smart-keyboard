@@ -185,10 +185,11 @@ class KeyAreaView(context: Context, val keys: KeyboardSurface) : ViewGroup(conte
     }
 
     /**
-     * One round rail button: a [OneHandedGeometry.BUTTON_DP] circle in the key colour (the pressed colour while held), the
-     * icon in the key text colour, centred in its (larger) touch target. A Button for TalkBack.
+     * One round rail button: a [circleDp] circle ([OneHandedGeometry.BUTTON_DP] on the rail; the floating handle row's is
+     * smaller) in the key colour (the pressed colour while held), the icon in the key text colour, centred in its (larger)
+     * touch target. A Button for TalkBack.
      */
-    class RailButton(context: Context, val icon: ToolIcon) : View(context) {
+    class RailButton(context: Context, val icon: ToolIcon, private val circleDp: Float = OneHandedGeometry.BUTTON_DP) : View(context) {
         private val d = resources.displayMetrics.density
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -216,7 +217,7 @@ class KeyAreaView(context: Context, val keys: KeyboardSurface) : ViewGroup(conte
             val t = theme ?: return
             val cx = width / 2f
             val cy = height / 2f
-            val r = min(OneHandedGeometry.BUTTON_DP * d, min(width, height).toFloat()) / 2f
+            val r = min(circleDp * d, min(width, height).toFloat()) / 2f
             fill.style = Paint.Style.FILL
             fill.color = if (isPressed) t.pressed else t.key
             canvas.drawCircle(cx, cy, r, fill)
@@ -226,11 +227,14 @@ class KeyAreaView(context: Context, val keys: KeyboardSurface) : ViewGroup(conte
                 fill.color = t.border
                 canvas.drawCircle(cx, cy, r - fill.strokeWidth / 2f, fill)
             }
-            ToolIcons.draw(context, canvas, icon, cx, cy, ICON_DP * d, t.keyText, iconPaint)
+            ToolIcons.draw(context, canvas, icon, cx, cy, min(ICON_DP, circleDp * ICON_SHARE) * d, t.keyText, iconPaint)
         }
 
         private companion object {
             const val ICON_DP = 20f
+
+            /** A smaller circle draws the icon at half its diameter at most (16 dp in the floating handle row's 32 dp). */
+            const val ICON_SHARE = 0.5f
         }
     }
 

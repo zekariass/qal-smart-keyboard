@@ -43,6 +43,9 @@ object PopupGeometry {
         val right: Float get() = left + width
         val bottom: Float get() = top + height
 
+        /** The same panel with its top at least [minTop] (U2.10: a card near the screen's top keeps its popups on screen). */
+        fun keptBelow(minTop: Float): Panel = if (top >= minTop) this else Panel(left, minTop, width, height, cols, rows, cellW, cellH, pad)
+
         /** The index of the cell under ([x], [y]) in the same coordinates as [left], or -1 (outside the panel or in an empty slot). */
         fun indexAt(x: Float, y: Float, count: Int): Int {
             if (x < left || x >= right || y < top || y >= bottom) return -1

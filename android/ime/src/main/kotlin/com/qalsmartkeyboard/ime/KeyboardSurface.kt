@@ -136,6 +136,19 @@ class KeyboardSurface(context: Context) : View(context) {
 
     private var announcedMode: String? = null
 
+    /**
+     * U2.10: the share of the usual row height the rows take (1 at full width and one-handed; the floating card's rows are
+     * shorter, [FloatingGeometry.ROW_FACTOR]). Never below [KeyboardMetrics.MIN_ROW_DP]. A change lays the keys out again.
+     */
+    var heightFactor: Float = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            placed = emptyList()
+            requestLayout()
+            invalidate()
+        }
+
     /** A phone held sideways ([KeyboardMetrics.isShortLandscape]), read from the current configuration (never cached: the view survives a rotation). */
     private val phoneLandscape: Boolean
         get() = with(resources.configuration) { KeyboardMetrics.isShortLandscape(screenWidthDp, screenHeightDp) }
@@ -149,16 +162,17 @@ class KeyboardSurface(context: Context) : View(context) {
     private val labelScale: Float
         get() = if (phoneLandscape) LANDSCAPE_LABEL_SCALE else 1f
 
-    /** Row height in px: the layout's (key-height setting included), fitted to orientation and screen. */
+    /** Row height in px: the layout's (key-height setting included), fitted to orientation and screen, times [heightFactor]. */
     private val rowHeight: Float
         get() {
             val c = controller
             val layout = c?.layout
             val cfg = resources.configuration
-            return KeyboardMetrics.rowHeightDp(
+            val dp = KeyboardMetrics.rowHeightDp(
                 layout?.rowHeightDp ?: KeyboardMetrics.ROW_DP, c?.prefs?.keyHeightScale ?: 1f, layout?.rows?.size ?: 5,
                 cfg.screenWidthDp, cfg.screenHeightDp,
-            ) * d
+            )
+            return (if (heightFactor == 1f) dp else maxOf(dp * heightFactor, KeyboardMetrics.MIN_ROW_DP)) * d
         }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -418,9 +432,10 @@ class KeyboardSurface(context: Context) : View(context) {
         val items = p.key.popup
         text.textSize = 20f * d
         val widest = items.maxOf { text.measureText(it.label) }
+        // Kept below the overlay's top: the window's top edge when the floating card is near it (U2.10).
         val panel = PopupGeometry.panel(
             items.size, p.key.popupColumns, widest, p.rect.left, p.rect.right, p.rect.top, width.toFloat(), d,
-        )
+        ).keptBelow(overlayTopInSurface())
         popupPanel = panel
         popupRect = RectF(panel.left, panel.top, panel.right, panel.bottom)
         popupItems = items
@@ -430,6 +445,17 @@ class KeyboardSurface(context: Context) : View(context) {
         popupSel = defaultSelection(p.key)
         popupOpen = true
         pushPopup()
+    }
+
+    /** The overlay's top edge in this surface's coordinates (no overlay: no limit). */
+    private fun overlayTopInSurface(): Float {
+        val o = overlay ?: return Float.NEGATIVE_INFINITY
+        if (!isAttachedToWindow || !o.isAttachedToWindow) return Float.NEGATIVE_INFINITY
+        val s = IntArray(2)
+        val ov = IntArray(2)
+        getLocationInWindow(s)
+        o.getLocationInWindow(ov)
+        return (ov[1] - s[1]).toFloat()
     }
 
     private fun defaultSelection(key: Key): Int = if (key.popupDefault in key.popup.indices) key.popupDefault else -1

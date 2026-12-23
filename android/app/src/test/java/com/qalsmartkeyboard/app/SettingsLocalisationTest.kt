@@ -161,7 +161,7 @@ class SettingsLocalisationTest {
         compose.onNodeWithText(c.getString(R.string.settings_keys_title)).performScrollTo().performClick()
         val medium = c.getString(R.string.keys_height_medium)
         compose.onNodeWithText(c.getString(R.string.keys_height_value, medium, KeyboardSettings.DEFAULT.keyHeightPercent)).assertExists()
-        for (id in listOf(R.string.keys_height_title, R.string.keys_height_short, R.string.keys_height_tall, R.string.settings_number_row, R.string.settings_key_preview, R.string.keys_key_preview_summary, R.string.keys_mode_title, R.string.keys_mode_full, R.string.keys_mode_one_handed, R.string.keys_mode_note_portrait, R.string.keys_mode_soon, R.string.settings_haptics)) {
+        for (id in listOf(R.string.keys_height_title, R.string.keys_height_short, R.string.keys_height_tall, R.string.settings_number_row, R.string.settings_key_preview, R.string.keys_key_preview_summary, R.string.keys_mode_title, R.string.keys_mode_full, R.string.keys_mode_one_handed, R.string.keys_mode_floating, R.string.keys_mode_note_portrait, R.string.settings_haptics)) {
             compose.onAllNodesWithText(c.getString(id)).onFirst().performScrollTo().assertExists()
         }
         for (id in listOf(R.string.keys_height_title, R.string.keys_height_medium, R.string.keys_mode_title, R.string.keys_preview_header)) {

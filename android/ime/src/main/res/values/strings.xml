@@ -1077,8 +1077,7 @@
     <string name="layout_badge_new">New</string>
     <string name="layout_badge_soon">Soon</string>
     <string name="layout_mode_soon_desc">%1$s, coming soon</string>
-    <string name="layout_modes_soon">Floating is coming soon</string>
-    <string name="layout_modes_soon_split">Floating and split are coming soon</string>
+    <string name="layout_modes_soon_split">Split is coming soon</string>
     <string name="layout_key_height">Key height</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">Number row</string>
@@ -1088,4 +1087,15 @@
     <string name="one_handed_full_width">Full-width keyboard</string>
     <string name="one_handed_on_left">Keyboard on the left side</string>
     <string name="one_handed_on_right">Keyboard on the right side</string>
+    <!-- U2.10 floating keyboard: the handle row (TalkBack moves) -->
+    <string name="floating_move_keyboard">Move keyboard</string>
+    <string name="floating_move_up">Move up</string>
+    <string name="floating_move_down">Move down</string>
+    <string name="floating_move_left">Move left</string>
+    <string name="floating_move_right">Move right</string>
+    <string name="floating_moved_up">Keyboard moved up</string>
+    <string name="floating_moved_down">Keyboard moved down</string>
+    <string name="floating_moved_left">Keyboard moved left</string>
+    <string name="floating_moved_right">Keyboard moved right</string>
+    <string name="floating_at_edge">The keyboard is at the edge of the screen</string>
 </resources>

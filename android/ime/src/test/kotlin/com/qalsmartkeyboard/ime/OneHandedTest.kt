@@ -373,10 +373,10 @@ class OneHandedTest {
     }
 
     @Test fun modesNotBuiltYetAreRefusedAndAStoredOneShowsFullWidth() {
-        val s = Store(KeyboardSettings.DEFAULT.copy(keyboardModePortrait = "FLOATING"))
+        // Split is not built yet (U5.5); Floating is since U2.10.
+        val s = Store(KeyboardSettings.DEFAULT.copy(keyboardModePortrait = "SPLIT"))
         assertEquals(KeyboardMode.FULL, s.shapes.current.mode)
         assertFalse(s.shapes.choose(KeyboardMode.SPLIT))
-        assertFalse(s.shapes.choose(KeyboardMode.FLOATING))
         assertTrue(s.saves.isEmpty())
         // Bad stored values are cleaned by the settings model.
         val bad = KeyboardSettings.DEFAULT.copy(keyboardModeLandscape = "SIDEWAYS", oneHandedSideLandscape = "UP").sanitized()

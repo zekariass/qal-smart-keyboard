@@ -201,6 +201,24 @@ class SettingsRepositoryTest {
         assertEquals("LEFT", s.oneHandedSideLandscape)
     }
 
+    /** U2.10: the floating keyboard's place persists per orientation as fractions; out of range is clamped, NaN is the default. */
+    @Test fun floatingPositionPersistsPerOrientationAndIsSanitised() = runBlocking {
+        val first = open()
+        assertEquals(0.5f, first.current().floatingXPortrait, 0f)
+        assertEquals(1f, first.current().floatingYPortrait, 0f)
+        assertEquals(0.5f, first.current().floatingXLandscape, 0f)
+        assertEquals(1f, first.current().floatingYLandscape, 0f)
+        first.update { it.copy(floatingXPortrait = 0.25f, floatingYPortrait = 0.1f, floatingXLandscape = 7f, floatingYLandscape = Float.NaN) }
+        closeAll()
+        val s = open().current()
+        assertEquals(0.25f, s.floatingXPortrait, 0f)
+        assertEquals(0.1f, s.floatingYPortrait, 0f)
+        assertEquals(1f, s.floatingXLandscape, 0f)
+        assertEquals(1f, s.floatingYLandscape, 0f)
+        val neg = KeyboardSettings.DEFAULT.copy(floatingXPortrait = -3f).sanitized()
+        assertEquals(0f, neg.floatingXPortrait, 0f)
+    }
+
     @Test fun persistedAcrossRestart() = runBlocking {
         val first = open()
         first.update {

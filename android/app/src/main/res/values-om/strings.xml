@@ -1269,12 +1269,14 @@
     <string name="keys_mode_title">Haala kiiboordii</string>
     <string name="keys_mode_full">Bal\'ina guutuu</string>
     <string name="keys_mode_one_handed">Harka tokkoo</string>
+    <string name="keys_mode_floating">Kan sochoo\'u</string>
     <string name="keys_mode_note_portrait">Haala dheerinaatiin hojjeta. Haalli ballinaa kan mataa isaa yaadata.</string>
     <string name="keys_mode_note_landscape">Haala ballinaatiin hojjeta. Haalli dheerinaa kan mataa isaa yaadata.</string>
-    <string name="keys_mode_soon">Haalli sochoo\'u dhiyeenyatti dhufa</string>
+    <string name="keys_mode_soon">Haalli hiramee dhiyeenyatti dhufa</string>
     <string name="keys_preview_header">Dursa-ilaalcha kallattii</string>
     <string name="keys_preview_description">Dursa-ilaalcha kiiboordii dheerina furtuu %1$d%%</string>
     <string name="keys_preview_description_one_handed">Dursa-ilaalcha kiiboordii dheerina furtuu %1$d%%, harka tokkoo</string>
+    <string name="keys_preview_description_floating">Dursa-ilaalcha kiiboordii dheerina furtuu %1$d%%, kan sochoo\'u</string>
     <!-- U3.6: Personal dictionary (DRAFT, N9) -->
     <string name="pd_tab_mine">Jechoota koo · %1$d</string>
     <string name="pd_tab_learned">Kanneen baratame · %1$d</string>

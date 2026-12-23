@@ -171,11 +171,70 @@ private const val SOFT_ACCENT = 0.16f
 /**
  * Stacks the keyboard column (child 0, sized by its content) and the popup overlay (child 1, given
  * exactly the column's size so it never makes the input view taller than the keyboard).
+ *
+ * U2.10 [floating]: the stack takes the whole height the window offers (the IME window then spans the screen, the app keeps
+ * all of it: see `KeyboardImeService.onComputeInsets`), the column is the card, [FloatingGeometry.cardWidthPx] wide, placed at
+ * [position] inside the [safe] insets ([FloatingGeometry.bounds]), and the overlay covers the whole stack so previews and
+ * long-press popups can show around the card wherever it is. Outside the card nothing is drawn. A drag ([dragStart],
+ * [dragBy], [dragEnd]) moves the card without a layout pass, always inside the bounds; the place is reported through
+ * [onMoved] when the drag ends (and after each TalkBack [nudge]).
  */
 class OverlayStack(context: Context) : android.view.ViewGroup(context) {
+    private val d = resources.displayMetrics.density
+
+    /** U2.10: the column is the floating card. */
+    var floating: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
+    /** Where the card sits, as fractions of the free space (the shape in force; updated live while dragged). */
+    var position: FloatingPosition = FloatingPosition.DEFAULT
+        set(value) {
+            if (field == value) return
+            field = value
+            if (floating && !dragging) requestLayout()
+        }
+
+    /** The system bars, cutouts and the IME's navigation strip, as (left, top, right, bottom) px insets of this view. */
+    var safe: android.graphics.Rect = android.graphics.Rect()
+        set(value) {
+            if (field == value) return
+            field = android.graphics.Rect(value)
+            if (floating) requestLayout()
+        }
+
+    /** The card was moved to a new place (drag end, TalkBack move). */
+    var onMoved: (FloatingPosition) -> Unit = {}
+
+    private var dragging = false
+    private var startLeft = 0
+    private var startTop = 0
+
+    /** The area the card may take now (in this view's coordinates). */
+    fun bounds(): android.graphics.Rect = FloatingGeometry.bounds(width, height, safe, d)
+
+    /** The card's rectangle in this view's coordinates (empty when not floating or not laid out). */
+    fun cardRect(): android.graphics.Rect {
+        val c = getChildAt(0) ?: return android.graphics.Rect()
+        return if (floating) android.graphics.Rect(c.left, c.top, c.right, c.bottom) else android.graphics.Rect()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val column = getChildAt(0)
         val maxH = MeasureSpec.getSize(heightMeasureSpec)
+        if (floating) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val usable = FloatingGeometry.bounds(w, maxH, safe, d)
+            val cardW = FloatingGeometry.cardWidthPx(w, usable.width() + 2 * Math.round(FloatingGeometry.EDGE_DP * d), d)
+            column.measure(MeasureSpec.makeMeasureSpec(cardW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
+            val h = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED || maxH <= 0) column.measuredHeight else maxH
+            getChildAt(1).measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+            setMeasuredDimension(w, h)
+            return
+        }
         column.measure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST),
@@ -187,6 +246,60 @@ class OverlayStack(context: Context) : android.view.ViewGroup(context) {
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        for (i in 0 until childCount) getChildAt(i).layout(0, 0, r - l, b - t)
+        if (!floating) {
+            for (i in 0 until childCount) getChildAt(i).layout(0, 0, r - l, b - t)
+            return
+        }
+        val column = getChildAt(0)
+        val card = FloatingGeometry.place(FloatingGeometry.bounds(r - l, b - t, safe, d), column.measuredWidth, column.measuredHeight, position)
+        column.layout(card.left, card.top, card.right, card.bottom)
+        getChildAt(1).layout(0, 0, r - l, b - t)
+    }
+
+    /** A drag of the handle starts: the card's place now is where it moves from. */
+    fun dragStart() {
+        val c = getChildAt(0) ?: return
+        dragging = true
+        startLeft = c.left
+        startTop = c.top
+    }
+
+    /** The finger is [dx], [dy] px from where the drag started: the card follows, kept inside the bounds. */
+    fun dragBy(dx: Int, dy: Int) {
+        if (!floating || !dragging) return
+        moveTo(startLeft + dx, startTop + dy)
+    }
+
+    /** The drag ended: the place is kept ([onMoved]). */
+    fun dragEnd() {
+        if (!dragging) return
+        dragging = false
+        onMoved(position)
+        requestLayout()
+    }
+
+    /** TalkBack: the card moves by [dx], [dy] px, kept inside the bounds. True when it moved. */
+    fun nudge(dx: Int, dy: Int): Boolean {
+        val c = getChildAt(0) ?: return false
+        if (!floating) return false
+        val moved = moveTo(c.left + dx, c.top + dy)
+        if (moved) {
+            onMoved(position)
+            requestLayout()
+        }
+        return moved
+    }
+
+    /** Puts the card's top-left corner at [left], [top] (clamped) without a layout pass; true when it moved. */
+    private fun moveTo(left: Int, top: Int): Boolean {
+        val c = getChildAt(0) ?: return false
+        val b = bounds()
+        val at = FloatingGeometry.clamp(b, c.width, c.height, left, top)
+        if (at.x == c.left && at.y == c.top) return false
+        c.offsetLeftAndRight(at.x - c.left)
+        c.offsetTopAndBottom(at.y - c.top)
+        position = FloatingGeometry.positionOf(b, c.width, c.height, at.x, at.y)
+        invalidate()
+        return true
     }
 }

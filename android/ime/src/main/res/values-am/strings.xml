@@ -1064,8 +1064,7 @@
     <string name="layout_badge_new">አዲስ</string>
     <string name="layout_badge_soon">በቅርቡ</string>
     <string name="layout_mode_soon_desc">%1$s፣ በቅርቡ ይመጣል</string>
-    <string name="layout_modes_soon">ተንሳፋፊ ሁነታ በቅርቡ ይመጣል</string>
-    <string name="layout_modes_soon_split">ተንሳፋፊና የተከፈለ ሁነታዎች በቅርቡ ይመጣሉ</string>
+    <string name="layout_modes_soon_split">የተከፈለ ሁነታ በቅርቡ ይመጣል</string>
     <string name="layout_key_height">የቁልፍ ቁመት</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">የቁጥር ረድፍ</string>
@@ -1075,4 +1074,15 @@
     <string name="one_handed_full_width">ሙሉ ስፋት የቁልፍ ሰሌዳ</string>
     <string name="one_handed_on_left">የቁልፍ ሰሌዳው በግራ ጎን ነው</string>
     <string name="one_handed_on_right">የቁልፍ ሰሌዳው በቀኝ ጎን ነው</string>
+    <!-- U2.10 floating keyboard: the handle row (TalkBack moves) -->
+    <string name="floating_move_keyboard">የቁልፍ ሰሌዳውን አንቀሳቅስ</string>
+    <string name="floating_move_up">ወደ ላይ አንቀሳቅስ</string>
+    <string name="floating_move_down">ወደ ታች አንቀሳቅስ</string>
+    <string name="floating_move_left">ወደ ግራ አንቀሳቅስ</string>
+    <string name="floating_move_right">ወደ ቀኝ አንቀሳቅስ</string>
+    <string name="floating_moved_up">የቁልፍ ሰሌዳው ወደ ላይ ተንቀሳቅሷል</string>
+    <string name="floating_moved_down">የቁልፍ ሰሌዳው ወደ ታች ተንቀሳቅሷል</string>
+    <string name="floating_moved_left">የቁልፍ ሰሌዳው ወደ ግራ ተንቀሳቅሷል</string>
+    <string name="floating_moved_right">የቁልፍ ሰሌዳው ወደ ቀኝ ተንቀሳቅሷል</string>
+    <string name="floating_at_edge">የቁልፍ ሰሌዳው በማያ ገጹ ጠርዝ ላይ ነው</string>
 </resources>

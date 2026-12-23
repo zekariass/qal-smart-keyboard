@@ -26,19 +26,31 @@ enum class OneHandedSide {
 }
 
 /**
- * The keyboard's shape in one orientation (U2.9): the [mode] and the side one-handed docks to. The side is kept while the mode
- * is something else, so One-handed comes back on the side last used.
+ * The keyboard's shape in one orientation (U2.9): the [mode], the side one-handed docks to and (U2.10) where the floating
+ * keyboard sits. The side and the place are kept while the mode is something else, so One-handed comes back on the side last
+ * used and Floating where it was left.
  */
-data class KeyboardShape(val mode: KeyboardMode = KeyboardMode.FULL, val side: OneHandedSide = OneHandedSide.DEFAULT) {
+data class KeyboardShape(
+    val mode: KeyboardMode = KeyboardMode.FULL,
+    val side: OneHandedSide = OneHandedSide.DEFAULT,
+    val floating: FloatingPosition = FloatingPosition.DEFAULT,
+) {
     /** Whether the keys are narrowed and docked with the rail beside them. */
     val oneHanded: Boolean get() = mode == KeyboardMode.ONE_HANDED
+
+    /** U2.10: whether the whole keyboard is a card that floats over the app. */
+    val isFloating: Boolean get() = mode == KeyboardMode.FLOATING
 
     companion object {
         val DEFAULT = KeyboardShape()
 
-        /** Reads a stored shape (`KeyboardSettings` names); unknown names are full width, docked right. */
-        fun of(mode: String?, side: String?): KeyboardShape =
-            KeyboardShape(KeyboardMode.entries.firstOrNull { it.name == mode } ?: KeyboardMode.FULL, OneHandedSide.fromName(side))
+        /** Reads a stored shape (`KeyboardSettings` names); unknown names are full width, docked right, floating centred low. */
+        fun of(mode: String?, side: String?, floatingX: Float = FloatingPosition.DEFAULT.x, floatingY: Float = FloatingPosition.DEFAULT.y): KeyboardShape =
+            KeyboardShape(
+                KeyboardMode.entries.firstOrNull { it.name == mode } ?: KeyboardMode.FULL,
+                OneHandedSide.fromName(side),
+                FloatingPosition.of(floatingX, floatingY),
+            )
     }
 }
 
@@ -97,7 +109,7 @@ object OneHandedGeometry {
 /**
  * The keyboard shape in force and its changes (U2.9), each orientation remembered on its own through [prefs] (the settings
  * store the Layout panel and the app's Keys & layout page write). Only [BUILT] modes take effect: a stored mode that is not
- * built yet (Floating, Split) is shown as full width. Free for everyone (plan Q3): no ad, no premium check.
+ * built yet (Split) is shown as full width. Free for everyone (plan Q3): no ad, no premium check.
  */
 class KeyboardShapes(private val prefs: ModePreferences, private val landscape: () -> Boolean) {
     /** The shape the keyboard shows in the current orientation. */
@@ -123,22 +135,38 @@ class KeyboardShapes(private val prefs: ModePreferences, private val landscape: 
         prefs.setKeyboardShape(landscape(), now.copy(side = now.side.other))
     }
 
-    /** The rail's expand button: back to full width (the side is kept for next time). */
+    /** The rail's expand button, or the floating handle row's Full width button: back to full width (side and place are kept). */
     fun expand() {
         choose(KeyboardMode.FULL)
     }
 
+    /** U2.10: the floating keyboard was dragged or moved by TalkBack to [position] (saved for this orientation). */
+    fun moveFloating(position: FloatingPosition) {
+        val now = prefs.keyboardShape(landscape())
+        if (now.floating == position) return
+        prefs.setKeyboardShape(landscape(), now.copy(floating = position))
+    }
+
     companion object {
-        /** The modes that exist so far (U2.9); Floating comes with U2.10, Split with U5.5. */
-        val BUILT: Set<KeyboardMode> = setOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED)
+        /** The modes that exist so far (U2.9, U2.10); Split comes with U5.5 (tablets). */
+        val BUILT: Set<KeyboardMode> = setOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING)
 
         /** The stored names of [shape] for `KeyboardSettings` (portrait or landscape fields). */
         fun KeyboardSettings.withShape(landscape: Boolean, shape: KeyboardShape): KeyboardSettings =
-            if (landscape) copy(keyboardModeLandscape = shape.mode.name, oneHandedSideLandscape = shape.side.name)
-            else copy(keyboardModePortrait = shape.mode.name, oneHandedSidePortrait = shape.side.name)
+            if (landscape) {
+                copy(
+                    keyboardModeLandscape = shape.mode.name, oneHandedSideLandscape = shape.side.name,
+                    floatingXLandscape = shape.floating.x, floatingYLandscape = shape.floating.y,
+                )
+            } else {
+                copy(
+                    keyboardModePortrait = shape.mode.name, oneHandedSidePortrait = shape.side.name,
+                    floatingXPortrait = shape.floating.x, floatingYPortrait = shape.floating.y,
+                )
+            }
 
         fun KeyboardSettings.shape(landscape: Boolean): KeyboardShape =
-            if (landscape) KeyboardShape.of(keyboardModeLandscape, oneHandedSideLandscape)
-            else KeyboardShape.of(keyboardModePortrait, oneHandedSidePortrait)
+            if (landscape) KeyboardShape.of(keyboardModeLandscape, oneHandedSideLandscape, floatingXLandscape, floatingYLandscape)
+            else KeyboardShape.of(keyboardModePortrait, oneHandedSidePortrait, floatingXPortrait, floatingYPortrait)
     }
 }

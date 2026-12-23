@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -214,6 +215,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         private val KEYBOARD_MODE_LANDSCAPE = stringPreferencesKey("keyboard_mode_landscape")
         private val ONE_HANDED_SIDE_PORTRAIT = stringPreferencesKey("one_handed_side_portrait")
         private val ONE_HANDED_SIDE_LANDSCAPE = stringPreferencesKey("one_handed_side_landscape")
+        private val FLOATING_X_PORTRAIT = floatPreferencesKey("floating_x_portrait")
+        private val FLOATING_Y_PORTRAIT = floatPreferencesKey("floating_y_portrait")
+        private val FLOATING_X_LANDSCAPE = floatPreferencesKey("floating_x_landscape")
+        private val FLOATING_Y_LANDSCAPE = floatPreferencesKey("floating_y_landscape")
 
         private const val FIELD = "|"
         private const val LINE = "\n"
@@ -262,6 +267,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[KEYBOARD_MODE_LANDSCAPE] = s.keyboardModeLandscape
             p[ONE_HANDED_SIDE_PORTRAIT] = s.oneHandedSidePortrait
             p[ONE_HANDED_SIDE_LANDSCAPE] = s.oneHandedSideLandscape
+            p[FLOATING_X_PORTRAIT] = s.floatingXPortrait
+            p[FLOATING_Y_PORTRAIT] = s.floatingYPortrait
+            p[FLOATING_X_LANDSCAPE] = s.floatingXLandscape
+            p[FLOATING_Y_LANDSCAPE] = s.floatingYLandscape
         }
 
         /** Lenient decode: anything missing or unrecognised takes its default; the result is sanitised. */
@@ -335,6 +344,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 keyboardModeLandscape = p[KEYBOARD_MODE_LANDSCAPE] ?: d.keyboardModeLandscape,
                 oneHandedSidePortrait = p[ONE_HANDED_SIDE_PORTRAIT] ?: d.oneHandedSidePortrait,
                 oneHandedSideLandscape = p[ONE_HANDED_SIDE_LANDSCAPE] ?: d.oneHandedSideLandscape,
+                // Additive keys (schema stays 1, U2.10): absent before them = centred at the bottom.
+                floatingXPortrait = p[FLOATING_X_PORTRAIT] ?: d.floatingXPortrait,
+                floatingYPortrait = p[FLOATING_Y_PORTRAIT] ?: d.floatingYPortrait,
+                floatingXLandscape = p[FLOATING_X_LANDSCAPE] ?: d.floatingXLandscape,
+                floatingYLandscape = p[FLOATING_Y_LANDSCAPE] ?: d.floatingYLandscape,
             ).sanitized()
         }
 
