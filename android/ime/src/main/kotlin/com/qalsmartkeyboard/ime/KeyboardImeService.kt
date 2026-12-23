@@ -166,6 +166,10 @@ class KeyboardImeService : InputMethodService() {
 
     /** U2.9: the keys and, in one-handed mode, the rail beside them; what the column holds in the keys' place. */
     private var keyArea: KeyAreaView? = null
+
+    /** U2.10: the floating card's handle row (the column's last child, shown only while floating) and the input view's root. */
+    private var handleRow: FloatingHandleRow? = null
+    private var stack: OverlayStack? = null
     private var strip: CandidateStripView? = null
     private var bar: KeyboardBar? = null
     private var monetisationBanner: MonetisationBannerView? = null
@@ -263,6 +267,8 @@ class KeyboardImeService : InputMethodService() {
         val t = resolved.theme
         surface?.theme = t
         keyArea?.theme = t
+        handleRow?.theme = t
+        column?.theme = t
         strip?.theme = t
         monetisationBanner?.theme = t
         overlayView?.theme = t
@@ -1731,6 +1737,20 @@ class KeyboardImeService : InputMethodService() {
             }
             keyArea = it
         }
+        // U2.10: the floating card's handle row: drag to move, Full width to dock again; TalkBack moves it by actions.
+        val handle = FloatingHandleRow(ui).also {
+            it.visibility = View.GONE
+            it.haptics = { controller.prefs.hapticsEnabled }
+            it.onExpand = {
+                shapes.expand()
+                refreshViews()
+            }
+            it.onDragStart = { stack?.dragStart() }
+            it.onDrag = { dx, dy -> stack?.dragBy(dx, dy) }
+            it.onDragEnd = { stack?.dragEnd() }
+            it.onNudge = { dx, dy -> stack?.nudge(dx, dy) == true }
+            handleRow = it
+        }
         val panel = EmojiPanelView(ui).also {
             it.controller = controller
             it.overlay = overlay
@@ -1990,6 +2010,8 @@ class KeyboardImeService : InputMethodService() {
             // Translate takes the key area like the AI tools (ADR 0052), not a strip above the keys.
             addView(translateView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clipView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            // U2.10: last, under the keys or the panel in their place (TalkBack: bar, keys or panel, then the handle row).
+            addView(handle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         }
         // The AI panel that was shown (or its typing strip) comes back in the new view as it was.
         aiWorkspace?.takeIf { it.isOpen }?.let { ws ->
@@ -2000,6 +2022,8 @@ class KeyboardImeService : InputMethodService() {
             addView(column)
             addView(overlay)
             inputRoot = this
+            stack = this
+            onMoved = { position -> shapes.moveFloating(position) }
             applyTheme()
             ai.render()
             refreshViews()
@@ -2070,10 +2094,16 @@ class KeyboardImeService : InputMethodService() {
     private fun applyInsetPadding(root: View, column: View, insets: WindowInsetsCompat) {
         val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
         val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-        val p = KeyboardInsets.padding(
+        val imeNav = imeNavBarHeight(root)
+        // U2.10: the floating card stays inside the system bars, the cutouts and the IME's own navigation strip.
+        val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        (root as? OverlayStack)?.safe = android.graphics.Rect(bars.left, bars.top, bars.right, maxOf(bars.bottom, imeNav))
+        // The floating card has no inset padding: it is kept inside the bars instead.
+        val p = if (shapes.current.isFloating) InsetPadding.NONE
+        else KeyboardInsets.padding(
             intArrayOf(nav.left, nav.top, nav.right, nav.bottom),
             intArrayOf(cut.left, cut.top, cut.right, cut.bottom),
-            imeNavBarHeight(root),
+            imeNav,
             root.resources.displayMetrics.density,
         )
         if (column.paddingLeft != p.left || column.paddingRight != p.right || column.paddingBottom != p.bottom) {
@@ -2112,8 +2142,9 @@ class KeyboardImeService : InputMethodService() {
         val dark = k.isDark
         try {
             if (Build.VERSION.SDK_INT < 35 && (dark || Build.VERSION.SDK_INT >= 26)) {
+                // U2.10: the floating card leaves the navigation bar to the app behind it.
                 @Suppress("DEPRECATION")
-                w.navigationBarColor = k.backgroundFill
+                w.navigationBarColor = if (stack?.floating == true) android.graphics.Color.TRANSPARENT else k.backgroundFill
             }
             if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
             WindowCompat.getInsetsController(w, w.decorView).isAppearanceLightNavigationBars = !dark
@@ -2122,10 +2153,31 @@ class KeyboardImeService : InputMethodService() {
         }
     }
 
-    /** The app only sees the part of the window below the headroom; the headroom does not take touches. */
+    /**
+     * The app only sees the part of the window below the headroom; the headroom does not take touches.
+     *
+     * U2.10 floating: the window spans the screen but the app keeps all of it: the content and visible insets are at the
+     * window's bottom (zero content inset) and only the card takes touches (a region of its bounds); a touch anywhere else
+     * goes to the app. Previews and long-press popups drawn outside the card need no region: they never take a touch of their
+     * own (the finger that opened a popup stays with the window that got its down).
+     */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         val root = inputRoot ?: return
+        val st = stack
+        if (st != null && st.floating) {
+            if (root.height <= 0) return
+            val loc = IntArray(2)
+            root.getLocationInWindow(loc)
+            val bottom = loc[1] + root.height
+            outInsets.contentTopInsets = bottom
+            outInsets.visibleTopInsets = bottom
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            val card = st.cardRect()
+            card.offset(loc[0], loc[1])
+            outInsets.touchableRegion.set(card)
+            return
+        }
         val room = headroom ?: return
         val loc = IntArray(2)
         room.getLocationInWindow(loc)
@@ -2315,6 +2367,28 @@ class KeyboardImeService : InputMethodService() {
         controller.onCompositionAbandoned()
         userDictionary.saveSoon()
         super.onFinishInput()
+    }
+
+    /**
+     * U2.10: the floating card or the docked keyboard, as the shape in force says. Floating: the column becomes the card (no
+     * headroom, no inset padding), the stack spans the window and places it, the rows are [FloatingGeometry.ROW_FACTOR] of
+     * their height and the handle row shows. Only views change: what is typed (composition, candidates) stays.
+     */
+    private fun applyFloating() {
+        val shape = shapes.current
+        val on = shape.isFloating
+        val col = column ?: return
+        val st = stack ?: return
+        surface?.heightFactor = if (on) FloatingGeometry.ROW_FACTOR else 1f
+        handleRow?.visibility = if (on) View.VISIBLE else View.GONE
+        st.position = shape.floating
+        if (col.floating == on && st.floating == on) return
+        col.floating = on
+        st.floating = on
+        // The inset padding (none while floating) and the card's bounds follow at once.
+        ViewCompat.getRootWindowInsets(st)?.let { applyInsetPadding(st, col, it) }
+        if (on) col.setPadding(0, 0, 0, 0)
+        surface?.let { styleNavigationBar(it) }
     }
 
     private fun refreshViews() {
@@ -2513,6 +2587,7 @@ class KeyboardImeService : InputMethodService() {
             it.visibility = surface?.visibility ?: View.GONE
             it.shape = shapes.current
         }
+        applyFloating()
         // T8.12: the follow-up strip sits above the keys and gives way to whatever panel hides them.
         syncFollowUpTimer()
         followUpStrip?.let {

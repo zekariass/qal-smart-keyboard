@@ -1065,8 +1065,7 @@
     <string name="layout_badge_new">Haaraa</string>
     <string name="layout_badge_soon">Dhiyeenyatti</string>
     <string name="layout_mode_soon_desc">%1$s, dhiyeenyatti dhufa</string>
-    <string name="layout_modes_soon">Haalli sochoo\'u dhiyeenyatti dhufa</string>
-    <string name="layout_modes_soon_split">Haala sochoo\'u fi kan hiramee dhiyeenyatti dhufa</string>
+    <string name="layout_modes_soon_split">Haalli hiramee dhiyeenyatti dhufa</string>
     <string name="layout_key_height">Dheerina furtuu</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">Sarara lakkoofsaa</string>
@@ -1076,4 +1075,15 @@
     <string name="one_handed_full_width">Kiiboordii bal\'ina guutuu</string>
     <string name="one_handed_on_left">Kiiboordiin cinaacha bitaa irra jira</string>
     <string name="one_handed_on_right">Kiiboordiin cinaacha mirgaa irra jira</string>
+    <!-- U2.10 floating keyboard: the handle row (TalkBack moves) -->
+    <string name="floating_move_keyboard">Kiiboordii siqsi</string>
+    <string name="floating_move_up">Gara olii siqsi</string>
+    <string name="floating_move_down">Gara gadii siqsi</string>
+    <string name="floating_move_left">Gara bitaa siqsi</string>
+    <string name="floating_move_right">Gara mirgaa siqsi</string>
+    <string name="floating_moved_up">Kiiboordiin gara olii siqeera</string>
+    <string name="floating_moved_down">Kiiboordiin gara gadii siqeera</string>
+    <string name="floating_moved_left">Kiiboordiin gara bitaa siqeera</string>
+    <string name="floating_moved_right">Kiiboordiin gara mirgaa siqeera</string>
+    <string name="floating_at_edge">Kiiboordiin qarqara iskiriinii irra jira</string>
 </resources>
