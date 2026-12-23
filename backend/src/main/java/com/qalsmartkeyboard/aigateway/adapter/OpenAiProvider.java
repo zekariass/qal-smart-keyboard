@@ -155,10 +155,17 @@ public final class OpenAiProvider implements AiProvider {
 		return CODE;
 	}
 
+	/** The configured {@code max_completion_tokens} for the feature; null when none is sent. */
+	@Override
+	public Integer maxOutputTokens(AiFeature feature) {
+		Integer cap = config.maxOutputTokens(feature);
+		return cap != null && cap > 0 ? cap : null;
+	}
+
 	@Override
 	public TranslateResult translate(TranslateRequest request, Duration timeout) {
 		Completion c = complete(translateInstructions(request), List.of(new Message("user", request.text())),
-				AiFeature.TRANSLATE, timeout);
+				AiFeature.TRANSLATE, request.text().characters(), timeout);
 		// the model is not asked to name the source language, so an auto-detected source is not reported
 		return new TranslateResult(c.text(), null, null, List.of(), c.metadata(),
 				c.usage(request.text().characters()));
@@ -183,7 +190,8 @@ public final class OpenAiProvider implements AiProvider {
 			messages.add(new Message("user", request.text()));
 			request.context().forEach(p -> messages.add(new Message("user", p.text())));
 		}
-		Completion c = complete(transformInstructions(request), messages, request.task(), timeout);
+		Completion c = complete(transformInstructions(request), messages, request.task(), request.inputCharacters(),
+				timeout);
 		return new TransformResult(c.text(), List.of(), c.metadata(), c.usage(request.inputCharacters()),
 				c.truncated());
 	}
@@ -326,7 +334,7 @@ public final class OpenAiProvider implements AiProvider {
 	}
 
 	private Completion complete(String developerMessage, List<Message> userMessages, AiFeature feature,
-			Duration timeout) {
+			int inputCharacters, Duration timeout) {
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", config.model());
 		List<Map<String, Object>> messages = new ArrayList<>();
@@ -351,31 +359,37 @@ public final class OpenAiProvider implements AiProvider {
 			throw new ProviderException.InvalidResponse(CODE, null);
 		}
 		Map<?, ?> message = choice.get("message") instanceof Map<?, ?> m ? m : Map.of();
+		Long promptTokens = null;
+		Long completionTokens = null;
+		if (r.json().get("usage") instanceof Map<?, ?> u) {
+			promptTokens = u.get("prompt_tokens") instanceof Number n ? n.longValue() : null;
+			completionTokens = u.get("completion_tokens") instanceof Number n ? n.longValue() : null;
+		}
+		// the vendor bills a refused or cut answer too: its usage goes to cost control (never to the user)
+		ProviderUsage billed = promptTokens == null || completionTokens == null ? null
+				: new ProviderUsage(inputCharacters,
+						message.get("content") instanceof String s ? UserText.of(s).characters() : 0, promptTokens,
+						completionTokens, null);
 		if (message.get("refusal") instanceof String refusal && !refusal.isBlank()) {
-			throw new ProviderException.ContentRejected(CODE);
+			throw new ProviderException.ContentRejected(CODE, billed);
 		}
 		Object finish = choice.get("finish_reason");
 		if ("content_filter".equals(finish)) {
-			throw new ProviderException.ContentRejected(CODE);
+			throw new ProviderException.ContentRejected(CODE, billed);
 		}
 		// a chat reply that hit the output limit is still an answer (ADR 0048); every other task needs the whole result
 		boolean truncated = "length".equals(finish) && feature == AiFeature.AI_CHAT;
 		if ("length".equals(finish) && !truncated) {
-			throw new ProviderException.OutputTruncated(CODE); // a request too big for the cap, not a provider fault
+			// a request too big for the cap, not a provider fault
+			throw new ProviderException.OutputTruncated(CODE, billed);
 		}
 		if (!"stop".equals(finish) && !truncated) {
 			throw new ProviderException.InvalidResponse(CODE, null); // tool call or unknown
 		}
 		if (!(message.get("content") instanceof String content) || content.isBlank()) {
 			// a chat cut at the cap with nothing left (a reasoning model spent it all) is truncation too, not a fault
-			throw "length".equals(finish) ? new ProviderException.OutputTruncated(CODE)
+			throw "length".equals(finish) ? new ProviderException.OutputTruncated(CODE, billed)
 					: new ProviderException.InvalidResponse(CODE, null);
-		}
-		Long promptTokens = null;
-		Long completionTokens = null;
-		if (r.json().get("usage") instanceof Map<?, ?> u) {
-			promptTokens = u.get("prompt_tokens") instanceof Number n ? n.longValue() : null;
-			completionTokens = u.get("completion_tokens") instanceof Number n ? n.longValue() : null;
 		}
 		String requestId = r.header("x-request-id");
 		if (requestId == null && r.json().get("id") instanceof String id) {

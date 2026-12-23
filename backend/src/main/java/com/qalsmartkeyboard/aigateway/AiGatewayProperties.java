@@ -193,12 +193,21 @@ record AiGatewayProperties(@DefaultValue("30s") Duration registryCacheTtl, @Defa
 	 * @param costCacheTtl how long prices, budgets and the spend total are reused before re-reading the database
 	 * @param killedProviders provider codes switched off by configuration (emergency, needs a restart)
 	 * @param killedFeatures feature codes switched off by configuration
+	 * @param abortedCallOutputShare share (0 to 1) of a feature's output-token cap booked as provider cost (spend cap
+	 *                               only, never the user's quota) for a call that was sent but ended without a usage
+	 *                               report: cancelled or timed out (ADR 0014 "Cost cap", amendment 2026-12)
 	 */
 	record Routing(@DefaultValue("3") int maxAttempts, @DefaultValue("4s") Duration attemptTimeout,
 			@DefaultValue("8s") Duration deadline, @DefaultValue("30s") Duration policyCacheTtl,
 			@DefaultValue("5s") Duration killSwitchCacheTtl, @DefaultValue("10s") Duration costCacheTtl,
 			@DefaultValue Set<String> killedProviders, @DefaultValue Set<String> killedFeatures,
-			@DefaultValue Breaker breaker) {
+			@DefaultValue Breaker breaker, @DefaultValue("0.5") double abortedCallOutputShare) {
+
+		Routing {
+			if (!(abortedCallOutputShare >= 0 && abortedCallOutputShare <= 1)) {
+				throw new IllegalArgumentException("qal.ai.routing.aborted-call-output-share must be between 0 and 1");
+			}
+		}
 	}
 
 	/**

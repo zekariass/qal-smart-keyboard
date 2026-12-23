@@ -284,7 +284,11 @@ class OpenAiProviderTest {
 	@Test
 	void refusalsAndContentFilterAreContentRejected() {
 		answer(ok(completion("null", "stop", "\"I cannot help with that.\"")));
-		assertThat(transformFails().kind()).isEqualTo(Kind.CONTENT_REJECTED);
+		ProviderException refused = transformFails();
+		assertThat(refused.kind()).isEqualTo(Kind.CONTENT_REJECTED);
+		// the vendor bills a refusal: its reported usage goes to cost control
+		assertThat(refused.reportedUsage().inputTokens()).isEqualTo(42);
+		assertThat(refused.reportedUsage().outputTokens()).isEqualTo(17);
 		server.resetAll();
 		answer(ok(completion("\"partial\"", "content_filter", "null")));
 		assertThat(transformFails().kind()).isEqualTo(Kind.CONTENT_REJECTED);
@@ -298,6 +302,12 @@ class OpenAiProviderTest {
 		assertThat(e.kind()).isEqualTo(Kind.OUTPUT_TRUNCATED);
 		assertThat(e.kind().countsAgainstHealth()).isFalse();
 		assertThat(e.kind().contractCode()).isEqualTo("OUTPUT_GUARDRAIL_FAILED");
+		// the cut answer is billed by the vendor: the usage it reported travels with the failure for cost control
+		assertThat(e.kind().billable()).isTrue();
+		assertThat(e.reportedUsage().inputTokens()).isEqualTo(42);
+		assertThat(e.reportedUsage().outputTokens()).isEqualTo(17);
+		assertThat(e.reportedUsage().outputCharacters()).isEqualTo("half an ans".length());
+		assertThat(provider().maxOutputTokens(AiFeature.REWRITE)).isEqualTo(1000);
 	}
 
 	@Test
@@ -317,6 +327,7 @@ class OpenAiProviderTest {
 		ProviderException ex = fails(() -> provider().translate(TranslateRequest.of(SECRET_TEXT, "en", "am"),
 				Duration.ofMillis(300)));
 		assertThat(ex.kind()).isEqualTo(Kind.TIMEOUT);
+		assertThat(ex.dispatched()).isTrue(); // the request was sent: the vendor may bill it
 		assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(6)); // cold JVM start included; the stub waits 8 s
 	}
 
@@ -338,6 +349,7 @@ class OpenAiProviderTest {
 		worker.interrupt();
 		Throwable t = outcome.get(3, TimeUnit.SECONDS);
 		assertThat(t).isInstanceOf(ProviderException.Cancelled.class);
+		assertThat(((ProviderException) t).dispatched()).isTrue(); // aborted in flight: the vendor may bill it
 		assertThat(t.toString()).doesNotContain(SECRET_TEXT);
 		assertThat(flagKept).isTrue();
 	}
@@ -346,7 +358,9 @@ class OpenAiProviderTest {
 	void alreadyInterruptedThreadIsCancelledWithoutACall() {
 		Thread.currentThread().interrupt();
 		try {
-			assertThat(transformFails().kind()).isEqualTo(Kind.CANCELLED);
+			ProviderException e = transformFails();
+			assertThat(e.kind()).isEqualTo(Kind.CANCELLED);
+			assertThat(e.dispatched()).isFalse(); // never sent: nothing to bill
 			assertThat(Thread.currentThread().isInterrupted()).isTrue();
 		} finally {
 			Thread.interrupted();

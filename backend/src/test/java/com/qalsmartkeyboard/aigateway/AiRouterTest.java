@@ -504,10 +504,11 @@ class AiRouterTest {
 	}
 
 	@Test
-	void failedCallsCostNothingAndUnpricedOrUncappedProvidersAreNeverBlocked() {
+	void unbilledFailuresCostNothingAndUnpricedOrUncappedProvidersAreNeverBlocked() {
+		// a pair the vendor refuses up front is not billed (billable failures: AiRouterCostBookingTest)
 		costStore.prices.put("alpha", List.of(new CostStore.Price(null, CostStore.PriceUnit.REQUEST, BigDecimal.TEN)));
 		costStore.budgets.put("alpha", new CostStore.Budget(null, new BigDecimal("15")));
-		alpha.setBehavior(Behavior.failing(FailureMode.CONTENT_REJECTED));
+		alpha.setBehavior(Behavior.failing(FailureMode.UNSUPPORTED_LANGUAGE_PAIR));
 		translate();
 		assertThat(costStore.spend).isEmpty();
 		alpha.setBehavior(Behavior.ok());

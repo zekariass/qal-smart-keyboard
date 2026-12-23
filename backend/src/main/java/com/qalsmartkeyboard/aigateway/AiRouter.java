@@ -20,6 +20,7 @@ import com.qalsmartkeyboard.aigateway.routing.KillSwitch;
 import com.qalsmartkeyboard.aigateway.routing.RoutingMetrics;
 import com.qalsmartkeyboard.aigateway.routing.RoutingPolicies;
 import com.qalsmartkeyboard.aigateway.routing.RoutingPolicy;
+import com.qalsmartkeyboard.aigateway.spi.AiProvider;
 import com.qalsmartkeyboard.aigateway.spi.DataPolicyRequirement;
 import com.qalsmartkeyboard.aigateway.spi.ProviderCapability;
 import com.qalsmartkeyboard.aigateway.spi.ProviderException;
@@ -55,6 +56,12 @@ import com.qalsmartkeyboard.aigateway.spi.RouteQuery;
  * draft: 20 s instead of 4 s) reports its latency to the breaker scaled by {@code configured / requested}, so a 12 s
  * e-mail is as "slow" as a 2.4 s translation and long-form calls do not open the breaker for the provider's short
  * calls. Metrics get the real latency.</li>
+ * <li><b>Provider cost</b> (ADR 0014 "Cost cap", amendment 2026-12) is booked with {@link CostControl} for every call
+ * the vendor may bill: a success with its usage; a failure whose {@link Kind#billable()} is true and that was
+ * {@link ProviderException#dispatched() sent} (cancelled, timed out, refused, unusable or truncated answer) with the
+ * usage the vendor reported, else the conservative {@link #estimatedUsage estimate}. A call never sent (cancelled or
+ * gated before the attempt, an interrupt before the send, a connect timeout) books nothing. This is the internal spend
+ * cap only: the user is still charged for successes alone (the pipeline releases every other reservation).</li>
  * </ol>
  * Nothing here sees user text: it is inside the request closure and the result value, and the router logs only
  * provider codes, attempt numbers and error kinds. A request thread interrupt is the cancellation signal (SPI contract).
@@ -63,13 +70,28 @@ public class AiRouter {
 
 	private static final Logger log = LoggerFactory.getLogger(AiRouter.class);
 
-	/** Router limits; a request may override them per call. */
-	public record Settings(int maxAttempts, Duration attemptTimeout, Duration deadline) {
+	/** One token per four characters: the rough rule the code already uses where a vendor reports no tokens. */
+	static final int CHARACTERS_PER_TOKEN = 4;
+
+	/**
+	 * Router limits; a request may override the first three per call.
+	 *
+	 * @param abortedCallOutputShare share (0 to 1) of the adapter's output-token cap for the feature that is booked as
+	 *                               output of a call sent but ended without a usage report (cancelled, timed out)
+	 */
+	public record Settings(int maxAttempts, Duration attemptTimeout, Duration deadline, double abortedCallOutputShare) {
+
+		public static final double DEFAULT_ABORTED_CALL_OUTPUT_SHARE = 0.5;
 
 		public Settings {
-			if (maxAttempts < 1 || !attemptTimeout.isPositive() || !deadline.isPositive()) {
+			if (maxAttempts < 1 || !attemptTimeout.isPositive() || !deadline.isPositive()
+					|| !(abortedCallOutputShare >= 0 && abortedCallOutputShare <= 1)) {
 				throw new IllegalArgumentException("invalid router settings");
 			}
+		}
+
+		public Settings(int maxAttempts, Duration attemptTimeout, Duration deadline) {
+			this(maxAttempts, attemptTimeout, deadline, DEFAULT_ABORTED_CALL_OUTPUT_SHARE);
 		}
 	}
 
@@ -179,6 +201,19 @@ public class AiRouter {
 				attempts.add(new Attempt(number, code, c.lastResort(), latency, kind));
 				metrics.attempt(code, feature, kind.name(), latency);
 				log.warn("AI provider {} attempt {} failed: {}", code, number, kind);
+				if (kind.billable() && e.dispatched()) {
+					// the vendor may bill it although it failed: the spend cap must see it (never the user's quota).
+					// A cancelled call left the interrupt flag set, and JDBC refuses to work on an interrupted thread.
+					boolean interrupted = Thread.interrupted();
+					try {
+						book(code, query, e.reportedUsage() != null ? e.reportedUsage()
+								: estimatedUsage(c.provider().adapter(), query));
+					} finally {
+						if (interrupted) {
+							Thread.currentThread().interrupt();
+						}
+					}
+				}
 				switch (kind) {
 					case CANCELLED -> {
 						breaker.release();
@@ -296,6 +331,29 @@ public class AiRouter {
 			return Outcome.LANGUAGE_PAIR_UNAVAILABLE;
 		}
 		return Outcome.PROVIDER_UNAVAILABLE;
+	}
+
+	/**
+	 * Conservative usage of a call that was sent but ended without a usage report (cancelled, timed out, refused or
+	 * cut without figures): the measured input characters, input tokens at {@link #CHARACTERS_PER_TOKEN}, and as output
+	 * {@link Settings#abortedCallOutputShare()} of the adapter's output-token cap for the feature (characters at the
+	 * same rate). An adapter without a cap is assumed to answer as long as the input. One request unit as always.
+	 */
+	ProviderUsage estimatedUsage(AiProvider adapter, RouteQuery query) {
+		int in = Math.max(0, query.inputCharacters());
+		long inTokens = Math.ceilDiv(in, CHARACTERS_PER_TOKEN);
+		Integer cap = null;
+		try {
+			cap = adapter.maxOutputTokens(query.feature());
+		} catch (RuntimeException e) {
+			// no cap known: fall through to the input-sized estimate
+		}
+		if (cap == null || cap <= 0) {
+			return new ProviderUsage(in, in, inTokens, inTokens, null);
+		}
+		long outTokens = (long) Math.ceil(cap * settings.abortedCallOutputShare());
+		int outCharacters = (int) Math.min(Integer.MAX_VALUE, outTokens * CHARACTERS_PER_TOKEN);
+		return new ProviderUsage(in, outCharacters, inTokens, outTokens, null);
 	}
 
 	private void book(String code, RouteQuery query, ProviderUsage usage) {
