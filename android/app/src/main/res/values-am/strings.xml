@@ -1235,4 +1235,33 @@
     <string name="nav_themes">ገጽታዎች</string>
     <string name="nav_create">ፍጠር</string>
     <string name="nav_settings">ቅንብሮች</string>
+    <!-- Home dashboard (U3.3) -->
+    <string name="home_plan_free">ነጻ ጥቅል</string>
+    <string name="home_plan_premium">Premium</string>
+    <string name="home_status_ready_title">Zekey የእርስዎ የቁልፍ ሰሌዳ ነው</string>
+    <string name="home_status_not_enabled_title">Zekey አልበራም</string>
+    <string name="home_status_not_enabled_body">በAndroid የቁልፍ ሰሌዳ ቅንብሮች ውስጥ ያብሩት።</string>
+    <string name="home_status_not_selected_title">Zekey የአሁኑ የቁልፍ ሰሌዳዎ አይደለም</string>
+    <string name="home_status_not_selected_body">የሚተይቡት ሁሉ Zekeyን እንዲጠቀም ይምረጡት።</string>
+    <string name="home_status_pack_title">የቋንቋ ጥቅል ጎድሏል</string>
+    <string name="home_status_pack_body">%1$s ቃላትን ለመጠቆም የቋንቋ መረጃው ያስፈልገዋል።</string>
+    <string name="home_status_mic_title">የድምፅ መተየብ ማይክሮፎን ይፈልጋል</string>
+    <string name="home_status_mic_body">በድምፅዎ ለመተየብ ማይክሮፎኑን ይፍቀዱ።</string>
+    <string name="home_fix">አስተካክል</string>
+    <string name="home_try_hint">እዚህ ለመሞከር ይተይቡ…</string>
+    <string name="home_tile_passwords">የይለፍ ቃላት</string>
+    <string name="home_ai_title">AI ጽሑፍ</string>
+    <string name="home_ai_left_today">ዛሬ የቀሩ እርምጃዎች</string>
+    <string name="home_ai_neutral">ጽሑፍዎን በAI ያሻሽሉ፣ ይተርጉሙና ያስተካክሉ።</string>
+    <string name="home_get_pro">Pro ያግኙ</string>
+    <string name="home_tip_format">ምክር፦ %1$s</string>
+    <string name="home_tip_fidel">የማንኛውንም ቁልፍ ሙሉ የፊደል ቤተሰብ ለማየት ተጭነው ይያዙት — ሰ ሱ ሲ ሳ ሴ ስ ሶ።</string>
+    <plurals name="home_languages_active">
+        <item quantity="one">%1$d ንቁ</item>
+        <item quantity="other">%1$d ንቁ</item>
+    </plurals>
+    <plurals name="home_logins">
+        <item quantity="one">%1$d መግቢያ</item>
+        <item quantity="other">%1$d መግቢያዎች</item>
+    </plurals>
 </resources>

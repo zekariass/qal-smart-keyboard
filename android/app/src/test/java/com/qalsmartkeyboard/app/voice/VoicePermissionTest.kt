@@ -39,6 +39,13 @@ class VoicePermissionTest {
         assertTrue(requested.contains(Manifest.permission.RECORD_AUDIO))
     }
 
+    @Test fun openingThePermissionScreenRecordsTheAttemptLocally() {
+        assertEquals(false, VoicePermissionAttempts.happened(ctx))
+        val controller = org.robolectric.Robolectric.buildActivity(VoicePermissionActivity::class.java).create()
+        assertEquals(true, VoicePermissionAttempts.happened(ctx))
+        controller.destroy()
+    }
+
     @Test fun theStateFollowsWhatAndroidReports() {
         val m = VoicePermissionModel
         assertEquals(VoicePermissionState.GRANTED, m.state(granted = true, askedBefore = true, rationale = false))

@@ -1244,4 +1244,35 @@
     <string name="nav_themes">Themes</string>
     <string name="nav_create">Create</string>
     <string name="nav_settings">Settings</string>
+    <!-- Home dashboard (U3.3) -->
+    <string name="home_greeting" translatable="false">ሰላም</string>
+    <string name="home_greeting_name" translatable="false">ሰላም, %1$s</string>
+    <string name="home_plan_free">Free plan</string>
+    <string name="home_plan_premium">Premium</string>
+    <string name="home_status_ready_title">Zekey is your keyboard</string>
+    <string name="home_status_not_enabled_title">Zekey is not turned on</string>
+    <string name="home_status_not_enabled_body">Turn it on in Android\'s keyboard settings.</string>
+    <string name="home_status_not_selected_title">Zekey is not your current keyboard</string>
+    <string name="home_status_not_selected_body">Choose it so everything you type uses Zekey.</string>
+    <string name="home_status_pack_title">A language pack is missing</string>
+    <string name="home_status_pack_body">%1$s needs its language data to suggest words.</string>
+    <string name="home_status_mic_title">Voice typing needs the microphone</string>
+    <string name="home_status_mic_body">Allow the microphone to type with your voice.</string>
+    <string name="home_fix">Fix</string>
+    <string name="home_try_hint">Try typing here…</string>
+    <string name="home_tile_passwords">Passwords</string>
+    <string name="home_ai_title">AI writing</string>
+    <string name="home_ai_left_today">Actions left today</string>
+    <string name="home_ai_neutral">Rewrite, translate and fix your text with AI.</string>
+    <string name="home_get_pro">Get Pro</string>
+    <string name="home_tip_format">Tip: %1$s</string>
+    <string name="home_tip_fidel">Long-press any key to see its whole fidel family — ሰ ሱ ሲ ሳ ሴ ስ ሶ.</string>
+    <plurals name="home_languages_active">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="home_logins">
+        <item quantity="one">%1$d login</item>
+        <item quantity="other">%1$d logins</item>
+    </plurals>
 </resources>

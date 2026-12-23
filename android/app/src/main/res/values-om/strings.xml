@@ -1237,4 +1237,33 @@
     <string name="nav_themes">Bifoota</string>
     <string name="nav_create">Uumi</string>
     <string name="nav_settings">Qindaa\'ina</string>
+    <!-- Home dashboard (U3.3) -->
+    <string name="home_plan_free">Paakeejii bilisaa</string>
+    <string name="home_plan_premium">Premium</string>
+    <string name="home_status_ready_title">Zekey kiiboordii keessani</string>
+    <string name="home_status_not_enabled_title">Zekey hin banamne</string>
+    <string name="home_status_not_enabled_body">Qindaa\'ina kiiboordii Android keessatti banaa.</string>
+    <string name="home_status_not_selected_title">Zekey kiiboordii keessan isa ammaa miti</string>
+    <string name="home_status_not_selected_body">Waan barreessitan hunda Zekey akka fayyadamu filadhaa.</string>
+    <string name="home_status_pack_title">Paakeejiin afaanii hin jiru</string>
+    <string name="home_status_pack_body">%1$s jechoota yaaduuf deetaa afaanichaa barbaada.</string>
+    <string name="home_status_mic_title">Barreessuun sagaleen maayikiroofoona barbaada</string>
+    <string name="home_status_mic_body">Sagalee keessaniin barreessuuf maayikiroofoonii hayyamaa.</string>
+    <string name="home_fix">Sirreessi</string>
+    <string name="home_try_hint">Qorachuuf asitti barreessaa…</string>
+    <string name="home_tile_passwords">Jechoota icciitii</string>
+    <string name="home_ai_title">Barreessuu AI</string>
+    <string name="home_ai_left_today">Tarkaanfiiwwan har\'a hafan</string>
+    <string name="home_ai_neutral">Barreeffama keessan AIn foyyeessaa, hiikaa fi sirreessaa.</string>
+    <string name="home_get_pro">Pro argadhaa</string>
+    <string name="home_tip_format">Gorsa: %1$s</string>
+    <string name="home_tip_fidel">Dhaabbii kamiyyuu tuqaatii qabadhaa maatii qubee isaa guutuu argitu — ሰ ሱ ሲ ሳ ሴ ስ ሶ.</string>
+    <plurals name="home_languages_active">
+        <item quantity="one">%1$d hojiirra</item>
+        <item quantity="other">%1$d hojiirra</item>
+    </plurals>
+    <plurals name="home_logins">
+        <item quantity="one">seensa %1$d</item>
+        <item quantity="other">seensota %1$d</item>
+    </plurals>
 </resources>
