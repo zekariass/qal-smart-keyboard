@@ -677,7 +677,7 @@ class KeyboardSurface(context: Context) : View(context) {
             node.addAction(AccessibilityActionCompat.ACTION_CLICK)
             if (p.key.longAction != null) {
                 node.isLongClickable = true
-                val label = if (p.key.longAction == LongAction.CYCLE_LAYOUT) R.string.key_globe_long_action else R.string.key_emoji_description
+                val label = if (p.key.longAction == LongAction.LANGUAGE_SHEET) R.string.key_globe_long_action else R.string.key_emoji_description
                 node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, context.getString(label)))
             }
         }

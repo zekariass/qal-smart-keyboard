@@ -100,6 +100,7 @@ import com.qalsmartkeyboard.ime.toolbar.ToolHost
 import com.qalsmartkeyboard.ime.toolbar.CalculatorPanelView
 import com.qalsmartkeyboard.ime.toolbar.CalendarPanelView
 import com.qalsmartkeyboard.ime.toolbar.ConverterPanelView
+import com.qalsmartkeyboard.ime.toolbar.LanguageSheetView
 import com.qalsmartkeyboard.ime.toolbar.LayoutPanelView
 import com.qalsmartkeyboard.ime.toolbar.QrFieldBar
 import com.qalsmartkeyboard.ime.toolbar.QrPanelView
@@ -167,6 +168,7 @@ class KeyboardImeService : InputMethodService() {
     private var voicePanel: VoicePanelView? = null
     private var toolsPanel: ToolsPanelView? = null
     private var layoutPanel: LayoutPanelView? = null
+    private var languageSheet: LanguageSheetView? = null
     private var calcPanel: CalculatorPanelView? = null
     private var converterPanel: ConverterPanelView? = null
     private var calendarPanel: CalendarPanelView? = null
@@ -258,6 +260,7 @@ class KeyboardImeService : InputMethodService() {
         followUpStrip?.theme = t
         toolsPanel?.theme = t
         layoutPanel?.theme = t
+        languageSheet?.theme = t
         calcPanel?.theme = t
         converterPanel?.theme = t
         calendarPanel?.theme = t
@@ -323,6 +326,7 @@ class KeyboardImeService : InputMethodService() {
             clipboard = ::copyToClipboard,
         ) { refreshViews() }.also {
             it.onTyped = ::onFieldTyped
+            it.onLanguageSheet = { tools.openLanguageSheet() } // U1.2: the globe's long press
             it.compactHeight = { with(resources.configuration) { KeyboardMetrics.isShortLandscape(screenWidthDp, screenHeightDp) } }
         }
     }
@@ -743,7 +747,7 @@ class KeyboardImeService : InputMethodService() {
     private fun fieldToolContext() = ToolContext(
         profile = controller.profile,
         voiceOffered = voice.micVisible,
-        writingModes = controller.writingModeOptions.isNotEmpty(),
+        writingModes = controller.languageSheetOffered,
         layouts = controller.hasLayoutChoices,
     )
 
@@ -778,16 +782,16 @@ class KeyboardImeService : InputMethodService() {
             openEmoji()
             controller.emoji.openWordArt()
         }
-        override fun cycleWritingMode() {
-            translate?.closePicker()
-            strip?.cycleMode()
-        }
         override fun openLanguages() = openCompanion(AiLink.LANGUAGES)
         override fun openTheme() = openCompanion(AiLink.THEMES)
         override fun openSettings() = openCompanion(AiLink.SETTINGS)
         override fun openPasswordManager() = openCompanion(AiLink.PASSWORD_MANAGER)
         override fun applyLayout(choice: KeyLayoutChoice) {
             controller.selectLayout(choice)
+            refreshViews()
+        }
+        override fun switchLanguage(language: String) {
+            controller.switchLanguage(language)
             refreshViews()
         }
         override fun closeOtherPanels() {
@@ -1629,7 +1633,7 @@ class KeyboardImeService : InputMethodService() {
                 val added = controller.addCandidateToDictionary(i)
                 Toast.makeText(ui, if (added) R.string.user_dictionary_added else R.string.user_dictionary_not_added, Toast.LENGTH_SHORT).show()
             }
-            it.onModeSelected = { kind -> controller.selectWritingMode(kind) }
+            it.onPanelAction = { tools.manageLanguages() } // the language sheet's "Manage" (U1.2)
             it.onFidelForm = { order -> controller.chooseFidelOrder(order) }
             // The bar's left button: back from a translate language list, back from Draw to the sticker maker that opened
             // it, else the tools panel.
@@ -1730,6 +1734,17 @@ class KeyboardImeService : InputMethodService() {
             it.onChoose = { c -> tools.chooseLayout(c) }
             it.haptics = { controller.prefs.hapticsEnabled }
             layoutPanel = it
+        }
+        // U1.2: the language & typing sheet (globe long-press, the Writing mode tile). A chip tap changes the mode at once
+        // (the composition was committed when the sheet opened) and the sheet stays open, showing the new mode.
+        val languageView = LanguageSheetView(ui).also {
+            it.visibility = View.GONE
+            it.heightProvider = { k.preferredHeightPx() }
+            it.rows = { controller.languageRows() }
+            it.onChoose = { lang -> tools.chooseLanguage(lang) }
+            it.onCycleMode = { lang -> controller.cycleInputMode(lang) }
+            it.haptics = { controller.prefs.hapticsEnabled }
+            languageSheet = it
         }
         val calcView = CalculatorPanelView(ui).also {
             it.visibility = View.GONE
@@ -1896,6 +1911,7 @@ class KeyboardImeService : InputMethodService() {
             addView(voiceView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(toolsView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(layoutView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(languageView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             for (v in listOf(calcView, converterView, calendarView, qrView, drawView, stickerView)) {
                 addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
@@ -2263,7 +2279,6 @@ class KeyboardImeService : InputMethodService() {
                 if (candidates) controller.candidates else emptyList(),
                 autocorrect = if (candidates) controller.autocorrectIndex else -1,
             )
-            it.setModes(controller.writingModeOptions, controller.writingMode)
             // U1.1: after a consonant of the two-key Fidel layout the bar shows that consonant's forms; Arabic mirrors the slots.
             val fidelBar = !aiTyping && !translateStrip && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping
             it.rtl = controller.candidatesRtl
@@ -2289,6 +2304,7 @@ class KeyboardImeService : InputMethodService() {
         clipPanel?.visibility = if (toolPanel == ToolPanel.CLIPBOARD) View.VISIBLE else View.GONE
         aiToolsPanel?.visibility = if (toolPanel == ToolPanel.AI) View.VISIBLE else View.GONE
         layoutPanel?.visibility = if (toolPanel == ToolPanel.LAYOUT) View.VISIBLE else View.GONE
+        languageSheet?.visibility = if (toolPanel == ToolPanel.LANGUAGE) View.VISIBLE else View.GONE
         calcPanel?.visibility = if (toolPanel == ToolPanel.CALCULATOR) View.VISIBLE else View.GONE
         converterPanel?.visibility = if (toolPanel == ToolPanel.CONVERTER) View.VISIBLE else View.GONE
         calendarPanel?.visibility = if (toolPanel == ToolPanel.CALENDAR) View.VISIBLE else View.GONE
@@ -2336,6 +2352,7 @@ class KeyboardImeService : InputMethodService() {
             when (toolPanel) {
                 ToolPanel.TOOLS -> toolsPanel?.let { it.render(); Motion.reveal(it, fromYPx = rise) }
                 ToolPanel.LAYOUT -> layoutPanel?.let { it.render(); Motion.reveal(it, fromYPx = rise) }
+                ToolPanel.LANGUAGE -> languageSheet?.let { it.render(); it.resetScroll(); Motion.reveal(it, fromYPx = rise) }
                 ToolPanel.CALCULATOR -> calcPanel?.let { it.render(); Motion.reveal(it, fromYPx = rise) }
                 ToolPanel.CONVERTER -> converterPanel?.let {
                     if (tools.converterOnCurrency) unitConverter.selectMode(ConverterMode.CURRENCY)
@@ -2411,6 +2428,7 @@ class KeyboardImeService : InputMethodService() {
             toolPanel == ToolPanel.CLIPBOARD -> ui.getString(R.string.tool_clipboard)
             toolPanel == ToolPanel.AI -> ui.getString(R.string.top_bar_ai_open)
             toolPanel == ToolPanel.LAYOUT -> ui.getString(R.string.layout_panel_title, LanguageCatalog.displayName(controller.language))
+            toolPanel == ToolPanel.LANGUAGE -> ui.getString(R.string.lang_sheet_title)
             toolPanel == ToolPanel.CALCULATOR -> ui.getString(R.string.tool_calculator)
             toolPanel == ToolPanel.CONVERTER -> ui.getString(if (tools.converterOnCurrency) R.string.tool_currency else R.string.tool_unit_converter)
             toolPanel == ToolPanel.CALENDAR -> ui.getString(R.string.tool_calendar)
@@ -2422,6 +2440,7 @@ class KeyboardImeService : InputMethodService() {
             picker == TranslatePicker.DESTINATION -> ui.getString(R.string.translate_into_title)
             else -> null
         }
+        strip?.panelAction = if (toolPanel == ToolPanel.LANGUAGE) ui.getString(R.string.lang_sheet_manage) else null
         syncActiveTools()
         bar?.sync() // the field's shortcuts (clipboard, emoji, voice) follow the field and the settings
         surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE

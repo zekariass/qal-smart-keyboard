@@ -254,11 +254,12 @@ class CoreLayoutsTest {
         assertEquals(amPhonetic, s.c.effectiveMode)
     }
 
-    @Test fun globeLongPressCyclesLayoutsThroughAbc() {
+    @Test fun theLayoutCycleGoesThroughAbc() {
+        // The globe's long press opens the language & typing sheet since U1.2; the controller's cycle is unchanged.
         val s = session()
         val seen = ArrayList<TypingMode>()
         repeat(4) {
-            s.c.onLongPress(s.key(KeyKind.GLOBE))
+            s.c.cycleLayout()
             seen += s.c.effectiveMode
         }
         assertEquals(listOf(TypingMode.abc("am"), amPhonetic, amFidel, TypingMode.abc("am")), seen)

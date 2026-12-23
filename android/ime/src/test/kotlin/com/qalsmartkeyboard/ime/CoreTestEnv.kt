@@ -92,12 +92,15 @@ object CoreTestEnv {
             ed.deliver(adapter)
         }
 
-        /** Switches to [m] with the real controls: the space-bar picker for the language, the globe long-press for the layout. */
+        /**
+         * Switches to [m] with the real controls: the space-bar picker for the language, then the controller's layout cycle
+         * (the globe's long press until U1.2; it now opens the language & typing sheet, whose chip covers am/ti only).
+         */
         fun mode(m: TypingMode) {
             if (c.language != m.language) pick(key(KeyKind.SPACE).popup.first { it.language == m.language })
             var guard = 0
             while (c.effectiveMode != m && guard++ < 6) {
-                c.onLongPress(key(KeyKind.GLOBE))
+                c.cycleLayout()
                 ed.deliver(adapter)
             }
             assertEquals(m, c.effectiveMode)

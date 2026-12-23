@@ -81,7 +81,7 @@ class ArabicKeyboardTest {
         assertEquals(oromo.map { it.kind }, bottom.filterIndexed { i, _ -> i != 3 }.map { it.kind })
         assertEquals("Arabic marks", bottom[3].description)
         assertTrue("the space bar keeps three key widths", bottom[4].weight >= 3f)
-        assertEquals("ع · العربية", bottom[4].label)
+        assertEquals("العربية", bottom[4].label) // U1.2: the space bar names the language in its own script
     }
 
     @Test fun theMarksKeyTypesAFathaAndOffersEveryHarakah() {
@@ -259,7 +259,7 @@ class ArabicKeyboardTest {
 
     @Test fun noAbcLayoutInArabicAndTheGlobeSwitchesLanguage() {
         val s = session()
-        s.c.onLongPress(s.key(KeyKind.GLOBE))
+        s.c.cycleLayout()
         assertEquals(ar, s.c.effectiveMode)
         s.c.toggleAbc()
         assertEquals(ar, s.c.effectiveMode)

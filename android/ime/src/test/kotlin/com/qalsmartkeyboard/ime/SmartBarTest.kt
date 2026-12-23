@@ -37,10 +37,9 @@ class SmartBarTest {
 
     private val shortcuts = listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS).map { ToolEntry(it) }
 
-    private fun strip(widthDp: Int, mic: Boolean = true, modes: Boolean = false): CandidateStripView = CandidateStripView(ctx).also {
+    private fun strip(widthDp: Int, mic: Boolean = true): CandidateStripView = CandidateStripView(ctx).also {
         it.setShortcuts(shortcuts)
         it.micShown = mic
-        if (modes) it.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
         val w = (widthDp * d).toInt()
         it.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         it.layout(0, 0, w, it.measuredHeight)
@@ -96,16 +95,14 @@ class SmartBarTest {
         for (w in widths) assertFalse(Target.Shortcut(Tool.THEME) in strip(w).targets())
     }
 
-    @Test fun theWritingModePillStaysWhereItFitsAndNeverPushesAShortcutOff() {
+    @Test fun noWritingModePillAtAnyWidthTheWritePillFollowsTheGrid() {
+        // U1.2: the writing-mode pill is gone (the globe's long press opens the language & typing sheet).
         for (w in widths) {
-            val s = strip(w, modes = true)
+            val s = strip(w)
             val shortcutSlots = s.slots().filter { it.target is Target.Shortcut }
-            // Every shortcut is whole and within reach without a drag, with or without the pill.
             for (sl in shortcutSlots) assertTrue("$w dp ${sl.target}", sl.hit.width() >= sl.shape.width() - 0.5f)
-            assertEquals("$w dp", Tool.AI, (shortcutSlots.first().target as Target.Shortcut).tool)
+            assertEquals("$w dp", listOf(Target.Tools, Target.Shortcut(Tool.AI)), s.targets().take(2))
         }
-        // On a roomy bar the pill is there, right after the grid.
-        assertEquals(listOf(Target.Tools, Target.Pill), strip(600, modes = true).targets().take(2))
     }
 
     @Test fun theWritePillIsTheBrandGradientInEveryTheme() {
@@ -280,16 +277,17 @@ class SmartBarTest {
     }
 
     @Test fun everyBarElementHasAContentDescriptionForTalkBack() {
-        val s = strip(412, modes = true)
+        val s = strip(412)
         s.show(words("ሰላም", "ሰላማ"))
         fun describe(t: Target): String {
             val n: AccessibilityNodeInfo = s.accessibilityNodeProvider!!.createAccessibilityNodeInfo(s.idOf(t))!!
             return (n.contentDescription ?: n.text ?: "").toString()
         }
-        for (state in 0..2) {
+        for (state in 0..3) {
             when (state) {
                 1 -> s.show(emptyList())
                 2 -> s.showFidelForms(forms(), 6)
+                3 -> { s.showFidelForms(emptyList(), -1); s.panelTitle = "Language & typing"; s.panelAction = "Manage" } // U1.2
             }
             for (sl in s.slots()) assertTrue("state $state ${sl.target}", describe(sl.target).isNotBlank())
         }

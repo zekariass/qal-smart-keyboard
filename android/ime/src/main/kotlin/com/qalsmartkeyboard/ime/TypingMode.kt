@@ -154,6 +154,39 @@ object LanguageCatalog {
         }
     }
 
+    /**
+     * The space bar's label (ADR 0053, U1.2): the language's name in its own script (አማርኛ, ትግርኛ, Afaan Oromoo, English,
+     * العربية). The ABC layout says so after the name (`አማርኛ · abc`), since its letters are not the language's own.
+     */
+    fun spaceLabel(mode: TypingMode): String = when {
+        !mode.isAbc -> displayName(mode.language)
+        isEthiopic(mode.language) -> "${displayName(mode.language)} · ${writingModeLabel(LayoutKind.ABC)}"
+        else -> "${displayName(mode.language)} · ABC"
+    }
+
+    /** The language sheet's round badge (U1.2): the language's first letter in its own script. */
+    fun badge(language: String) = when (language) {
+        "am" -> "አ"
+        "ti" -> "ት"
+        "om" -> "O"
+        "en" -> "A"
+        "ar" -> "ع"
+        else -> language.take(1).uppercase()
+    }
+
+    /**
+     * The English name the language sheet shows beside the native one (Figma page 04, frame 5): a proper name, not
+     * translated, like the Latin layouts' names.
+     */
+    fun englishName(language: String) = when (language) {
+        "am" -> "Amharic"
+        "ti" -> "Tigrinya"
+        "om" -> "Oromo"
+        "en" -> "English (US)"
+        "ar" -> "Arabic"
+        else -> language
+    }
+
     /** One glyph naming the language's native mode on the ABC toggle key. */
     fun nativeGlyph(language: String) = when (language) {
         "am", "ti" -> "አ"
@@ -162,6 +195,27 @@ object LanguageCatalog {
         else -> "EN"
     }
 }
+
+/**
+ * One input mode of the language sheet's chip (U1.2): a writing mode of am/ti and, for the Fidel grid, how it is typed
+ * ([variant]; null when the layout pack offers only one way). Choosing one goes through the same paths as the writing-mode
+ * selector and the Layout panel ([KeyboardController.selectInputMode]).
+ */
+data class InputModeChoice(val kind: LayoutKind, val variant: FidelVariant? = null)
+
+/**
+ * One row of the language & typing sheet (U1.2): an available language, whether it is the one being typed, how it types
+ * ([mode]), the chip's choices ([modes], empty = no chip: om, en, ar and fields that stay Latin) and, for its description,
+ * its Latin key arrangement and whether autocorrection is on for it (the user's setting).
+ */
+data class LanguageRow(
+    val language: String,
+    val current: Boolean,
+    val mode: InputModeChoice,
+    val modes: List<InputModeChoice>,
+    val latin: LatinLayout,
+    val autocorrect: Boolean,
+)
 
 /**
  * The languages the user enabled, in switching order. A1.5's settings store implements this; until

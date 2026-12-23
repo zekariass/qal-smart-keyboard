@@ -39,7 +39,8 @@ import kotlin.math.min
  * The smart bar of the Figma redesign (ADR 0053, step U1.1), [HEIGHT_DP] tall in the theme's board colour. Four states,
  * in this order of priority:
  *
- * - **a tool panel is open** ([panelTitle]): a back arrow and the panel's title only;
+ * - **a tool panel is open** ([panelTitle]): a back arrow and the panel's title, and at the right end the panel's text
+ *   action when it has one ([panelAction], the language sheet's "Manage");
  * - **Fidel row** (am/ti two-key layout, right after a consonant; [showFidelForms]): the Tools button at the left, then
  *   the consonant's forms as cells ([FORM_W_DP] x [FORM_H_DP]); the form the core shows as the composition is
  *   highlighted. A tap commits that form, like the vowel-order key of the same order;
@@ -50,10 +51,11 @@ import kotlin.math.min
  *   exactly what was typed, in quotes; a tap on it keeps it. More than three candidates (or a word wider than its slot)
  *   scroll sideways on a drag: nothing is dropped or cut. A tap reports the candidate's core index, a long press adds it
  *   to the personal dictionary;
- * - **tools** (idle): the Tools button (a grid, opens the tools hub), the am/ti writing-mode pill (when it fits), the
+ * - **tools** (idle): the Tools button (a grid, opens the tools hub), the
  *   **Write pill** (the AI entry, the brand gradient in every theme), Translate, Clipboard, Emoji (not below
  *   [EMOJI_MIN_WIDTH_DP]), Settings and the microphone at the right end, spread evenly across the bar. When they do not
- *   all fit the middle scrolls sideways on a drag so nothing drops off the bar. Theme is a tile of the Tools hub.
+ *   all fit the middle scrolls sideways on a drag so nothing drops off the bar. Theme is a tile of the Tools hub. The
+ *   am/ti writing mode is no longer on the bar (U1.2): the globe's long press opens the language & typing sheet.
  *
  * The inline autofill chips (ADR 0051) cover the middle of the tools state ([inlineShown]); the Tools button and the
  * microphone stay.
@@ -73,8 +75,8 @@ class CandidateStripView(context: Context) : View(context) {
     /** Long press on the candidate at this index (A1.8: add it to the personal dictionary). */
     var onLongSelect: (Int) -> Unit = {}
 
-    /** The mode toggle picked the next writing mode. */
-    var onModeSelected: (LayoutKind) -> Unit = {}
+    /** The open panel's text action at the bar's right end was tapped ([panelAction]). */
+    var onPanelAction: () -> Unit = {}
 
     /** The microphone was tapped (voice typing). */
     var onMic: () -> Unit = {}
@@ -125,6 +127,17 @@ class CandidateStripView(context: Context) : View(context) {
         }
 
     /**
+     * The open panel's text action, drawn in the accent colour at the bar's right end after the title (U1.2: the language
+     * sheet's "Manage"); null: none. A tap calls [onPanelAction].
+     */
+    var panelAction: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            changed()
+        }
+
+    /**
      * T8.3 polish: a live line shown in place of [panelTitle] (right-aligned in the space after the back arrow, one line,
      * shrinking to fit): the calculator's expression and result, so its pad can take the whole key area. [panelDetailWarn]
      * draws it as an error; [panelDetailDescription] is what TalkBack reads.
@@ -159,8 +172,6 @@ class CandidateStripView(context: Context) : View(context) {
     private var autocorrect = -1
     private var fidelForms: List<OrderFace> = emptyList()
     private var fidelCurrent = -1
-    private var modes: List<LayoutKind> = emptyList()
-    private var activeMode: LayoutKind = LayoutKind.ABC
     private var shortcuts: List<ToolEntry> = emptyList()
     private var activeTools: Set<Tool> = emptySet()
 
@@ -173,7 +184,9 @@ class CandidateStripView(context: Context) : View(context) {
 
         /** The grid button at the left end: opens the tools hub (in every state; a back arrow while a panel is open). */
         data object Tools : Target
-        data object Pill : Target
+
+        /** The open panel's text action at the right end ([panelAction]). */
+        data object Action : Target
         data object Mic : Target
         data object Title : Target
         data class Shortcut(val tool: Tool) : Target
@@ -234,8 +247,7 @@ class CandidateStripView(context: Context) : View(context) {
     private val line = Paint().apply { strokeWidth = 1f * d }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
     private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 14f * d; textAlign = Paint.Align.CENTER }
-    private val chipBold = Paint(chip).apply { typeface = Typeface.DEFAULT_BOLD }
+    private val actionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * d; textAlign = Paint.Align.CENTER; typeface = semibold }
     private val writeLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 15f * d; typeface = semibold; color = WRITE_TEXT }
 
     /** The Write pill's gradient in the pill's own coordinates (0..width); built when the geometry is. */
@@ -263,14 +275,6 @@ class CandidateStripView(context: Context) : View(context) {
         changed()
     }
 
-    /** The writing-mode toggle: [options] in cycle order (empty = no pill), [active] the current one. */
-    fun setModes(options: List<LayoutKind>, active: LayoutKind) {
-        if (options == modes && active == activeMode) return
-        modes = options
-        activeMode = active
-        changed()
-    }
-
     /** The shortcuts this field offers, in priority order; all of them, the overflow a drag away. */
     fun setShortcuts(entries: List<ToolEntry>) {
         if (entries == shortcuts) return
@@ -294,17 +298,6 @@ class CandidateStripView(context: Context) : View(context) {
         keptTools = tools
         invalidate()
         nodes.invalidateRoot()
-    }
-
-    /**
-     * The writing-mode pill tap (and the tools panel's Writing mode tile): cycles to the next mode of
-     * [LanguageCatalog.writingModes] order — Phonetic → Fidel → English — and reports it through
-     * [onModeSelected]; the controller applies it and remembers it for the language.
-     */
-    fun cycleMode() {
-        if (modes.size < 2) return
-        val next = modes[(modes.indexOf(activeMode) + 1) % modes.size]
-        if (next != activeMode) onModeSelected(next)
     }
 
     /** State changed: drop the geometry, restart the scroll, redraw, refresh the accessibility tree. */
@@ -360,7 +353,18 @@ class CandidateStripView(context: Context) : View(context) {
         if (title != null) {
             out += Slot(Target.Tools, gridHit, gridShape, context.getString(R.string.emoji_back_to_keys))
             val x = lead + 4f * d
-            val r = RectF(x, 0f, w - 8f * d, h)
+            val action = panelAction?.takeIf { panelDetail == null }
+            var titleEnd = w - 8f * d
+            if (action != null) {
+                // The action's text plus 12 dp on each side, at least a 48 dp target, the full bar height to touch.
+                val aw = max(ACTION_MIN_DP * d, actionPaint.measureText(action) + 2 * ACTION_PAD_DP * d)
+                val shapeRect = RectF(w - EDGE_DP * d - aw, cy - ACTION_H_DP * d / 2, w - EDGE_DP * d, cy + ACTION_H_DP * d / 2)
+                titleEnd = shapeRect.left - 4f * d
+                out += Slot(Target.Title, RectF(x, 0f, titleEnd, h), RectF(x, 0f, titleEnd, h), panelDetail ?: title)
+                out += Slot(Target.Action, RectF(shapeRect.left - 4f * d, 0f, w.toFloat(), h), shapeRect, action)
+                return Geometry(w, out, x, w.toFloat(), dividers)
+            }
+            val r = RectF(x, 0f, titleEnd, h)
             out += Slot(Target.Title, r, r, panelDetail ?: title)
             return Geometry(w, out, x, w.toFloat(), dividers)
         }
@@ -436,12 +440,9 @@ class CandidateStripView(context: Context) : View(context) {
             if (micShown) out += Slot(Target.Mic, micHit, micShape, context.getString(R.string.voice_mic))
             return Geometry(w, out, start, end, dividers)
         }
-        // The tools state: grid, [mode pill], Write pill, the shortcuts, mic; spread evenly over the bar.
+        // The tools state: grid, Write pill, the shortcuts, mic; spread evenly over the bar.
         val widthDp = w / d
         val entries = shortcuts.filter { it.tool != Tool.EMOJI || widthDp >= EMOJI_MIN_WIDTH_DP }
-        val withMode = !inlineShown && modes.isNotEmpty()
-        val modeLabel = if (withMode) LanguageCatalog.writingModeLabel(activeMode) else ""
-        val modeItem = if (withMode) Item(Target.Pill, max(button, chipBold.measureText(modeLabel) + 20f * d), PILL_DP * d, modeLabel) else null
         val writeText = context.getString(R.string.top_bar_write)
         val writeWidth = max(WRITE_W_DP * d, writeLabel.measureText(writeText) + (WRITE_PAD_DP * 2 + WRITE_ICON_DP + WRITE_GAP_DP) * d)
         fun shortcutItem(e: ToolEntry): Item =
@@ -449,18 +450,12 @@ class CandidateStripView(context: Context) : View(context) {
             else Item(Target.Shortcut(e.tool), button, h, toolLabel(context, e.tool), e.locked)
         val gridItem = Item(Target.Tools, button, h, toolsLabel)
         val micItem = if (micShown) Item(Target.Mic, button, h, context.getString(R.string.voice_mic)) else null
-        fun buildRow(mode: Item?): List<Item> = buildList {
+        val row = buildList {
             add(gridItem)
-            if (mode != null) add(mode)
             if (!inlineShown) entries.forEach { add(shortcutItem(it)) }
             if (micItem != null) add(micItem)
         }
-        fun gapFor(row: List<Item>): Float =
-            if (row.size < 2) 0f else (w - 2 * edge - row.sumOf { it.width.toDouble() }.toFloat()) / (row.size - 1)
-        var row = buildRow(modeItem)
-        // The writing-mode pill goes first when it does not fit (it stays a tile of the Tools hub); U1.2 moves it for good.
-        if (modeItem != null && gapFor(row) < MODE_MIN_GAP_DP * d) row = buildRow(null)
-        val gap = gapFor(row)
+        val gap = if (row.size < 2) 0f else (w - 2 * edge - row.sumOf { it.width.toDouble() }.toFloat()) / (row.size - 1)
         if (gap >= 0f || row.size < 2) {
             var x = edge
             // A touch target reaches half the gap to each neighbour (at most 12 dp), the end buttons the bar's edge.
@@ -535,7 +530,15 @@ class CandidateStripView(context: Context) : View(context) {
                     if (save >= 0) canvas.restoreToCount(save)
                 }
                 Target.Mic -> drawIcon(canvas, s, ToolIcon.MIC, active = micActive, down)
-                Target.Pill -> drawPill(canvas, s, down)
+                Target.Action -> {
+                    if (down) {
+                        shape.style = Paint.Style.FILL
+                        shape.color = divider
+                        canvas.drawRoundRect(s.shape, s.shape.height() / 2, s.shape.height() / 2, shape)
+                    }
+                    actionPaint.color = theme.accentText
+                    canvas.drawText(s.label, s.shape.centerX(), cy - (actionPaint.descent() + actionPaint.ascent()) / 2, actionPaint)
+                }
                 is Target.Candidate -> {
                     // The scrolled middle is clipped: a half-visible word is not drawn over the grid or the mic.
                     val save = if (scrollable) canvas.save().also { canvas.clipRect(g.middleStart, 0f, g.middleEnd, height.toFloat()) } else -1
@@ -669,17 +672,6 @@ class CandidateStripView(context: Context) : View(context) {
         if (Tool.AI in keptTools && !active) drawKeptDot(canvas, r.right - 3f * d, r.top + 3f * d)
     }
 
-    /** The mode pill: the active mode's name on an accent chip (a tap cycles the modes); it stands out on purpose. */
-    private fun drawPill(canvas: Canvas, s: Slot, down: Boolean) {
-        val r = s.shape
-        val cy = r.centerY()
-        shape.style = Paint.Style.FILL
-        shape.color = if (down) theme.pressed else theme.accent
-        canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, shape)
-        chipBold.color = if (down) theme.keyText else theme.onAccent
-        canvas.drawText(s.label, r.centerX(), cy - (chipBold.descent() + chipBold.ascent()) / 2, chipBold)
-    }
-
     // ------------------------------------------------------------------ touch and actions
 
     private var pressed: Target? = null
@@ -713,7 +705,7 @@ class CandidateStripView(context: Context) : View(context) {
             is Target.Candidate -> onSelect(t.index)
             Target.Tools -> onTools()
             Target.Mic -> onMic()
-            Target.Pill -> cycleMode()
+            Target.Action -> onPanelAction()
             is Target.Shortcut -> onShortcut(t.tool)
             is Target.Form -> onFidelForm(t.order)
             Target.Title -> Unit
@@ -810,7 +802,7 @@ class CandidateStripView(context: Context) : View(context) {
         Target.Tools -> 1
         Target.Title -> 4
         Target.Mic -> 5
-        Target.Pill -> 6
+        Target.Action -> 6
         is Target.Candidate -> 100 + t.index
         is Target.Form -> 200 + t.order
         is Target.Shortcut -> 300 + t.tool.ordinal
@@ -839,10 +831,10 @@ class CandidateStripView(context: Context) : View(context) {
             node.setBoundsInParent(Rect(s.hit.left.toInt(), s.hit.top.toInt(), ceil(s.hit.right).toInt(), ceil(s.hit.bottom).toInt()))
             val click = AccessibilityActionCompat.ACTION_CLICK
             when (val t = s.target) {
-                Target.Pill -> {
+                Target.Action -> {
                     node.className = Button::class.java.name
-                    node.contentDescription = context.getString(R.string.top_bar_mode, LanguageCatalog.spokenWritingMode(activeMode))
-                    node.addAction(AccessibilityActionCompat(click.id, context.getString(R.string.top_bar_mode_change)))
+                    node.contentDescription = s.label
+                    node.addAction(click)
                 }
                 Target.Tools -> {
                     node.className = Button::class.java.name
@@ -945,10 +937,11 @@ class CandidateStripView(context: Context) : View(context) {
         private const val DIVIDER_DP = 20f
         private const val CIRCLE_DP = 40f
         private const val LOCK_DP = 10f
-        private const val PILL_DP = 30f
 
-        /** The least space between two buttons for the writing-mode pill to stay on the bar (it gives way first). */
-        private const val MODE_MIN_GAP_DP = 2f
+        /** The panel's text action ([panelAction]): 36 dp tall, 12 dp padding at each side, a 48 dp touch target at least. */
+        private const val ACTION_H_DP = 36f
+        private const val ACTION_PAD_DP = 12f
+        private const val ACTION_MIN_DP = 48f
 
         /** The Write pill: 89 x 36 dp (wider when its label needs it), a sparkles mark of 18 dp and its label. */
         const val WRITE_W_DP = 89f

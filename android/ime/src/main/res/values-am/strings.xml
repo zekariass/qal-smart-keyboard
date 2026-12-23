@@ -19,7 +19,7 @@
     <string name="monetisation_no_credits_message">የAI ክሬዲት የለም · ፕሪሚየም ይግዙ ወይም ክሬዲቶችን ይጨምሩ</string>
     <string name="monetisation_banner_description">%1$s። %2$s</string>
     <!-- Accessibility: keys -->
-    <string name="key_globe_long_action">ሰሌዳውን ይቀይሩ</string>
+    <string name="key_globe_long_action">ቋንቋ እና አጻጻፍ</string>
     <string name="key_emoji_description">ኢሞጂ</string>
     <!-- Emoji panel -->
     <string name="emoji_back_to_keys">ወደ ቁልፍ ሰሌዳው ይመለሱ</string>
@@ -636,6 +636,14 @@
     <string name="ai_output_more_languages">ተጨማሪ ቋንቋዎች</string>
     <!-- Key layouts and the Layout panel (ADR 0043). DRAFT (N9). -->
     <string name="tool_layout">አቀማመጥ</string>
+    <!-- U1.2 language & typing sheet (globe long-press) -->
+    <string name="lang_sheet_title">ቋንቋ እና አጻጻፍ</string>
+    <string name="lang_sheet_manage">አስተዳድር</string>
+    <string name="lang_mode_phonetic">ፎነቲክ</string>
+    <string name="lang_desc_abc">የላቲን ፊደላት እንደተጻፉ</string>
+    <string name="lang_desc_autocorrect_on">%1$s · ራስ-ሰር እርማት በርቷል</string>
+    <string name="lang_desc_autocorrect_off">%1$s · ራስ-ሰር እርማት ጠፍቷል</string>
+    <string name="lang_row_spoken">%1$s፣ %2$s</string>
     <string name="layout_panel_title">አቀማመጥ · %1$s</string>
     <string name="layout_fidel_two_key">ባለ ሁለት ቁልፍ ሰሌዳ</string>
     <string name="layout_fidel_long_press">በረጅም መጫን</string>

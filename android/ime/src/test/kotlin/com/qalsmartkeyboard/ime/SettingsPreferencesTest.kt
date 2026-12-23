@@ -68,10 +68,10 @@ class SettingsPreferencesTest {
         assertEquals(listOf("am" to "PHONETIC"), saved)
     }
 
-    @Test fun firstRunStartsOnAmharicPhoneticQwertyAndFidelIsOneGlobeLongPressAway() {
+    @Test fun firstRunStartsOnAmharicPhoneticQwertyAndFidelIsOneChipTapAway() {
         val s = CoreTestEnv.Session(languages = prefs(KeyboardSettings.DEFAULT), prefs = prefs(KeyboardSettings.DEFAULT))
         assertEquals(TypingMode("am", LayoutKind.PHONETIC), s.c.effectiveMode)
-        s.c.onLongPress(s.key(KeyKind.GLOBE))
+        s.c.cycleInputMode("am") // the language & typing sheet's mode chip (U1.2)
         s.ed.deliver(s.adapter)
         assertEquals(TypingMode("am", LayoutKind.FIDEL), s.c.effectiveMode)
     }
