@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U5.2: reveal re-auth. Showing a stored secret asks again once the vault has been open for more than five minutes. -->
+<resources>
+    <string name="pm_reveal_auth_title">Confirm it\'s you</string>
+    <string name="pm_reveal_auth_subtitle">The vault has been open for more than 5 minutes. Confirm to show this.</string>
+    <string name="pm_reveal_unavailable">To show this, set a screen lock on this phone, or lock the vault and unlock it again.</string>
+    <string name="pm_reveal_failed">Couldn\'t confirm it\'s you. It stays hidden.</string>
+</resources>
