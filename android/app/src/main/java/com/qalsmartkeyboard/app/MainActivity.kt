@@ -367,12 +367,10 @@ class MainActivity : FragmentActivity() {
                     rerun = false
                 }
             }
-            // The app follows the keyboard theme's lightness, except the paywall: it is always a branded dark surface, so its
-            // system bars must use light icons even when the keyboard theme is light. Sign-in (U4.4) and setup (U3.2) are
-            // light or dark screens like the rest of the app.
-            val darkSurface = shown is AppDestination.Plans
-            LaunchedEffect(dark, darkSurface) {
-                val style = if (dark || darkSurface) {
+            // Every screen follows the keyboard theme's lightness, so the system bars do too: the paywall (U4.3), sign-in
+            // (U4.4) and setup (U3.2) are light or dark screens like the rest of the app, no longer branded dark surfaces.
+            LaunchedEffect(dark) {
+                val style = if (dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)

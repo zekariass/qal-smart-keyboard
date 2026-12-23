@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.qalsmartkeyboard.app.BuildConfig
 import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.home.rememberAiAvailability
 import com.qalsmartkeyboard.app.home.rememberResumeCount
@@ -46,7 +47,9 @@ fun AccountContent(
     var controller by remember { mutableStateOf<RewardedAdController?>(null) }
     val appContext = context.applicationContext
     LaunchedEffect(signedIn) {
-        controller = if (!signedIn) null else runCatching {
+        // As the paywall's Free credits tab: rewarded credits are offered in the Play build only (whether direct builds
+        // offer them is the owner's decision), so the direct build never asks for the placement.
+        controller = if (!signedIn || !REWARDED_CREDITS_IN_BUILD) null else runCatching {
             RewardedAdController(appContext, scope, MonetizationApi(appContext)) { scope.refreshPlanHints(appContext) }
                 .also { it.refresh() }
         }.getOrNull()
@@ -72,3 +75,6 @@ private fun CoroutineScope.refreshPlanHints(context: android.content.Context) {
         withContext(Dispatchers.IO) { runCatching { AiGraph.get(context).entitlements.planChanged() } }
     }
 }
+
+/** Rewarded AI credits are offered in the Play build only, matching the paywall ([com.qalsmartkeyboard.app.billing.paywallTabs]). */
+private val REWARDED_CREDITS_IN_BUILD = BuildConfig.FLAVOR == "play"
