@@ -114,6 +114,16 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads its android-all runtimes from Maven Central while the tests run; a failed download
+      # fails every test class of that SDK. Keep them between runs (saved even when the job fails, so a partial
+      # download is not lost).
+      - name: Restore Robolectric runtimes
+        id: robolectric-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}-${{ github.run_id }}
+          restore-keys: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}-
       # A1.1: the app build compiles the Rust core with cargo-ndk (NOT yet run in CI).
       - name: Rust toolchain and Android targets
         run: |
@@ -126,6 +136,12 @@ jobs:
       - name: Assemble and unit test
         run: ./gradlew --no-daemon --continue :app:assemblePlayDebug :app:assembleDirectDebug testDebugUnitTest :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/gradle.log"; exit "${PIPESTATUS[0]}"
         shell: bash
+      - name: Save Robolectric runtimes
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}-${{ github.run_id }}
       # Lint errors catch calls to APIs newer than minSdk that unit tests on a recent JVM cannot.
       - name: Android lint
         run: ./gradlew --no-daemon --continue :app:lintPlayDebug :ime:lintDebug :data:lintDebug
