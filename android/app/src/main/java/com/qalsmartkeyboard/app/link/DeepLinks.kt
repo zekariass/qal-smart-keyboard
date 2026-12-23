@@ -5,7 +5,10 @@ import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.ime.KeyboardImeService
 import com.qalsmartkeyboard.ime.ai.AiLink
 
-/** What [MainActivity][com.qalsmartkeyboard.app.MainActivity] does for a toolbar link. */
+/**
+ * What [MainActivity][com.qalsmartkeyboard.app.MainActivity] does for a toolbar link. Each action that navigates opens a
+ * whole back stack ([AppLinkStacks][com.qalsmartkeyboard.app.navigation.AppLinkStacks], U3.1).
+ */
 enum class DeepLinkAction {
     /** Nothing to do (no link, or first-run setup is still running). */
     NONE,

@@ -1230,4 +1230,9 @@
     <string name="zk_meter_value">%1$d ከ%2$d</string>
     <string name="zk_status_success">ተሳክቷል</string>
     <string name="zk_status_warning">ማስጠንቀቂያ</string>
+    <!-- U3.1: the bottom bar's four tabs (ADR 0053). -->
+    <string name="nav_home">መነሻ</string>
+    <string name="nav_themes">ገጽታዎች</string>
+    <string name="nav_create">ፍጠር</string>
+    <string name="nav_settings">ቅንብሮች</string>
 </resources>
