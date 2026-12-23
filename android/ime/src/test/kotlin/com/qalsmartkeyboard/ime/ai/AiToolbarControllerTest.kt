@@ -542,6 +542,29 @@ class AiToolbarControllerTest {
         assertTrue(h.c.showing)
     }
 
+    /** An answered (charged) result of one tile is put aside, not dropped, when another tile runs; its tile brings it back. */
+    @Test fun anotherTileKeepsTheAnsweredRequestAndItsTapBringsItBack() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi. How are you?"))
+        h.c.park()
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals(2, h.actions.submitted.size)
+        assertEquals(setOf(AiQuickAction.REWRITE, AiQuickAction.GRAMMAR), h.c.liveActions)
+        h.actions.answer(1, FakeAiActions.ok("Hello. How are you?"))
+        h.c.park()
+        h.c.run(AiQuickAction.REWRITE)
+        assertEquals("nothing is sent again", 2, h.actions.submitted.size)
+        assertTrue(h.c.showing)
+        assertEquals(AiQuickAction.REWRITE, h.c.activeAction)
+        assertEquals("Hi. How are you?", h.review().shownText)
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("Hi. How are you?", h.ed.text.toString())
+        assertEquals("applying one result keeps the other", setOf(AiQuickAction.GRAMMAR), h.c.liveActions)
+        h.c.onFieldStarted(InputProfile.DEFAULT, "other.app")
+        assertTrue("a new field drops every kept request", h.c.liveActions.isEmpty())
+    }
+
     @Test fun aNewFieldDropsTheParkedRequestAndRendersTheDrop() {
         val h = H("Hello. How are you")
         h.c.run(AiQuickAction.REWRITE)

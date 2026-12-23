@@ -1226,9 +1226,10 @@ class KeyboardImeService : InputMethodService() {
         aiWorkspace?.let { ws ->
             if (ws.hasSession(AiScreen.EMAIL)) out += AiTool.EMAIL
             if (ws.hasSession(AiScreen.CHAT)) out += AiTool.CHAT
-            if (ws.hasSession(AiScreen.ASSIST)) AiTool.entries.firstOrNull { it.assist == ws.assist.action }?.let(out::add)
+            val assists = ws.liveAssistActions // one session per Assist tile: each tile's dot is its own
+            AiTool.entries.filterTo(out) { it.assist != null && it.assist in assists }
         }
-        aiToolbar?.activeAction?.let { qa -> AiTool.entries.firstOrNull { it.quick == qa }?.let(out::add) }
+        aiToolbar?.liveActions?.let { quick -> AiTool.entries.filterTo(out) { it.quick != null && it.quick in quick } }
         return out
     }
 
@@ -1278,7 +1279,7 @@ class KeyboardImeService : InputMethodService() {
             if (it.typing || it.searching) controller.onCompositionAbandoned()
             it.discard()
         }
-        aiToolbar?.close()
+        aiToolbar?.discardAll()
         refreshViews()
     }
 

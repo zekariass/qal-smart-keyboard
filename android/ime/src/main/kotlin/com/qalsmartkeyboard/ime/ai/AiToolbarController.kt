@@ -85,7 +85,7 @@ class AiToolbarController(
     private val onChanged: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val hold = RetryHold(clock)
+    private var hold = RetryHold(clock)
 
     var visible: Boolean = false
         private set
@@ -110,6 +110,21 @@ class AiToolbarController(
 
     /** The action of the request kept (running, answered or failed), or null. */
     val activeAction: AiQuickAction? get() = lastAction.takeIf { panel !is AiPanel.Closed }
+
+    /**
+     * Every action with a request kept: the shown or parked one ([activeAction]) and the answered or failed ones put aside
+     * when another tile ran. Their grid tiles carry the "in progress" dot; a tap brings each back.
+     */
+    val liveActions: Set<AiQuickAction> get() = kept.keys + listOfNotNull(activeAction)
+
+    /** A request put aside, with everything needed to show it again (its review or failure, its text, its retry). */
+    private class Kept(val panel: AiPanel, val request: AiRequest, val source: AiSource?, val hold: RetryHold)
+
+    /**
+     * ADR 0052 decisions 4 and 6: an answered (charged) or failed request of one action is kept when another tile runs, and
+     * that tile's tap shows it again. One request runs at a time, so a running one is never put aside.
+     */
+    private val kept = LinkedHashMap<AiQuickAction, Kept>()
     val availability: AiAvailability get() = actions.availability
 
     private class Flight(val id: Long, val request: AiRequest, var call: AiCall? = null)
@@ -158,7 +173,7 @@ class AiToolbarController(
      */
     fun onKeyboardHidden() {
         if (flight != null) {
-            discard()
+            dropShown() // answered requests put aside stay for the grace period, like a shown answer
             onChanged()
         } else if (panel !is AiPanel.Closed) {
             parked = true
@@ -196,6 +211,22 @@ class AiToolbarController(
             return
         }
         parked = false
+        // Another tile: the request shown (answered or failed) is put aside, not dropped; this tile's own one comes back.
+        val shownAction = lastAction
+        val shownRequest = lastRequest
+        if (shownAction != null && shownAction != action && panel !is AiPanel.Closed && shownRequest != null) {
+            kept[shownAction] = Kept(panel, shownRequest, source, hold)
+        }
+        kept.remove(action)?.let { k ->
+            panel = k.panel
+            lastAction = action
+            lastRequest = k.request
+            source = k.source
+            hold = k.hold
+            onChanged()
+            return
+        }
+        hold = RetryHold(clock)
         val task = action.task
         lastAction = action
         lastRequest = null
@@ -311,9 +342,9 @@ class AiToolbarController(
         start(AiRequest(if (sameKey) prev.requestId else newKey(), task, prev.text))
     }
 
-    /** Cancel: aborts the call and closes the panel. */
+    /** Cancel: aborts the call and closes the panel. Requests of other actions put aside stay. */
     fun cancel() {
-        discard()
+        dropShown()
         onChanged()
     }
 
@@ -357,13 +388,20 @@ class AiToolbarController(
         return if (ok) AiApplied.INSERTED else AiApplied.FAILED
     }
 
-    /** Close the panel (Done, or the result was applied). */
+    /** Close the panel (Done, or the result was applied). Requests of other actions put aside stay. */
     fun close() {
+        dropShown()
+        onChanged()
+    }
+
+    /** Drops every request, the ones put aside included (the field changed, the keyboard stayed hidden). */
+    fun discardAll() {
         discard()
         onChanged()
     }
 
-    private fun discard() {
+    /** Ends the shown request: a running call is cancelled. */
+    private fun dropShown() {
         flight?.call?.cancel()
         flight = null
         generation++
@@ -372,6 +410,11 @@ class AiToolbarController(
         lastRequest = null
         lastAction = null
         source = null
+    }
+
+    private fun discard() {
+        dropShown()
+        kept.clear()
     }
 
     val inFlight: Boolean get() = flight != null
