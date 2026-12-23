@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- U5.6: draft translation, to be reviewed. -->
+    <string name="settings_live_preview">ቀጥታ ቅድመ እይታ</string>
+    <string name="settings_pane_empty_title">ቅንብር ይምረጡ</string>
+    <string name="settings_pane_empty_body">እዚህ ለማየት እና ለመቀየር ከግራ በኩል አንድ ረድፍ ይምረጡ።</string>
+</resources>

@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.ui.rememberAppWindowSize
 import com.qalsmartkeyboard.app.ui.components.Meter
 import com.qalsmartkeyboard.app.ui.components.StatusCard
 import com.qalsmartkeyboard.app.ui.components.ZekeyButton
@@ -61,6 +62,8 @@ const val HOME_TRY_FIELD_TAG = "home_try_field"
 const val HOME_AI_CARD_TAG = "home_ai_card"
 const val HOME_GET_PRO_TAG = "home_get_pro"
 const val HOME_TIP_TAG = "home_tip"
+const val HOME_LEFT_COLUMN_TAG = "home_left_column"
+const val HOME_RIGHT_COLUMN_TAG = "home_right_column"
 
 fun homeTileTag(kind: HomeTileKind) = "home_tile_${kind.name.lowercase()}"
 
@@ -95,6 +98,9 @@ data class HomeActions(
  * The Home tab (U3.3, Figma "H1 · Home" and the setup-needed state): greeting, the keyboard status card, a field to try
  * the keyboard in, four tiles, the AI writing card and one tip. [padding] is the top inset (the bottom bar is applied
  * around the screen). The try field's text lives in this composition only: not saved, not logged.
+ *
+ * U5.6 (Figma `38:925`): at expanded tablet widths [twoColumn] puts the greeting across the top and below it two columns,
+ * the keyboard status, try field and tip on the left, the tiles and the AI card on the right. Phones are unchanged.
  */
 @Composable
 fun HomeScreen(
@@ -102,6 +108,7 @@ fun HomeScreen(
     actions: HomeActions,
     modifier: Modifier = Modifier,
     padding: PaddingValues = PaddingValues(),
+    twoColumn: Boolean = rememberAppWindowSize().isTwoPane,
 ) {
     Column(
         modifier = modifier
@@ -113,11 +120,25 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s16),
     ) {
         HomeHeader(state, actions.onAvatar)
-        HomeStatusCard(state, actions.onFix)
-        TryField()
-        TileGrid(state.tiles, actions.onTile)
-        state.ai?.let { AiWritingCard(it, actions.onGetPro) }
-        TipLine(state.tip)
+        if (twoColumn) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s16)) {
+                Column(Modifier.weight(1f).testTag(HOME_LEFT_COLUMN_TAG), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s16)) {
+                    HomeStatusCard(state, actions.onFix)
+                    TryField()
+                    TipLine(state.tip)
+                }
+                Column(Modifier.weight(1f).testTag(HOME_RIGHT_COLUMN_TAG), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s16)) {
+                    TileGrid(state.tiles, actions.onTile)
+                    state.ai?.let { AiWritingCard(it, actions.onGetPro) }
+                }
+            }
+        } else {
+            HomeStatusCard(state, actions.onFix)
+            TryField()
+            TileGrid(state.tiles, actions.onTile)
+            state.ai?.let { AiWritingCard(it, actions.onGetPro) }
+            TipLine(state.tip)
+        }
     }
 }
 

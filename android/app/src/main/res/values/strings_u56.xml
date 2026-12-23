@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- U5.6: tablet companion app (two-pane Settings). -->
+    <string name="settings_live_preview">Live preview</string>
+    <string name="settings_pane_empty_title">Choose a setting</string>
+    <string name="settings_pane_empty_body">Pick a row on the left to see and change it here.</string>
+</resources>
