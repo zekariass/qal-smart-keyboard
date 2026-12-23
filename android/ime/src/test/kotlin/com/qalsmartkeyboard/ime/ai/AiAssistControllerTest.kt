@@ -393,6 +393,64 @@ class AiAssistControllerTest {
         assertEquals(2, (h.sent().task as AiTask.Simplify).variation)
     }
 
+    /** Regenerate while offline, then Retry online: the new version is asked for (new key, next variation), not the old answer. */
+    @Test fun regenerateBlockedOfflineThenRetrySendsTheNewVersionNotTheOldKey() {
+        val h = H(selection = "text")
+        h.c.open()
+        h.c.selectAction(AiAssistAction.REWRITE)
+        h.c.run()
+        h.actions.answer(0, FakeAiActions.ok("rewritten"))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.regenerate()
+        assertEquals("nothing is sent offline", 1, h.actions.submitted.size)
+        assertEquals(AiFailure.Offline, (h.c.step as AiAssistStep.Failed).failure)
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertNotEquals("the answered request's key would replay the same text", h.actions.submitted[0].request.requestId, h.sent().requestId)
+        assertEquals(AiTask.Rewrite(null, null, variation = 1), h.sent().task)
+    }
+
+    /** A Retry blocked offline keeps the key decision of the failure the server gave (an answered failure: a new key). */
+    @Test fun aRetryBlockedOfflineAfterAServerFailureStillUsesANewKey() {
+        val h = H(selection = "text")
+        h.c.open()
+        h.c.selectAction(AiAssistAction.REWRITE)
+        h.c.run()
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        assertEquals(1, h.actions.submitted.size)
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        // An unanswered request (a timeout) keeps its key across the blocked Retry: the server replays instead of charging twice.
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
+    }
+
+    /** Run blocked offline after an earlier result: Retry runs the inputs as they are, never the earlier request again. */
+    @Test fun aRunBlockedOfflineRetriesTheCurrentTextNotAnEarlierRequest() {
+        val h = H(selection = "first")
+        h.c.open()
+        h.c.selectAction(AiAssistAction.REWRITE)
+        h.c.run()
+        h.actions.answer(0, FakeAiActions.ok("one"))
+        h.c.backToEdit()
+        h.c.source.set("second")
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.run()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertEquals("second", h.sent().text)
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.sent().requestId)
+    }
+
     @Test fun translateAndExplainOfferNoRegenerate() {
         val h = H(selection = "text")
         h.c.open()

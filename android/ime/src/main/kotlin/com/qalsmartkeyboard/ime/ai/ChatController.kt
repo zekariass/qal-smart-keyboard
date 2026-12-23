@@ -147,6 +147,13 @@ class ChatController(
     private var showAllLanguages = false
 
     private var lastRequest: AiRequest? = null
+
+    /**
+     * The failure of [lastRequest], which was sent, allows the same `Idempotency-Key` again (no final answer arrived). Kept
+     * when a Retry is blocked before sending (still offline), so the later Retry decides by the failure of the request that
+     * actually went out, not by the block.
+     */
+    private var retrySameKey = false
     private val sessionLocks = HashSet<Long>()
 
     val availability: AiAvailability get() = actions.availability
@@ -198,6 +205,7 @@ class ChatController(
         languagePickerOpen = false
         showAllLanguages = false
         lastRequest = null
+        retrySameKey = false
     }
 
     // ------------------------------------------------------------------ the input
@@ -350,13 +358,19 @@ class ChatController(
         val f = step as? ChatStep.Failed ?: return
         val prev = lastRequest
         if (busy || prev == null || !f.retryable) return
-        blocker?.let { return fail(it) }
+        blocker?.let {
+            // Still offline (signed out, ...): nothing is sent, and Retry stays for when that is over. The request and the
+            // key decision of its own failure are kept.
+            step = ChatStep.Failed(it, retryable = true)
+            onChanged()
+            return
+        }
         hold.early(f.failure)?.let { // Retry-After is not over yet: nothing is sent, the banner shows the seconds left
             step = ChatStep.Failed(it, retryable = true)
             onChanged()
             return
         }
-        dispatch(if (f.failure.retrySameKey) prev.requestId else runner.key(), prev)
+        dispatch(if (retrySameKey) prev.requestId else runner.key(), prev)
     }
 
     /** Cancel while sending: the call is aborted and the question goes back into the input (when it is empty). */
@@ -396,6 +410,7 @@ class ChatController(
     private fun dispatch(key: String, template: AiRequest) {
         val request = AiRequest(key, template.task, template.text)
         lastRequest = request
+        retrySameKey = false
         hold.clear()
         step = ChatStep.Sending
         languagePickerOpen = false
@@ -409,6 +424,7 @@ class ChatController(
                 }
                 is AiOutcome.Failure -> {
                     hold.note(outcome.failure)
+                    retrySameKey = outcome.failure.retrySameKey
                     if (outcome.failure == AiFailure.NotEntitled) sessionLocks += availability.accountGeneration
                     val retryable = AiGate.canRetry(outcome.failure)
                     if (!retryable) takeBackLastTurn()

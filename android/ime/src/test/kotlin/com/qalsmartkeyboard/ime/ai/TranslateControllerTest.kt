@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.ime.ai
 
 import android.text.InputType as T
 import com.qalsmartkeyboard.ime.ComposerUpdate
+import com.qalsmartkeyboard.ime.CoreTestEnv
 import com.qalsmartkeyboard.ime.DefaultEnabledLanguages
 import com.qalsmartkeyboard.ime.FakeEditor
 import com.qalsmartkeyboard.ime.InMemoryModePreferences
@@ -584,6 +585,27 @@ class TranslateControllerTest {
         assertNotEquals(h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
     }
 
+    /** A Retry blocked offline keeps the key decision of the failure the server gave (an answered failure: a new key). */
+    @Test fun aRetryBlockedOfflineKeepsTheKeyDecisionOfTheSentRequest() {
+        val h = H()
+        h.c.open()
+        h.type("Hello")
+        h.c.translate()
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        assertEquals(AiFailure.Offline, h.failure())
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertNotEquals("the server would replay its failure", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals("an unanswered request keeps its key", h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
+    }
+
     @Test fun everyServerFailureIsShownAndKeepsTheFieldUntouched() {
         val failures = listOf(
             AiFailure.QuotaExceeded(1_800_000_000_000, true), AiFailure.RateLimited(30), AiFailure.NotEntitled, AiFailure.OnDeviceOnly,
@@ -677,6 +699,33 @@ class TranslateControllerTest {
         kc.onKey(keys.first { it.kind == KeyKind.CHAR && it.isLetter })
         ed.deliver(adapter)
         assertNotEquals("after close the keys type into the field again", "Field", ed.text.toString())
+    }
+
+    /**
+     * A word still composing in the host field when a parked Translate is resumed is finished there: Insert lands after it
+     * instead of overwriting it, and the next key in the box does not carry it in.
+     */
+    @Test fun resumingAParkedTranslateFinishesTheHostWordAndInsertKeepsIt() {
+        val s = CoreTestEnv.Session(languages = { listOf("en") }) // the real core: an English word stays composing
+        s.c.switchLanguage("en")
+        val actions = FakeAiActions()
+        val tc = TranslateController(actions, EditorAiAccess(s.adapter) { s.c.commitComposition() }, { it() }, {}, { "en" })
+        s.c.fieldTyping = { tc.fieldTyping() }
+        tc.onFieldStarted(InputProfile.DEFAULT, "x")
+        tc.open()
+        tc.startTyping()
+        s.type("hi")
+        s.tap(s.key(KeyKind.ENTER)) // translates
+        actions.answer(0, FakeAiActions.ok("hola"))
+        tc.park() // back to the keys with the result kept
+        s.type("wor") // a word in the chat, still composing
+        assertEquals("wor", s.ed.composing)
+        tc.open() // the bar's Translate shortcut resumes the parked result
+        s.ed.deliver(s.adapter)
+        assertEquals("the host word is finished, not left composing", "", s.ed.composing)
+        assertEquals("wor", s.ed.text.toString())
+        assertEquals(AiApplied.INSERTED, tc.insert())
+        assertEquals("the typed word stays, the translation comes after it", "wor hola", s.ed.text.toString())
     }
 
     // ------------------------------------------------------------ T8.13 paste copied message

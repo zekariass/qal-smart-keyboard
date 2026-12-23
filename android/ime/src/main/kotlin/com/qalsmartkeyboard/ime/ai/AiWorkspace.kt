@@ -40,9 +40,22 @@ class AiWorkspace(
         actions.refresh()
     }
 
-    val assist: AiAssistController by lazy {
+    private val newAssist: () -> AiAssistController = {
         AiAssistController(actions, editor, clipboard, post, keyboardLanguage, translateDefault, newKey) { onChanged() }
     }
+
+    /**
+     * One AI Assist session per grid tile (Reply, Explain, Summarise, Format: the key is the pinned action), and one for
+     * Assist opened without a tile (key null). Opening another tile never cancels or clears another tile's text, result or
+     * running request (ADR 0052 decisions 4 and 6); each tile's dot follows its own session.
+     */
+    private val assists = LinkedHashMap<AiAssistAction?, AiAssistController>()
+
+    /** The Assist session shown, or the one last shown (what [openAssist] without an action resumes). */
+    private var assistKey: AiAssistAction? = null
+
+    /** The Assist session shown (or last shown). */
+    val assist: AiAssistController get() = assists.getOrPut(assistKey, newAssist)
 
     val email: AiEmailController by lazy {
         AiEmailController(actions, editor, clipboard, prefs, post, newKey) { onChanged() }
@@ -55,7 +68,6 @@ class AiWorkspace(
         ) { onChanged() }
     }
 
-    private var assistUsed = false
     private var emailUsed = false
     private var chatUsed = false
 
@@ -64,7 +76,7 @@ class AiWorkspace(
 
     /** [screen]'s task holds something the user would lose by dropping it (a text, a result, a running call, ADR 0052). */
     fun hasSession(screen: AiScreen): Boolean = when (screen) {
-        AiScreen.ASSIST -> assistUsed && assist.hasSession
+        AiScreen.ASSIST -> assists.values.any { it.hasSession }
         AiScreen.EMAIL -> emailUsed && email.hasSession
         AiScreen.CHAT -> chatUsed && chat.hasSession
         AiScreen.CLOSED -> false
@@ -72,28 +84,35 @@ class AiWorkspace(
 
     /** Some task other than the shown one is parked with a session: the user can come back to it. */
     val hasParkedSession: Boolean
-        get() = listOf(AiScreen.ASSIST, AiScreen.EMAIL, AiScreen.CHAT).any { it != screen && hasSession(it) }
+        get() = listOf(AiScreen.EMAIL, AiScreen.CHAT).any { it != screen && hasSession(it) } ||
+            assists.any { (key, c) -> (screen != AiScreen.ASSIST || key != assistKey) && c.hasSession }
+
+    /**
+     * The Assist actions whose session holds something to resume (a text, a result, a running request): the grid tiles
+     * of these actions carry the "in progress" dot. A session opened without a tile counts under its chosen action.
+     */
+    val liveAssistActions: Set<AiAssistAction>
+        get() = assists.filter { it.value.hasSession }.map { (key, c) -> key ?: c.action }.toSet()
 
     /**
      * Opens AI Assist; with [action] (an AI tools tile: Reply, Explain, Summarise, ADR 0041) pinned to it — the action
-     * list is not offered again and captured text runs at once. Already open without an action: nothing changes;
-     * already open with one: the action is just selected (no auto-run — the user is in the middle of something).
+     * list is not offered again and captured text runs at once. Already open without an action, or on that action's
+     * session: nothing changes.
      *
-     * ADR 0052: Assist parked with a session on the same [action] is resumed as it was (nothing is read or sent again);
-     * another action starts fresh. Whatever else was shown is parked, not dropped.
+     * ADR 0052: each [action] has its own session; one parked with something in it is resumed as it was (nothing is read
+     * or sent again), else the action starts fresh. Without [action] the Assist session last shown is resumed. Whatever
+     * else was shown, another action's session included, is parked with its text, result and running request, not dropped.
      */
     fun openAssist(action: AiAssistAction? = null) {
-        if (screen == AiScreen.ASSIST && action == null) return
-        if (screen != AiScreen.ASSIST) {
-            parkShown()
-            screen = AiScreen.ASSIST
-            val resume = assistUsed && assist.hasSession && (action == null || action == assist.action)
-            assistUsed = true
-            if (!resume) {
-                if (action != null) assist.openPinned(action) else assist.open()
-            }
-        } else if (action != null) {
-            assist.selectAction(action)
+        if (screen == AiScreen.ASSIST && (action == null || action == assistKey)) return
+        parkShown()
+        screen = AiScreen.ASSIST
+        val key = action ?: assistKey?.takeIf { assists[it]?.hasSession == true }
+        assistKey = key
+        val kept = assists[key]
+        val c = assist
+        if (kept == null || !kept.hasSession) {
+            if (action != null) c.openPinned(action) else c.open()
         }
         onChanged()
     }
@@ -139,7 +158,7 @@ class AiWorkspace(
 
     private fun closeController(s: AiScreen) {
         when (s) {
-            AiScreen.ASSIST -> assist.close()
+            AiScreen.ASSIST -> assists.remove(assistKey)?.close()
             AiScreen.EMAIL -> email.close()
             AiScreen.CHAT -> chat.close()
             AiScreen.CLOSED -> Unit
@@ -162,7 +181,7 @@ class AiWorkspace(
     fun onKeyboardHidden(): AiScreen {
         val shown = screen
         parkShown()
-        if (assistUsed && assist.busy) assist.cancel()
+        assists.values.forEach { if (it.busy) it.cancel() }
         if (emailUsed && email.busy) email.cancel()
         if (chatUsed && chat.busy) chat.cancel()
         return shown
@@ -170,7 +189,9 @@ class AiWorkspace(
 
     /** Forgets everything without a render (the field changed, the keyboard stayed hidden, or the service ends). */
     fun discard() {
-        if (assistUsed) assist.close()
+        assists.values.forEach { it.close() }
+        assists.clear()
+        assistKey = null
         if (emailUsed) email.close()
         if (chatUsed) chat.close()
         screen = AiScreen.CLOSED

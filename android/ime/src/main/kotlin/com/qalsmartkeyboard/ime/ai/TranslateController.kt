@@ -159,6 +159,12 @@ class TranslateController(
     private var captured: AiSource? = null
     private var lastRequest: AiRequest? = null
 
+    /**
+     * [lastRequest] was sent and its failure allows the same `Idempotency-Key` again (no final answer arrived). Kept when a
+     * Retry is blocked (still offline), so the key follows the request actually sent, never the block.
+     */
+    private var retrySameKey = false
+
     val busy: Boolean get() = runner.busy
     val availability: AiAvailability get() = actions.availability
 
@@ -197,8 +203,11 @@ class TranslateController(
         if (!allowed || isOpen) return
         if (parked) {
             // ADR 0052: back from the keys or another task: the box, the direction and the output are as they were.
+            // The word being typed in the host field is finished there first, as on a first open: otherwise it stays
+            // composing, so Insert would replace it and the next key in the box would carry it in.
             parked = false
             refresh()
+            editor.commitComposition()
             clip = clipboard.availability()
             isOpen = true
             onChanged()
@@ -533,6 +542,7 @@ class TranslateController(
     private fun send(request: AiRequest) {
         val task = request.task as AiTask.Translate
         lastRequest = request
+        retrySameKey = false
         hold.clear()
         step = TranslateStep.Working(task)
         onChanged()
@@ -544,6 +554,7 @@ class TranslateController(
                 }
                 is AiOutcome.Failure -> {
                     hold.note(outcome.failure)
+                    retrySameKey = outcome.failure.retrySameKey
                     TranslateStep.Failed(task, outcome.failure)
                 }
             }
@@ -551,7 +562,10 @@ class TranslateController(
         }
     }
 
-    /** Retry after a failure: the same key and text when the first attempt may have reached the server, else a new key. */
+    /**
+     * Retry after a failure: the same key and text when the request was sent and may have reached the server without a
+     * final answer, else a new key. A Retry blocked again (still offline) keeps that decision.
+     */
     fun retry() {
         val f = step as? TranslateStep.Failed ?: return
         if (busy) return
@@ -570,7 +584,7 @@ class TranslateController(
             onChanged()
             return
         }
-        send(AiRequest(if (f.failure.retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
+        send(AiRequest(if (retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
     }
 
     /** Cancel while working: the call is aborted; the box keeps its text for another try. */
@@ -618,6 +632,7 @@ class TranslateController(
      */
     fun replace(): AiApplied {
         val r = step as? TranslateStep.Result ?: return AiApplied.FAILED
+        editor.commitComposition() // an open composition in the host field stays as typed, it is not overwritten
         val text = r.shownText
         val replaced = when (val src = captured?.takeIf { replacesFieldText }) {
             is AiSource.Selection -> editor.replaceSelection(src.text, text)
@@ -634,6 +649,7 @@ class TranslateController(
      */
     fun insert(): AiApplied {
         val r = step as? TranslateStep.Result ?: return AiApplied.FAILED
+        editor.commitComposition() // an open composition in the host field stays as typed, it is not overwritten
         return finishApply(if (editor.insertAtCursor(r.shownText)) AiApplied.INSERTED else AiApplied.FAILED)
     }
 

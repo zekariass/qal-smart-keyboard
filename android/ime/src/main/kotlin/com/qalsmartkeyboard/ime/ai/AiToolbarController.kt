@@ -85,7 +85,7 @@ class AiToolbarController(
     private val onChanged: () -> Unit = {},
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    private val hold = RetryHold(clock)
+    private var hold = RetryHold(clock)
 
     var visible: Boolean = false
         private set
@@ -110,6 +110,21 @@ class AiToolbarController(
 
     /** The action of the request kept (running, answered or failed), or null. */
     val activeAction: AiQuickAction? get() = lastAction.takeIf { panel !is AiPanel.Closed }
+
+    /**
+     * Every action with a request kept: the shown or parked one ([activeAction]) and the answered or failed ones put aside
+     * when another tile ran. Their grid tiles carry the "in progress" dot; a tap brings each back.
+     */
+    val liveActions: Set<AiQuickAction> get() = kept.keys + listOfNotNull(activeAction)
+
+    /** A request put aside, with everything needed to show it again (its review or failure, its text, its retry). */
+    private class Kept(val panel: AiPanel, val request: AiRequest, val source: AiSource?, val hold: RetryHold, val retrySameKey: Boolean)
+
+    /**
+     * ADR 0052 decisions 4 and 6: an answered (charged) or failed request of one action is kept when another tile runs, and
+     * that tile's tap shows it again. One request runs at a time, so a running one is never put aside.
+     */
+    private val kept = LinkedHashMap<AiQuickAction, Kept>()
     val availability: AiAvailability get() = actions.availability
 
     private class Flight(val id: Long, val request: AiRequest, var call: AiCall? = null)
@@ -120,6 +135,12 @@ class AiToolbarController(
     /** The text of the last request and its key, for [retry]; kept only while the panel is open. */
     private var lastRequest: AiRequest? = null
     private var lastAction: AiQuickAction? = null
+
+    /**
+     * [lastRequest] was sent and its failure allows the same `Idempotency-Key` again (no final answer arrived). False for a
+     * request that never went out, and kept when a Retry is blocked, so the key follows the request actually sent.
+     */
+    private var retrySameKey = false
     private var source: AiSource? = null
     private var listener: AutoCloseable? = null
     private var lastRefreshMs = 0L
@@ -158,7 +179,7 @@ class AiToolbarController(
      */
     fun onKeyboardHidden() {
         if (flight != null) {
-            discard()
+            dropShown() // answered requests put aside stay for the grace period, like a shown answer
             onChanged()
         } else if (panel !is AiPanel.Closed) {
             parked = true
@@ -196,6 +217,23 @@ class AiToolbarController(
             return
         }
         parked = false
+        // Another tile: the request shown (answered or failed) is put aside, not dropped; this tile's own one comes back.
+        val shownAction = lastAction
+        val shownRequest = lastRequest
+        if (shownAction != null && shownAction != action && panel !is AiPanel.Closed && shownRequest != null) {
+            kept[shownAction] = Kept(panel, shownRequest, source, hold, retrySameKey)
+        }
+        kept.remove(action)?.let { k ->
+            panel = k.panel
+            lastAction = action
+            lastRequest = k.request
+            source = k.source
+            hold = k.hold
+            retrySameKey = k.retrySameKey
+            onChanged()
+            return
+        }
+        hold = RetryHold(clock)
         val task = action.task
         lastAction = action
         lastRequest = null
@@ -245,6 +283,7 @@ class AiToolbarController(
 
     private fun start(request: AiRequest) {
         lastRequest = request
+        retrySameKey = false
         val id = ++generation
         val f = Flight(id, request)
         flight = f
@@ -266,6 +305,7 @@ class AiToolbarController(
             }
             is AiOutcome.Failure -> {
                 hold.note(outcome.failure)
+                retrySameKey = outcome.failure.retrySameKey
                 fail(f.request.task, outcome.failure)
             }
         }
@@ -279,7 +319,8 @@ class AiToolbarController(
     /**
      * Retry after a failure (same key when the first attempt may have arrived, and the field still reads the same) or
      * "another result" from a review: a new key and the next `variation`, so the model does not answer the same prompt
-     * again for another unit of quota (AI-06).
+     * again for another unit of quota (AI-06). The same key is used only when the request was sent; a Retry blocked again
+     * (still offline) keeps that decision.
      */
     fun retry() {
         if (flight != null) return
@@ -290,13 +331,23 @@ class AiToolbarController(
             lastAction?.let(::run)
             return
         }
+        if (p is AiPanel.Review) {
+            // Another result: the new request (a new key, the next variation) is made first. When it cannot go out now, it
+            // is what a later Retry sends, never the answered request again (the server would replay the same answer).
+            val next = AiRequest(newKey(), prev.task.withNextVariation(), prev.text)
+            lastRequest = next
+            retrySameKey = false
+            blockFailure()?.let { return fail(next.task, it) }
+            start(next)
+            return
+        }
         val block = blockFailure()
         if (block != null) {
             fail(prev.task, block)
             return
         }
         if (p is AiPanel.Failed) hold.early(p.failure)?.let { return fail(prev.task, it) } // Retry-After not over yet
-        val sameKey = p is AiPanel.Failed && p.failure.retrySameKey
+        val sameKey = p is AiPanel.Failed && retrySameKey
         if (sameKey) {
             // The same key replays the first request, so it must still be that request: a field edited meanwhile starts over.
             editor.commitComposition()
@@ -307,13 +358,12 @@ class AiToolbarController(
             }
             source = now
         }
-        val task = if (p is AiPanel.Review) prev.task.withNextVariation() else prev.task
-        start(AiRequest(if (sameKey) prev.requestId else newKey(), task, prev.text))
+        start(AiRequest(if (sameKey) prev.requestId else newKey(), prev.task, prev.text))
     }
 
-    /** Cancel: aborts the call and closes the panel. */
+    /** Cancel: aborts the call and closes the panel. Requests of other actions put aside stay. */
     fun cancel() {
-        discard()
+        dropShown()
         onChanged()
     }
 
@@ -357,13 +407,20 @@ class AiToolbarController(
         return if (ok) AiApplied.INSERTED else AiApplied.FAILED
     }
 
-    /** Close the panel (Done, or the result was applied). */
+    /** Close the panel (Done, or the result was applied). Requests of other actions put aside stay. */
     fun close() {
+        dropShown()
+        onChanged()
+    }
+
+    /** Drops every request, the ones put aside included (the field changed, the keyboard stayed hidden). */
+    fun discardAll() {
         discard()
         onChanged()
     }
 
-    private fun discard() {
+    /** Ends the shown request: a running call is cancelled. */
+    private fun dropShown() {
         flight?.call?.cancel()
         flight = null
         generation++
@@ -371,7 +428,13 @@ class AiToolbarController(
         parked = false
         lastRequest = null
         lastAction = null
+        retrySameKey = false
         source = null
+    }
+
+    private fun discard() {
+        dropShown()
+        kept.clear()
     }
 
     val inFlight: Boolean get() = flight != null
