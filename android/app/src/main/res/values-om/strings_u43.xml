@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pw43_tab_free_credits">Kireedii bilisaa</string>
+    <string name="pw43_cta_subscribe">Galmaa\'i · %1$s</string>
+    <string name="pw43_cta_pay_no_renew">%1$s kaffali · ofumaan hin haaromu</string>
+    <string name="pw43_billed_six_months">Ji\'oota 6 hunda kaffalama</string>
+    <string name="pw43_credits_empty">Kireediin AI asitti ammallee hin gurguramu.</string>
+</resources>

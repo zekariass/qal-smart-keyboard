@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  U4.3: the redesigned paywall (Figma 32:485). No price, period figure, saving or plan code lives here (rule U-R3):
+  %1$s is always the store's or the server's own formatted price.
+-->
+<resources>
+    <string name="pw43_tab_free_credits">Free credits</string>
+    <!-- %1$s: the store's price and its period, e.g. "$4.99 / month" -->
+    <string name="pw43_cta_subscribe">Subscribe · %1$s</string>
+    <!-- Direct (gateway) builds: a plan term is paid once and never renews by itself. %1$s: the server's price -->
+    <string name="pw43_cta_pay_no_renew">Pay %1$s · does not renew</string>
+    <string name="pw43_billed_six_months">Billed every 6 months</string>
+    <string name="pw43_credits_empty">AI credits aren\'t on sale here yet.</string>
+</resources>
