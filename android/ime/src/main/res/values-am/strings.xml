@@ -11,6 +11,10 @@
     <string name="top_bar_candidate_add">ወደ መዝገበ ቃላትዎ ያክሉ</string>
     <string name="top_bar_candidate_autocorrect">%1$s፣ ራስ-ሰር እርማት</string>
     <string name="top_bar_back_to_tools">ወደ መሣሪያዎች ተመለስ</string>
+    <string name="top_bar_write">ጻፍ</string>
+    <string name="top_bar_write_with_ai">በAI ይጻፉ</string>
+    <string name="top_bar_candidate_insert">%1$s፣ በክፍተት ይገባል</string>
+    <string name="top_bar_candidate_keep_typed">የጻፉትን ይተዉ፦ %1$s</string>
     <string name="monetisation_credits_message">%1$d የAI ክሬዲቶች ቀርተዋል · ፕሪሚየም ተጨማሪ ይሰጣል</string>
     <string name="monetisation_no_credits_message">የAI ክሬዲት የለም · ፕሪሚየም ይግዙ ወይም ክሬዲቶችን ይጨምሩ</string>
     <string name="monetisation_banner_description">%1$s። %2$s</string>

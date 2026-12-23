@@ -67,6 +67,9 @@ enum class ToolIcon {
 
     // Icons the AI panels and the app share with the bar (ADR 0053 set).
     REFRESH, EXTERNAL,
+
+    /** The Write pill's mark (U1.1): the Zekey sparkles. */
+    SPARKLES,
 }
 
 object ToolIcons {
@@ -129,6 +132,7 @@ object ToolIcons {
         put(ToolIcon.GO, R.drawable.zk_ic_arrow_right)
         put(ToolIcon.REFRESH, R.drawable.zk_ic_refresh)
         put(ToolIcon.EXTERNAL, R.drawable.zk_ic_external)
+        put(ToolIcon.SPARKLES, R.drawable.zk_ic_sparkles)
     }
 
     /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */

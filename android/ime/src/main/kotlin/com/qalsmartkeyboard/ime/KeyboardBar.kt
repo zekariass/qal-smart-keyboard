@@ -10,17 +10,18 @@ import com.qalsmartkeyboard.ime.toolbar.ToolContext
 import com.qalsmartkeyboard.ime.toolbar.ToolSet
 
 /**
- * The one bar above the keys: the [strip] (tools button, mode pill, shortcuts / candidates, mic). Always
+ * The one bar above the keys: the [strip] (tools button, mode pill, Write pill and shortcuts / suggestions / the Fidel row, mic). Always
  * [CandidateStripView.HEIGHT_DP] tall, so switching modes, languages, tools or fields never changes the keyboard's idle
  * height (ADR 0007 D45, ADR 0035). The quick actions' result panel (working, review, errors) is [ai], a separate view
  * above this bar that is shown only while it has content.
  *
- * States of the middle:
- * - **idle**: the pinned shortcuts ([ToolSet.shortcutCandidates] for the field — all of them, the overflow a sideways
- *   drag away). The "AI" shortcut opens the AI tools grid in place of the keys (ADR 0041); Translate opens the
- *   translate panel above the bar (ADR 0037);
- * - **composing** (phonetic candidates): the whole bar is the suggestion bar — a back chevron at the left end returns
- *   to the tools view; the candidates take the rest as full words, scrolling sideways when they overflow;
+ * States of the middle (the smart bar, U1.1; the strip's own doc has the layout):
+ * - **idle**: the Tools grid button, the Write pill (the AI entry: opens the AI tools grid in place of the keys,
+ *   ADR 0041), Translate (opens the translate panel above the bar, ADR 0037), Clipboard, Emoji, Settings and the
+ *   microphone ([ToolSet.shortcutCandidates] for the field);
+ * - **composing** (phonetic candidates, Latin autocorrect): the grid and the microphone stay, the middle is three
+ *   suggestion slots, the middle slot being the word Space commits;
+ * - **Fidel row** (am/ti two-key layout, right after a consonant): the grid and the consonant's forms;
  * - **tool panel open** ([CandidateStripView.panelTitle]: tools, clipboard, AI tools): a back arrow and the panel's title;
  * - **sensitive field** (password, email, ...; [com.qalsmartkeyboard.ime.ai.AiToolbarController.visible] false): no AI
  *   shortcuts, no candidates; clipboard and emoji only where the field allows them ([ToolContext]); Passwords first in a
@@ -94,8 +95,8 @@ class KeyboardBar(context: Context, val strip: CandidateStripView, val ai: AiToo
     fun showInline(show: Boolean, micShown: Boolean) {
         val d = resources.displayMetrics.density
         val lp = inlineRow.layoutParams as LayoutParams
-        val left = (CandidateStripView.TARGET_DP * d).toInt()
-        val right = if (micShown) (CandidateStripView.TARGET_DP * d).toInt() else 0
+        val left = (CandidateStripView.LEAD_DP * d).toInt()
+        val right = if (micShown) (CandidateStripView.LEAD_DP * d).toInt() else 0
         if (lp.leftMargin != left || lp.rightMargin != right) {
             lp.leftMargin = left
             lp.rightMargin = right

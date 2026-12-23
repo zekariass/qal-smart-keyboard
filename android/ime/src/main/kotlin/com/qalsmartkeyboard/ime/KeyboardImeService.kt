@@ -1630,6 +1630,7 @@ class KeyboardImeService : InputMethodService() {
                 Toast.makeText(ui, if (added) R.string.user_dictionary_added else R.string.user_dictionary_not_added, Toast.LENGTH_SHORT).show()
             }
             it.onModeSelected = { kind -> controller.selectWritingMode(kind) }
+            it.onFidelForm = { order -> controller.chooseFidelOrder(order) }
             // The bar's left button: back from a translate language list, back from Draw to the sticker maker that opened
             // it, else the tools panel.
             it.onTools = {
@@ -2263,6 +2264,10 @@ class KeyboardImeService : InputMethodService() {
                 autocorrect = if (candidates) controller.autocorrectIndex else -1,
             )
             it.setModes(controller.writingModeOptions, controller.writingMode)
+            // U1.1: after a consonant of the two-key Fidel layout the bar shows that consonant's forms; Arabic mirrors the slots.
+            val fidelBar = !aiTyping && !translateStrip && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping
+            it.rtl = controller.candidatesRtl
+            it.showFidelForms(if (fidelBar) controller.fidelBarForms() else emptyList(), controller.fidelBarCurrentOrder())
         }
         // Emoji panel (ADR 0028): the panel takes the key area, or (search) the keys are back with the search strip in the bar's place.
         val mode = controller.emoji.mode
@@ -2433,7 +2438,7 @@ class KeyboardImeService : InputMethodService() {
         // Inline autofill chips (ADR 0051): in the bar's middle while it shows the keys' bar, not while a word is composed
         // (its candidates take the middle) or while a panel holds the key area or the bar.
         val panelHolds = toolPanel != ToolPanel.NONE || inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || translateOpen
-        val composingWord = controller.showCandidateStrip && controller.candidates.isNotEmpty()
+        val composingWord = (controller.showCandidateStrip && controller.candidates.isNotEmpty()) || controller.fidelBarForms().isNotEmpty()
         bar?.showInline(inlineState.visible(panelOpen = panelHolds, composing = composingWord, barShown = barShown), voice.micVisible)
         // Directly above the tools bar, and only while that bar itself is present. No network is started here:
         // this renders the latest backend snapshot (kept fresh by sync, toolbar actions and purchase completion).
