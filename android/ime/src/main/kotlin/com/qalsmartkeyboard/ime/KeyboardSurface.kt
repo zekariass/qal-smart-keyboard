@@ -15,6 +15,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.Button
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
@@ -132,7 +133,7 @@ class KeyboardSurface(context: Context) : View(context) {
     private val repeat = object : Runnable {
         override fun run() {
             val k = repeating ?: return
-            controller?.onKey(k)
+            controller?.let { announceDeleted(it, k); it.onKey(k) }
             postDelayed(this, 50)
         }
     }
@@ -659,6 +660,7 @@ class KeyboardSurface(context: Context) : View(context) {
                     removeCallbacks(longPress)
                     postDelayed(longPress, longPressMs)
                 } else {
+                    announceDeleted(c, p.key)
                     c.onKey(p.key)
                     if (p.key.kind == KeyKind.BACKSPACE) {
                         repeating = p.key
@@ -792,13 +794,19 @@ class KeyboardSurface(context: Context) : View(context) {
     internal fun spokenFor(key: Key): String {
         val c = controller
         return when (key.kind) {
-            KeyKind.ENTER -> c?.profile?.enterLabel?.let { if (it == EnterLabel.RETURN) context.getString(R.string.kb_key_enter) else enterText(it) } ?: context.getString(R.string.kb_key_enter)
+            KeyKind.ENTER -> c?.profile?.enterLabel?.let { if (it == EnterLabel.RETURN) context.getString(R.string.kb_key_enter) else enterSpoken(context, it) } ?: context.getString(R.string.kb_key_enter)
             KeyKind.SHIFT -> when (c?.shift) {
                 ShiftState.LOCKED -> context.getString(R.string.kb_key_shift_locked)
                 ShiftState.ONCE -> context.getString(R.string.kb_key_shift_on)
                 else -> key.spoken
             }
-            KeyKind.CHAR -> if (key.isLetter && key.description.isEmpty() && c != null && c.shift != ShiftState.OFF) key.label.uppercase() else key.spoken
+            KeyKind.CHAR -> {
+                val shifted = key.isLetter && key.description.isEmpty() && c != null && c.shift != ShiftState.OFF
+                val letter = if (shifted) key.label.uppercase() else key.spoken
+                // U5.7 (Figma 36:948): a phonetic letter says the Ethiopic character it builds, "q, starts ቀ".
+                val builds = if (shifted && key.shiftBuilds.isNotEmpty()) key.shiftBuilds else key.builds
+                if (builds.isEmpty() || key.description.isNotEmpty()) letter else context.getString(R.string.u57_key_starts, letter, builds)
+            }
             KeyKind.FIDEL_VOWEL -> c?.orderFace(key)?.let { f ->
                 if (f.active) context.getString(R.string.kb_key_vowel_active, f.label, f.order) else context.getString(R.string.kb_key_vowel_unavailable, f.order)
             } ?: key.spoken
@@ -806,6 +814,18 @@ class KeyboardSurface(context: Context) : View(context) {
             KeyKind.NUMERAL_TOGGLE -> if (c?.numeralsFlipped == true) context.getString(R.string.kb_key_selected, key.spoken) else key.spoken
             else -> key.spoken
         }
+    }
+
+    /**
+     * U5.7: with TalkBack on, a Backspace says the character it removes ("Deleted ቀ"). Only asked while touch exploration is
+     * on, so the editor's text is not read for everyone; never in password fields ([KeyboardController.charBeforeBackspace]).
+     */
+    private fun announceDeleted(c: KeyboardController, key: Key) {
+        if (key.kind != KeyKind.BACKSPACE) return
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return
+        if (!am.isEnabled || !am.isTouchExplorationEnabled) return
+        val g = c.charBeforeBackspace() ?: return
+        announceForAccessibility(context.getString(R.string.u57_key_deleted, if (g == " ") context.getString(R.string.kb_key_space) else g))
     }
 
     /** One virtual accessibility node per key (index into [placed]). */
@@ -844,6 +864,11 @@ class KeyboardSurface(context: Context) : View(context) {
                 val label = if (p.key.longAction == LongAction.LANGUAGE_SHEET) R.string.key_globe_long_action else R.string.key_emoji_description
                 node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, context.getString(label)))
             }
+            // U5.7: the long-press popup is touch-only, so TalkBack offers every choice as a named action ("reads each form").
+            p.key.popup.take(KeyActions.MAX_POPUP).forEachIndexed { i, item ->
+                val said = if (item.language != null) item.description else context.getString(R.string.u57_key_type_form, item.description)
+                node.addAction(AccessibilityActionCompat(KeyActions.POPUP_BASE + i, said))
+            }
         }
 
         override fun onPerformActionForVirtualView(virtualViewId: Int, action: Int, arguments: Bundle?): Boolean {
@@ -851,9 +876,13 @@ class KeyboardSurface(context: Context) : View(context) {
             val p = placed.getOrNull(virtualViewId) ?: return false
             val c = controller ?: return false
             when (action) {
-                AccessibilityNodeInfoCompat.ACTION_CLICK -> c.onKey(p.key)
+                AccessibilityNodeInfoCompat.ACTION_CLICK -> { announceDeleted(c, p.key); c.onKey(p.key) }
                 AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> if (p.key.longAction != null) c.onLongPress(p.key) else return false
-                else -> return false
+                else -> {
+                    // U5.7: each long-press choice (the forms of a Fidel family, the language picker) is an action of its own.
+                    val item = p.key.popup.getOrNull(action - KeyActions.POPUP_BASE)?.takeIf { action >= KeyActions.POPUP_BASE } ?: return false
+                    c.onPopupSelected(item)
+                }
             }
             invalidate()
             sendEventForVirtualView(virtualViewId, AccessibilityEvent.TYPE_VIEW_CLICKED)
@@ -870,6 +899,12 @@ class KeyboardSurface(context: Context) : View(context) {
     }
 }
 
+/** U5.7: custom accessibility action ids of a key's long-press choices (the top byte must not be zero), and how many are offered. */
+internal object KeyActions {
+    const val POPUP_BASE = 0x0E000000
+    const val MAX_POPUP = 24
+}
+
 /** The Enter key's icon for an editor action (ADR 0035; the key keeps its spoken name, [enterLabelText]). */
 internal fun enterIcon(l: EnterLabel): ToolIcon = when (l) {
     EnterLabel.RETURN -> ToolIcon.ENTER
@@ -880,6 +915,10 @@ internal fun enterIcon(l: EnterLabel): ToolIcon = when (l) {
     EnterLabel.PREVIOUS -> ToolIcon.PREVIOUS
     EnterLabel.DONE -> ToolIcon.CHECK
 }
+
+/** What TalkBack says for the Enter key of an editor action: the action's name in full ("Previous", not the short "Prev"). */
+internal fun enterSpoken(c: Context, l: EnterLabel): String =
+    if (l == EnterLabel.PREVIOUS) c.getString(R.string.u57_enter_previous_spoken) else enterLabelText(c, l)
 
 /** The Enter key's spoken / text label for an editor action (shared with the emoji panel), in the UI language (ADR 0032). */
 internal fun enterLabelText(c: Context, l: EnterLabel): String = when (l) {

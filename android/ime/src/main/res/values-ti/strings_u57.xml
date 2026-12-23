@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.7, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="u57_key_starts">%1$s፣ %2$s ይጅምር</string>
+    <string name="u57_key_type_form">%1$s ጸሓፍ</string>
+    <string name="u57_key_deleted">%1$s ተደምሲሱ</string>
+    <string name="u57_enter_previous_spoken">ዝሓለፈ</string>
+    <string name="u57_suggestion">ሓሳብ %1$d ካብ %2$d፣ %3$s</string>
+    <string name="u57_ai_tools_open">መሳርሒታት AI ተኸፊቶም</string>
+    <string name="u57_voice_stopped">ደው ኢሉ</string>
+</resources>

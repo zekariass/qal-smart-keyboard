@@ -55,6 +55,12 @@ data class Key(
     val shiftHint: String? = null,
     val order: Int = 0,
     val description: String = "",
+    /**
+     * U5.7: phonetic letter keys: the Ethiopic character a press of this key builds (the same as [hint]; kept apart because the digit
+     * hint of a top-row key lives in [hint] too), and the one while shift is on ([shiftBuilds]). TalkBack says "q, starts ቀ".
+     */
+    val builds: String = "",
+    val shiftBuilds: String = "",
     /** The popup item already selected when a long press opens the popup, so releasing types it; -1: releasing cancels. */
     val popupDefault: Int = -1,
 ) {
@@ -355,10 +361,8 @@ object Layouts {
     private fun spaceKey(w: Float, ctx: LayoutContext) = Key(
         KeyKind.SPACE, LanguageCatalog.spaceLabel(ctx.mode), " ", w,
         popup = ctx.picker, popupColumns = 1,
-        description = L.keySpaceMode.format(
-            LanguageCatalog.spokenName(ctx.mode.language),
-            if (ctx.mode.kind == LayoutKind.ENGLISH) ctx.latinLayout.label else LanguageCatalog.spokenKind(ctx.mode.kind),
-        ),
+        // U5.7 (Figma 36:948): "Space, Amharic". The writing mode is read by the globe ("Switch language, Amharic, phonetic").
+        description = "${L.keySpace}, ${LanguageCatalog.spokenName(ctx.mode.language)}",
     )
 
     private fun marks(ctx: LayoutContext, only: Set<String>? = null): List<PopupItem> =
@@ -426,7 +430,7 @@ object Layouts {
                 val keys = listOfNotNull(
                     toSym,
                     emojiComma(commaKey(ctx), profile),
-                    Key(KeyKind.GLOBE, LanguageCatalog.shortLabel(ctx.mode.language), weight = 1f, longAction = LongAction.LANGUAGE_SHEET, description = L.keySwitchLanguage),
+                    Key(KeyKind.GLOBE, LanguageCatalog.shortLabel(ctx.mode.language), weight = 1f, longAction = LongAction.LANGUAGE_SHEET, description = "${L.keySwitchLanguage}, ${LanguageCatalog.spokenModeDescription(ctx.mode, ctx.latinLayout)}"),
                     if (ctx.arabic) arabicMarksKey() else null,
                 )
                 val after = listOf(periodKey(ctx), enter())
@@ -468,7 +472,7 @@ object Layouts {
             '\'' -> Key(KeyKind.CHAR, t, t, description = L.keyApostrophe)
             ',' -> Key(KeyKind.CHAR, t, t, description = L.keyComma)
             '.' -> Key(KeyKind.CHAR, t, t, description = L.keyPeriod)
-            else -> if (hints == null) ch(t) else Key(KeyKind.CHAR, t, t, hint = hints.lower(c), shiftHint = hints.upper(c))
+            else -> if (hints == null) ch(t) else Key(KeyKind.CHAR, t, t, hint = hints.lower(c), shiftHint = hints.upper(c), builds = hints.lower(c), shiftBuilds = hints.upper(c))
         }
     }
 

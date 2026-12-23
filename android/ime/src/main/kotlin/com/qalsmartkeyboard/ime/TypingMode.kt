@@ -128,6 +128,16 @@ object LanguageCatalog {
         LayoutKind.ABC -> "ABC"
     }
 
+    /** U5.7: what the globe and a mode switch say: the language and its writing mode or key arrangement ("Amharic, phonetic Latin keys"). */
+    fun spokenModeDescription(mode: TypingMode, latin: LatinLayout): String {
+        val kindName = when {
+            isEthiopic(mode.language) -> spokenWritingMode(mode.kind)
+            mode.kind == LayoutKind.ENGLISH -> latin.label // ADR 0043: QWERTY, Dvorak, ...
+            else -> spokenKind(mode.kind)
+        }
+        return KeyboardLabels.current.modeDescription.format(spokenName(mode.language), kindName)
+    }
+
     fun spokenKind(kind: LayoutKind) = when (kind) {
         LayoutKind.FIDEL -> KeyboardLabels.current.spokenFidelGrid
         LayoutKind.PHONETIC -> KeyboardLabels.current.spokenPhoneticKeys

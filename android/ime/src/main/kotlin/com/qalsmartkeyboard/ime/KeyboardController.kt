@@ -165,7 +165,32 @@ class KeyboardController(
 
     /** A composition (e.g. a pending Fidel consonant) is open: the vowel-order keys are live. */
     var composing: Boolean = false
-        private set
+        private set(value) {
+            field = value
+            if (!value) composingShown = ""
+        }
+
+    /** The text the composition shows in the field now (what a Backspace takes a character from); empty when none is open. */
+    private var composingShown: String = ""
+
+    /**
+     * U5.7: the character a Backspace pressed now removes, for TalkBack to say ("Deleted ቀ"); null when there is none or when
+     * it must not be said. Never in a password field (a spoken secret would be heard by anyone near), a field without a text model, or a keyboard text box that keeps its own text. Read from the open composition,
+     * else from one character before the cursor; the caller asks only while an accessibility service is on, and the
+     * character is spoken, never logged or stored (N2).
+     */
+    fun charBeforeBackspace(): String? {
+        if (profile.kind == FieldKind.PASSWORD || profile.noTextModel || profile.ambiguousPassword) return null
+        if (emoji.redirect != null || fieldTyping() != null) return null
+        val text = if (composingShown.isNotEmpty()) composingShown else sink.textAroundCursor(GRAPHEME_TAIL, 0)?.first.orEmpty()
+        if (text.isEmpty()) return null
+        val it = java.text.BreakIterator.getCharacterInstance()
+        it.setText(text)
+        val end = it.last()
+        val start = it.previous()
+        if (start == java.text.BreakIterator.DONE || start >= end) return null
+        return text.substring(start, end).takeIf { g -> g.isNotBlank() || g == " " }
+    }
 
     /**
      * The consonant family (`FidelKey.series_id`) whose default form is the pending composition of the
@@ -283,12 +308,7 @@ class KeyboardController(
             val latin = prefs.latinLayout(m.language)
             val labels = KeyboardLabels.current
             spoken?.takeIf { it.mode == m && it.latin == latin && it.labels === labels }?.let { return it.text }
-            val kindName = when {
-                LanguageCatalog.isEthiopic(m.language) -> LanguageCatalog.spokenWritingMode(m.kind)
-                m.kind == LayoutKind.ENGLISH -> latin.label // ADR 0043: QWERTY, Dvorak, ...
-                else -> LanguageCatalog.spokenKind(m.kind)
-            }
-            val text = labels.modeDescription.format(LanguageCatalog.spokenName(m.language), kindName)
+            val text = LanguageCatalog.spokenModeDescription(m, latin)
             spoken = Spoken(m, latin, labels, text)
             return text
         }
@@ -928,6 +948,7 @@ class KeyboardController(
         candidates = update.candidates
         autocorrectIndex = update.autocorrectIndex.takeIf { it in update.candidates.indices } ?: -1
         composing = update.composing.isNotEmpty()
+        composingShown = update.composing
         // Anything that commits or cancels the composition (space, another consonant's commit, backspace, an order key,
         // a mode switch) ends the family selection; the consonant branch of [onKey] sets it again.
         if (!composing) pendingSeries = null
@@ -937,5 +958,8 @@ class KeyboardController(
         /** Text read around the cursor for the word context (ADR 0039): a tail before it, one character after. */
         const val CONTEXT_BEFORE = 96
         const val CONTEXT_AFTER = 1
+
+        /** UTF-16 units read before the cursor to find the last character (a Fidel syllable with a flag or ZWJ sequence fits). */
+        const val GRAPHEME_TAIL = 16
     }
 }
