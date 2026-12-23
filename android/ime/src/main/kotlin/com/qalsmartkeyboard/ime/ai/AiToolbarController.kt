@@ -108,6 +108,9 @@ class AiToolbarController(
      */
     val sourceCue: String? get() = source?.takeIf { it !is AiSource.Selection }?.let { AiTextTarget.cue(it.text) }
 
+    /** The text the shown request works on (quoted while it runs, U2.1 B), or null. User text: never log it. */
+    val originalText: String? get() = lastRequest?.text?.takeIf { panel !is AiPanel.Closed }
+
     /** The action of the request kept (running, answered or failed), or null. */
     val activeAction: AiQuickAction? get() = lastAction.takeIf { panel !is AiPanel.Closed }
 

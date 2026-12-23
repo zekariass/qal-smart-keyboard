@@ -1020,4 +1020,23 @@
     <string name="ai_replace_refused">ጽሑፍ ኣብዚ ስለ ዝተቐየረ ዝተተክአ የለን። ኣእትዉ ወይ ቕዳሑ ተጠቐሙ።</string>
     <string name="ai_source_before_cursor">እቲ ቅድሚ ጠቋሚ ዘሎ ጽሑፍ</string>
     <string name="ai_using_cue">ይጥቀም ኣሎ፦ %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">ናይ ሎሚ %1$d ናይ AI ተግባራት ተጠቒምኩም</string>
+    <string name="ai_limit_body_reset">ናይ AI ተግባራትኩም %1$s ይሕደሱ። ምጽሓፍ፣ ምኽርታትን ካልእ ናይ መተኣኻኸቢ ፊደላትን ከም ልሙድ ይሰርሑ።</string>
+    <string name="ai_state_typing_works">ምጽሓፍ፣ ምኽርታትን ካልእ ናይ መተኣኻኸቢ ፊደላትን ከም ልሙድ ይሰርሑ።</string>
+    <string name="ai_limit_watch_ad">ሓጺር መወዓውዒ ርኣዩ · +%1$d ክረዲት</string>
+    <string name="ai_limit_get_pro">Pro ርኸቡ</string>
+    <string name="ai_link_earn_credits">ናጻ ክረዲት ርኸቡ</string>
+    <string name="ai_changes_desc">ለውጥታት፦ %1$d ቃላት ተኣልዮም፣ %2$d ተወሲኾም።</string>
+    <string name="ai_prompt_hint">AI እንታይ ክገብር ከም ዘለዎ ንገርዎ…</string>
+    <string name="ai_prompt_desc">%1$s። %2$s</string>
+    <string name="ai_working_simpler">ቀሊል ይገብሮ ኣሎ…</string>
+    <string name="ai_working_shorter">የሕጽሮ ኣሎ…</string>
+    <string name="ai_working_longer">የንውሖ ኣሎ…</string>
+    <string name="ai_working_clearer">ግልጺ ይገብሮ ኣሎ…</string>
+    <string name="ai_working_tone">ቃና ናብ %1$s ይቕይር ኣሎ…</string>
+    <string name="ai_cancel_not_counted">ኣብ ዝኾነ ግዜ ክትሰርዙ ትኽእሉ። መልሱ ገና እንተዘይተዳለወ ኣይቑጸርን።</string>
+    <string name="ai_replace_text">ጽሑፍ ተክኡ</string>
+    <string name="ai_insert_at_cursor">ኣብ ምልክት ኣእትዉ</string>
+    <string name="ai_show_changes">ለውጥታት ኣርኢ</string>
 </resources>

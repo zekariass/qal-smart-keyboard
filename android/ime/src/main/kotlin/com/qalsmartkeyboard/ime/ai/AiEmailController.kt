@@ -444,15 +444,25 @@ class AiEmailController(
     // ------------------------------------------------------------------ applying
 
     /**
-     * Inserts the e-mail into the host field, replacing the draft there (the whole field, or the selection it came from)
-     * when it came from the field and is unchanged.
+     * The result may replace the draft in the host field: an improved draft taken from the field (the whole field or the
+     * selection) and unchanged in the panel. Then the panel offers "Replace text" and "Insert at cursor" (U2.1, like
+     * Assist); otherwise "Insert at cursor" only.
      */
-    fun insert(): AiApplied {
+    val canReplace: Boolean
+        get() = mode == AiEmailMode.IMPROVE && fieldDraft != null && draft.text == fieldDraft
+
+    /**
+     * Puts the e-mail into the host field. With [replace] (and [canReplace]) it replaces the draft there (the whole field,
+     * or the selection it came from) when the field still reads the same; if it does not, nothing is changed and
+     * [AiApplied.ORIGINAL_CHANGED] says so, never a second copy (AI-02). Without [replace] it is inserted at the cursor, so
+     * after a refused Replace "Insert at cursor" really inserts.
+     */
+    fun insert(replace: Boolean = true): AiApplied {
         if (step != AiEmailStep.Preview) return AiApplied.FAILED
         val text = AiEmailRules.insertText(subject.text, body.text, insertSubject)
         editor.commitComposition()
         val from = fieldDraft
-        val replaces = mode == AiEmailMode.IMPROVE && from != null && draft.text == from
+        val replaces = replace && canReplace
         // Replace only what was proven; when it no longer reads the same nothing is changed (never a second copy, AI-02).
         val applied = when {
             replaces && draftIsSelection ->

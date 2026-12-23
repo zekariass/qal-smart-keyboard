@@ -1018,4 +1018,23 @@
     <string name="ai_replace_refused">እዚህ ያለው ጽሑፍ ስለተቀየረ ምንም አልተተካም። በምትኩ ያስገቡ ወይም ይቅዱ።</string>
     <string name="ai_source_before_cursor">ከጠቋሚው በፊት ያለው ጽሑፍ</string>
     <string name="ai_using_cue">በመጠቀም ላይ፦ %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">የዛሬዎቹን %1$d የAI ተግባራት ተጠቅመዋል</string>
+    <string name="ai_limit_body_reset">የAI ተግባራትዎ %1$s ይታደሳሉ። መተየብ፣ ጥቆማዎች እና ሌላው የቁልፍ ሰሌዳ እንደተለመደው ይሠራሉ።</string>
+    <string name="ai_state_typing_works">መተየብ፣ ጥቆማዎች እና ሌላው የቁልፍ ሰሌዳ እንደተለመደው ይሠራሉ።</string>
+    <string name="ai_limit_watch_ad">አጭር ማስታወቂያ ይመልከቱ · +%1$d ክሬዲት</string>
+    <string name="ai_limit_get_pro">Pro ያግኙ</string>
+    <string name="ai_link_earn_credits">ነጻ ክሬዲት ያግኙ</string>
+    <string name="ai_changes_desc">ለውጦች፦ %1$d ቃላት ተወግደዋል፣ %2$d ተጨምረዋል።</string>
+    <string name="ai_prompt_hint">AI ምን እንዲያደርግ ይንገሩት…</string>
+    <string name="ai_prompt_desc">%1$s። %2$s</string>
+    <string name="ai_working_simpler">ቀላል በማድረግ ላይ…</string>
+    <string name="ai_working_shorter">በማሳጠር ላይ…</string>
+    <string name="ai_working_longer">በማራዘም ላይ…</string>
+    <string name="ai_working_clearer">ግልጽ በማድረግ ላይ…</string>
+    <string name="ai_working_tone">ቃናውን ወደ %1$s በመቀየር ላይ…</string>
+    <string name="ai_cancel_not_counted">በማንኛውም ጊዜ ይቅር ማለት ይችላሉ። መልሱ ገና ካልደረሰ አይቆጠርም።</string>
+    <string name="ai_replace_text">ጽሑፉን ይተኩ</string>
+    <string name="ai_insert_at_cursor">ጠቋሚው ላይ ያስገቡ</string>
+    <string name="ai_show_changes">ለውጦቹን አሳይ</string>
 </resources>

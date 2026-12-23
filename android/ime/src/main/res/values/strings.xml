@@ -1031,4 +1031,23 @@
     <string name="ai_replace_refused">The text here changed, so nothing was replaced. Use Insert or Copy.</string>
     <string name="ai_source_before_cursor">Text before the cursor</string>
     <string name="ai_using_cue">Using: %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">You\'ve used today\'s %1$d AI actions</string>
+    <string name="ai_limit_body_reset">Your AI actions renew %1$s. Typing, suggestions and the rest of the keyboard keep working.</string>
+    <string name="ai_state_typing_works">Typing, suggestions and the rest of the keyboard keep working.</string>
+    <string name="ai_limit_watch_ad">Watch a short ad · +%1$d credits</string>
+    <string name="ai_limit_get_pro">Get Pro</string>
+    <string name="ai_link_earn_credits">Earn free credits</string>
+    <string name="ai_changes_desc">Changes: %1$d words removed, %2$d added.</string>
+    <string name="ai_prompt_hint">Tell AI what to do…</string>
+    <string name="ai_prompt_desc">%1$s. %2$s</string>
+    <string name="ai_working_simpler">Making it simpler…</string>
+    <string name="ai_working_shorter">Making it shorter…</string>
+    <string name="ai_working_longer">Making it longer…</string>
+    <string name="ai_working_clearer">Making it clearer…</string>
+    <string name="ai_working_tone">Changing the tone to %1$s…</string>
+    <string name="ai_cancel_not_counted">Cancel anytime. If the answer isn\'t ready yet, it isn\'t counted.</string>
+    <string name="ai_replace_text">Replace text</string>
+    <string name="ai_insert_at_cursor">Insert at cursor</string>
+    <string name="ai_show_changes">Show changes</string>
 </resources>

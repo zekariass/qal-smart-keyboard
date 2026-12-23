@@ -1019,4 +1019,23 @@
     <string name="ai_replace_refused">Barreeffamni asii waan jijjiirameef homtuu bakka hin buufamne. Galchaa ykn waraabaa.</string>
     <string name="ai_source_before_cursor">Barreeffama kursariin dura jiru</string>
     <string name="ai_using_cue">Fayyadamaa jira: %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">Hojiiwwan AI har\'aa %1$d fayyadamtaniittu</string>
+    <string name="ai_limit_body_reset">Hojiiwwan AI keessanii %1$s haaromfamu. Barreessuun, yaadonni fi kan hafe kiiboordii akkuma duraatti hojjetu.</string>
+    <string name="ai_state_typing_works">Barreessuun, yaadonni fi kan hafe kiiboordii akkuma duraatti hojjetu.</string>
+    <string name="ai_limit_watch_ad">Beeksisa gabaabaa ilaalaa · +%1$d kireedii</string>
+    <string name="ai_limit_get_pro">Pro argadhaa</string>
+    <string name="ai_link_earn_credits">Kireedii bilisaa argadhaa</string>
+    <string name="ai_changes_desc">Jijjiiramoota: jechoota %1$d haqaman, %2$d dabalaman.</string>
+    <string name="ai_prompt_hint">AI maal akka godhu itti himaa…</string>
+    <string name="ai_prompt_desc">%1$s. %2$s</string>
+    <string name="ai_working_simpler">Salphisaa jira…</string>
+    <string name="ai_working_shorter">Gabaabsaa jira…</string>
+    <string name="ai_working_longer">Dheereessaa jira…</string>
+    <string name="ai_working_clearer">Ifa godhaa jira…</string>
+    <string name="ai_working_tone">Sagalee gara %1$s jijjiiraa jira…</string>
+    <string name="ai_cancel_not_counted">Yeroo kamiyyuu dhiisuu dandeessu. Deebiin ammallee yoo hin qophaa\'in hin lakkaa\'amu.</string>
+    <string name="ai_replace_text">Barreeffama bakka buusaa</string>
+    <string name="ai_insert_at_cursor">Bakka kursariitti galchaa</string>
+    <string name="ai_show_changes">Jijjiiramoota agarsiisi</string>
 </resources>

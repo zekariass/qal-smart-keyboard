@@ -11,12 +11,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import androidx.core.view.ViewCompat
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 
 /**
  * The AI panels (ADR 0031): AI Assist and Write Email, shown in place of the keys at exactly the key area's height (ADR
@@ -94,6 +94,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         rows.clear()
         pickerAnchor = null
         val keepScroll = bodyScroll.scrollY
+        shimmerView = null
         header.removeAllViews()
         body.removeAllViews()
         val buttons = ArrayList<View>()
@@ -181,33 +182,53 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         return box
     }
 
-    private fun working(ui: AiUi, line: String, hint: String?, onCancel: () -> Unit, buttons: MutableList<View>, cue: String? = null) {
-        val box = ui.column(0f, 24f).apply { gravity = Gravity.CENTER_HORIZONTAL }
-        box.addView(ProgressBar(context).apply { isIndeterminate = true; contentDescription = line }, LayoutParams((36f * d).toInt(), (36f * d).toInt()))
+    /**
+     * U2.1 B: what it is doing ([line], announced), the text being worked on quoted ([original]; with [cue] the field's
+     * text taken without a selection, AI-16), the AI shimmer instead of a spinner (still with "Remove animations"), and
+     * Cancel in the footer with the note that a cancelled request is not counted while its answer is not ready.
+     */
+    private fun working(ui: AiUi, line: String, hint: String?, onCancel: () -> Unit, buttons: MutableList<View>, cue: String? = null, original: String? = null) {
+        val box = ui.column(0f, 6f)
         box.addView(
             ui.label(line, 15f, bold = true).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, (10f * d).toInt(), 0, 0)
+                setPadding(0, 0, 0, (6f * d).toInt())
                 ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
             },
         )
-        if (hint != null) box.addView(ui.label(hint, 13f, secondary = true).apply { gravity = Gravity.CENTER })
-        // The text taken from the field without a selection: its first words, and Cancel below is the way out (AI-16).
-        if (cue != null) {
-            box.addView(
-                ui.label(context.getString(R.string.ai_using_cue, cue), 13f, secondary = true).apply {
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    setPadding(0, (6f * d).toInt(), 0, 0)
-                },
-            )
+        val quoted = original?.takeIf { it.isNotBlank() } ?: cue?.let { context.getString(R.string.ai_using_cue, it) }
+        if (quoted != null) box.addView(ui.quote(quoted), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val card = ui.card().apply {
+            setPadding((14f * d).toInt(), (14f * d).toInt(), (14f * d).toInt(), (14f * d).toInt())
+            importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            addView(AiShimmerView(context, theme).also { shimmerView = it }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
+        box.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (10f * d).toInt() })
+        if (hint != null) box.addView(ui.label(hint, 13f, secondary = true).apply { setPadding(0, (6f * d).toInt(), 0, 0) })
+        box.addView(ui.label(context.getString(R.string.ai_cancel_not_counted), 12f, secondary = true).apply { setPadding(0, (6f * d).toInt(), 0, 0) })
         body.addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         buttons += ui.button(context.getString(R.string.ai_cancel), AiIcons.CLOSE) { onCancel() }
     }
 
-    private fun failed(ui: AiUi, f: AiFailure, onRetry: () -> Unit, onBack: () -> Unit, buttons: MutableList<View>) {
+    /** The working state's shimmer shown now (tests), or null. */
+    internal var shimmerView: AiShimmerView? = null
+        private set
+
+    private fun failed(ui: AiUi, f: AiFailure, availability: AiAvailability, onRetry: () -> Unit, onBack: () -> Unit, buttons: MutableList<View>) {
+        val state = AiStates.forFailure(context, f, availability)
+        if (state != null) {
+            // U2.1 E: the daily limit, signed out, offline, update in plain words with their way on; Edit goes back.
+            body.addView(ui.stateMessage(state.title, state.body), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            state.actions.forEach { act ->
+                buttons += ui.button(act.label, primary = act.primary) {
+                    when {
+                        act.retry -> onRetry()
+                        act.link != null -> onLink(act.link)
+                    }
+                }
+            }
+            buttons += ui.button(context.getString(R.string.ai_panel_edit_inputs), AiIcons.EDIT) { onBack() }
+            return
+        }
         val msg = AiMessages.failure(context, f)
         body.addView(
             ui.label(msg, 15f).apply {
@@ -244,7 +265,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             }
             is AiAssistStep.Working -> {
                 val line = AiMessages.working(context, s.action, s.output)
-                working(ui, line, AiMessages.waitHint(context, s.action.kind), { a.cancel() }, buttons, a.sourceCue)
+                working(ui, line, AiMessages.waitHint(context, s.action.kind), { a.cancel() }, buttons, a.sourceCue, a.source.text)
                 "working" to line
             }
             is AiAssistStep.Result -> {
@@ -252,7 +273,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 "result" to context.getString(R.string.ai_result_ready)
             }
             is AiAssistStep.Failed -> {
-                failed(ui, s.failure, { a.retry() }, { a.backToEdit() }, buttons)
+                failed(ui, s.failure, a.availability, { a.retry() }, { a.backToEdit() }, buttons)
                 "failed" to AiMessages.failure(context, s.failure)
             }
         }
@@ -401,18 +422,37 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 }
                 body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { setMargins(0, (4f * d).toInt(), 0, (4f * d).toInt()) })
             }
+        } else if (s.action in DIFFABLE && a.source.text.isNotBlank()) {
+            // U2.1 C: a rewrite of the user's text offers "Show changes" (remembered on the device).
+            val showChanges = AiResultPrefs.showChanges(context)
+            val original = a.source.text
+            val card = ui.card().apply {
+                addView(
+                    ui.segmented(listOf(context.getString(R.string.ai_result), context.getString(R.string.ai_show_changes)), if (showChanges) 1 else 0) { i ->
+                        AiResultPrefs.setShowChanges(context, i == 1)
+                        render()
+                    },
+                )
+                addView(
+                    ui.onCard(AiResultText.build(theme, original, s.shownText, showChanges), 16f).apply {
+                        setPadding(0, (6f * d).toInt(), 0, 0)
+                        contentDescription = if (showChanges) AiResultText.description(context, original, s.shownText) else s.shownText
+                    },
+                )
+            }
+            body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         } else {
             val card = ui.card().apply { addView(ui.onCard(s.shownText, 16f)) }
             body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         s.result.notes.take(3).forEach { body.addView(ui.label(it, 12f, secondary = true).apply { setPadding(0, (4f * d).toInt(), 0, 0) }) }
         notice(ui, a.notice)
+        // U2.1 C: labelled actions; Replace text only when the original can be proven, Insert at cursor always.
         if (a.canReplaceSelection || a.canReplaceField || a.canReplaceBeforeCursor) {
-            val replaceLabel = if (a.canReplaceSelection) R.string.ai_replace_selection else R.string.ai_replace
-            buttons += ui.button(context.getString(replaceLabel), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = true)) }
-            buttons += ui.button(context.getString(R.string.ai_insert_after)) { onApplied(a.insert(replace = false)) }
+            buttons += ui.button(context.getString(R.string.ai_replace_text), AiIcons.CHECK, primary = true) { onApplied(a.insert(replace = true)) }
+            buttons += ui.button(context.getString(R.string.ai_insert_at_cursor), ToolIcon.PLUS) { onApplied(a.insert(replace = false)) }
         } else {
-            buttons += ui.button(context.getString(R.string.ai_insert), AiIcons.INSERT, primary = true) { onApplied(a.insert(replace = false)) }
+            buttons += ui.button(context.getString(R.string.ai_insert_at_cursor), ToolIcon.PLUS, primary = true) { onApplied(a.insert(replace = false)) }
         }
         buttons += ui.button(context.getString(R.string.ai_copy), AiIcons.COPY) { a.copy() }
         if (s.action.regenerable) buttons += ui.button(context.getString(R.string.ai_regenerate), AiIcons.REFRESH) { a.regenerate() }
@@ -434,7 +474,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             }
             AiEmailStep.Working -> {
                 val line = context.getString(R.string.ai_working_email)
-                working(ui, line, AiMessages.waitHint(context, AiTaskKind.EMAIL), { e.cancel() }, buttons)
+                working(ui, line, AiMessages.waitHint(context, AiTaskKind.EMAIL), { e.cancel() }, buttons, original = e.spec().mainText)
                 "working" to line
             }
             AiEmailStep.Preview -> {
@@ -442,7 +482,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 "preview" to context.getString(R.string.ai_email_ready)
             }
             is AiEmailStep.Failed -> {
-                failed(ui, s.failure, { e.retry() }, { e.backToCompose() }, buttons)
+                failed(ui, s.failure, e.availability, { e.retry() }, { e.backToCompose() }, buttons)
                 if (e.hasResult) buttons += ui.button(context.getString(R.string.ai_email_back_to_preview)) { e.backToPreview() }
                 "failed" to AiMessages.failure(context, s.failure)
             }
@@ -622,7 +662,14 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         )
         body.addView(ui.label(context.getString(R.string.ai_email_insert_subject_hint), 12f, secondary = true))
         notice(ui, e.notice)
-        buttons += ui.button(context.getString(R.string.ai_insert), AiIcons.INSERT, primary = true) { onApplied(e.insert()) }
+        // Finding #7: Replace text and Insert at cursor are two buttons (as in Assist), so after a refused Replace (the
+        // field changed) "Insert at cursor" really inserts instead of trying to replace again.
+        if (e.canReplace) {
+            buttons += ui.button(context.getString(R.string.ai_replace_text), AiIcons.CHECK, primary = true) { onApplied(e.insert(replace = true)) }
+            buttons += ui.button(context.getString(R.string.ai_insert_at_cursor), ToolIcon.PLUS) { onApplied(e.insert(replace = false)) }
+        } else {
+            buttons += ui.button(context.getString(R.string.ai_insert_at_cursor), ToolIcon.PLUS, primary = true) { onApplied(e.insert(replace = false)) }
+        }
         buttons += ui.button(context.getString(R.string.ai_email_copy_all), AiIcons.COPY) { e.copyAll() }
         buttons += ui.button(context.getString(R.string.ai_regenerate), AiIcons.REFRESH) { e.regenerate() }
         buttons += ui.button(context.getString(R.string.ai_email_edit_text), AiIcons.EDIT) { e.startTyping(AiEmailField.BODY) }
@@ -642,6 +689,11 @@ class AiPanelView(context: Context) : LinearLayout(context) {
     }
 
     internal val bodyView: LinearLayout get() = body
+
+    private companion object {
+        /** The Assist actions whose result rewrites the user's own text: "Show changes" applies to them. */
+        val DIFFABLE = setOf(AiAssistAction.GRAMMAR, AiAssistAction.REWRITE, AiAssistAction.PROFESSIONAL, AiAssistAction.SIMPLIFY)
+    }
     internal val footerRow: ViewGroup? get() = footer.takeIf { it.childCount > 0 }
     internal val headerRow: ViewGroup get() = header
 }
