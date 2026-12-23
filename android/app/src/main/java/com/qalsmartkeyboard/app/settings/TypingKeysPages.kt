@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +40,7 @@ import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ui.components.GroupedCard
 import com.qalsmartkeyboard.app.ui.components.ListRow
 import com.qalsmartkeyboard.app.ui.components.ListRowTrailing
+import com.qalsmartkeyboard.app.ui.components.SegmentedControl
 import com.qalsmartkeyboard.app.ui.components.SliderCard
 import com.qalsmartkeyboard.app.ui.components.ZekeyButton
 import com.qalsmartkeyboard.app.ui.components.ZekeyButtonVariant
@@ -47,11 +49,16 @@ import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.LanguageRules
+import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.shape
+import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.withShape
+import com.qalsmartkeyboard.ime.OneHandedSide
 import com.qalsmartkeyboard.ime.R as ImeR
+import com.qalsmartkeyboard.ime.toolbar.KeyboardMode
 import kotlin.math.roundToInt
 
 const val KEYS_PREVIEW_TAG = "keys_preview"
 const val KEYS_MODE_ROW_TAG = "keys_mode_row"
+const val KEYS_MODE_CHOICE_TAG = "keys_mode_choice"
 
 fun suggestionsRowTag(code: String) = "typing_suggestions_$code"
 
@@ -201,8 +208,9 @@ private fun InfoNote(text: String) {
 /**
  * "Keys & layout" (U3.5, Figma `30:1193`): the key-height slider, number row, key preview, the keyboard mode and haptics,
  * with a live preview of the keyboard pinned under the page. The slider moves freely (the preview follows at once) and
- * saves when let go, so a drag is one write and one sync. [onOpenKeyboardMode] is the flag of the Keyboard mode row: null
- * (until one-handed and floating mode exist, U2.9 / U2.10) shows the row dimmed and inert.
+ * saves when let go, so a drag is one write and one sync. Keyboard mode (U2.9): Full width or One-handed for the orientation the
+ * phone is held in now, the same setting the keyboard's Layout panel and one-handed rail write (each orientation keeps its own;
+ * one-handed docks to the side last used there, right at first); Floating is still to come. The preview follows it.
  *
  * Left out because no such setting exists: "Sound on keypress" (the keyboard has no key sound).
  */
@@ -212,7 +220,6 @@ fun KeysLayoutPage(
     onBack: () -> Unit,
     onUpdate: SettingsUpdate,
     modifier: Modifier = Modifier,
-    onOpenKeyboardMode: (() -> Unit)? = null,
 ) {
     var height by remember(settings.keyHeightPercent) { mutableFloatStateOf(settings.keyHeightPercent.toFloat()) }
     val percent = height.roundToInt()
@@ -221,9 +228,18 @@ fun KeysLayoutPage(
         KeyHeight.Band.MEDIUM -> stringResource(R.string.keys_height_medium)
         KeyHeight.Band.TALL -> stringResource(R.string.keys_height_tall)
     }
+    val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val shape = settings.shape(landscape)
+    val oneHanded = shape.mode == KeyboardMode.ONE_HANDED
     SettingsPageFrame(
         stringResource(R.string.settings_keys_title), onBack, modifier,
-        bottom = { KeyboardPreview(percent, spaceLabel = nativeLanguageName(settings.enabledLanguages.firstOrNull() ?: "en")) },
+        bottom = {
+            KeyboardPreview(
+                percent,
+                spaceLabel = nativeLanguageName(settings.enabledLanguages.firstOrNull() ?: "en"),
+                oneHandedSide = shape.side.takeIf { oneHanded },
+            )
+        },
     ) {
         SliderCard(
             modifier = Modifier.settingsRow(SettingsKeys.KEYS_HEIGHT),
@@ -258,13 +274,27 @@ fun KeysLayoutPage(
             )
             ListRow(
                 title = stringResource(R.string.keys_mode_title),
-                subtitle = if (onOpenKeyboardMode == null) stringResource(R.string.keys_mode_soon) else null,
+                subtitle = stringResource(if (landscape) R.string.keys_mode_note_landscape else R.string.keys_mode_note_portrait),
                 leadingIcon = painterResource(ImeR.drawable.zk_ic_maximize),
-                trailing = ListRowTrailing.Value(stringResource(R.string.keys_mode_full)),
-                onClick = onOpenKeyboardMode ?: {},
-                enabled = onOpenKeyboardMode != null,
                 modifier = Modifier.testTag(KEYS_MODE_ROW_TAG).settingsRow(SettingsKeys.KEYS_MODE),
             )
+            Column(Modifier.padding(start = ZekeySpacing.s16, end = ZekeySpacing.s16, bottom = ZekeySpacing.s12)) {
+                SegmentedControl(
+                    options = listOf(stringResource(R.string.keys_mode_full), stringResource(R.string.keys_mode_one_handed)),
+                    selectedIndex = if (oneHanded) 1 else 0,
+                    onSelect = { i ->
+                        val mode = if (i == 1) KeyboardMode.ONE_HANDED else KeyboardMode.FULL
+                        if (mode != shape.mode) onUpdate { it.withShape(landscape, it.shape(landscape).copy(mode = mode)) }
+                    },
+                    modifier = Modifier.testTag(KEYS_MODE_CHOICE_TAG),
+                )
+                Text(
+                    stringResource(R.string.keys_mode_soon),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ZekeyTheme.colors.textTertiary,
+                    modifier = Modifier.padding(top = ZekeySpacing.s8),
+                )
+            }
         }
         GroupedCard {
             ListRow(
@@ -282,13 +312,16 @@ private val PreviewGap = 6.dp
 /**
  * A drawing of a few keyboard rows in the app's theme colours (not the keyboard's own view): letters, shift and Backspace,
  * the bottom row with a space bar and the accent Enter. The keys are [KeyHeight.previewKeyDp] tall for [heightPercent], so
- * it follows the slider while it is dragged. One TalkBack node that says the key height; the keys are not separate stops.
+ * it follows the slider while it is dragged. With [oneHandedSide] the rows take the keyboard's one-handed share of the width
+ * (346 of 410) on that side and the rail's two round buttons stand in the rest. One TalkBack node that says the key height;
+ * the keys are not separate stops.
  */
 @Composable
-fun KeyboardPreview(heightPercent: Int, spaceLabel: String, modifier: Modifier = Modifier) {
+fun KeyboardPreview(heightPercent: Int, spaceLabel: String, modifier: Modifier = Modifier, oneHandedSide: OneHandedSide? = null) {
     val colors = ZekeyTheme.colors
     val keyHeight = KeyHeight.previewKeyDp(heightPercent).dp
-    val description = stringResource(R.string.keys_preview_description, heightPercent)
+    val description = if (oneHandedSide == null) stringResource(R.string.keys_preview_description, heightPercent)
+    else stringResource(R.string.keys_preview_description_one_handed, heightPercent)
     Column(
         modifier
             .fillMaxWidth()
@@ -306,23 +339,58 @@ fun KeyboardPreview(heightPercent: Int, spaceLabel: String, modifier: Modifier =
             color = colors.textTertiary,
             modifier = Modifier.padding(horizontal = ZekeySpacing.s12),
         )
-        PreviewRow(keyHeight) { "qwertyuiop".forEach { LetterKey(it.toString()) } }
-        PreviewRow(keyHeight, Modifier.padding(horizontal = ZekeySpacing.s16)) { "asdfghjkl".forEach { LetterKey(it.toString()) } }
-        PreviewRow(keyHeight) {
-            IconKey(ImeR.drawable.zk_ic_shift, special = true, weight = 1.5f)
-            "zxcvbnm".forEach { LetterKey(it.toString()) }
-            IconKey(ImeR.drawable.zk_ic_backspace, special = true, weight = 1.5f)
-        }
-        PreviewRow(keyHeight) {
-            TextKey("?123", special = true, weight = 1.5f)
-            LetterKey(",")
-            IconKey(ImeR.drawable.zk_ic_globe, special = true, weight = 1.2f)
-            TextKey(spaceLabel, weight = 4.5f, small = true)
-            LetterKey(".")
-            IconKey(ImeR.drawable.zk_ic_enter, accent = true, weight = 1.5f)
+        if (oneHandedSide == null) {
+            PreviewKeys(keyHeight, spaceLabel)
+        } else {
+            Row(Modifier.fillMaxWidth()) {
+                if (oneHandedSide == OneHandedSide.RIGHT) PreviewRail(keyHeight)
+                Column(Modifier.weight(PREVIEW_KEYS_WEIGHT), verticalArrangement = Arrangement.spacedBy(PreviewGap)) { PreviewKeys(keyHeight, spaceLabel) }
+                if (oneHandedSide == OneHandedSide.LEFT) PreviewRail(keyHeight)
+            }
         }
     }
 }
+
+/** The preview's four key rows. */
+@Composable
+private fun PreviewKeys(keyHeight: Dp, spaceLabel: String) {
+    PreviewRow(keyHeight) { "qwertyuiop".forEach { LetterKey(it.toString()) } }
+    PreviewRow(keyHeight, Modifier.padding(horizontal = ZekeySpacing.s16)) { "asdfghjkl".forEach { LetterKey(it.toString()) } }
+    PreviewRow(keyHeight) {
+        IconKey(ImeR.drawable.zk_ic_shift, special = true, weight = 1.5f)
+        "zxcvbnm".forEach { LetterKey(it.toString()) }
+        IconKey(ImeR.drawable.zk_ic_backspace, special = true, weight = 1.5f)
+    }
+    PreviewRow(keyHeight) {
+        TextKey("?123", special = true, weight = 1.5f)
+        LetterKey(",")
+        IconKey(ImeR.drawable.zk_ic_globe, special = true, weight = 1.2f)
+        TextKey(spaceLabel, weight = 4.5f, small = true)
+        LetterKey(".")
+        IconKey(ImeR.drawable.zk_ic_enter, accent = true, weight = 1.5f)
+    }
+}
+
+/** The one-handed rail in the preview: the keyboard's remaining share of the width with its two round buttons. */
+@Composable
+private fun RowScope.PreviewRail(keyHeight: Dp) {
+    val colors = ZekeyTheme.colors
+    Column(
+        Modifier.weight(PREVIEW_RAIL_WEIGHT).height(keyHeight * 4 + PreviewGap * 3),
+        verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        for (icon in listOf(ImeR.drawable.zk_ic_move_x, ImeR.drawable.zk_ic_maximize)) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = null, tint = colors.iconDefault, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+/** The one-handed keyboard's keys and rail, as in the keyboard (Figma `20:1484`: 346 and 64 of 410 dp). */
+private const val PREVIEW_KEYS_WEIGHT = 346f
+private const val PREVIEW_RAIL_WEIGHT = 64f
 
 @Composable
 private fun PreviewRow(keyHeight: Dp, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {

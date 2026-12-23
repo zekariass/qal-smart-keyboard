@@ -3,12 +3,15 @@ package com.qalsmartkeyboard.app.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -29,7 +32,10 @@ import com.qalsmartkeyboard.app.SettingsScreen
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
+import com.qalsmartkeyboard.ime.KeyboardShape
+import com.qalsmartkeyboard.ime.OneHandedSide
 import com.qalsmartkeyboard.ime.SettingsPreferences
+import com.qalsmartkeyboard.ime.toolbar.KeyboardMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -232,21 +238,54 @@ class TypingKeysPagesTest {
         compose.onNodeWithContentDescription("Keyboard preview at key height 80%").assertExists()
     }
 
-    @Test fun theKeyboardModeRowIsDimmedUntilModesExistAndThereIsNoSoundRow() {
+    @Test fun theKeyboardModeOffersFullWidthAndOneHandedAndThereIsNoSoundRow() {
         compose.setContent { KeysLayoutPage(KeyboardSettings.DEFAULT, onBack = {}, onUpdate = {}) }
-        compose.onNodeWithTag(KEYS_MODE_ROW_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(KEYS_MODE_ROW_TAG).assertExists()
         compose.onNodeWithText("Keyboard mode").assertExists()
-        compose.onNodeWithText("Full width").assertExists()
-        compose.onNodeWithText("One-handed and floating are coming soon").assertExists()
+        compose.onNodeWithText("Used in portrait. Landscape remembers its own.").assertExists()
+        compose.onNodeWithText("Full width").assertIsSelected()
+        compose.onNodeWithText("One-handed").assertIsEnabled().assertIsNotSelected()
+        compose.onNodeWithText("Floating is coming soon").assertExists()
+        compose.onAllNodesWithText("One-handed and floating are coming soon").assertCountEquals(0)
         // The keyboard has no key sound, so the page has no such setting.
         compose.onAllNodesWithText("Sound on keypress").assertCountEquals(0)
     }
 
-    @Test fun theKeyboardModeRowOpensOnceTheFlagIsGiven() {
-        var opened = 0
-        compose.setContent { KeysLayoutPage(KeyboardSettings.DEFAULT, onBack = {}, onUpdate = {}, onOpenKeyboardMode = { opened++ }) }
-        compose.onNodeWithTag(KEYS_MODE_ROW_TAG).assertIsEnabled().performClick()
-        assertEquals(1, opened)
+    /** U2.9: the page writes the setting the keyboard reads, for the orientation the phone is held in (portrait here). */
+    @Test fun oneHandedIsSavedForPortraitAndTheKeyboardReadsIt() {
+        show()
+        compose.onNodeWithText("Keys & layout").performClick()
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
+        compose.onNodeWithText("One-handed").performScrollTo().performClick()
+        waitFor { it.keyboardModePortrait == "ONE_HANDED" }
+        assertEquals("FULL", stored().keyboardModeLandscape)
+        assertEquals(KeyboardShape(KeyboardMode.ONE_HANDED, OneHandedSide.RIGHT), ime().keyboardShape(landscape = false))
+        assertEquals(KeyboardShape.DEFAULT, ime().keyboardShape(landscape = true))
+        compose.onNodeWithText("One-handed").assertIsSelected()
+        // The preview follows: one-handed.
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, one-handed").assertExists()
+        // Back to full width keeps the side the keyboard last used.
+        runBlocking { repository.update { it.copy(oneHandedSidePortrait = "LEFT") } }
+        compose.onNodeWithText("Full width").performScrollTo().performClick()
+        waitFor { it.keyboardModePortrait == "FULL" }
+        assertEquals("LEFT", stored().oneHandedSidePortrait)
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
+    }
+
+    @Test fun thePreviewDocksTheKeysToTheSideWithTheRailBesideThem() {
+        var side by mutableStateOf<OneHandedSide?>(null)
+        compose.setContent { KeyboardPreview(100, spaceLabel = "English", oneHandedSide = side) }
+        val full = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
+        side = OneHandedSide.RIGHT
+        compose.waitForIdle()
+        val one = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
+        // Same size (the rail fills the rest); the description says one-handed.
+        assertEquals(full.height.value, one.height.value, 0.5f)
+        assertEquals(full.width.value, one.width.value, 0.5f)
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, one-handed").assertExists()
+        side = OneHandedSide.LEFT
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, one-handed").assertExists()
     }
 
     // ---------------------------------------------------------------- the old Preferences page
