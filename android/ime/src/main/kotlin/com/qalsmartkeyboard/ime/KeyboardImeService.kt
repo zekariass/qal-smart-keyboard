@@ -1891,7 +1891,9 @@ class KeyboardImeService : InputMethodService() {
             it.controller = voice
             followUpRender = { it.render() }
         }
-        // A new input view: the AI panel views (if any) belonged to the old one and are created again on the next open.
+        // A new input view (rotation, dark mode, the app language): the AI panel views (if any) belonged to the old one and
+        // are created again. The AI tasks themselves stay (ADR 0052 decision 5: the same field keeps everything, a running
+        // request included); a field change still drops them in onStartInput.
         aiPanelView = null
         chatPanelView = null
         aiFieldBar = null
@@ -1900,7 +1902,6 @@ class KeyboardImeService : InputMethodService() {
         drawFieldBar = null
         qrFieldBar = null
         vaultFieldBar = null
-        aiWorkspace?.discard()
         val column = KeyboardColumn(ui, space, (POPUP_HEADROOM_DP * d).toInt()) { k.backgroundFill }.also { this.column = it }.apply {
             addView(space, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (POPUP_HEADROOM_DP * d).toInt()))
             addView(monetisation, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -1928,6 +1929,11 @@ class KeyboardImeService : InputMethodService() {
             // Translate takes the key area like the AI tools (ADR 0052), not a strip above the keys.
             addView(translateView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clipView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        // The AI panel that was shown (or its typing strip) comes back in the new view as it was.
+        aiWorkspace?.takeIf { it.isOpen }?.let { ws ->
+            ensureAiPanelViews(ws)
+            aiPanelDirty = true
         }
         val root = OverlayStack(ui).apply {
             addView(column)
