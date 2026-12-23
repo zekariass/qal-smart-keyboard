@@ -122,7 +122,8 @@ internal fun PaywallPrimaryButton(
             .heightIn(min = 52.dp)
             .clip(shape)
             .background(if (enabled) colors.accent else colors.surfaceMuted)
-            .then(if (enabled) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            // Clickable even when disabled, so TalkBack (and tests) hear that it is a disabled button.
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(testTag)
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(horizontal = ZekeySpacing.s16, vertical = ZekeySpacing.s8),
