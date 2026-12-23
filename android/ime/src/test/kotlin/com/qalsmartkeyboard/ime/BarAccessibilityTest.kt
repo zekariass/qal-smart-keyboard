@@ -42,10 +42,9 @@ class BarAccessibilityTest {
         init {
             ai.controller = controller
             controller.onFieldStarted(InputProfile.DEFAULT, "com.example.chat")
-            strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
             strip.onSelect = { events += "select $it" }
             strip.onLongSelect = { events += "add $it" }
-            strip.onModeSelected = { events += "mode $it" }
+            strip.onPanelAction = { events += "action" }
             strip.onTools = { events += "tools" }
             val open = bar.onTool
             bar.onTool = { events += "tool $it"; open(it) }
@@ -70,25 +69,31 @@ class BarAccessibilityTest {
         val h = H()
         val host = h.provider.createAccessibilityNodeInfo(View.NO_ID)!!
         assertEquals(h.strip.slots().size, host.childCount)
-        // Tools button, pill and the shortcuts that fit at 411 dp without a mic: the whole Figma bar.
+        // Tools button and the shortcuts that fit at 411 dp without a mic: the whole Figma bar (no writing-mode pill since U1.2).
         assertEquals(
-            listOf(Target.Tools, Target.Pill) + listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS).map { Target.Shortcut(it) },
+            listOf(Target.Tools) + listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS).map { Target.Shortcut(it) },
             h.strip.slots().map { it.target },
         )
     }
 
-    @Test fun pillIsAButtonNamingTheModeAndCyclingIt() {
-        // The pill is a toggle (no dropdown): an accessibility click picks the next mode.
+    @Test fun aPanelActionIsAButtonAfterTheHeading() {
+        // U1.2: the language sheet's "Manage" sits at the bar's right end, after the back button and the title.
         val h = H()
-        val n = h.node(Target.Pill)
+        h.strip.panelTitle = "Language & typing"
+        h.strip.panelAction = "Manage"
+        h.layout()
+        assertEquals(listOf(Target.Tools, Target.Title, Target.Action), h.strip.slots().map { it.target })
+        val n = h.node(Target.Action)
         assertEquals(button, n.className)
-        assertEquals("Writing mode: phonetic Latin keys", n.contentDescription.toString())
+        assertEquals("Manage", n.contentDescription.toString())
         assertTrue(n.isClickable)
-        assertEquals("Change writing mode", n.actionLabel(AccessibilityNodeInfo.ACTION_CLICK))
-        assertTrue(h.click(Target.Pill))
-        assertEquals(listOf("mode FIDEL"), h.events) // Phonetic → Fidel → English → Phonetic
-        // No option buttons open in the middle: the shortcuts stay.
-        assertTrue(h.strip.slots().any { it.target is Target.Shortcut })
+        val r = android.graphics.Rect()
+        n.getBoundsInParent(r)
+        assertTrue("48 dp target", r.width() >= (48 * ctx.resources.displayMetrics.density).toInt() && r.height() >= (44 * ctx.resources.displayMetrics.density).toInt())
+        assertTrue(h.click(Target.Action))
+        assertEquals(listOf("action"), h.events)
+        // The title ends before the action.
+        assertTrue(h.strip.slots().first { it.target == Target.Title }.hit.right <= h.strip.slots().first { it.target == Target.Action }.hit.left)
     }
 
     @Test fun theWritePillIsAButtonNamedWriteWithAiThatOpensTheGrid() {
@@ -235,8 +240,13 @@ class BarAccessibilityTest {
         assertEquals("q ", sink.out.toString())
         val delete = nodes.first { it.second.contentDescription.toString() == "Delete" }
         assertEquals(button, delete.second.className)
-        nodes.firstOrNull { it.second.contentDescription.toString() == "Switch language" }?.let { (_, globe) ->
-            assertEquals("Change layout", globe.actionLabel(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+        // U1.2: the globe's long press opens the language & typing sheet; TalkBack users get it as a named action.
+        var sheets = 0
+        controller.onLanguageSheet = { sheets++ }
+        nodes.firstOrNull { it.second.contentDescription.toString() == "Switch language" }?.let { (globeId, globe) ->
+            assertEquals("Language and typing", globe.actionLabel(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+            assertTrue(provider.performAction(globeId, AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+            assertEquals(1, sheets)
         }
         assertTrue(nodes.any { it.second.contentDescription.toString() == "Enter" })
     }

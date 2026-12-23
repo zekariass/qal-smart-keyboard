@@ -206,10 +206,17 @@ class WritingModeTest {
         assertEquals(LayoutKind.PHONETIC, c.writingMode)
     }
 
-    @Test fun globeLongPressStillCyclesAllThreeModes() {
+    @Test fun theSheetsModeChipCyclesAllThreeModesAndTheGlobeOpensTheSheet() {
+        // U1.2: the writing modes moved from the bar's pill to the language & typing sheet's chip; the globe's long press
+        // opens that sheet and changes nothing by itself.
         val c = controller()
+        var sheets = 0
+        c.onLanguageSheet = { sheets++ }
+        c.onLongPress(c.key(KeyKind.GLOBE))
+        assertEquals(1, sheets)
+        assertEquals(LayoutKind.PHONETIC, c.writingMode)
         val seen = ArrayList<LayoutKind>()
-        repeat(3) { c.onLongPress(c.key(KeyKind.GLOBE)); seen += c.writingMode }
+        repeat(3) { c.cycleInputMode("am"); seen += c.writingMode }
         assertEquals(listOf(LayoutKind.FIDEL, LayoutKind.ABC, LayoutKind.PHONETIC), seen)
     }
 

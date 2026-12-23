@@ -54,7 +54,6 @@ class KeyboardBarTest {
             ai.controller = controller
             bar.onTool = { tools += it }
             controller.onFieldStarted(InputProfile.DEFAULT, "com.example.chat")
-            strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
             layout()
         }
 
@@ -75,12 +74,13 @@ class KeyboardBarTest {
 
     private fun locks(h: H) = h.strip.slots().filter { it.target is Target.Shortcut }.associate { (it.target as Target.Shortcut).tool to it.locked }
 
-    @Test fun idleShowsToolsPillAndPinnedShortcutsOnOneBar() {
+    @Test fun idleShowsToolsAndPinnedShortcutsOnOneBar() {
+        // U1.2: no writing-mode pill (the globe's long press opens the language & typing sheet): the shortcuts follow Tools.
         val h = H()
         assertEquals(barPx, h.layout())
         val t = h.targets()
         assertEquals(Target.Tools, t[0])
-        assertEquals(Target.Pill, t[1])
+        assertEquals(Target.Shortcut(Tool.AI), t[1])
         // The Figma bar: Write pill, Translate, Clipboard, Emoji, Settings (Theme is a Tools hub tile).
         assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS), shortcutTools(h))
         assertEquals("no panel above the bar when idle", View.GONE, h.ai.visibility)
@@ -115,7 +115,6 @@ class KeyboardBarTest {
         fun check(mic: Boolean, widthDp: Int) {
             val h = H()
             h.strip.micShown = mic
-            h.strip.setModes(emptyList(), LayoutKind.ABC)
             val w = (widthDp * d).toInt()
             h.bar.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             h.bar.layout(0, 0, w, h.bar.measuredHeight)
@@ -132,7 +131,6 @@ class KeyboardBarTest {
     @Test fun whenShortcutsDoNotFitTheyScrollSidewaysInsteadOfDropping() {
         val h = H()
         h.strip.micShown = true
-        h.strip.setModes(emptyList(), LayoutKind.ABC)
         val narrow = (260 * d).toInt()
         h.bar.measure(View.MeasureSpec.makeMeasureSpec(narrow, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         h.bar.layout(0, 0, narrow, h.bar.measuredHeight)
@@ -173,9 +171,8 @@ class KeyboardBarTest {
         }
     }
 
-    @Test fun withoutAPillTheShortcutsFollowTheToolsButton() {
+    @Test fun theShortcutsFollowTheToolsButton() {
         val h = H()
-        h.strip.setModes(emptyList(), LayoutKind.ENGLISH)
         h.layout()
         assertEquals(Target.Tools, h.targets().first())
         assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS), shortcutTools(h))
@@ -220,24 +217,24 @@ class KeyboardBarTest {
         assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD), shortcutTools(h).take(3))
     }
 
-    @Test fun thePillCyclesPhoneticFidelEnglishPhonetic() {
-        // Owner request: the mode pill is a toggle, not a dropdown — each tap moves to the next mode and
-        // the middle keeps its shortcuts (no option buttons appear).
+    @Test fun aPanelActionSitsAtTheRightEndAndReportsATap() {
+        // U1.2: the language sheet's bar is back, title and "Manage"; no microphone while a panel is open.
         val h = H()
-        val picked = ArrayList<LayoutKind>()
-        h.strip.onModeSelected = { picked += it }
-        val modes = listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC)
-        h.strip.activate(Target.Pill)
-        h.strip.setModes(modes, LayoutKind.FIDEL)
-        h.strip.activate(Target.Pill)
-        h.strip.setModes(modes, LayoutKind.ABC)
-        h.strip.activate(Target.Pill)
-        assertEquals(listOf(LayoutKind.FIDEL, LayoutKind.ABC, LayoutKind.PHONETIC), picked)
-        assertEquals(listOf(Tool.AI, Tool.TRANSLATE), shortcutTools(h).take(2)) // no chooser in the middle
-        // The tools panel's Writing mode tile cycles the same way.
-        h.strip.setModes(modes, LayoutKind.PHONETIC)
-        h.strip.cycleMode()
-        assertEquals(LayoutKind.FIDEL, picked.last())
+        var taps = 0
+        h.strip.onPanelAction = { taps++ }
+        h.strip.micShown = true
+        h.strip.panelTitle = "Language & typing"
+        h.strip.panelAction = "Manage"
+        assertEquals(barPx, h.layout())
+        assertEquals(listOf(Target.Tools, Target.Title, Target.Action), h.targets())
+        val action = h.strip.slots().last()
+        assertEquals("Manage", action.label)
+        assertEquals(widthPx.toFloat(), action.hit.right, 0.5f)
+        h.strip.activate(Target.Action)
+        assertEquals(1, taps)
+        h.strip.panelAction = null
+        h.layout()
+        assertEquals(listOf(Target.Tools, Target.Title), h.targets())
     }
 
     @Test fun anOpenToolPanelLeavesOnlyBackAndTitle() {
@@ -257,7 +254,6 @@ class KeyboardBarTest {
         val password = InputProfile.from(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE, false, 0)
         h.bar.fieldContext = { ToolContext(password) }
         h.controller.onFieldStarted(password, "com.example.bank")
-        h.strip.setModes(emptyList(), LayoutKind.ABC) // the controller offers no writing modes there
         h.strip.show(emptyList())
         assertEquals(barPx, h.layout())
         assertEquals(listOf(Target.Tools, Target.Shortcut(Tool.PASSWORD_MANAGER), Target.Shortcut(Tool.SETTINGS)), h.targets())
@@ -339,11 +335,11 @@ class KeyboardBarTest {
         heights += h.layout()
         h.strip.show(cands("ሰላም")); heights += h.layout()
         h.strip.show(emptyList()); heights += h.layout()
-        h.strip.activate(Target.Pill); heights += h.layout()
+        h.strip.panelTitle = "Language & typing"; h.strip.panelAction = "Manage"; heights += h.layout()
+        h.strip.panelTitle = null; h.strip.panelAction = null
         h.strip.micShown = true; heights += h.layout()
         h.strip.panelTitle = "Tools"; heights += h.layout()
         h.strip.panelTitle = null
-        h.strip.setModes(emptyList(), LayoutKind.ENGLISH); heights += h.layout()
         h.controller.onFieldStarted(InputProfile.from(InputType.TYPE_CLASS_NUMBER, 0, false, 0), null); heights += h.layout()
         assertEquals(listOf(barPx), heights.distinct())
     }

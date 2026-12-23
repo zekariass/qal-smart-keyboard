@@ -20,7 +20,7 @@
     <string name="monetisation_no_credits_message">ናይ AI ክረዲት የለን · ፕሪሚየም ግዝኡ ወይ ክረዲት ወስኹ</string>
     <string name="monetisation_banner_description">%1$s። %2$s</string>
     <!-- Accessibility: keys -->
-    <string name="key_globe_long_action">ሰሌዳ ቀይሩ</string>
+    <string name="key_globe_long_action">ቋንቋን ኣጻሕፋን</string>
     <string name="key_emoji_description">ኢሞጂ</string>
     <!-- Emoji panel -->
     <string name="emoji_back_to_keys">ናብ ኪቦርድ ተመለሱ</string>
@@ -638,6 +638,14 @@
     <string name="ai_output_more_languages">ተወሰኽቲ ቋንቋታት</string>
     <!-- Key layouts and the Layout panel (ADR 0043). DRAFT (N9). -->
     <string name="tool_layout">ኣቀማምጣ</string>
+    <!-- U1.2 language & typing sheet (globe long-press) -->
+    <string name="lang_sheet_title">ቋንቋን ኣጻሕፋን</string>
+    <string name="lang_sheet_manage">ኣመሓድር</string>
+    <string name="lang_mode_phonetic">ፎነቲክ</string>
+    <string name="lang_desc_abc">ፊደላት ላቲን ከም ዝተጻሕፋ</string>
+    <string name="lang_desc_autocorrect_on">%1$s · ባዕላዊ መአረሚ ተወሊዑ</string>
+    <string name="lang_desc_autocorrect_off">%1$s · ባዕላዊ መአረሚ ጠፊኡ</string>
+    <string name="lang_row_spoken">%1$s፣ %2$s</string>
     <string name="layout_panel_title">ኣቀማምጣ · %1$s</string>
     <string name="layout_fidel_two_key">ብኽልተ መጠወቂ</string>
     <string name="layout_fidel_long_press">ብነዊሕ ምጽቃጥ</string>

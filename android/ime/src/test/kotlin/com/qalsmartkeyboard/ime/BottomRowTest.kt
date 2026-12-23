@@ -58,12 +58,12 @@ class BottomRowTest {
         assertEquals(listOf(1.25f, 1f, 1f, 4.25f, 1f, 1.5f), row.map { it.weight })
     }
 
-    @Test fun theGlobeStillCyclesLayoutsOnLongPress() {
-        // With the ABC key gone, Oromo reaches ABC (and am/ti every layout) by long-pressing the globe.
+    @Test fun theGlobesLongPressOpensTheLanguageSheet() {
+        // U1.2: a tap moves to the next language, a long press opens the language & typing sheet in every language.
         for (m in modes) {
             val globe = bottom(m)[2]
             assertEquals(KeyKind.GLOBE, globe.kind)
-            assertEquals("$m", LongAction.CYCLE_LAYOUT, globe.longAction)
+            assertEquals("$m", LongAction.LANGUAGE_SHEET, globe.longAction)
         }
     }
 

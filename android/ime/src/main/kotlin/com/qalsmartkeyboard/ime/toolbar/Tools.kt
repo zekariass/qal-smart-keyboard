@@ -21,6 +21,8 @@ enum class Tool(val icon: ToolIcon) {
     EMOJI(ToolIcon.EMOJI),
     VOICE(ToolIcon.MIC),
     WORD_ART(ToolIcon.WORD_ART),
+
+    /** The language & typing sheet (U1.2, [ToolPanel.LANGUAGE]): the same sheet the globe's long press opens. */
     WRITING_MODE(ToolIcon.WRITING_MODE),
 
     /** ADR 0043: the key layouts of the current language ([ToolPanel.LAYOUT]). */
@@ -70,7 +72,10 @@ data class ToolContext(
     val aiLocked: Boolean = false,
     /** The microphone is offered (setting on, a speech service installed, the field allows it). */
     val voiceOffered: Boolean = false,
-    /** am/ti in a text field with at least two writing modes loaded. */
+    /**
+     * The language & typing sheet can open (U1.2, [com.qalsmartkeyboard.ime.KeyboardController.languageSheetOffered]): a
+     * field where languages can be switched, with a language loaded. It offers the Writing mode tile.
+     */
     val writingModes: Boolean = false,
     /** The emoji panel can open (its data is bundled; false only before the service wired it). */
     val emojiReady: Boolean = true,
@@ -155,8 +160,7 @@ interface ToolHost {
     fun startVoice()
     fun openWordArt()
 
-    /** The bar's Writing mode tile: cycles the language's writing modes (am/ti: Phonetic → Fidel → English). */
-    fun cycleWritingMode()
+    /** The settings' Languages page in the companion app (the Languages tile, the language sheet's "Manage"). */
     fun openLanguages()
     fun openTheme()
     fun openSettings()
@@ -170,16 +174,22 @@ interface ToolHost {
      */
     fun applyLayout(choice: KeyLayoutChoice) {}
 
+    /**
+     * U1.2: a row of the language & typing sheet was tapped: switch to [language] (the sheet has closed; any open
+     * composition was committed when it opened).
+     */
+    fun switchLanguage(language: String) {}
+
     /** A tool panel (tools, clipboard, AI tools) is about to open: voice, emoji, translate and the AI panels close first. */
     fun closeOtherPanels()
 }
 
 /**
  * Which tool panel replaces the key area: the tools grid, the clipboard, the AI tools grid (ADR 0041), the current
- * language's key layouts (ADR 0043), or one of the T8.3 utilities (calculator, unit and currency converter, calendar, QR), Draw & Sketch (T8.4), the Sticker maker (T8.7)
+ * language's key layouts (ADR 0043), the language & typing sheet (U1.2), or one of the T8.3 utilities (calculator, unit and currency converter, calendar, QR), Draw & Sketch (T8.4), the Sticker maker (T8.7)
  * and the vault panel (ADR 0051).
  */
-enum class ToolPanel { NONE, TOOLS, CLIPBOARD, AI, LAYOUT, CALCULATOR, CONVERTER, CALENDAR, QR, DRAW, STICKERS, PASSWORDS }
+enum class ToolPanel { NONE, TOOLS, CLIPBOARD, AI, LAYOUT, LANGUAGE, CALCULATOR, CONVERTER, CALENDAR, QR, DRAW, STICKERS, PASSWORDS }
 
 /**
  * The tools, clipboard and AI tools panels' open state, free of Views (JVM-tested). Only one is open at a time; any
@@ -266,6 +276,10 @@ class ToolsController(
                 open(ToolPanel.LAYOUT)
                 return
             }
+            Tool.WRITING_MODE -> {
+                open(ToolPanel.LANGUAGE)
+                return
+            }
             Tool.CALCULATOR -> {
                 open(ToolPanel.CALCULATOR)
                 return
@@ -303,11 +317,10 @@ class ToolsController(
             Tool.EMOJI -> host.openEmoji()
             Tool.VOICE -> host.startVoice()
             Tool.WORD_ART -> host.openWordArt()
-            Tool.WRITING_MODE -> host.cycleWritingMode()
             Tool.LANGUAGES -> host.openLanguages()
             Tool.THEME -> host.openTheme()
             Tool.SETTINGS -> host.openSettings()
-            Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS,
+            Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS,
             Tool.PASSWORD_MANAGER -> Unit
         }
     }
@@ -320,6 +333,29 @@ class ToolsController(
         if (panel != ToolPanel.LAYOUT) return
         close()
         host.applyLayout(choice)
+    }
+
+    /**
+     * The globe's long press (U1.2): the language & typing sheet in place of the keys, like the Writing mode tile. Nothing
+     * where the field does not offer it.
+     */
+    fun openLanguageSheet() = activate(Tool.WRITING_MODE)
+
+    /**
+     * A language row of the sheet was tapped: the sheet closes (back to the keys) and the host switches to [language]
+     * (the current one: nothing changes). A stale tap (the sheet has closed) does nothing.
+     */
+    fun chooseLanguage(language: String) {
+        if (panel != ToolPanel.LANGUAGE) return
+        close()
+        host.switchLanguage(language)
+    }
+
+    /** The sheet's "Manage": the sheet closes and the companion app opens on its Languages page. */
+    fun manageLanguages() {
+        if (panel != ToolPanel.LANGUAGE) return
+        close()
+        host.openLanguages()
     }
 
     /**

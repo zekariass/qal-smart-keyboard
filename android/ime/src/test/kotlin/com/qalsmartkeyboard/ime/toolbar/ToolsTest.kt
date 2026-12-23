@@ -19,7 +19,7 @@ class ToolsTest {
     private fun profile(type: Int, options: Int = 0) = InputProfile.from(type, options, false, 0)
     private val text = profile(T.TYPE_CLASS_TEXT)
 
-    /** A plain text field in am/ti with AI attached, voice installed and writing modes loaded. */
+    /** A plain text field with AI attached, voice installed and the language & typing sheet available. */
     private val full = ToolContext(text, aiReady = true, voiceOffered = true, writingModes = true)
 
     private fun tools(c: ToolContext) = ToolSet.tiles(c).map { it.tool }
@@ -35,8 +35,8 @@ class ToolsTest {
         assertTrue(ToolSet.tiles(full).none { it.locked })
     }
 
-    @Test fun omAndEnHaveNoWritingModeTile() {
-        // om, en (and Arabic) have one writing mode: the controller offers no options, so no tile and no pill.
+    @Test fun noWritingModeTileWhereTheLanguageSheetCannotOpen() {
+        // U1.2: the tile opens the language & typing sheet, offered wherever the controller can switch languages.
         val c = full.copy(writingModes = false)
         assertFalse(Tool.WRITING_MODE in tools(c))
         assertTrue(Tool.LANGUAGES in tools(c))
@@ -156,7 +156,7 @@ class ToolsTest {
         override fun openEmoji() { calls += "emoji" }
         override fun startVoice() { calls += "voice" }
         override fun openWordArt() { calls += "wordart" }
-        override fun cycleWritingMode() { calls += "modes" }
+        override fun switchLanguage(language: String) { calls += "language $language" }
         override fun openLanguages() { calls += "languages" }
         override fun openTheme() { calls += "theme" }
         override fun openSettings() { calls += "settings" }
@@ -230,7 +230,7 @@ class ToolsTest {
     @Test fun eachTileClosesThePanelAndOpensItsTool() {
         val expected = mapOf(
             Tool.TRANSLATE to "translate", Tool.EMOJI to "emoji",
-            Tool.VOICE to "voice", Tool.WORD_ART to "wordart", Tool.WRITING_MODE to "modes", Tool.LANGUAGES to "languages",
+            Tool.VOICE to "voice", Tool.WORD_ART to "wordart", Tool.LANGUAGES to "languages",
             Tool.THEME to "theme", Tool.SETTINGS to "settings",
         )
         for ((tool, call) in expected) {
@@ -240,6 +240,33 @@ class ToolsTest {
             assertEquals("$tool", ToolPanel.NONE, r.c.panel)
             assertEquals("$tool", call, r.host.calls.last())
         }
+    }
+
+    @Test fun theWritingModeTileAndTheGlobeOpenTheLanguageSheet() {
+        // U1.2: the Writing mode tile and the globe's long press open the same sheet in place of the keys.
+        val r = Rig(full)
+        r.c.toggleTools()
+        r.c.activate(Tool.WRITING_MODE)
+        assertEquals(ToolPanel.LANGUAGE, r.c.panel)
+        assertTrue(r.c.back())
+        r.host.calls.clear()
+        r.c.openLanguageSheet()
+        assertEquals(ToolPanel.LANGUAGE, r.c.panel)
+        assertEquals(listOf("closeOthers"), r.host.calls) // other panels close (and the composition is committed) first
+        // A row switches and closes the sheet; a stale tap afterwards does nothing.
+        r.c.chooseLanguage("om")
+        assertEquals(ToolPanel.NONE, r.c.panel)
+        r.c.chooseLanguage("en")
+        assertEquals(listOf("closeOthers", "language om"), r.host.calls)
+        // "Manage" closes the sheet and opens the app's Languages page.
+        r.c.openLanguageSheet()
+        r.c.manageLanguages()
+        assertEquals(ToolPanel.NONE, r.c.panel)
+        assertEquals("languages", r.host.calls.last())
+        // Where the sheet is not offered (a password field) neither opens it.
+        val p = Rig(ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)))
+        p.c.openLanguageSheet()
+        assertEquals(ToolPanel.NONE, p.c.panel)
     }
 
     @Test fun thePasswordsTileOpensTheVaultPanelInPasswordFieldsToo() {

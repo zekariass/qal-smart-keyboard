@@ -27,7 +27,6 @@ class CandidateStripSlotsTest {
     private val widthPx = (411 * d).toInt()
 
     private fun strip(): CandidateStripView = CandidateStripView(ctx).also {
-        it.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
         it.micShown = true
         it.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         it.layout(0, 0, widthPx, it.measuredHeight)
@@ -51,7 +50,7 @@ class CandidateStripSlotsTest {
         val targets = s.slots().map { it.target }
         assertEquals(Target.Tools, targets.first()) // the grid keeps the tools button's place
         assertEquals(Target.Mic, targets.last())
-        assertFalse(Target.Pill in targets)
+        assertTrue(targets.none { it == Target.Action }) // no panel action outside a panel
         // Left slot, middle slot (what Space commits: the composition, candidate 0), right slot, then the rest.
         assertEquals(listOf(1, 0, 2, 3, 4), s.order())
         val primary = s.slots().single { it.primary }

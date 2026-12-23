@@ -20,7 +20,7 @@
     <string name="monetisation_no_credits_message">Kireedii AI hin hafne · Premium bitadhaa yookaan kireedii dabalaa</string>
     <string name="monetisation_banner_description">%1$s. %2$s</string>
     <!-- Accessibility: keys -->
-    <string name="key_globe_long_action">Qindaa\'ina furtuu jijjiiraa</string>
+    <string name="key_globe_long_action">Afaan fi barreessuu</string>
     <string name="key_emoji_description">Emojii</string>
     <!-- Emoji panel -->
     <string name="emoji_back_to_keys">Gara kiiboordiitti deebi\'aa</string>
@@ -637,6 +637,14 @@
     <string name="ai_output_more_languages">Afaanota dabalataa</string>
     <!-- Key layouts and the Layout panel (ADR 0043). DRAFT (N9). -->
     <string name="tool_layout">Tartiiba furtuu</string>
+    <!-- U1.2 language & typing sheet (globe long-press) -->
+    <string name="lang_sheet_title">Afaan fi barreessuu</string>
+    <string name="lang_sheet_manage">Bulchi</string>
+    <string name="lang_mode_phonetic">Foonetikii</string>
+    <string name="lang_desc_abc">Qubee Laatinii akkuma barreeffametti</string>
+    <string name="lang_desc_autocorrect_on">%1$s · ofumaan sirreessuu banaa</string>
+    <string name="lang_desc_autocorrect_off">%1$s · ofumaan sirreessuu cufaa</string>
+    <string name="lang_row_spoken">%1$s, %2$s</string>
     <string name="layout_panel_title">Tartiiba furtuu · %1$s</string>
     <string name="layout_fidel_two_key">Furtuu lamaan</string>
     <string name="layout_fidel_long_press">Dheeressee tuquun</string>

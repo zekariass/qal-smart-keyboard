@@ -115,7 +115,6 @@ class ToolbarRenderTest {
         ai.controller = controller
         controller.onFieldStarted(InputProfile.DEFAULT, "x")
         val bar = KeyboardBar(ui, strip, ai)
-        strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
         strip.micShown = true
         setup(strip, bar)
         return bar
@@ -468,7 +467,7 @@ class ToolbarRenderTest {
                     bar(theme) { s, _ -> s.show(listOf(Suggestion("ሰላም", SuggestionKind.TRANSLITERATION), Suggestion("ሰላማ", SuggestionKind.COMPLETION))) },
                     bar(theme) { s, _ -> s.setActiveTools(setOf(Tool.AI)) },
                     bar(theme, AiAvailability(block = AiBlock.SIGNED_OUT)) { _, _ -> },
-                    bar(theme) { s, _ -> s.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.FIDEL) },
+                    bar(theme) { s, _ -> s.panelTitle = "Language & typing"; s.panelAction = "Manage" },
                     keys,
                 ),
                 File(out, "keys-${theme.id}.png"),

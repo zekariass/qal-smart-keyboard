@@ -1,7 +1,7 @@
 package com.qalsmartkeyboard.ime
 
 /**
- * What a key does when pressed. [GLOBE] switches language (tap: next, long-press: cycle layouts),
+ * What a key does when pressed. [GLOBE] switches language (tap: next, long-press: the language & typing sheet, U1.2),
  * [ABC_TOGGLE] is the one-tap ABC <-> native switch (SD 7.1; no layout places it since ADR 0035, the controller still
  * handles it), [FIDEL_CONSONANT] / [FIDEL_VOWEL] are
  * the two-key direct-Fidel entry (SD 7.2).
@@ -15,10 +15,10 @@ enum class KeyKind {
 }
 
 /**
- * What a key's long-press fires when it has no popup: the globe cycles the language's layouts,
- * the comma opens the emoji panel.
+ * What a key's long-press fires when it has no popup: the globe opens the language & typing sheet (U1.2), the comma
+ * opens the emoji panel.
  */
-enum class LongAction { CYCLE_LAYOUT, EMOJI }
+enum class LongAction { LANGUAGE_SHEET, EMOJI }
 
 /**
  * One long-press choice. [text] is committed as a `Char`; when [language] is set the choice is a
@@ -75,7 +75,7 @@ data class LayoutContext(
     val mode: TypingMode,
     /** Direct-Fidel data for [TypingMode.language], when loaded. */
     val grid: FidelGrid? = null,
-    /** The indicator text for the space bar (SD 7.1). */
+    /** The mode indicator (SD 7.1, e.g. `አማ · A→አ`). Since U1.2 the space bar names the language instead ([LanguageCatalog.spaceLabel]). */
     val indicator: String = "",
     /** The enabled languages for the space-bar picker. */
     val picker: List<PopupItem> = emptyList(),
@@ -339,7 +339,7 @@ object Layouts {
     private fun symbolKeys(s: String, ctx: LayoutContext) = s.map { symbolKey(it, ctx) }
 
     private fun spaceKey(w: Float, ctx: LayoutContext) = Key(
-        KeyKind.SPACE, ctx.indicator, " ", w,
+        KeyKind.SPACE, LanguageCatalog.spaceLabel(ctx.mode), " ", w,
         popup = ctx.picker, popupColumns = 1,
         description = L.keySpaceMode.format(
             LanguageCatalog.spokenName(ctx.mode.language),
@@ -406,13 +406,13 @@ object Layouts {
             FieldKind.URI -> listOf(toSym, ch("/"), plainSpace(2f), ch("."), Key(KeyKind.CHAR, ".com", ".com", 1.5f), enter())
             // ADR 0035, Gboard's order, with the emoji key folded into the comma (a tap types it, a long-press
             // opens the panel) and the language's tag under the globe icon: ?123, comma, globe, (Arabic: the
-            // marks key), space, period, Enter. No ABC key: am/ti switch writing modes with the bar's pill
-            // (one tap away), om reaches ABC by long-pressing the globe.
+            // marks key), space, period, Enter. No ABC key: the globe's long press opens the language & typing sheet
+            // (U1.2), where am/ti choose their writing mode.
             FieldKind.TEXT -> {
                 val keys = listOfNotNull(
                     toSym,
                     emojiComma(commaKey(ctx), profile),
-                    Key(KeyKind.GLOBE, LanguageCatalog.shortLabel(ctx.mode.language), weight = 1f, longAction = LongAction.CYCLE_LAYOUT, description = L.keySwitchLanguage),
+                    Key(KeyKind.GLOBE, LanguageCatalog.shortLabel(ctx.mode.language), weight = 1f, longAction = LongAction.LANGUAGE_SHEET, description = L.keySwitchLanguage),
                     if (ctx.arabic) arabicMarksKey() else null,
                 )
                 val after = listOf(periodKey(ctx), enter())
