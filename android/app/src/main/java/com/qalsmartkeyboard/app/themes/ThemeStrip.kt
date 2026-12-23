@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.themes
 
 import androidx.compose.foundation.background
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
@@ -141,7 +142,7 @@ private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess,
                 name,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) palette.accent else colors.onSurface,
-                maxLines = 1,
+                maxLines = linesFor(2),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics { }, // the tile's description says it
             )

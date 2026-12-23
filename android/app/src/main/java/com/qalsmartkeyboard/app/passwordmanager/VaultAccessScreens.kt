@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +73,8 @@ internal fun SignInRequiredScreen(onSignIn: () -> Unit) {
         VaultSectionCard {
             listOf(R.string.pm_signin_step1, R.string.pm_signin_step2, R.string.pm_signin_step3).forEachIndexed { i, label ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Surface(shape = CircleShape, color = VaultColors.PrimarySoft, modifier = Modifier.size(28.dp)) {
+                    // The badge grows with the font size, so its number is never clipped at 200%.
+                    Surface(shape = CircleShape, color = VaultColors.PrimarySoft, modifier = Modifier.size(28.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))) {
                         Box(contentAlignment = Alignment.Center) { Text("${i + 1}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = VaultColors.PrimaryText) }
                     }
                     Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextPrimary)

@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import androidx.compose.foundation.layout.Arrangement
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -351,7 +352,7 @@ internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
             VaultLetterIcon(site.name)
             Column(Modifier.weight(1f)) {
                 Text(site.name, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary, style = MaterialTheme.typography.titleSmall)
-                Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1)
+                Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = linesFor(1))
             }
             Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
         }

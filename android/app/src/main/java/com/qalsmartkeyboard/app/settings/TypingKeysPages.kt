@@ -517,13 +517,17 @@ private fun RowScope.LetterKey(label: String) = TextKey(label)
 private fun RowScope.TextKey(label: String, special: Boolean = false, weight: Float = 1f, small: Boolean = false) {
     val colors = ZekeyTheme.colors
     KeyBox(weight, special, accent = false) {
-        Text(
-            label,
-            style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
-            color = if (small) colors.textTertiary else colors.textPrimary,
-            maxLines = 1,
-            textAlign = TextAlign.Center,
-        )
+        // The preview is a picture of the keyboard (hidden from TalkBack): its key labels keep their size at large font sizes (U5.7).
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, 1f)) {
+            Text(
+                label,
+                style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium,
+                color = if (small) colors.textTertiary else colors.textPrimary,
+                maxLines = 1,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

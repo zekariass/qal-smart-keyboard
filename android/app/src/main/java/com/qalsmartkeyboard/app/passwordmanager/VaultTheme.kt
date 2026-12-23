@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import android.content.ClipData
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -457,7 +458,7 @@ fun VaultChip(
     ) {
         if (selected) Icon(painterResource(ImeR.drawable.zk_ic_check), null, tint = content, modifier = Modifier.size(14.dp))
         else if (leadingIcon != null) Icon(leadingIcon, null, tint = iconTint, modifier = Modifier.size(14.dp))
-        Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = content, maxLines = linesFor(1))
     }
 }
 
@@ -483,7 +484,7 @@ fun VaultSegmentedControl(options: List<String>, selectedIndex: Int, modifier: M
                     fontSize = 13.sp,
                     textAlign = TextAlign.Center,
                     // Long translations and large fonts wrap to a second line instead of being cut off (R3-15).
-                    maxLines = 2,
+                    maxLines = linesFor(2),
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(vertical = 9.dp, horizontal = 4.dp),
                 )
@@ -517,7 +518,7 @@ fun VaultHeader(title: String, onBack: (() -> Unit)?, actions: (@Composable RowS
             title,
             style = MaterialTheme.typography.titleMedium,
             color = VaultColors.TextPrimary,
-            maxLines = 2,
+            maxLines = linesFor(2),
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
         )

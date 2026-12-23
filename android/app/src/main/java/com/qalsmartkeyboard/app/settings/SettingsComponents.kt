@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.settings
 
 import androidx.annotation.DrawableRes
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -187,7 +188,7 @@ private fun RowIcon(@DrawableRes icon: Int) {
 
 @Composable
 private fun Summary(text: String) {
-    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, maxLines = linesFor(2), overflow = TextOverflow.Ellipsis)
 }
 
 /** A row that opens a page or a tool: optional leading [icon], [title] and a one-line value [summary]. */
