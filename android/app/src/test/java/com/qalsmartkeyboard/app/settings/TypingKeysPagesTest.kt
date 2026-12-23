@@ -262,7 +262,7 @@ class TypingKeysPagesTest {
         compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
         compose.onNodeWithText("One-handed").performScrollTo().performClick()
         waitFor { it.keyboardModePortrait == "ONE_HANDED" }
-        assertEquals("FULL", stored().keyboardModeLandscape)
+        assertEquals("AUTO", stored().keyboardModeLandscape)
         assertEquals(KeyboardShape(KeyboardMode.ONE_HANDED, OneHandedSide.RIGHT), ime().keyboardShape(landscape = false))
         assertEquals(KeyboardShape.DEFAULT, ime().keyboardShape(landscape = true))
         compose.onNodeWithText("One-handed").assertIsSelected()
@@ -282,7 +282,7 @@ class TypingKeysPagesTest {
         compose.onNodeWithText("Keys & layout").performClick()
         compose.onNodeWithText("Floating").performScrollTo().performClick()
         waitFor { it.keyboardModePortrait == "FLOATING" }
-        assertEquals("FULL", stored().keyboardModeLandscape)
+        assertEquals("AUTO", stored().keyboardModeLandscape)
         assertEquals(KeyboardMode.FLOATING, ime().keyboardShape(landscape = false).mode)
         assertEquals(KeyboardMode.FULL, ime().keyboardShape(landscape = true).mode)
         compose.onNodeWithText("Floating").assertIsSelected()
@@ -296,10 +296,49 @@ class TypingKeysPagesTest {
         compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
     }
 
-    @Test @Config(qualifiers = "sw600dp-w800dp-h1280dp")
-    fun aTabletSaysSplitIsComingSoon() {
+    /** U5.5: a tablet held upright has no split (it is a landscape mode) and says where it is. */
+    @Test @Config(qualifiers = "sw800dp-w800dp-h1280dp-port")
+    fun aTabletHeldUprightSaysSplitIsUsedInLandscape() {
         compose.setContent { KeysLayoutPage(KeyboardSettings.DEFAULT, onBack = {}, onUpdate = {}) }
-        compose.onNodeWithText("Split is coming soon").assertExists()
+        compose.onNodeWithText("Split is used in landscape. Turn the tablet sideways to choose it.").assertExists()
+        compose.onAllNodesWithText("Split").assertCountEquals(0)
+        compose.onNodeWithText("Full width").assertIsSelected()
+        compose.onAllNodesWithText("Split is coming soon").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
+    }
+
+    /** U5.5: held sideways a tablet offers Split, selected by default (no choice made), the preview in two halves; Full width joins it. */
+    @Test @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun aTabletHeldSidewaysOffersSplitAsItsDefault() {
+        var settings by mutableStateOf(KeyboardSettings.DEFAULT)
+        compose.setContent { KeysLayoutPage(settings, onBack = {}, onUpdate = { f -> settings = f(settings) }) }
+        compose.onNodeWithText("Split").assertIsSelected()
+        compose.onNodeWithText("Full width").assertIsNotSelected()
+        compose.onNodeWithText("Split is on by default in landscape.").assertExists()
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, split").assertExists()
+        compose.onNodeWithText("Full width").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("FULL", settings.keyboardModeLandscape)
+        assertEquals("AUTO", settings.keyboardModePortrait)
+        compose.onNodeWithText("Full width").assertIsSelected()
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
+        compose.onNodeWithText("Split").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals("SPLIT", settings.keyboardModeLandscape)
+        compose.onNodeWithText("Split").assertIsSelected()
+    }
+
+    /** U5.5: the split preview keeps the page's width and draws the same key height. */
+    @Test fun thePreviewShowsTwoHalves() {
+        var split by mutableStateOf(false)
+        compose.setContent { KeyboardPreview(100, spaceLabel = "English", split = split) }
+        val full = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
+        split = true
+        compose.waitForIdle()
+        val halves = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
+        assertEquals(full.width.value, halves.width.value, 0.5f)
+        assertEquals(full.height.value, halves.height.value, 0.5f)
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, split").assertExists()
     }
 
     @Test fun thePreviewShowsAFloatingCard() {

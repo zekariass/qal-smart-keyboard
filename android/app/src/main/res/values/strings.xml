@@ -1278,11 +1278,14 @@
     <string name="keys_mode_floating">Floating</string>
     <string name="keys_mode_note_portrait">Used in portrait. Landscape remembers its own.</string>
     <string name="keys_mode_note_landscape">Used in landscape. Portrait remembers its own.</string>
-    <string name="keys_mode_soon">Split is coming soon</string>
+    <string name="keys_mode_split">Split</string>
+    <string name="keys_mode_split_portrait">Split is used in landscape. Turn the tablet sideways to choose it.</string>
+    <string name="keys_mode_split_landscape">Split is on by default in landscape.</string>
     <string name="keys_preview_header">Live preview</string>
     <string name="keys_preview_description">Keyboard preview at key height %1$d%%</string>
     <string name="keys_preview_description_one_handed">Keyboard preview at key height %1$d%%, one-handed</string>
     <string name="keys_preview_description_floating">Keyboard preview at key height %1$d%%, floating</string>
+    <string name="keys_preview_description_split">Keyboard preview at key height %1$d%%, split</string>
     <!-- U3.6: Personal dictionary -->
     <string name="pd_tab_mine">My words · %1$d</string>
     <string name="pd_tab_learned">Learned · %1$d</string>

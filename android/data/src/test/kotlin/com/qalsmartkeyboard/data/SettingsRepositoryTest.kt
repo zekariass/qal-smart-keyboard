@@ -185,20 +185,36 @@ class SettingsRepositoryTest {
         assertEquals(mapOf("ti" to "LONG_PRESS"), s.fidelLayouts)
     }
 
-    /** U2.9: the keyboard shape persists per orientation; unknown values fall back; old files are full width, docked right. */
+    /**
+     * U2.9: the keyboard shape persists per orientation; unknown values fall back; old files have no choice made (U5.5 `AUTO`:
+     * the device's default), docked right.
+     */
     @Test fun keyboardShapePersistsPerOrientationAndIsSanitised() = runBlocking {
         val first = open()
-        assertEquals("FULL", first.current().keyboardModePortrait)
-        assertEquals("FULL", first.current().keyboardModeLandscape)
+        assertEquals("AUTO", first.current().keyboardModePortrait)
+        assertEquals("AUTO", first.current().keyboardModeLandscape)
         assertEquals("RIGHT", first.current().oneHandedSidePortrait)
         assertEquals("RIGHT", first.current().oneHandedSideLandscape)
         first.update { it.copy(keyboardModePortrait = "ONE_HANDED", oneHandedSideLandscape = "LEFT", keyboardModeLandscape = "WOBBLY", oneHandedSidePortrait = "UP") }
         closeAll()
         val s = open().current()
         assertEquals("ONE_HANDED", s.keyboardModePortrait)
-        assertEquals("FULL", s.keyboardModeLandscape)
+        assertEquals("AUTO", s.keyboardModeLandscape)
         assertEquals("RIGHT", s.oneHandedSidePortrait)
         assertEquals("LEFT", s.oneHandedSideLandscape)
+    }
+
+    /** U5.5: Split and a return to "no choice made" persist like the other modes. */
+    @Test fun splitAndAutoPersist() = runBlocking {
+        val first = open()
+        first.update { it.copy(keyboardModeLandscape = "SPLIT", keyboardModePortrait = "FULL") }
+        closeAll()
+        val second = open()
+        assertEquals("SPLIT", second.current().keyboardModeLandscape)
+        assertEquals("FULL", second.current().keyboardModePortrait)
+        second.update { it.copy(keyboardModeLandscape = "AUTO") }
+        closeAll()
+        assertEquals("AUTO", open().current().keyboardModeLandscape)
     }
 
     /** U2.10: the floating keyboard's place persists per orientation as fractions; out of range is clamped, NaN is the default. */

@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 
 /**
  * U2.8 (Figma `20:1224`): the Layout & size panel with the real keyboard controller and settings adapter. Full width and (U2.9)
- * One-handed and Floating can be chosen; (on tablets) Split is dimmed "Soon" ([LayoutPanelView.modeAvailable]). The panel
+ * One-handed and Floating can be chosen; U5.5 Split is listed and can be chosen on a tablet held sideways only. The panel
  * reports a chosen mode ([LayoutPanelView.onMode]); the service applies it (`KeyboardShapesTest`, `OneHandedServiceTest`). Key height and the number row persist through
  * [SettingsPreferences], the same values the app's Keys & layout page writes. The layout choices themselves are in [LayoutPanelTest].
  */
@@ -169,24 +169,46 @@ class LayoutSizePanelTest {
         assertTrue(info(r.panel.modeCard(KeyboardMode.FULL)!!).isChecked)
     }
 
-    @Test fun splitIsOfferedOnTabletsOnly() {
+    @Test fun splitIsListedAndChosenLikeTheOthersWhereItExists() {
         val r = Rig()
         r.panel.modeAvailable = { true }
         r.panel.showSplit = { true }
         r.open()
         assertEquals(listOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING, KeyboardMode.SPLIT), r.panel.shownModes)
-        assertNotNull(r.panel.modeCard(KeyboardMode.SPLIT))
-        assertFalse(texts(r.panel).contains(s(R.string.layout_modes_soon_split)))
-        // As built (split not yet) on a tablet the note names split only; Floating is available.
-        r.panel.modeAvailable = { it in KeyboardShapes.BUILT }
-        r.panel.render()
-        assertTrue(texts(r.panel).contains(s(R.string.layout_modes_soon_split)))
-        assertEquals("Split is coming soon", s(R.string.layout_modes_soon_split))
-        assertFalse(r.panel.modeCard(KeyboardMode.SPLIT)!!.isEnabled)
-        assertTrue(r.panel.modeCard(KeyboardMode.FLOATING)!!.isEnabled)
-        assertEquals(1, texts(r.panel).count { it.equals(s(R.string.layout_badge_soon), ignoreCase = true) })
-        // The default decision is the screen's smallest width.
-        assertFalse(LayoutPanelView(ctx).showSplit())
+        val split = r.panel.modeCard(KeyboardMode.SPLIT)!!
+        assertTrue(split.isEnabled && split.isClickable)
+        assertEquals(s(R.string.layout_mode_split), split.contentDescription.toString())
+        // No "Soon" anywhere any more, and three "New" badges.
+        val seen = texts(r.panel)
+        assertFalse(seen.toString(), seen.any { it.contains("soon", ignoreCase = true) })
+        assertEquals(3, seen.count { it.equals(s(R.string.layout_badge_new), ignoreCase = true) })
+        assertTrue(split.performClick())
+        assertEquals(listOf(KeyboardMode.SPLIT), r.modeCalls)
+        assertTrue(info(r.panel.modeCard(KeyboardMode.SPLIT)!!).isChecked)
+    }
+
+    /** U5.5: the default decision is the configuration's: a tablet (smallest width 600 dp) held sideways. */
+    @Test fun aPhoneHasNoSplitCard() {
+        val p = LayoutPanelView(ctx)
+        assertFalse(p.showSplit())
+        assertFalse(p.modeAvailable(KeyboardMode.SPLIT))
+    }
+
+    @Test @Config(qualifiers = "sw800dp-w800dp-h1280dp-port")
+    fun aTabletHeldUprightHasNoSplitCard() {
+        val p = LayoutPanelView(ctx)
+        assertFalse(p.showSplit())
+        assertFalse(p.modeAvailable(KeyboardMode.SPLIT))
+        assertTrue(p.modeAvailable(KeyboardMode.ONE_HANDED) && p.modeAvailable(KeyboardMode.FLOATING))
+    }
+
+    @Test @Config(qualifiers = "sw800dp-w1280dp-h800dp-land")
+    fun aTabletHeldSidewaysListsSplitAndItCanBeChosen() {
+        val p = LayoutPanelView(ctx)
+        assertTrue(p.showSplit())
+        assertTrue(p.modeAvailable(KeyboardMode.SPLIT))
+        // One-handed and Floating stay available on tablets.
+        assertTrue(p.modeAvailable(KeyboardMode.ONE_HANDED) && p.modeAvailable(KeyboardMode.FLOATING))
     }
 
     // ------------------------------------------------------------------ key height and number row persist
@@ -327,7 +349,7 @@ class LayoutSizePanelTest {
         val ids = listOf(
             R.string.layout_section_mode, R.string.layout_section_arrangement, R.string.layout_mode_full, R.string.layout_mode_one_handed,
             R.string.layout_mode_floating, R.string.layout_mode_split, R.string.layout_badge_new, R.string.layout_badge_soon,
-            R.string.layout_modes_soon_split, R.string.layout_key_height, R.string.layout_number_row,
+            R.string.layout_key_height, R.string.layout_number_row,
         )
         for (tag in listOf("en", "am", "ti", "om")) {
             val conf = android.content.res.Configuration(ctx.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) }

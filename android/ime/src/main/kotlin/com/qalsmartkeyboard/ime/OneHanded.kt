@@ -29,11 +29,17 @@ enum class OneHandedSide {
  * The keyboard's shape in one orientation (U2.9): the [mode], the side one-handed docks to and (U2.10) where the floating
  * keyboard sits. The side and the place are kept while the mode is something else, so One-handed comes back on the side last
  * used and Floating where it was left.
+ *
+ * U5.5 [auto]: no mode was chosen in this orientation yet, so the device's default applies ([KeyboardShapes.defaultMode]:
+ * split on a tablet held sideways, full width everywhere else). A stored auto shape's [mode] is only a placeholder (full
+ * width); [KeyboardShapes.resolve] puts the mode shown in it and keeps the flag, so the choice stays "not made" until a mode
+ * card or the app's control picks one.
  */
 data class KeyboardShape(
     val mode: KeyboardMode = KeyboardMode.FULL,
     val side: OneHandedSide = OneHandedSide.DEFAULT,
     val floating: FloatingPosition = FloatingPosition.DEFAULT,
+    val auto: Boolean = false,
 ) {
     /** Whether the keys are narrowed and docked with the rail beside them. */
     val oneHanded: Boolean get() = mode == KeyboardMode.ONE_HANDED
@@ -41,16 +47,32 @@ data class KeyboardShape(
     /** U2.10: whether the whole keyboard is a card that floats over the app. */
     val isFloating: Boolean get() = mode == KeyboardMode.FLOATING
 
-    companion object {
-        val DEFAULT = KeyboardShape()
+    /** U5.5: whether the letters are split into two halves at the screen's sides (tablets held sideways). */
+    val isSplit: Boolean get() = mode == KeyboardMode.SPLIT
 
-        /** Reads a stored shape (`KeyboardSettings` names); unknown names are full width, docked right, floating centred low. */
-        fun of(mode: String?, side: String?, floatingX: Float = FloatingPosition.DEFAULT.x, floatingY: Float = FloatingPosition.DEFAULT.y): KeyboardShape =
-            KeyboardShape(
-                KeyboardMode.entries.firstOrNull { it.name == mode } ?: KeyboardMode.FULL,
+    /** The stored name of the mode: [AUTO] while no mode was chosen. */
+    val modeName: String get() = if (auto) AUTO else mode.name
+
+    companion object {
+        /** No choice made: the device's default (U5.5). */
+        val DEFAULT = KeyboardShape(auto = true)
+
+        /** The stored mode name of "no choice made" (`KeyboardSettings.KEYBOARD_MODE_DEFAULT`). */
+        const val AUTO = "AUTO"
+
+        /**
+         * Reads a stored shape (`KeyboardSettings` names): a mode name, or anything else (`AUTO`, unknown names) as no choice
+         * made; unknown sides dock right, the floating place defaults to centred low.
+         */
+        fun of(mode: String?, side: String?, floatingX: Float = FloatingPosition.DEFAULT.x, floatingY: Float = FloatingPosition.DEFAULT.y): KeyboardShape {
+            val chosen = KeyboardMode.entries.firstOrNull { it.name == mode }
+            return KeyboardShape(
+                chosen ?: KeyboardMode.FULL,
                 OneHandedSide.fromName(side),
                 FloatingPosition.of(floatingX, floatingY),
+                auto = chosen == null,
             )
+        }
     }
 }
 
@@ -108,23 +130,31 @@ object OneHandedGeometry {
 
 /**
  * The keyboard shape in force and its changes (U2.9), each orientation remembered on its own through [prefs] (the settings
- * store the Layout panel and the app's Keys & layout page write). Only [BUILT] modes take effect: a stored mode that is not
- * built yet (Split) is shown as full width. Free for everyone (plan Q3): no ad, no premium check.
+ * store the Layout panel and the app's Keys & layout page write). Only [available] modes take effect: Split (U5.5) exists on
+ * tablets ([tablet]: smallest width at least [TABLET_MIN_DP]) held sideways; a stored Split anywhere else is shown as full
+ * width. With no choice made the device's default applies ([defaultMode]). Free for everyone (plan Q3): no ad, no premium check.
  */
-class KeyboardShapes(private val prefs: ModePreferences, private val landscape: () -> Boolean) {
+class KeyboardShapes(
+    private val prefs: ModePreferences,
+    private val tablet: () -> Boolean = { false },
+    private val landscape: () -> Boolean,
+) {
     /** The shape the keyboard shows in the current orientation. */
     val current: KeyboardShape
-        get() {
-            val s = prefs.keyboardShape(landscape())
-            return if (s.mode in BUILT) s else s.copy(mode = KeyboardMode.FULL)
-        }
+        get() = resolve(prefs.keyboardShape(landscape()), landscape(), tablet())
 
-    /** A mode card was chosen: [mode] in this orientation; One-handed docks to the side last used here. Unbuilt modes are refused. */
+    /** Whether [mode] can be chosen here and now (the Layout panel's cards). */
+    fun available(mode: KeyboardMode): Boolean = isAvailable(mode, landscape(), tablet())
+
+    /**
+     * A mode card was chosen: [mode] in this orientation; One-handed docks to the side last used here. Modes that are not
+     * [available] are refused, and so is the mode already shown (nothing to change: a default stays a default).
+     */
     fun choose(mode: KeyboardMode): Boolean {
-        if (mode !in BUILT) return false
+        if (!available(mode)) return false
+        if (current.mode == mode) return false
         val now = prefs.keyboardShape(landscape())
-        if (now.mode == mode) return false
-        prefs.setKeyboardShape(landscape(), now.copy(mode = mode))
+        prefs.setKeyboardShape(landscape(), now.copy(mode = mode, auto = false))
         return true
     }
 
@@ -132,10 +162,13 @@ class KeyboardShapes(private val prefs: ModePreferences, private val landscape: 
     fun switchSide() {
         val now = current
         if (!now.oneHanded) return
-        prefs.setKeyboardShape(landscape(), now.copy(side = now.side.other))
+        prefs.setKeyboardShape(landscape(), now.copy(side = now.side.other, auto = false))
     }
 
-    /** The rail's expand button, or the floating handle row's Full width button: back to full width (side and place are kept). */
+    /**
+     * The rail's expand button, or the floating handle row's Full width button: back to full width (side and place are
+     * kept). Also the way out of split, from the Layout panel's Full width card.
+     */
     fun expand() {
         choose(KeyboardMode.FULL)
     }
@@ -148,19 +181,39 @@ class KeyboardShapes(private val prefs: ModePreferences, private val landscape: 
     }
 
     companion object {
-        /** The modes that exist so far (U2.9, U2.10); Split comes with U5.5 (tablets). */
-        val BUILT: Set<KeyboardMode> = setOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING)
+        /** The modes that exist (U2.9, U2.10, U5.5); Split only where [isAvailable] says. */
+        val BUILT: Set<KeyboardMode> = setOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING, KeyboardMode.SPLIT)
+
+        /** A tablet: the screen's smallest width is at least this (dp), as Android's `sw600dp`. */
+        const val TABLET_MIN_DP = 600
+
+        fun isTablet(smallestWidthDp: Int): Boolean = smallestWidthDp >= TABLET_MIN_DP
+
+        /** Whether [mode] can be used in this orientation on this device: Split on a tablet held sideways only. */
+        fun isAvailable(mode: KeyboardMode, landscape: Boolean, tablet: Boolean): Boolean =
+            mode in BUILT && (mode != KeyboardMode.SPLIT || (landscape && tablet))
+
+        /** The mode with no choice made (TB2): split on a tablet held sideways, full width everywhere else. */
+        fun defaultMode(landscape: Boolean, tablet: Boolean): KeyboardMode =
+            if (isAvailable(KeyboardMode.SPLIT, landscape, tablet)) KeyboardMode.SPLIT else KeyboardMode.FULL
+
+        /** The shape [stored] shows: its mode, or the default when none was chosen; a mode not available here is full width. */
+        fun resolve(stored: KeyboardShape, landscape: Boolean, tablet: Boolean): KeyboardShape {
+            val mode = if (stored.auto) defaultMode(landscape, tablet) else stored.mode
+            val shown = if (isAvailable(mode, landscape, tablet)) mode else KeyboardMode.FULL
+            return if (shown == stored.mode) stored else stored.copy(mode = shown)
+        }
 
         /** The stored names of [shape] for `KeyboardSettings` (portrait or landscape fields). */
         fun KeyboardSettings.withShape(landscape: Boolean, shape: KeyboardShape): KeyboardSettings =
             if (landscape) {
                 copy(
-                    keyboardModeLandscape = shape.mode.name, oneHandedSideLandscape = shape.side.name,
+                    keyboardModeLandscape = shape.modeName, oneHandedSideLandscape = shape.side.name,
                     floatingXLandscape = shape.floating.x, floatingYLandscape = shape.floating.y,
                 )
             } else {
                 copy(
-                    keyboardModePortrait = shape.mode.name, oneHandedSidePortrait = shape.side.name,
+                    keyboardModePortrait = shape.modeName, oneHandedSidePortrait = shape.side.name,
                     floatingXPortrait = shape.floating.x, floatingYPortrait = shape.floating.y,
                 )
             }

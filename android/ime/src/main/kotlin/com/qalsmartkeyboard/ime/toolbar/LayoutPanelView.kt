@@ -69,18 +69,18 @@ fun layoutPreview(choice: KeyLayoutChoice): String = when (choice) {
     }
 }
 
-/** The keyboard's shape (U2.8, Figma `20:1224`). [FULL], [ONE_HANDED] (U2.9) and [FLOATING] (U2.10) are built; Split arrives with U5.5. */
+/** The keyboard's shape (U2.8, Figma `20:1224`): [FULL], [ONE_HANDED] (U2.9), [FLOATING] (U2.10) and [SPLIT] (U5.5, tablets held sideways). */
 enum class KeyboardMode { FULL, ONE_HANDED, FLOATING, SPLIT }
 
 /**
  * The Layout & size panel (ADR 0043, redesigned in U2.8 after the Figma frame `20:1224`), opened by the Tools grid's "Layout"
  * tile: in place of the keys, at the keyboard's height like the other tool panels (ADR 0035); the bar shows a back arrow and
  * the title. From the top:
- *  - **Mode**: cards for Full width, One-handed and Floating (and Split on tablets, smallest width 600 dp). [modeAvailable] says
- *    which can be chosen: Full width, One-handed (U2.9) and Floating (U2.10), the new ones marked "New"; Split (tablets) is
- *    shown dimmed and inert, marked "Soon", with the note "Split is coming soon" (phones have no note). A tap on an available
- *    card selects it and reports it ([onMode]); the service applies it. [modeInForce] says which card is selected when the
- *    panel opens.
+ *  - **Mode**: cards for Full width, One-handed and Floating, and Split on a tablet held sideways (U5.5: [showSplit]; smallest
+ *    width 600 dp, landscape). [modeAvailable] says which can be chosen, the new ones marked "New"; a card that cannot be
+ *    chosen would be dimmed, inert and marked "Soon" (none is now). A tap on an available card selects it and reports it
+ *    ([onMode]); the service applies it, so one tap on Full width joins a split keyboard and one on Split splits it again.
+ *    [modeInForce] says which card is selected when the panel opens.
  *  - **Arrangement**: the current language's key layouts as chips (the old rows' names and descriptions; the chosen one's
  *    description is written under the chips). A tap applies the layout and returns to the keys ([onChoose]).
  *  - **Key height** (a slider, 80 to 130 percent, saved when the finger lifts) and **Number row** (a switch): both saved through
@@ -112,17 +112,18 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
     var keyHeightPercent: () -> Int = { KeyboardSettings.KEY_HEIGHT_DEFAULT }
     var onKeyHeight: (Int) -> Unit = {}
 
-    /**
-     * Which mode cards can be chosen (U2.8's flag, per mode since U2.9): Full width, One-handed and Floating (U2.10). Split is
-     * dimmed, disabled and marked "Soon" until U5.5 builds it and adds it here.
-     */
-    var modeAvailable: (KeyboardMode) -> Boolean = { it in KeyboardShapes.BUILT }
+    /** Which mode cards can be chosen (U2.8's flag, per mode since U2.9): all of them where they exist (Split: tablets held sideways). */
+    var modeAvailable: (KeyboardMode) -> Boolean = { KeyboardShapes.isAvailable(it, landscape(), tablet()) }
 
     /** The mode in force when the panel renders (the keyboard's shape in this orientation). */
     var modeInForce: () -> KeyboardMode = { KeyboardMode.FULL }
 
-    /** Whether the Split card is listed: tablets only (smallest width 600 dp). A test supplies its own. */
-    var showSplit: () -> Boolean = { resources.configuration.smallestScreenWidthDp >= TABLET_DP }
+    /** Whether the Split card is listed: a tablet (smallest width 600 dp) held sideways. A test supplies its own. */
+    var showSplit: () -> Boolean = { KeyboardShapes.isAvailable(KeyboardMode.SPLIT, landscape(), tablet()) }
+
+    private fun landscape() = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+
+    private fun tablet() = KeyboardShapes.isTablet(resources.configuration.smallestScreenWidthDp)
 
     /** The selected card: [modeInForce] at the last [render], then the last card tapped. */
     var mode: KeyboardMode = KeyboardMode.FULL
@@ -205,17 +206,6 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
             )
         }
         content.addView(cards, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // Only Split can still be "Soon" (tablets); phones list no unbuilt mode and have no note.
-        val soon = modes.filter { it != KeyboardMode.FULL && !modeAvailable(it) }
-        if (KeyboardMode.SPLIT in soon) {
-            content.addView(
-                ui.label(
-                    context.getString(R.string.layout_modes_soon_split),
-                    12f,
-                    secondary = true,
-                ).apply { setPadding(dp(4f), dp(2f), dp(4f), 0) },
-            )
-        }
         // Arrangement.
         if (shown.isNotEmpty()) {
             content.addView(ui.rowLabel(context.getString(R.string.layout_section_arrangement)))
@@ -451,7 +441,6 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
         const val DEFAULT_HEIGHT_DP = 260f
         const val MIN_TOUCH_DP = 48f
         const val MODE_CARD_DP = 72f
-        const val TABLET_DP = 600
         const val TAG_KEY_HEIGHT = "layout_key_height"
         const val TAG_NUMBER_ROW = "layout_number_row"
     }

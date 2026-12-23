@@ -50,7 +50,8 @@ class KeyboardSurface(context: Context) : View(context) {
     /** Draws the open popup above everything (set by the service). */
     var overlay: PopupOverlay? = null
 
-    private class Placed(val key: Key, val rect: RectF)
+    /** A placed key; [half] is its half of the split keyboard (null at full width). */
+    private class Placed(val key: Key, val rect: RectF, val half: SplitHalf? = null)
 
     private var placed: List<Placed> = emptyList()
     private val pressed = HashMap<Int, Placed>() // pointer id -> key
@@ -168,6 +169,52 @@ class KeyboardSurface(context: Context) : View(context) {
             invalidate()
         }
 
+    /**
+     * U5.5: the letters split into two halves at the sides ([SplitKeyboard]); set from the shape in force (a tablet held
+     * sideways). The dial pad of number fields stays whole. A change lays the keys out again.
+     */
+    var split: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            dismissPopup()
+            placed = emptyList()
+            keyNodes.invalidateRoot()
+            requestLayout()
+            invalidate()
+        }
+
+    /**
+     * U5.5: whether the keys keep a tablet's side margins ([KeyboardMetrics.TABLET_PORTRAIT_SIDE_DP] / landscape) on a tablet:
+     * at full width and split, where the keyboard spans the screen. One-handed and floating keep the narrow edge.
+     */
+    var tabletMargins: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            placed = emptyList()
+            invalidate()
+        }
+
+    /** The split layout in force (null at full width or before the first placement); its bands decide which half a touch is in. */
+    private var splitLayout: SplitKeyboard.Layout? = null
+
+    /** Whether the current page is drawn split. */
+    private val splitActive: Boolean get() = split && controller?.layout?.page != Page.NUMBER
+
+    /** A tablet (smallest width at least 600 dp), from the current configuration. */
+    private val tablet: Boolean
+        get() = with(resources.configuration) { KeyboardMetrics.isTablet(smallestScreenWidthDp, screenWidthDp, screenHeightDp) }
+
+    /** The horizontal outer margin of the key area: a key's slot starts here (its drawn edge half a key gap further in). */
+    private val sideEdge: Float
+        get() {
+            if (!tablet || !tabletMargins) return edge
+            val landscape = with(resources.configuration) { screenWidthDp > screenHeightDp }
+            val side = if (landscape) KeyboardMetrics.TABLET_LANDSCAPE_SIDE_DP else KeyboardMetrics.TABLET_PORTRAIT_SIDE_DP
+            return side * d - gap / 2
+        }
+
     /** A phone held sideways ([KeyboardMetrics.isShortLandscape]), read from the current configuration (never cached: the view survives a rotation). */
     private val phoneLandscape: Boolean
         get() = with(resources.configuration) { KeyboardMetrics.isShortLandscape(screenWidthDp, screenHeightDp) }
@@ -189,7 +236,7 @@ class KeyboardSurface(context: Context) : View(context) {
             val cfg = resources.configuration
             val dp = KeyboardMetrics.rowHeightDp(
                 layout?.rowHeightDp ?: KeyboardMetrics.ROW_DP, c?.prefs?.keyHeightScale ?: 1f, layout?.rows?.size ?: 5,
-                cfg.screenWidthDp, cfg.screenHeightDp,
+                cfg.screenWidthDp, cfg.screenHeightDp, cfg.smallestScreenWidthDp,
             )
             return (if (heightFactor == 1f) dp else maxOf(dp * heightFactor, KeyboardMetrics.MIN_ROW_DP)) * d
         }
@@ -270,12 +317,27 @@ class KeyboardSurface(context: Context) : View(context) {
         val layout = controller?.layout ?: return
         val out = ArrayList<Placed>()
         val rh = (height - edge * 2) / layout.rows.size
-        val rowWidth = width - edge * 2
+        val side = sideEdge
+        if (splitActive) {
+            // U5.5: two halves at the sides, one key unit for both, the middle empty.
+            val margin = side + gap / 2
+            val half = SplitKeyboard.halfWidthDp(width / d, margin / d) * d
+            val split = SplitKeyboard.layout(layout.rows, width.toFloat(), margin, gap, half)
+            for (slot in split.slots) {
+                val top = edge + slot.row * rh
+                out += Placed(slot.key, RectF(slot.left + gap / 2, top + rowGap / 2, slot.right - gap / 2, top + rh - rowGap / 2), slot.half)
+            }
+            splitLayout = split
+            placed = out
+            return
+        }
+        splitLayout = null
+        val rowWidth = width - side * 2
         // U5.4: a phone held sideways keeps the function keys at their portrait width; the letters take the rest.
         val portraitRowWidth = if (phoneLandscape) portraitWidthPx() - edge * 2 else 0f
         layout.rows.forEachIndexed { r, row ->
             val widths = KeyRowWidths.widths(row, rowWidth, portraitRowWidth)
-            var x = edge
+            var x = side
             val top = edge + r * rh
             row.forEachIndexed { i, k ->
                 val w = widths[i]
@@ -288,6 +350,7 @@ class KeyboardSurface(context: Context) : View(context) {
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         placed = emptyList()
+        splitLayout = null
         bgShader = null
         keyNodes.invalidateRoot()
     }
@@ -423,18 +486,43 @@ class KeyboardSurface(context: Context) : View(context) {
 
     private fun enterText(l: EnterLabel) = enterLabelText(context, l)
 
-    /** The key under the point; taps in the gaps land on the nearest key within one row height. */
+    /**
+     * The key under the point; taps in the gaps land on the nearest key within one row height. Split (U5.5): the touch's
+     * half ([SplitKeyboard.halfAt]) decides, and inside it the nearest key of that half, however far (no dead zones); the
+     * central gap is no key.
+     */
     private fun hit(x: Float, y: Float): Placed? {
         if (placed.isEmpty()) place()
+        splitLayout?.let { layout ->
+            val half = SplitKeyboard.halfAt(layout, x) ?: return null
+            return placed.filter { it.half == half && !it.key.isSpacer }.minByOrNull { distanceSq(it.rect, x, y) }
+        }
         placed.firstOrNull { !it.key.isSpacer && it.rect.contains(x, y) }?.let { return it }
+        // The nearest key by centre, if the touch is within one row height of its edge (U5.5: of its edge, not its centre,
+        // so the gap between two wide keys, such as a tablet's dial pad, is not a dead zone).
         val limit = rowHeight * rowHeight
         return placed.filter { !it.key.isSpacer }
-            .map { it to sq(x - it.rect.centerX()) + sq(y - it.rect.centerY()) }
-            .minByOrNull { it.second }
-            ?.takeIf { it.second < limit }?.first
+            .minByOrNull { sq(x - it.rect.centerX()) + sq(y - it.rect.centerY()) }
+            ?.takeIf { distanceSq(it.rect, x, y) < limit }
     }
 
     private fun sq(v: Float) = v * v
+
+    /** The squared distance from the point to [r] (0 inside it). */
+    private fun distanceSq(r: RectF, x: Float, y: Float): Float {
+        val dx = if (x < r.left) r.left - x else if (x > r.right) x - r.right else 0f
+        val dy = if (y < r.top) r.top - y else if (y > r.bottom) y - r.bottom else 0f
+        return dx * dx + dy * dy
+    }
+
+    /** U5.5: the key a touch at ([x], [y]) would press, or null (the split keyboard's central gap), for hit tests. */
+    internal fun keyAt(x: Float, y: Float): Key? = hit(x, y)?.key
+
+    /** U5.5: every placed key with its half (null at full width), for split tests. */
+    internal fun placedHalves(): List<Pair<Key, SplitHalf?>> {
+        if (placed.isEmpty()) place()
+        return placed.map { it.key to it.half }
+    }
 
     /** Where the first key matching [which] is drawn (surface coordinates), for touch tests; null if none. */
     internal fun keyBounds(which: (Key) -> Boolean): RectF? {

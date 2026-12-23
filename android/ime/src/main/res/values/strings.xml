@@ -1077,7 +1077,6 @@
     <string name="layout_badge_new">New</string>
     <string name="layout_badge_soon">Soon</string>
     <string name="layout_mode_soon_desc">%1$s, coming soon</string>
-    <string name="layout_modes_soon_split">Split is coming soon</string>
     <string name="layout_key_height">Key height</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">Number row</string>

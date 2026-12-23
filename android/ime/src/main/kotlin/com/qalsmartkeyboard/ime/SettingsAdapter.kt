@@ -144,23 +144,29 @@ class SettingsPreferences(
 
     /**
      * U2.9: the keyboard shape per orientation, saved from the Layout panel and the one-handed rail like the values above: the
-     * keyboard uses the new shape at once, the store answers a moment later; dropped as soon as the stored value changes.
+     * keyboard uses the new shape at once, the store answers a moment later. U5.5: several quick changes are all in flight
+     * at once; the store answering with one of them (an earlier one landing first) keeps the newest in force. Dropped when
+     * the newest has landed, or when the stored value becomes something none of them wrote (the app changed it meanwhile).
      */
-    private val pendingShape = HashMap<Boolean, Pair<KeyboardShape, KeyboardShape>>()
+    private class PendingShapes(val base: KeyboardShape, val writes: MutableList<KeyboardShape>)
+
+    private val pendingShape = HashMap<Boolean, PendingShapes>()
 
     override fun keyboardShape(landscape: Boolean): KeyboardShape {
         val stored = settings().shape(landscape)
-        val (value, base) = pendingShape[landscape] ?: return stored
-        if (stored != base) {
+        val pending = pendingShape[landscape] ?: return stored
+        val newest = pending.writes.last()
+        if (stored == newest || (stored != pending.base && stored !in pending.writes)) {
             pendingShape.remove(landscape)
             return stored
         }
-        return value
+        return newest
     }
 
     override fun setKeyboardShape(landscape: Boolean, shape: KeyboardShape) {
         if (keyboardShape(landscape) == shape) return
-        pendingShape[landscape] = shape to settings().shape(landscape)
+        val pending = pendingShape.getOrPut(landscape) { PendingShapes(settings().shape(landscape), ArrayList()) }
+        pending.writes += shape
         saveSettings { it.withShape(landscape, shape) }
     }
 }

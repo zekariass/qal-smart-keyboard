@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,7 @@ import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.LanguageRules
+import com.qalsmartkeyboard.ime.KeyboardShapes
 import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.shape
 import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.withShape
 import com.qalsmartkeyboard.ime.OneHandedSide
@@ -208,9 +210,10 @@ private fun InfoNote(text: String) {
 /**
  * "Keys & layout" (U3.5, Figma `30:1193`): the key-height slider, number row, key preview, the keyboard mode and haptics,
  * with a live preview of the keyboard pinned under the page. The slider moves freely (the preview follows at once) and
- * saves when let go, so a drag is one write and one sync. Keyboard mode (U2.9): Full width or One-handed for the orientation the
- * phone is held in now, the same setting the keyboard's Layout panel and one-handed rail write (each orientation keeps its own;
- * one-handed docks to the side last used there, right at first); Floating is still to come. The preview follows it.
+ * saves when let go, so a drag is one write and one sync. Keyboard mode (U2.9): Full width, One-handed or Floating for the
+ * orientation the phone is held in now, the same setting the keyboard's Layout panel and one-handed rail write (each
+ * orientation keeps its own; one-handed docks to the side last used there, right at first). U5.5: a tablet held sideways also
+ * offers Split, its default there; held upright a tablet says Split is used in landscape. The preview follows the mode.
  *
  * Left out because no such setting exists: "Sound on keypress" (the keyboard has no key sound).
  */
@@ -229,11 +232,11 @@ fun KeysLayoutPage(
         KeyHeight.Band.TALL -> stringResource(R.string.keys_height_tall)
     }
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val shape = settings.shape(landscape)
+    // U5.5: Split exists on tablets held sideways (and is their default there); the shape shown is the one the keyboard uses.
+    val tablet = KeyboardShapes.isTablet(LocalConfiguration.current.smallestScreenWidthDp)
+    val shape = KeyboardShapes.resolve(settings.shape(landscape), landscape, tablet)
     val oneHanded = shape.mode == KeyboardMode.ONE_HANDED
     val floating = shape.mode == KeyboardMode.FLOATING
-    // Only Split is still to come, on tablets (U5.5): phones have no "coming soon" note.
-    val tablet = LocalConfiguration.current.smallestScreenWidthDp >= TABLET_SMALLEST_DP
     SettingsPageFrame(
         stringResource(R.string.settings_keys_title), onBack, modifier,
         bottom = {
@@ -242,6 +245,7 @@ fun KeysLayoutPage(
                 spaceLabel = nativeLanguageName(settings.enabledLanguages.firstOrNull() ?: "en"),
                 oneHandedSide = shape.side.takeIf { oneHanded },
                 floating = floating,
+                split = shape.isSplit,
             )
         },
     ) {
@@ -283,24 +287,20 @@ fun KeysLayoutPage(
                 modifier = Modifier.testTag(KEYS_MODE_ROW_TAG).settingsRow(SettingsKeys.KEYS_MODE),
             )
             Column(Modifier.padding(start = ZekeySpacing.s16, end = ZekeySpacing.s16, bottom = ZekeySpacing.s12)) {
-                // The choices in the order of the keyboard's Layout panel; a stored Split shows as Full width (not built yet).
-                val choices = listOf(KeyboardMode.FULL, KeyboardMode.ONE_HANDED, KeyboardMode.FLOATING)
+                // The choices in the order of the keyboard's Layout panel; Split where it exists (a tablet held sideways).
+                val choices = KeyboardShapes.BUILT.filter { KeyboardShapes.isAvailable(it, landscape, tablet) }
                 SegmentedControl(
-                    options = listOf(
-                        stringResource(R.string.keys_mode_full),
-                        stringResource(R.string.keys_mode_one_handed),
-                        stringResource(R.string.keys_mode_floating),
-                    ),
+                    options = choices.map { stringResource(modeName(it)) },
                     selectedIndex = choices.indexOf(shape.mode).coerceAtLeast(0),
                     onSelect = { i ->
                         val mode = choices[i]
-                        if (mode != shape.mode) onUpdate { it.withShape(landscape, it.shape(landscape).copy(mode = mode)) }
+                        if (mode != shape.mode) onUpdate { it.withShape(landscape, it.shape(landscape).copy(mode = mode, auto = false)) }
                     },
                     modifier = Modifier.testTag(KEYS_MODE_CHOICE_TAG),
                 )
                 if (tablet) {
                     Text(
-                        stringResource(R.string.keys_mode_soon),
+                        stringResource(if (landscape) R.string.keys_mode_split_landscape else R.string.keys_mode_split_portrait),
                         style = MaterialTheme.typography.bodySmall,
                         color = ZekeyTheme.colors.textTertiary,
                         modifier = Modifier.padding(top = ZekeySpacing.s8),
@@ -336,10 +336,12 @@ fun KeyboardPreview(
     modifier: Modifier = Modifier,
     oneHandedSide: OneHandedSide? = null,
     floating: Boolean = false,
+    split: Boolean = false,
 ) {
     val colors = ZekeyTheme.colors
     val keyHeight = KeyHeight.previewKeyDp(heightPercent).dp
     val description = when {
+        split -> stringResource(R.string.keys_preview_description_split, heightPercent)
         floating -> stringResource(R.string.keys_preview_description_floating, heightPercent)
         oneHandedSide == null -> stringResource(R.string.keys_preview_description, heightPercent)
         else -> stringResource(R.string.keys_preview_description_one_handed, heightPercent)
@@ -361,7 +363,13 @@ fun KeyboardPreview(
             color = colors.textTertiary,
             modifier = Modifier.padding(horizontal = ZekeySpacing.s12),
         )
-        if (floating) {
+        if (split) {
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(PREVIEW_SPLIT_HALF), verticalArrangement = Arrangement.spacedBy(PreviewGap)) { PreviewHalf(keyHeight, spaceLabel, left = true) }
+                Spacer(Modifier.weight(1f - 2 * PREVIEW_SPLIT_HALF))
+                Column(Modifier.weight(PREVIEW_SPLIT_HALF), verticalArrangement = Arrangement.spacedBy(PreviewGap)) { PreviewHalf(keyHeight, spaceLabel, left = false) }
+            }
+        } else if (floating) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier
@@ -408,6 +416,40 @@ private fun PreviewKeys(keyHeight: Dp, spaceLabel: String) {
     }
 }
 
+/** One half of the split keyboard in the preview (as the keyboard cuts QWERTY): space in both, function keys at the outer ends. */
+@Composable
+private fun PreviewHalf(keyHeight: Dp, spaceLabel: String, left: Boolean) {
+    if (left) {
+        PreviewRow(keyHeight) { "qwert".forEach { LetterKey(it.toString()) } }
+        PreviewRow(keyHeight) { "asdfg".forEach { LetterKey(it.toString()) } }
+        PreviewRow(keyHeight) {
+            IconKey(ImeR.drawable.zk_ic_shift, special = true, weight = 1.5f)
+            "zxcv".forEach { LetterKey(it.toString()) }
+        }
+        PreviewRow(keyHeight) {
+            TextKey("?123", special = true, weight = 1.5f)
+            IconKey(ImeR.drawable.zk_ic_globe, special = true, weight = 1.2f)
+            TextKey(spaceLabel, weight = 2.8f, small = true)
+        }
+    } else {
+        PreviewRow(keyHeight) { "yuiop".forEach { LetterKey(it.toString()) } }
+        PreviewRow(keyHeight) {
+            Spacer(Modifier.weight(1f))
+            "hjkl".forEach { LetterKey(it.toString()) }
+        }
+        PreviewRow(keyHeight) {
+            "bnm".forEach { LetterKey(it.toString()) }
+            IconKey(ImeR.drawable.zk_ic_backspace, special = true, weight = 1.5f)
+            Spacer(Modifier.weight(0.5f))
+        }
+        PreviewRow(keyHeight) {
+            TextKey("", weight = 2.5f, small = true)
+            LetterKey(".")
+            IconKey(ImeR.drawable.zk_ic_enter, accent = true, weight = 1.5f)
+        }
+    }
+}
+
 /** The one-handed rail in the preview: the keyboard's remaining share of the width with its two round buttons. */
 @Composable
 private fun RowScope.PreviewRail(keyHeight: Dp) {
@@ -425,12 +467,20 @@ private fun RowScope.PreviewRail(keyHeight: Dp) {
     }
 }
 
+/** Each half of the split preview takes this share of the width; the middle is empty, as on the tablet. */
+private const val PREVIEW_SPLIT_HALF = 0.4f
+
 /** The floating keyboard's card in the preview: its share of the width and its shorter rows (as `FloatingGeometry`). */
 private const val PREVIEW_FLOATING_SHARE = 0.8f
 private const val PREVIEW_FLOATING_ROWS = 0.85f
 
-/** Tablets (smallest width 600 dp) list Split, still to come. */
-private const val TABLET_SMALLEST_DP = 600
+/** The mode control's word for [m]. */
+private fun modeName(m: KeyboardMode): Int = when (m) {
+    KeyboardMode.FULL -> R.string.keys_mode_full
+    KeyboardMode.ONE_HANDED -> R.string.keys_mode_one_handed
+    KeyboardMode.FLOATING -> R.string.keys_mode_floating
+    KeyboardMode.SPLIT -> R.string.keys_mode_split
+}
 
 /** The one-handed keyboard's keys and rail, as in the keyboard (Figma `20:1484`: 346 and 64 of 410 dp). */
 private const val PREVIEW_KEYS_WEIGHT = 346f
