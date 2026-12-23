@@ -40,6 +40,7 @@ import com.qalsmartkeyboard.ime.LatinLayout
 import com.qalsmartkeyboard.ime.toolbar.layoutDescription
 import com.qalsmartkeyboard.ime.toolbar.layoutName
 import java.util.Locale
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /*
  * The language pages (ADR 0036). Every list comes from the settings (`KeyboardSettings.languages`, which always holds
@@ -132,10 +133,10 @@ fun LanguagesPage(
                 trailingContent = {
                     Row {
                         IconButton(onClick = { onMove(code, upTo) }, enabled = upTo >= 0) {
-                            Icon(painterResource(R.drawable.ic_settings_arrow_up), stringResource(R.string.onb_lang_up_description, uiName))
+                            Icon(painterResource(ImeR.drawable.zk_ic_chevron_up), stringResource(R.string.onb_lang_up_description, uiName))
                         }
                         IconButton(onClick = { onMove(code, downTo) }, enabled = downTo >= 0) {
-                            Icon(painterResource(R.drawable.ic_settings_arrow_down), stringResource(R.string.onb_lang_down_description, uiName))
+                            Icon(painterResource(ImeR.drawable.zk_ic_chevron_down), stringResource(R.string.onb_lang_down_description, uiName))
                         }
                     }
                 },
@@ -143,7 +144,7 @@ fun LanguagesPage(
                 modifier = Modifier.clickable(role = Role.Button) { onOpenLanguage(code) },
             )
         }
-        SettingsRow(stringResource(R.string.settings_languages_manage), onManage, icon = R.drawable.ic_settings_add)
+        SettingsRow(stringResource(R.string.settings_languages_manage), onManage, icon = ImeR.drawable.zk_ic_plus)
     }
 }
 
@@ -165,11 +166,11 @@ fun AllLanguagesPage(
             onValueChange = { query = it },
             singleLine = true,
             placeholder = { Text(stringResource(R.string.settings_languages_search)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_settings_search), contentDescription = null) },
+            leadingIcon = { Icon(painterResource(ImeR.drawable.zk_ic_search), contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
-                        Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.settings_languages_search_clear))
+                        Icon(painterResource(ImeR.drawable.zk_ic_x), stringResource(R.string.settings_languages_search_clear))
                     }
                 }
             },

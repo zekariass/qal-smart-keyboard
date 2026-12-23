@@ -135,8 +135,13 @@ class AiBarLabelTest {
         val slot = aiSlot(locked)
         val bx = slot.hit.centerX() + iconPx / 2 - 10f * d / 4
         val by = slot.hit.centerY() + iconPx / 2 - 10f * d / 4
-        // The lock's body (a filled rectangle) sits on a disc of the bar colour at the mark's lower right.
-        assertTrue(close(draw(locked).getPixel(bx.toInt(), (by + 1.5f * d).toInt()), theme.hintText, 60))
+        // The lock (the Zekey set's outline, in the hint colour) sits on a disc of the bar colour at the mark's lower right.
+        val lockPixels = draw(locked)
+        var inkPixels = 0
+        for (y in (by - 5 * d).toInt()..(by + 5 * d).toInt()) for (x in (bx - 5 * d).toInt()..(bx + 5 * d).toInt()) {
+            if (close(lockPixels.getPixel(x, y), theme.hintText, 60)) inkPixels++
+        }
+        assertTrue("the lock is drawn in the hint colour ($inkPixels px)", inkPixels > (4 * d).toInt())
         var differing = 0
         val a = draw(open)
         val b = draw(locked)

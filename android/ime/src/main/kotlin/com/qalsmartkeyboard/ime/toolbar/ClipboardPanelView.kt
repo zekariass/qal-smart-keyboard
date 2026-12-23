@@ -219,7 +219,7 @@ class ClipboardPanelView(context: Context) : FrameLayout(context) {
         }
 
         override fun onDraw(canvas: Canvas) {
-            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, 18f * resources.displayMetrics.density, color, paint)
+            ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, 18f * resources.displayMetrics.density, color, paint)
         }
     }
 

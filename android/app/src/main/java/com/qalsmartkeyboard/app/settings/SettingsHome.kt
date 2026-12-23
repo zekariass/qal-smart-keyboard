@@ -34,6 +34,7 @@ import com.qalsmartkeyboard.app.themes.ThemeStrip
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.theme.CustomTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** What the home page shows that does not come from [KeyboardSettings]. */
 data class SettingsHomeState(
@@ -94,7 +95,7 @@ fun SettingsHomePage(
                     stringResource(if (state.signedIn) R.string.acct_title else R.string.acct_sign_in),
                     if (state.signedIn) ({ actions.open(SettingsPage.ACCOUNT) }) else actions.signIn,
                     summary = state.accountSummary,
-                    icon = R.drawable.ic_settings_account,
+                    icon = ImeR.drawable.zk_ic_user,
                 )
             }
         }
@@ -110,7 +111,7 @@ fun SettingsHomePage(
                 stringResource(R.string.settings_languages_title),
                 { actions.open(SettingsPage.LANGUAGES) },
                 summary = settings.enabledLanguages.map { languageName(it) }.joinToString(", "),
-                icon = R.drawable.ic_settings_language,
+                icon = ImeR.drawable.zk_ic_globe,
             )
             HomeDivider()
             HomeRow(stringResource(R.string.settings_preferences), { actions.open(SettingsPage.PREFERENCES) }, icon = R.drawable.ic_settings_tune)
@@ -119,10 +120,10 @@ fun SettingsHomePage(
                 stringResource(R.string.settings_voice_typing),
                 { actions.open(SettingsPage.VOICE) },
                 summary = stringResource(if (settings.voiceTypingEnabled) R.string.pv_on else R.string.pv_off),
-                icon = R.drawable.ic_settings_mic,
+                icon = ImeR.drawable.zk_ic_mic,
             )
             HomeDivider()
-            HomeRow(stringResource(R.string.settings_dictionary), { actions.open(SettingsPage.DICTIONARY) }, icon = R.drawable.ic_settings_book)
+            HomeRow(stringResource(R.string.settings_dictionary), { actions.open(SettingsPage.DICTIONARY) }, icon = ImeR.drawable.zk_ic_book)
         }
 
         SettingsHeader(stringResource(R.string.settings_group_tools))
@@ -131,25 +132,25 @@ fun SettingsHomePage(
                 stringResource(R.string.settings_translate_title),
                 { actions.open(SettingsPage.TRANSLATION) },
                 summary = translationSummary(settings),
-                icon = R.drawable.ic_settings_translate,
+                icon = ImeR.drawable.zk_ic_translate,
             )
             HomeDivider()
-            HomeRow(stringResource(R.string.settings_email_title), actions.openEmail, icon = R.drawable.ic_settings_mail)
+            HomeRow(stringResource(R.string.settings_email_title), actions.openEmail, icon = ImeR.drawable.zk_ic_mail)
             HomeDivider()
-            HomeRow(stringResource(R.string.settings_wordart_title), actions.openWordArt, icon = R.drawable.ic_settings_text_fields)
+            HomeRow(stringResource(R.string.settings_wordart_title), actions.openWordArt, icon = ImeR.drawable.zk_ic_type)
             HomeDivider()
-            HomeRow(stringResource(R.string.settings_creative_title), actions.openCreative, summary = stringResource(R.string.settings_creative_summary), icon = R.drawable.ic_settings_palette)
+            HomeRow(stringResource(R.string.settings_creative_title), actions.openCreative, summary = stringResource(R.string.settings_creative_summary), icon = ImeR.drawable.zk_ic_palette)
             HomeDivider()
-            HomeRow(stringResource(R.string.pm_title), actions.openPasswordManager, icon = R.drawable.ic_settings_shield)
+            HomeRow(stringResource(R.string.pm_title), actions.openPasswordManager, icon = ImeR.drawable.zk_ic_shield)
         }
 
         SettingsHeader(stringResource(R.string.settings_group_account))
         HomeCard {
             if (!state.fromKeyboard) {
-                HomeRow(stringResource(R.string.acct_title), { actions.open(SettingsPage.ACCOUNT) }, summary = state.accountSummary, icon = R.drawable.ic_settings_account)
+                HomeRow(stringResource(R.string.acct_title), { actions.open(SettingsPage.ACCOUNT) }, summary = state.accountSummary, icon = ImeR.drawable.zk_ic_user)
                 HomeDivider()
             }
-            HomeRow(stringResource(R.string.pv_entry_title), actions.openPrivacy, icon = R.drawable.ic_settings_shield)
+            HomeRow(stringResource(R.string.pv_entry_title), actions.openPrivacy, icon = ImeR.drawable.zk_ic_shield)
         }
 
         SettingsHeader(stringResource(R.string.settings_group_app))
@@ -158,16 +159,16 @@ fun SettingsHomePage(
                 stringResource(R.string.settings_app_language_title),
                 { actions.open(SettingsPage.APP_LANGUAGE) },
                 summary = state.appLanguageSummary,
-                icon = R.drawable.ic_settings_phone,
+                icon = ImeR.drawable.zk_ic_phone,
             )
             if (state.keyboardReady) {
                 HomeDivider()
-                HomeRow(stringResource(R.string.settings_setup_title), actions.runSetup, icon = R.drawable.ic_settings_keyboard)
+                HomeRow(stringResource(R.string.settings_setup_title), actions.runSetup, icon = ImeR.drawable.zk_ic_keyboard)
             }
             HomeDivider()
             HomeRow(stringResource(R.string.settings_advanced), { actions.open(SettingsPage.ADVANCED) }, icon = R.drawable.ic_settings_build)
             HomeDivider()
-            HomeRow(stringResource(R.string.settings_about), { actions.open(SettingsPage.ABOUT) }, icon = R.drawable.ic_settings_info)
+            HomeRow(stringResource(R.string.settings_about), { actions.open(SettingsPage.ABOUT) }, icon = ImeR.drawable.zk_ic_info)
         }
     }
 }
@@ -211,7 +212,7 @@ private fun HomeRow(
         icon = icon,
         trailing = {
             Icon(
-                painterResource(R.drawable.ic_settings_arrow_forward),
+                painterResource(ImeR.drawable.zk_ic_arrow_right),
                 contentDescription = null,
                 tint = palette.textMuted.copy(alpha = 0.76f),
                 modifier = Modifier.size(17.dp),
@@ -238,7 +239,7 @@ private fun SetupPrompt(onSetUp: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(R.drawable.ic_settings_keyboard), contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(painterResource(ImeR.drawable.zk_ic_keyboard), contentDescription = null, modifier = Modifier.size(24.dp))
             Text(
                 stringResource(R.string.settings_setup_prompt),
                 Modifier.weight(1f),

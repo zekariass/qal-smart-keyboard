@@ -530,7 +530,7 @@ class DrawPanelView(context: Context) : UtilityPanelView(context) {
     /** A 48dp icon button: [selected] = the accent fill; a disabled one is dimmed (it stays focusable, named, and can be read). */
     private fun glyphButton(icon: ToolIcon, description: String, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit): View {
         val tint = textColorOf(if (selected) PadStyle.ACCENT else PadStyle.SPECIAL)
-        return iconControl(description, selected, enabled, { v, canvas, paint -> ToolIcons.draw(canvas, icon, v.width / 2f, v.height / 2f, 22f * d, tint, paint) }, onClick)
+        return iconControl(description, selected, enabled, { v, canvas, paint -> ToolIcons.draw(v.context, canvas, icon, v.width / 2f, v.height / 2f, 22f * d, tint, paint) }, onClick)
     }
 
     // Sample strokes for the brush buttons: a little wave, drawn by the same renderer as the canvas.

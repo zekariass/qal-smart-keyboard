@@ -94,6 +94,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
+import com.qalsmartkeyboard.ime.R as ImeR
 
 private fun languageNameRes(code: String): Int = when (code) {
     "am" -> R.string.lang_am
@@ -205,14 +206,14 @@ fun OnboardingScreen(
                     stringResource(R.string.onb_back),
                     onBack,
                     modifier = Modifier.weight(1f),
-                    leadingIcon = R.drawable.ic_settings_arrow_back,
+                    leadingIcon = ImeR.drawable.zk_ic_arrow_left,
                 )
                 ZekeyPrimaryButton(
                     stringResource(if (finalStep) R.string.onb_finish else R.string.onb_continue),
                     onNext,
                     modifier = Modifier.weight(1f),
                     enabled = state.canContinue,
-                    trailingIcon = if (finalStep) R.drawable.ic_settings_check else R.drawable.ic_settings_arrow_forward,
+                    trailingIcon = if (finalStep) ImeR.drawable.zk_ic_check else ImeR.drawable.zk_ic_arrow_right,
                 )
             } else {
                 ZekeyPrimaryButton(
@@ -220,7 +221,7 @@ fun OnboardingScreen(
                     onNext,
                     modifier = Modifier.fillMaxWidth(0.68f),
                     enabled = state.canContinue,
-                    trailingIcon = R.drawable.ic_settings_arrow_forward,
+                    trailingIcon = ImeR.drawable.zk_ic_arrow_right,
                 )
             }
         }
@@ -294,7 +295,7 @@ private fun PrivacyCard() {
         verticalArrangement = Arrangement.spacedBy(11.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_settings_shield), contentDescription = null, tint = OnboardingColors.Accent, modifier = Modifier.size(22.dp))
+            Icon(painterResource(ImeR.drawable.zk_ic_shield), contentDescription = null, tint = OnboardingColors.Accent, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Text(
                 stringResource(R.string.onb_privacy_title),
@@ -313,7 +314,7 @@ private fun PrivacyCard() {
 @Composable
 private fun PrivacyPoint(text: Int) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(R.drawable.ic_settings_check), contentDescription = null, tint = OnboardingColors.Success, modifier = Modifier.size(18.dp))
+        Icon(painterResource(ImeR.drawable.zk_ic_check), contentDescription = null, tint = OnboardingColors.Success, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
         Text(stringResource(text), color = OnboardingColors.Text, style = MaterialTheme.typography.bodyMedium)
     }
@@ -325,11 +326,11 @@ private fun FeatureLanguageStep() {
     FeatureStep(
         title = stringResource(R.string.onb_feature_language_title),
         body = stringResource(R.string.onb_feature_language_body),
-        primaryIcon = R.drawable.ic_settings_translate,
-        satelliteIcons = listOf(R.drawable.ic_settings_text_fields, R.drawable.ic_onb_globe_outline, R.drawable.ic_settings_language),
+        primaryIcon = ImeR.drawable.zk_ic_translate,
+        satelliteIcons = listOf(ImeR.drawable.zk_ic_type, R.drawable.ic_onb_globe_outline, ImeR.drawable.zk_ic_globe),
         points = listOf(
-            R.drawable.ic_settings_text_fields to R.string.onb_feature_language_point_phonetic,
-            R.drawable.ic_settings_translate to R.string.onb_feature_language_point_translate,
+            ImeR.drawable.zk_ic_type to R.string.onb_feature_language_point_phonetic,
+            ImeR.drawable.zk_ic_translate to R.string.onb_feature_language_point_translate,
             R.drawable.ic_onb_globe_outline to R.string.onb_feature_language_point_switch,
         ),
     )
@@ -341,10 +342,10 @@ private fun FeaturePasswordsStep() {
         title = stringResource(R.string.onb_feature_passwords_title),
         body = stringResource(R.string.onb_feature_passwords_body),
         primaryIcon = R.drawable.ic_vault_lock,
-        satelliteIcons = listOf(R.drawable.ic_vault_key, R.drawable.ic_settings_shield, R.drawable.ic_vault_eye_off),
+        satelliteIcons = listOf(R.drawable.ic_vault_key, ImeR.drawable.zk_ic_shield, R.drawable.ic_vault_eye_off),
         points = listOf(
             R.drawable.ic_vault_lock to R.string.onb_feature_passwords_point_manager,
-            R.drawable.ic_settings_shield to R.string.onb_feature_passwords_point_private,
+            ImeR.drawable.zk_ic_shield to R.string.onb_feature_passwords_point_private,
         ),
     )
 }
@@ -355,11 +356,11 @@ private fun FeatureCreativeStep() {
         title = stringResource(R.string.onb_feature_creative_title),
         body = stringResource(R.string.onb_feature_creative_body),
         primaryIcon = R.drawable.ic_onb_draw,
-        satelliteIcons = listOf(R.drawable.ic_onb_qr, R.drawable.ic_pw_sparkle, R.drawable.ic_send),
+        satelliteIcons = listOf(R.drawable.ic_onb_qr, ImeR.drawable.zk_ic_sparkles, R.drawable.ic_send),
         points = listOf(
             R.drawable.ic_onb_draw to R.string.onb_feature_creative_point_draw,
             R.drawable.ic_onb_qr to R.string.onb_feature_creative_point_qr,
-            R.drawable.ic_pw_sparkle to R.string.onb_feature_creative_point_art,
+            ImeR.drawable.zk_ic_sparkles to R.string.onb_feature_creative_point_art,
         ),
     )
 }
@@ -370,7 +371,7 @@ private fun FeatureToolsStep() {
         title = stringResource(R.string.onb_feature_tools_title),
         body = stringResource(R.string.onb_feature_tools_body),
         primaryIcon = R.drawable.ic_onb_calculator,
-        satelliteIcons = listOf(R.drawable.ic_onb_units, R.drawable.ic_settings_tune, R.drawable.ic_settings_book),
+        satelliteIcons = listOf(R.drawable.ic_onb_units, R.drawable.ic_settings_tune, ImeR.drawable.zk_ic_book),
         points = listOf(
             R.drawable.ic_onb_calculator to R.string.onb_feature_tools_point_calculator,
             R.drawable.ic_onb_units to R.string.onb_feature_tools_point_units,
@@ -788,7 +789,7 @@ private fun TutorialStep(state: OnboardingState, onReturnToKeyboardSetup: () -> 
             stringResource(R.string.onb_return_to_keyboard_setup),
             onReturnToKeyboardSetup,
             modifier = Modifier.fillMaxWidth(),
-            leadingIcon = R.drawable.ic_settings_arrow_back,
+            leadingIcon = ImeR.drawable.zk_ic_arrow_left,
         )
     }
     OutlinedTextField(
@@ -813,7 +814,7 @@ private fun TipsCard() {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_pw_sparkle), contentDescription = null, tint = OnboardingColors.Accent, modifier = Modifier.size(20.dp))
+            Icon(painterResource(ImeR.drawable.zk_ic_sparkles), contentDescription = null, tint = OnboardingColors.Accent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(9.dp))
             Text(
                 stringResource(R.string.onb_tips_title),

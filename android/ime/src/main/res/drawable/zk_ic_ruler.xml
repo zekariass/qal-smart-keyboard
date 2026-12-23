@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zekey icon set (ADR 0053), from Figma WXPJvV88a38bg16QuL3pKQ page 03. Paths from Lucide (ISC licence). Tinted at runtime. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M21.3 15.3C21.5237 15.523 21.7013 15.7879 21.8224 16.0796C21.9435 16.3714 22.0059 16.6841 22.0059 17C22.0059 17.3159 21.9435 17.6286 21.8224 17.9204C21.7013 18.2121 21.5237 18.477 21.3 18.7L18.7 21.3C18.477 21.5237 18.2121 21.7013 17.9203 21.8224C17.6286 21.9435 17.3159 22.0059 17 22.0059C16.6841 22.0059 16.3713 21.9435 16.0796 21.8224C15.7879 21.7013 15.523 21.5237 15.3 21.3L2.69999 8.7C2.25054 8.24838 1.99823 7.63715 1.99823 7C1.99823 6.36285 2.25054 5.75162 2.69999 5.3L5.29999 2.7C5.75161 2.25056 6.36283 1.99825 6.99999 1.99825C7.63714 1.99825 8.24836 2.25056 8.69999 2.7L21.3 15.3Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M14.5 12.5L16.5 10.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M11.5 9.5L13.5 7.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M8.5 6.5L10.5 4.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M17.5 15.5L19.5 13.5"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

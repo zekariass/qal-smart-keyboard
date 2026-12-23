@@ -490,14 +490,14 @@ class CandidateStripView(context: Context) : View(context) {
             canvas.drawCircle(cx, cy, r, shape)
         }
         val size = ICON_DP * d
-        ToolIcons.draw(canvas, icon, cx, cy, size, if (active) theme.onAccent else (tint ?: textColor), iconPaint)
+        ToolIcons.draw(context, canvas, icon, cx, cy, size, if (active) theme.onAccent else (tint ?: textColor), iconPaint)
         if (s.locked && !active) {
             val b = LOCK_DP * d
             val bx = cx + size / 2 - b / 4
             val by = cy + size / 2 - b / 4
             shape.color = bg
             canvas.drawCircle(bx, by, b * 0.75f, shape)
-            ToolIcons.draw(canvas, ToolIcon.LOCK, bx, by, b, theme.hintText, iconPaint, strokeScale = 1.4f)
+            ToolIcons.draw(context, canvas, ToolIcon.LOCK, bx, by, b, theme.hintText, iconPaint, strokeScale = 1.4f)
         }
     }
 

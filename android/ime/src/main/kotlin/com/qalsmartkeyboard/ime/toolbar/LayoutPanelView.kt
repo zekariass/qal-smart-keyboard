@@ -217,7 +217,7 @@ class LayoutPanelView(context: Context) : FrameLayout(context) {
             if (!on) return
             fill.color = theme.accent
             canvas.drawCircle(width / 2f, height / 2f, width / 2f, fill)
-            ToolIcons.draw(canvas, ToolIcon.CHECK, width / 2f, height / 2f, width * 0.62f, theme.onAccent, icon, strokeScale = 1.3f)
+            ToolIcons.draw(context, canvas, ToolIcon.CHECK, width / 2f, height / 2f, width * 0.62f, theme.onAccent, icon, strokeScale = 1.3f)
         }
     }
 

@@ -616,7 +616,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         }
 
         override fun onDraw(canvas: Canvas) {
-            ToolIcons.draw(canvas, icon, width / 2f, height / 2f, sizeDp * d, color, paint)
+            ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, sizeDp * d, color, paint)
         }
     }
 

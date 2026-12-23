@@ -173,6 +173,7 @@ private fun MicButton(active: Boolean, description: String, onClick: () -> Unit)
     val listening = stringResource(ImeR.string.voice_listening_short)
     val tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     val fill = MaterialTheme.colorScheme.primary
+    val context = LocalContext.current
     IconButton(
         onClick = onClick,
         modifier = Modifier.semantics {
@@ -183,7 +184,7 @@ private fun MicButton(active: Boolean, description: String, onClick: () -> Unit)
         Canvas(Modifier.size(32.dp)) {
             if (active) drawCircle(fill)
             drawIntoCanvas { c ->
-                ToolIcons.draw(c.nativeCanvas, ToolIcon.MIC, size.width / 2f, size.height / 2f, size.minDimension * 0.7f, tint.toArgb(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
+                ToolIcons.draw(context, c.nativeCanvas, ToolIcon.MIC, size.width / 2f, size.height / 2f, size.minDimension * 0.7f, tint.toArgb(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
             }
         }
     }

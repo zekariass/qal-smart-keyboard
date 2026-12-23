@@ -38,6 +38,7 @@ import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.qalsmartkeyboard.ime.R as ImeR
 
 // -----------------------------------------------------------------------------------------------
 // Import from a browser or another manager, and export (R3 sections 2 and 3, decision 13)
@@ -142,7 +143,7 @@ internal fun ImportChooseScreen(blockedReason: String?, busy: Boolean, onChoose:
                     }
                 }
             }
-            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_import_plain_warning))
+            InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_import_plain_warning))
             blockedReason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = VaultColors.Error) }
             VaultPrimaryButton(stringResource(R.string.pm_import_choose), enabled = !busy && blockedReason == null, onClick = onChoose)
         }
@@ -203,10 +204,10 @@ internal fun ImportPreviewScreen(
                 ) { onPolicy(if (it == 0) DuplicatePolicy.SKIP else DuplicatePolicy.KEEP_BOTH) }
             }
             if (preview.noAutofillCount > 0) {
-                InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = pluralStringResource(R.plurals.pm_import_note_no_autofill, preview.noAutofillCount, preview.noAutofillCount))
+                InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = pluralStringResource(R.plurals.pm_import_note_no_autofill, preview.noAutofillCount, preview.noAutofillCount))
             }
             if (preview.otpCount > 0) {
-                InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = pluralStringResource(R.plurals.pm_import_note_otp, preview.otpCount, preview.otpCount))
+                InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = pluralStringResource(R.plurals.pm_import_note_otp, preview.otpCount, preview.otpCount))
             }
             if (preview.unterminatedQuote) {
                 Text(stringResource(R.string.pm_import_note_quote), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
@@ -324,7 +325,7 @@ internal fun ExportScreen(
                 ConfirmMatchText(password, confirm)
                 if (password.isNotEmpty()) VaultStrengthMeter(password, minLength = MasterPasswordPolicy.MIN_LENGTH)
             }
-            InfoRow(icon = R.drawable.ic_settings_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_export_encrypted_note))
+            InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_export_encrypted_note))
             VaultPrimaryButton(stringResource(R.string.pm_export_save_encrypted), enabled = !busy && ready) {
                 if (useMaster) onSaveWithMaster(password) else confirming = true
             }

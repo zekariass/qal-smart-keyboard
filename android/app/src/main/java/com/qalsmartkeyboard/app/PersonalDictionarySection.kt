@@ -29,6 +29,7 @@ import com.qalsmartkeyboard.ime.userdict.UserDictionary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.qalsmartkeyboard.ime.R as ImeR
 
 private const val PAGE = 50
 
@@ -107,7 +108,7 @@ private fun LanguageWords(language: String, words: List<String>, onDelete: (Stri
         onClick = { expanded = !expanded },
         trailing = {
             Icon(
-                painterResource(if (expanded) R.drawable.ic_settings_collapse else R.drawable.ic_settings_expand),
+                painterResource(if (expanded) ImeR.drawable.zk_ic_chevron_up else ImeR.drawable.zk_ic_chevron_down),
                 contentDescription = stringResource(if (expanded) R.string.pd_hide else R.string.pd_show),
             )
         },
@@ -118,7 +119,7 @@ private fun LanguageWords(language: String, words: List<String>, onDelete: (Stri
                 headlineContent = { Text(w) },
                 trailingContent = {
                     IconButton(onClick = { onDelete(w) }) {
-                        Icon(painterResource(R.drawable.ic_settings_close), contentDescription = stringResource(R.string.pd_delete_description, w))
+                        Icon(painterResource(ImeR.drawable.zk_ic_x), contentDescription = stringResource(R.string.pd_delete_description, w))
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),

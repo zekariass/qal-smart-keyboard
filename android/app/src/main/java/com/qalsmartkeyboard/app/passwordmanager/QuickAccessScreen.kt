@@ -41,6 +41,7 @@ import com.qalsmartkeyboard.app.autofill.AutofillEnablement
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.qalsmartkeyboard.ime.R as ImeR
 
 // -----------------------------------------------------------------------------------------------
 // "Set up quick access" (R2 P7): which of the switches that put passwords within reach are on
@@ -195,9 +196,9 @@ private fun QuickAccessCard(row: QuickAccessRow, onAction: (QuickAccessRow) -> U
             Text(stringResource(text.title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val (icon, tint) = when (row.state) {
-                    QuickAccessState.ON -> R.drawable.ic_settings_check to VaultColors.Success
+                    QuickAccessState.ON -> ImeR.drawable.zk_ic_check to VaultColors.Success
                     QuickAccessState.OFF -> R.drawable.ic_vault_warning to VaultColors.Amber
-                    QuickAccessState.CANNOT_CHECK, QuickAccessState.UNAVAILABLE -> R.drawable.ic_settings_info to VaultColors.TextSecondary
+                    QuickAccessState.CANNOT_CHECK, QuickAccessState.UNAVAILABLE -> ImeR.drawable.zk_ic_info to VaultColors.TextSecondary
                 }
                 Icon(painterResource(icon), null, tint = tint, modifier = Modifier.size(18.dp))
                 Text(stringResource(text.stateLabel), fontWeight = FontWeight.SemiBold, color = tint, style = MaterialTheme.typography.bodyMedium)

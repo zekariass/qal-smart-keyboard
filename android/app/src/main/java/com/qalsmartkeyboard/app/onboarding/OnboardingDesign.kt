@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Fixed onboarding palette from images/setup-journey.png: a branded dark surface regardless of the keyboard theme. */
 internal object OnboardingColors {
@@ -159,7 +160,7 @@ internal fun ZekeyHeroIcon(icon: Int, modifier: Modifier = Modifier, badge: Bool
                         .border(3.dp, OnboardingColors.Background, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painterResource(R.drawable.ic_settings_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                    Icon(painterResource(ImeR.drawable.zk_ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
                 }
             }
         }
@@ -218,7 +219,7 @@ internal fun ZekeyStatusCard(ok: Boolean, text: String, modifier: Modifier = Mod
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painterResource(if (ok) R.drawable.ic_settings_check else R.drawable.ic_settings_close),
+            painterResource(if (ok) ImeR.drawable.zk_ic_check else ImeR.drawable.zk_ic_x),
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(21.dp),
@@ -231,7 +232,7 @@ internal fun ZekeyStatusCard(ok: Boolean, text: String, modifier: Modifier = Mod
 @Composable
 internal fun ZekeyInfoNote(text: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.Top) {
-        Icon(painterResource(R.drawable.ic_settings_info), contentDescription = null, tint = OnboardingColors.TextMuted, modifier = Modifier.padding(top = 2.dp).size(17.dp))
+        Icon(painterResource(ImeR.drawable.zk_ic_info), contentDescription = null, tint = OnboardingColors.TextMuted, modifier = Modifier.padding(top = 2.dp).size(17.dp))
         Spacer(Modifier.width(9.dp))
         Text(text, color = OnboardingColors.TextMuted, style = MaterialTheme.typography.bodySmall)
     }

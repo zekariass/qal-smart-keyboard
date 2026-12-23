@@ -88,6 +88,7 @@ import com.qalsmartkeyboard.aiclient.FeatureAccess
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.creative.cards.ExportFormat
 import com.qalsmartkeyboard.app.themes.LockIcon
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Which export the user asked for (the dialog says what a flattened copy means before it is made). */
 enum class ExportKind { SAVE, SHARE }
@@ -137,7 +138,7 @@ fun AnnotatorScreen(
                 title = { Text(stringResource(R.string.annot_screen_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_settings_arrow_back), contentDescription = stringResource(R.string.onb_back))
+                        Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = stringResource(R.string.onb_back))
                     }
                 },
                 actions = {

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
  * The sign-in screen's palette: fixed dark surfaces rather than theme colours, with purple reserved for
@@ -142,14 +143,14 @@ internal fun AuthHeader(modifier: Modifier = Modifier) {
                     .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_settings_keyboard), contentDescription = null, tint = AuthOnAccent, modifier = Modifier.size(30.dp))
+                Icon(painterResource(ImeR.drawable.zk_ic_keyboard), contentDescription = null, tint = AuthOnAccent, modifier = Modifier.size(30.dp))
             }
             Box(
                 Modifier.offset(x = 5.dp, y = (-5).dp).size(22.dp).clip(CircleShape)
                     .background(Color.White).border(1.dp, AuthControlBorder, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_pw_crown), contentDescription = null, tint = AuthAccent, modifier = Modifier.size(14.dp))
+                Icon(painterResource(ImeR.drawable.zk_ic_crown), contentDescription = null, tint = AuthAccent, modifier = Modifier.size(14.dp))
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -167,9 +168,9 @@ internal fun AuthHeader(modifier: Modifier = Modifier) {
 @Composable
 internal fun GuestBenefits(modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BenefitItem(R.drawable.ic_pw_sparkle, R.string.si_benefit_sync, Modifier.weight(1f))
+        BenefitItem(ImeR.drawable.zk_ic_sparkles, R.string.si_benefit_sync, Modifier.weight(1f))
         BenefitItem(R.drawable.ic_settings_tune, R.string.si_benefit_settings, Modifier.weight(1f))
-        BenefitItem(R.drawable.ic_pw_crown, R.string.si_benefit_premium, Modifier.weight(1f))
+        BenefitItem(ImeR.drawable.zk_ic_crown, R.string.si_benefit_premium, Modifier.weight(1f))
     }
 }
 
@@ -205,8 +206,8 @@ internal fun AuthMethodSelector(method: SignInMethod, onMethod: (SignInMethod) -
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        AuthSegment(method == SignInMethod.PHONE, R.drawable.ic_settings_phone, R.string.si_method_phone, Modifier.weight(1f)) { onMethod(SignInMethod.PHONE) }
-        AuthSegment(method == SignInMethod.EMAIL, R.drawable.ic_settings_mail, R.string.si_method_email, Modifier.weight(1f)) { onMethod(SignInMethod.EMAIL) }
+        AuthSegment(method == SignInMethod.PHONE, ImeR.drawable.zk_ic_phone, R.string.si_method_phone, Modifier.weight(1f)) { onMethod(SignInMethod.PHONE) }
+        AuthSegment(method == SignInMethod.EMAIL, ImeR.drawable.zk_ic_mail, R.string.si_method_email, Modifier.weight(1f)) { onMethod(SignInMethod.EMAIL) }
     }
 }
 
@@ -376,7 +377,7 @@ internal fun AuthBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) 
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
         modifier = modifier,
     ) {
-        Icon(painterResource(R.drawable.ic_settings_arrow_back), contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.onb_back), style = MaterialTheme.typography.titleSmall)
     }

@@ -60,6 +60,7 @@ import com.qalsmartkeyboard.ime.theme.ThemeNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
  * Whether this device may use premium themes, from the injected port (the cached verified entitlement token). The
@@ -294,7 +295,7 @@ private fun ThemeCard(id: String, appliedId: String, systemDark: Boolean, onPrev
             )
             if (isApplied) {
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_settings_check), contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(12.dp))
+                    Icon(painterResource(ImeR.drawable.zk_ic_check), contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(12.dp))
                 }
             }
         }

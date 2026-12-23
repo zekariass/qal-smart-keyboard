@@ -117,7 +117,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     private val swapButton = IconView(context, ToolIcon.SWAP, 22f).also { button(it, R.string.ai_direction_swap) { swap() } }
     private val settingsButton = IconView(context, ToolIcon.SETTINGS, 20f).also { button(it, R.string.translate_settings) { onLink(AiLink.TRANSLATION) } }
     private val backButton = IconView(context, ToolIcon.BACK, 22f).also { button(it, R.string.ai_panel_back) { tap { onBack() } } }
-    private val closeButton = IconView(context, ToolIcon.CLOSE, 22f, AiIcons.KEYBOARD).also { button(it, R.string.ai_panel_close) { tap { onClose() } } }
+    private val closeButton = IconView(context, ToolIcon.KEYBOARD, 22f).also { button(it, R.string.ai_panel_close) { tap { onClose() } } }
 
     // ---------------------------------------------------------------- box
     /** The text to translate: an editable field with a cursor and a selection (ADR 0038). */
@@ -450,7 +450,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             setPadding(dp(10f), 0, dp(10f), 0)
             if (icon != null) {
                 val px = dp(18f)
-                setCompoundDrawables(ToolIconDrawable(icon, fg, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
+                setCompoundDrawables(ToolIconDrawable(context, icon, fg, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
                 compoundDrawablePadding = dp(6f)
             }
             background = GradientDrawable().apply {
@@ -642,7 +642,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         setPadding(dp(if (icon != null) 12f else 16f), 0, dp(16f), 0)
         if (icon != null) {
             val px = dp(18f)
-            setCompoundDrawables(ToolIconDrawable(icon, fg, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
+            setCompoundDrawables(ToolIconDrawable(context, icon, fg, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
             compoundDrawablePadding = dp(6f)
         }
         background = GradientDrawable().apply {
@@ -684,7 +684,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     }
 
     /** One icon of the keyboard's family ([ToolIcons]) centred in the view, in [color]. */
-    internal class IconView(context: Context, val icon: ToolIcon, private val sizeDp: Float, private val path: String? = null) : View(context) {
+    internal class IconView(context: Context, val icon: ToolIcon, private val sizeDp: Float) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         var color: Int = 0xFF000000.toInt()
             set(value) {
@@ -695,17 +695,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
 
         override fun onDraw(canvas: Canvas) {
             val size = sizeDp * resources.displayMetrics.density
-            if (path != null) {
-                // An icon of the AI panels' own set ([AiIcons]) where the keyboard's family has none (the keyboard glyph).
-                val px = size.toInt()
-                val drawable = AiIconDrawable(path, color, px)
-                val left = (width - px) / 2
-                val top = (height - px) / 2
-                drawable.setBounds(left, top, left + px, top + px)
-                drawable.draw(canvas)
-            } else {
-                ToolIcons.draw(canvas, icon, width / 2f, height / 2f, size, color, paint)
-            }
+            ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, size, color, paint)
         }
     }
 

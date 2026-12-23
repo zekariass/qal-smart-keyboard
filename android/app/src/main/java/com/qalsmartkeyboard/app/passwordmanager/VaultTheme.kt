@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qalsmartkeyboard.app.R
 import java.util.UUID
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
  * Dark, branded design system for the password vault. The vault is a fixed dark surface on every keyboard theme, the
@@ -357,10 +358,10 @@ fun VaultSearchInput(value: String, onValue: (String) -> Unit, placeholder: Stri
     OutlinedTextField(
         value, onValue, singleLine = true,
         placeholder = { Text(placeholder, color = VaultColors.TextSecondary.copy(alpha = 0.7f)) },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_settings_search), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(20.dp)) },
+        leadingIcon = { Icon(painterResource(ImeR.drawable.zk_ic_search), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(20.dp)) },
         trailingIcon = {
             if (value.isNotEmpty()) IconButton(onClick = { onValue("") }) {
-                Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.pm_clear_search), tint = VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
+                Icon(painterResource(ImeR.drawable.zk_ic_x), stringResource(R.string.pm_clear_search), tint = VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
             }
         },
         shape = RoundedCornerShape(12.dp),
@@ -419,7 +420,7 @@ fun VaultHeader(title: String, onBack: (() -> Unit)?, actions: (@Composable RowS
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) {
             IconButton(onClick = onBack) {
-                Icon(painterResource(R.drawable.ic_settings_arrow_back), stringResource(R.string.pm_back), tint = VaultColors.TextPrimary)
+                Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), stringResource(R.string.pm_back), tint = VaultColors.TextPrimary)
             }
         } else Spacer(Modifier.width(48.dp))
         Text(
@@ -461,7 +462,7 @@ fun VaultShieldBadge(size: Int = 96) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painterResource(R.drawable.ic_settings_shield), null,
+            painterResource(ImeR.drawable.zk_ic_shield), null,
             tint = Color.White,
             modifier = Modifier.size((size / 2).dp),
         )
@@ -527,7 +528,7 @@ fun VaultChecklistItem(label: String, satisfied: Boolean) {
         if (satisfied) {
             Surface(shape = CircleShape, color = VaultColors.Success, modifier = Modifier.size(18.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_settings_check), null, tint = VaultColors.Background, modifier = Modifier.size(12.dp))
+                    Icon(painterResource(ImeR.drawable.zk_ic_check), null, tint = VaultColors.Background, modifier = Modifier.size(12.dp))
                 }
             }
         } else {
@@ -648,7 +649,7 @@ fun VaultNavRow(title: String, subtitle: String? = null, icon: Painter? = null, 
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = if (danger) VaultColors.Error else VaultColors.TextPrimary)
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (danger) VaultColors.Error.copy(alpha = 0.75f) else VaultColors.TextSecondary) }
             }
-            Icon(painterResource(R.drawable.ic_settings_arrow_forward), null, tint = if (danger) VaultColors.Error.copy(alpha = 0.6f) else VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
+            Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = if (danger) VaultColors.Error.copy(alpha = 0.6f) else VaultColors.TextSecondary, modifier = Modifier.size(18.dp))
         }
     }
 }

@@ -72,6 +72,7 @@ import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** What the studio gives a tool's screen: the way back to the hub and the way to the plans screen (a locked premium part). */
 class CreativeToolHost(val onBack: () -> Unit, val onUnlock: () -> Unit)
@@ -96,7 +97,7 @@ class CreativeTool(
 /** The tools of the studio, in the order the hub shows them. */
 object CreativeTools {
     val all: List<CreativeTool> = listOf(
-        CreativeTool("cards", R.string.card_title, R.string.studio_cards_summary, R.drawable.ic_settings_palette) { host, modifier -> CardMakerRoute(host, modifier) },
+        CreativeTool("cards", R.string.card_title, R.string.studio_cards_summary, ImeR.drawable.zk_ic_palette) { host, modifier -> CardMakerRoute(host, modifier) },
         CreativeTool("annotator", R.string.annot_title, R.string.studio_annot_summary, R.drawable.ic_annot_tool) { host, modifier -> AnnotatorRoute(host, modifier) },
     )
 

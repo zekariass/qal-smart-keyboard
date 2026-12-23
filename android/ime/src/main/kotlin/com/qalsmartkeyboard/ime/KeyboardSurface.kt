@@ -318,12 +318,12 @@ class KeyboardSurface(context: Context) : View(context) {
                 val color = if (key.kind == KeyKind.ENTER) onAccent else specialText
                 if (key.kind == KeyKind.GLOBE && key.label.isNotEmpty()) {
                     // The bare globe read as "internet": the language's tag under the icon says what it switches.
-                    ToolIcons.draw(canvas, keyIcon, p.rect.centerX(), p.rect.centerY() - 4.5f * d, size * 0.85f, color, icon)
+                    ToolIcons.draw(context, canvas, keyIcon, p.rect.centerX(), p.rect.centerY() - 4.5f * d, size * 0.85f, color, icon)
                     fitText(key.label, p.rect.width() - 4f * d, 10f * d)
                     text.color = color
                     canvas.drawText(key.label, p.rect.centerX(), p.rect.bottom - 4f * d, text)
                 } else {
-                    ToolIcons.draw(canvas, keyIcon, p.rect.centerX(), p.rect.centerY(), size, color, icon)
+                    ToolIcons.draw(context, canvas, keyIcon, p.rect.centerX(), p.rect.centerY(), size, color, icon)
                 }
                 continue
             }
