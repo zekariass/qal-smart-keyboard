@@ -461,19 +461,15 @@ class EditorAiAccess(private val adapter: InputConnectionAdapter, private val co
     override fun replaceSelection(expected: String, replacement: String): Boolean {
         val e = ed ?: return false
         if (e.getSelectedText()?.toString() != expected) return false
-        edit(e) { e.commitText(replacement) }
-        return true
+        return edit(e) { e.commitText(replacement) }
     }
 
     override fun replaceBeforeCursor(expected: String, replacement: String): Boolean {
         val e = ed ?: return false
         if (!e.getSelectedText().isNullOrEmpty()) return false
         if (e.getTextBeforeCursor(expected.length)?.toString() != expected) return false
-        edit(e) {
-            e.deleteSurroundingText(expected.length)
-            e.commitText(replacement)
-        }
-        return true
+        // Nothing is committed when the delete failed: the result never lands next to the original.
+        return edit(e) { e.deleteSurroundingText(expected.length) && e.commitText(replacement) }
     }
 
     override fun insertAtCursor(text: String): Boolean {
@@ -485,8 +481,7 @@ class EditorAiAccess(private val adapter: InputConnectionAdapter, private val co
         }
         val before = e.getTextBeforeCursor(1)
         val space = if (!before.isNullOrEmpty() && !before.last().isWhitespace()) " " else ""
-        edit(e) { e.commitText(space + text) }
-        return true
+        return edit(e) { e.commitText(space + text) }
     }
 
     /** Only text the editor provably reports in full ([EditorOps.getAllText]); null otherwise, so callers fall back to the sentence. */
@@ -500,24 +495,31 @@ class EditorAiAccess(private val adapter: InputConnectionAdapter, private val co
         // the next key wiped it.
         val start = adapter.selectionStart
         val end = adapter.selectionEnd
+        // Refused: the cursor goes back where it was (to the end when it is unknown), so nothing stays selected.
+        fun putBack() { if (start >= 0 && end >= 0) e.setSelection(start, end) else e.setSelection(expected.length, expected.length) }
         e.setSelection(0, expected.length)
         if (e.getSelectedText()?.toString() != expected) {
-            // Refused: the cursor goes back where it was (to the end when it is unknown), so nothing stays selected.
-            if (start >= 0 && end >= 0) e.setSelection(start, end) else e.setSelection(expected.length, expected.length)
+            putBack()
             return false
         }
-        edit(e) { e.commitText(replacement) }
-        return true
+        if (edit(e) { e.commitText(replacement) }) return true
+        putBack()
+        return false
     }
 
-    private inline fun edit(e: EditorOps, block: () -> Unit) {
+    /**
+     * Runs [block] as one batch edit; its answer is whether the editor took the edit (false: the connection is gone,
+     * nothing was applied, so the caller keeps the result on screen instead of reporting it applied).
+     */
+    private inline fun edit(e: EditorOps, block: () -> Boolean): Boolean {
         e.beginBatchEdit()
-        try {
+        val ok = try {
             block()
         } finally {
             e.endBatchEdit()
         }
         adapter.editedExternally()
+        return ok
     }
 
     internal companion object {

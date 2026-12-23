@@ -31,6 +31,9 @@ class FakeEditor(initial: String = "") : EditorOps {
     /** False: `deleteSurroundingText` is ignored (TYPE_NULL hosts only see key events). */
     var honoursDeleteSurrounding = true
 
+    /** False: the connection is gone: `commitText` and `deleteSurroundingText` change nothing and answer false. */
+    var acceptsEdits = true
+
     val keys = ArrayList<Int>()
     val actions = ArrayList<Int>()
     val calls = ArrayList<String>()
@@ -100,6 +103,7 @@ class FakeEditor(initial: String = "") : EditorOps {
 
     override fun deleteSurroundingText(beforeLength: Int): Boolean {
         calls += "deleteSurroundingText($beforeLength)"
+        if (!acceptsEdits) return false
         if (!honoursDeleteSurrounding) return true
         val a = selStart
         val start = maxOf(0, a - beforeLength)
@@ -116,6 +120,7 @@ class FakeEditor(initial: String = "") : EditorOps {
 
     override fun commitText(text: String): Boolean {
         calls += "commitText"
+        if (!acceptsEdits) return false
         if (compStart >= 0) replace(compStart, compEnd, text) else replace(selStart, selEnd, text)
         compStart = -1
         compEnd = -1

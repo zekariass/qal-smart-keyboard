@@ -132,6 +132,37 @@ class AiToolbarControllerTest {
         assertEquals("Good morning እንደምን አደርክ", h.ed.text.toString())
     }
 
+    /** The connection died before the tap: Insert and Replace say so and keep the (charged) result on screen. */
+    @Test fun anEditTheEditorRefusesIsNotReportedAppliedAndTheResultStays() {
+        val h = H("Good morning")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("እንደምን አደርክ"))
+        h.ed.acceptsEdits = false
+        assertEquals(AiApplied.FAILED, h.c.insert())
+        assertEquals("እንደምን አደርክ", h.review().shownText)
+        assertTrue(h.c.replace() != AiApplied.REPLACED)
+        assertEquals("the result is still shown", "እንደምን አደርክ", h.review().shownText)
+        assertEquals("Good morning", h.ed.text.toString())
+        h.ed.acceptsEdits = true
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("እንደምን አደርክ", h.ed.text.toString())
+    }
+
+    /** Each edit of [EditorAiAccess] answers false when the editor does not take it. */
+    @Test fun everyEditorAccessEditReportsARefusedCommit() {
+        val ed = FakeEditor("one two")
+        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 7, 7) }
+        val access = EditorAiAccess(adapter) {}
+        ed.acceptsEdits = false
+        assertFalse(access.insertAtCursor("x"))
+        assertFalse(access.replaceBeforeCursor("two", "2"))
+        assertFalse(access.replaceAll("one two", "1 2"))
+        ed.selStart = 4
+        adapter.onSelectionUpdate(4, 7, -1, -1)
+        assertFalse(access.replaceSelection("two", "2"))
+        assertEquals("one two", ed.text.toString())
+    }
+
     @Test fun insertAfterASelectionCollapsesItFirst() {
         val h = H("abc def ghi")
         h.ed.selStart = 4
