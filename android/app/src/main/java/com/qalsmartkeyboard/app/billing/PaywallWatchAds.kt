@@ -3,17 +3,14 @@ package com.qalsmartkeyboard.app.billing
 import com.qalsmartkeyboard.app.monetization.rewardStateTextRes
 import android.app.Activity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +40,8 @@ import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.monetization.MonetizationApi
 import com.qalsmartkeyboard.app.monetization.RewardedAdController
 import com.qalsmartkeyboard.app.monetization.RewardedCreditsState
+import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 
 /** The paywall's credit-reward placement. Theme rewards intentionally live only in the theme picker. */
 @Composable
@@ -63,10 +62,11 @@ fun WatchAdsTab(modifier: Modifier = Modifier, onWalletRefresh: () -> Unit = {})
         controller?.refresh()
     }
 
-    Column(modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-            Text(stringResource(R.string.pw_earn_rewards_title), color = PaywallText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-            Text(stringResource(R.string.pw_earn_rewards_body), color = PaywallTextSecondary, style = MaterialTheme.typography.bodyMedium)
+    val colors = ZekeyTheme.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s12)) {
+        Column(Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.pw_earn_rewards_title), color = colors.textPrimary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.pw_earn_rewards_body), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
         }
         val c = controller
         when {
@@ -84,47 +84,49 @@ fun WatchAdsTab(modifier: Modifier = Modifier, onWalletRefresh: () -> Unit = {})
 
 @Composable
 private fun RewardsLoading() {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(PaywallCard).border(1.dp, PaywallBorder, RoundedCornerShape(18.dp)).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = PaywallLight)
-        Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.pw_ads_loading), color = PaywallTextSecondary, style = MaterialTheme.typography.bodyMedium)
+    val colors = ZekeyTheme.colors
+    PaywallCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = colors.accent)
+            Spacer(Modifier.width(ZekeySpacing.s12))
+            Text(stringResource(R.string.pw_ads_loading), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
 @Composable
 private fun RewardsError(onRetry: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(PaywallCard).border(1.dp, PaywallBorder, RoundedCornerShape(18.dp)).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.pw_ads_unavailable), color = PaywallText, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.pay_retry), color = PaywallLight) }
+    val colors = ZekeyTheme.colors
+    PaywallCard {
+        Text(stringResource(R.string.pw_ads_unavailable), color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.pay_retry), color = colors.accent) }
     }
 }
 
 @Composable
 private fun CreditRewardCard(state: RewardedCreditsState, canShow: Boolean, onWatch: () -> Unit, onRetry: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PaywallCardElevated).border(1.dp, PaywallBorder, RoundedCornerShape(20.dp)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    val colors = ZekeyTheme.colors
+    PaywallCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(PaywallPrimary.copy(alpha = 0.24f)), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_pw_coins), contentDescription = null, tint = PaywallLight, modifier = Modifier.size(27.dp))
+            Box(Modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(colors.accentSoft), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_pw_play), contentDescription = null, tint = colors.accent, modifier = Modifier.size(24.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(ZekeySpacing.s12))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.pw_watch_ad_earn_title), color = PaywallText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (state.credits > 0) Text(stringResource(R.string.pw_reward_credits_badge, state.credits), color = PaywallLight, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.pw_watch_ad_earn_title), color = colors.textPrimary, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                if (state.credits > 0) Text(stringResource(R.string.pw_reward_credits_badge, state.credits), color = colors.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             }
         }
         when {
             state.loading -> RewardsLoading()
             state.error != null -> {
-                Text(rewardStateText(state.error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.pay_retry), color = PaywallLight) }
+                Text(rewardStateText(state.error), color = colors.danger, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.pay_retry), color = colors.accent) }
             }
             else -> {
                 if (state.enabled) {
-                    Text(stringResource(R.string.pw_watch_ad_earn_body, state.credits), color = PaywallTextSecondary, style = MaterialTheme.typography.bodyMedium)
-                    if (state.remainingToday > 0) Text(stringResource(R.string.pw_ads_remaining, state.remainingToday), color = PaywallTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.pw_watch_ad_earn_body, state.credits), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
+                    if (state.remainingToday > 0) Text(stringResource(R.string.pw_ads_remaining, state.remainingToday), color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     PaywallPrimaryButton(
                         label = stringResource(if (state.busy) R.string.rewarded_credits_busy else R.string.pw_watch_ad),
                         icon = R.drawable.ic_pw_play,
@@ -134,12 +136,12 @@ private fun CreditRewardCard(state: RewardedCreditsState, canShow: Boolean, onWa
                         testTag = "watch_ad_credits",
                     )
                 } else {
-                    Text(unavailableText(state.unavailableReason), color = PaywallTextSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text(unavailableText(state.unavailableReason), color = colors.textSecondary, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
         state.message?.takeIf { state.enabled || it != state.unavailableReason }?.let {
-            Text(rewardStateText(it), color = PaywallLight, style = MaterialTheme.typography.bodySmall)
+            Text(rewardStateText(it), color = colors.accent, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
