@@ -62,15 +62,22 @@ import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import java.text.NumberFormat
 import com.qalsmartkeyboard.ime.R as ImeR
 
-private enum class PaywallTab { PREMIUM, CREDITS, ADS }
+internal enum class PaywallTab { PREMIUM, CREDITS, ADS }
+
+/**
+ * The tabs a channel shows. Free credits (rewarded ads) only in the store flow: direct builds never offered rewarded
+ * ads, and whether they should is the owner's product decision, so the gateway keeps Premium and AI credits.
+ */
+internal fun paywallTabs(storeFlow: Boolean): List<PaywallTab> =
+    if (storeFlow) listOf(PaywallTab.PREMIUM, PaywallTab.CREDITS, PaywallTab.ADS) else listOf(PaywallTab.PREMIUM, PaywallTab.CREDITS)
 
 /** The widest the paywall's column grows on tablets and in landscape. */
 private val MaxContentWidth = 560.dp
 
 /**
  * The paywall (U4.3, Figma 32:485; ADR 0047) for both ways of buying: the store (`play`, RevenueCat) and the local
- * gateways (`direct`: telebirr, banks, cards through the hosted checkout). Three tabs: Premium, AI credits, Free
- * credits (rewarded ads).
+ * gateways (`direct`: telebirr, banks, cards through the hosted checkout). Tabs per channel ([paywallTabs]): Premium,
+ * AI credits and, in the store flow only, Free credits (rewarded ads).
  *
  * Everything for sale is the server's or the store's (rule U-R3): plan cards from the store offering or the server's
  * products, prices exactly as formatted by the store or priced by the server, benefit lines from the server's benefit
@@ -95,7 +102,8 @@ fun PaywallScreen(
     val selectedPack = packChoice?.takeIf { code -> state.packs.any { it.productCode == code } }
         ?: state.packs.getOrNull(state.packs.size / 2)?.productCode
     if (focusCredits) LaunchedEffect(Unit) { actions.creditsFocused() }
-    val current = PaywallTab.valueOf(tab)
+    val tabs = paywallTabs(state.storeFlow)
+    val current = PaywallTab.valueOf(tab).takeIf { it in tabs } ?: tabs.first()
     // At a very large font scale a fixed footer would cover most of the page: it then scrolls with the content.
     val fixedFooter = LocalDensity.current.fontScale <= 1.5f
     val footer: @Composable () -> Unit = {
@@ -120,7 +128,7 @@ fun PaywallScreen(
                     verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
                 ) {
                     PaywallHeader()
-                    PaywallTabs(current) { tab = it.name }
+                    PaywallTabs(tabs, current) { tab = it.name }
                     state.message?.let { Message(it, actions) }
                     state.notice?.let { PaywallNote(it) }
                     when (current) {
@@ -204,13 +212,13 @@ private fun PaywallHeader() {
 
 /** Premium · AI credits · Free credits: one tab row (TalkBack: tabs with their selected state). */
 @Composable
-private fun PaywallTabs(selected: PaywallTab, onSelect: (PaywallTab) -> Unit) {
+private fun PaywallTabs(shown: List<PaywallTab>, selected: PaywallTab, onSelect: (PaywallTab) -> Unit) {
     val colors = ZekeyTheme.colors
     val tabs = listOf(
         Triple(PaywallTab.PREMIUM, R.string.pw_tab_pro, "paywall_tab_pro"),
         Triple(PaywallTab.CREDITS, R.string.pay_credits_header, "paywall_tab_credits"),
         Triple(PaywallTab.ADS, R.string.pw43_tab_free_credits, "paywall_tab_ads"),
-    )
+    ).filter { it.first in shown }
     val segment = MaterialTheme.shapes.extraSmall
     Row(
         Modifier.padding(top = ZekeySpacing.s8)

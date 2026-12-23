@@ -171,6 +171,36 @@ class PlansScreenCreditsTest {
         compose.onNodeWithTag("paywall_buy").assertExists()
     }
 
+    @Test fun theTabSetFollowsTheChannel() {
+        assertEquals(listOf(PaywallTab.PREMIUM, PaywallTab.CREDITS, PaywallTab.ADS), paywallTabs(storeFlow = true))
+        assertEquals(listOf(PaywallTab.PREMIUM, PaywallTab.CREDITS), paywallTabs(storeFlow = false))
+    }
+
+    @Test fun theStorePaywallShowsAllThreeTabs() {
+        show(storeState())
+        compose.onNodeWithTag("paywall_tab_pro").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertExists()
+        compose.onNodeWithText("Free credits").assertExists()
+    }
+
+    @Test fun theGatewayPaywallHasNoFreeCreditsTab() {
+        show(state())
+        compose.onNodeWithTag("paywall_tab_pro").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertDoesNotExist()
+        compose.onAllNodesWithText("Free credits").assertCountEquals(0)
+    }
+
+    @Test fun aGatewayBuyCreditsDeepLinkOpensAiCreditsWithoutAFreeCreditsTab() {
+        show(state(), focus = true)
+        compose.waitForIdle()
+        assertEquals(1, focused)
+        compose.onNodeWithTag("paywall_tab_credits").assertIsSelected()
+        compose.onNodeWithTag("pack_card_CREDITS_500").performScrollTo().assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertDoesNotExist()
+    }
+
     @Test fun aKeyboardDeepLinkOpensTheCreditsTabOnce() {
         show(state(), focus = true)
         compose.waitForIdle()
