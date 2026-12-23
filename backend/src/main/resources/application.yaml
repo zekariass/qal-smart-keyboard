@@ -178,6 +178,11 @@ qal:
       cost-cache-ttl: 10s
       killed-providers: ${QAL_AI_KILLED_PROVIDERS:}
       killed-features: ${QAL_AI_KILLED_FEATURES:}
+      # Provider cost of a call that was sent but ended without a usage report (cancelled, timed out): measured input
+      # plus this share (0..1) of the feature's output-token cap is booked against the provider's daily spend cap
+      # (ai_provider_budgets). A truncated or refused answer books the usage the vendor reported. Internal budget only:
+      # the user is never charged for a failed or cancelled request. Default 0.5 (ADR 0014 amendment 2026-12).
+      aborted-call-output-share: ${QAL_AI_ABORTED_CALL_OUTPUT_SHARE:0.5}
     # Request pipeline (B5.3, ADR 0017): one time budget for route + guardrail retry + fallback; AI_PROCESSING consent
     # is not required for explicit actions unless switched on.
     pipeline:

@@ -121,10 +121,11 @@ public final class HttpJsonAiProvider implements AiProvider {
 		Exchange x = post("/ai/v1/llm/chat", body, timeout);
 		String finish = string(x.json, "finish_reason");
 		if ("content_filter".equals(finish)) {
-			throw new ProviderException.ContentRejected(code());
+			throw new ProviderException.ContentRejected(code(), billed(request.text(), x.json));
 		}
 		if ("length".equals(finish) && request.task() != AiFeature.AI_CHAT) {
-			throw new ProviderException.OutputTruncated(code()); // cut at the cap: cannot be shown, no health signal
+			// cut at the cap: cannot be shown, no health signal; its usage still goes to cost control
+			throw new ProviderException.OutputTruncated(code(), billed(request.text(), x.json));
 		}
 		if (finish != null && !"stop".equals(finish) && !"length".equals(finish)) {
 			throw new ProviderException.InvalidResponse(code(), null); // unknown: cannot be shown or settled
@@ -186,6 +187,12 @@ public final class HttpJsonAiProvider implements AiProvider {
 			outTokens = u.get("output_tokens") instanceof Number n ? n.longValue() : null;
 		}
 		return new ProviderUsage(in.characters(), out.characters(), inTokens, outTokens, null);
+	}
+
+	/** The usage of an answer that cannot be used (refused, cut), when the stub reported its tokens; else null. */
+	private ProviderUsage billed(UserText in, Map<String, Object> json) {
+		ProviderUsage u = usage(in, UserText.of(json.get("output") instanceof String s ? s : ""), json);
+		return u.inputTokens() == null || u.outputTokens() == null ? null : u;
 	}
 
 	private static void putIfPresent(Map<String, Object> body, String key, String value) {

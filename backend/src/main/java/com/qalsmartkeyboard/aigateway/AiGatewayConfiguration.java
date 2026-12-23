@@ -116,7 +116,8 @@ class AiGatewayConfiguration {
 			CircuitBreakers breakers, CostControl cost, AiGatewayProperties properties, RoutingMetrics metrics) {
 		AiGatewayProperties.Routing r = properties.routing();
 		return new AiRouter(registry, policies, killSwitch, breakers, cost,
-				new AiRouter.Settings(r.maxAttempts(), r.attemptTimeout(), r.deadline()), metrics);
+				new AiRouter.Settings(r.maxAttempts(), r.attemptTimeout(), r.deadline(), r.abortedCallOutputShare()),
+				metrics);
 	}
 
 	@Bean
