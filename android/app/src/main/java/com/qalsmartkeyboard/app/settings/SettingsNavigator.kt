@@ -21,6 +21,9 @@ enum class SettingsPage {
     APP_LANGUAGE,
     ADVANCED,
     ABOUT,
+
+    /** The settings search (U3.7 builds it; until then a stub page). */
+    SEARCH,
 }
 
 data class SettingsDestination(val page: SettingsPage, val arg: String? = null) {

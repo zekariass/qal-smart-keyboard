@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.settings
 
 import com.qalsmartkeyboard.app.themes.stripThemeIds
+import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,5 +58,32 @@ class SettingsLogicTest {
         assertTrue(languageMatches("ትግ", "ti", "ትግርኛ", "Tigrinya"))
         assertTrue(languageMatches(" OM ", "om", "Afaan Oromoo", "Afaan Oromoo"))
         assertFalse(languageMatches("tig", "am", "አማርኛ", "Amharic"))
+    }
+
+    @Test fun modeCardsCoverAmharicAndTigrinyOnly() {
+        assertEquals(TypingModeCard.entries, LanguageTyping.cards("am"))
+        assertEquals(TypingModeCard.entries, LanguageTyping.cards("ti"))
+        for (code in listOf("om", "en", "ar")) assertTrue(LanguageTyping.cards(code).isEmpty())
+        assertNull(LanguageTyping.selected(KeyboardSettings.DEFAULT.sanitized(), "om"))
+    }
+
+    @Test fun pickingAModeCardSavesTheModeAndTheGridVariantAndReadsBack() {
+        var s = KeyboardSettings.DEFAULT.sanitized()
+        assertEquals(TypingModeCard.PHONETIC, LanguageTyping.selected(s, "am"))
+        for (card in TypingModeCard.entries) {
+            s = LanguageTyping.apply(s, "am", card)
+            assertEquals(card, LanguageTyping.selected(s, "am"))
+            assertEquals(card.inputMode, s.language("am")?.inputMode)
+            assertEquals(card.variant?.name ?: s.fidelLayouts["am"], s.fidelLayouts["am"]) // only the grid cards write a variant
+        }
+        // ABC is the keyboard's saved English writing mode; picking a card replaces what the keyboard remembered.
+        s = KeyboardSettings.DEFAULT.sanitized().copy(writingModes = mapOf("ti" to "FIDEL"), lastModes = mapOf("ti" to "FIDEL"))
+        assertEquals(TypingModeCard.TWO_KEY, LanguageTyping.selected(s, "ti"))
+        s = LanguageTyping.apply(s, "ti", TypingModeCard.PHONETIC)
+        assertEquals(TypingModeCard.PHONETIC, LanguageTyping.selected(s, "ti"))
+        assertNull(s.writingModes["ti"])
+        assertNull(s.lastModes["ti"])
+        // The other language is untouched.
+        assertEquals(TypingModeCard.PHONETIC, LanguageTyping.selected(s, "am"))
     }
 }

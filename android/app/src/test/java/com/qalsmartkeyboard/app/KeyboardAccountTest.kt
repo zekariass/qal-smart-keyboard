@@ -3,7 +3,6 @@ package com.qalsmartkeyboard.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,7 +25,6 @@ import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,32 +105,28 @@ class KeyboardAccountTest {
             )
         }
 
-    @Test fun fromTheKeyboardSignedOutTheFirstRowSignsIn() {
+    @Test fun fromTheKeyboardSignedOutTheAccountRowSignsIn() {
         home(fromKeyboard = true)
-        val signIn = compose.onNodeWithText("Sign in").getUnclippedBoundsInRoot().top
-        val themes = compose.onNodeWithText("View more").getUnclippedBoundsInRoot().top
-        assertTrue("the account row is above the themes", signIn < themes)
-        compose.onNodeWithText("Not signed in").assertExists()
-        compose.onNodeWithText("Sign in").performClick() // straight to the sign-in screen
+        compose.onNodeWithText("Sign in").assertExists() // the Account row's summary
+        compose.onNodeWithText("Account").performClick() // straight to the sign-in screen
         assertEquals(1, signIns)
-        compose.onNodeWithText("Account").assertDoesNotExist() // not listed twice
+        compose.onNodeWithText("You are not signed in. Typing works without an account.").assertDoesNotExist()
     }
 
-    @Test fun fromTheKeyboardSignedInTheFirstRowSaysWhoAndOpensSignOut() {
+    @Test fun fromTheKeyboardSignedInTheAccountRowSaysWhoAndOpensSignOut() {
         home(fromKeyboard = true, account = AccountStatus.Registered, label = "z•••@example.com")
-        val account = compose.onNodeWithText("Account").getUnclippedBoundsInRoot().top
-        val themes = compose.onNodeWithText("View more").getUnclippedBoundsInRoot().top
-        assertTrue(account < themes)
-        compose.onNodeWithText("Signed in as z•••@example.com").performClick()
+        compose.onNodeWithText("z•••@example.com").performClick()
         compose.onNodeWithText("Sign out").assertExists() // the account page
         assertEquals(0, signIns)
     }
 
-    @Test fun otherwiseTheAccountStaysInItsUsualPlace() {
+    @Test fun otherwiseTheAccountRowOpensTheAccountPage() {
         home(fromKeyboard = false)
-        val account = compose.onNodeWithText("Account").getUnclippedBoundsInRoot().top
-        val themes = compose.onNodeWithText("View more").getUnclippedBoundsInRoot().top
-        assertTrue(themes < account)
+        compose.onNodeWithText("Account").performClick()
+        compose.onNodeWithText("You are not signed in. Typing works without an account.").assertExists()
+        assertEquals(0, signIns)
+        compose.onNodeWithText("Sign in").performClick() // the page's own button
+        assertEquals(1, signIns)
     }
 
     @Test fun theBarsSignInLinkOpensTheSignInPaneOverTheKeyboardSettings() {

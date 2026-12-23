@@ -38,6 +38,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.auth.AccountSection
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.auth.AuthGraph
@@ -79,7 +80,6 @@ import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
 import com.qalsmartkeyboard.app.themes.ThemesHost
 import com.qalsmartkeyboard.app.themes.ThemePickerModel
-import com.qalsmartkeyboard.app.themes.rememberPremiumThemeAccess
 import com.qalsmartkeyboard.app.creative.CreateScreen
 import com.qalsmartkeyboard.app.creative.CreativeStudioRoute
 import com.qalsmartkeyboard.app.creative.CreativeStudioViewModel
@@ -304,7 +304,6 @@ class MainActivity : FragmentActivity() {
             val shown = shownEntry?.appDestination()
             // A keyboard link's destination (a DeepLinkAction name), waiting until the navigation stack is showing.
             var pendingNav by rememberSaveable { mutableStateOf<String?>(null) }
-            val themeAccess by rememberPremiumThemeAccess()
             val coreVersion = remember { runCatching { CoreSmoke.coreVersion() }.getOrNull() } // A1.1: proves the UniFFI binding
             val passwordVaultRepository = remember { PasswordVaultRepositoryProvider.get(applicationContext) }
             val link = pendingLink
@@ -384,8 +383,6 @@ class MainActivity : FragmentActivity() {
             fun SettingsDestinationScreen(nav: AppNavigator, page: SettingsDestination?, fromKeyboard: Boolean) = SettingsScreen(
                 settings, repository,
                 navigator = remember(nav, page) { nav.settings(page) },
-                themeAccess = themeAccess,
-                systemDark = systemDark,
                 keyboardReady = flow.ime.enabled && flow.ime.selected,
                 account = accountStatus,
                 accountLabel = accountLabel,
@@ -396,10 +393,6 @@ class MainActivity : FragmentActivity() {
                     onboarding.restart()
                     rerun = true
                 },
-                onOpenThemes = { id -> nav.open(AppDestination.ThemePicker(id)) },
-                onOpenWordArt = { nav.open(AppDestination.WordArt) },
-                onOpenCreative = { nav.open(AppDestination.CreativeStudio()) },
-                onOpenEmail = { nav.open(AppDestination.EmailWriter()) },
                 onOpenPrivacy = { nav.open(AppDestination.Privacy) },
                 onOpenPasswordManager = { nav.open(AppDestination.PasswordManager()) },
                 syncContent = { DictionarySyncRow(accountStatus) },
@@ -418,6 +411,10 @@ class MainActivity : FragmentActivity() {
                 },
                 coreVersion = coreVersion,
                 translationCatalog = ::loadTranslationCatalog,
+                loadAvailability = {
+                    withContext(Dispatchers.IO) { runCatching { AiGraph.get(applicationContext).actions.availability }.getOrNull() }
+                },
+                dictionaryWordCount = { personalDictionaryWordCount(applicationContext) },
             )
 
             QalSmartKeyboardTheme(darkTheme = dark, dynamicColor = false) {

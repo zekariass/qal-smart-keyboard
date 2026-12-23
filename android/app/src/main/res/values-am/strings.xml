@@ -1227,4 +1227,34 @@
         <item quantity="one">%1$d መግቢያ</item>
         <item quantity="other">%1$d መግቢያዎች</item>
     </plurals>
+    <!-- U3.4: Settings hub, Languages & layouts, language detail (DRAFT, N9) -->
+    <string name="settings_search_title">ቅንብሮችን ይፈልጉ</string>
+    <string name="settings_search_stub">ፍለጋ በቅርቡ ይመጣል። ለአሁኑ ከቅንብሮች ገጽ አንዱን ቡድን ይክፈቱ።</string>
+    <string name="settings_languages_layouts_title">ቋንቋዎችና አቀማመጦች</string>
+    <string name="settings_typing_title">መተየብና ራስ-ማስተካከያ</string>
+    <string name="settings_typing_summary">ጥቆማዎች፣ ራስ-ማስተካከያ፣ መማር</string>
+    <string name="settings_keys_title">ቁልፎችና አቀማመጥ</string>
+    <string name="settings_keys_summary">ቁመት፣ የቁጥር ረድፍ፣ ንዝረት</string>
+    <string name="settings_voice_summary_spoken">በርቷል · እንደተነገረ ያስገባ</string>
+    <string name="settings_voice_summary_language">በርቷል · በ%1$s ያስገባ</string>
+    <string name="settings_dictionary_summary">የሚያክሏቸውና የሚማሩት ቃላት</string>
+    <string name="settings_privacy_data_title">ግላዊነትና ውሂብ</string>
+    <string name="settings_privacy_data_summary">ፈቃዶች፣ ታሪክ፣ ወደ ውጭ መላክ፣ መሰረዝ</string>
+    <string name="lang_active_header">ንቁ · ለማስተካከል ይጎትቱ</string>
+    <string name="lang_add">ቋንቋ ያክሉ</string>
+    <string name="lang_switching_header">መቀያየር</string>
+    <string name="lang_switch_hint_title">ለቋንቋና ሁነታ 🌐 ን ተጭነው ይያዙ</string>
+    <string name="lang_switch_hint_body">የቁልፍ ሰሌዳው የቋንቋዎችና የመተየቢያ ሁነታዎች ዝርዝር ይከፈታል።</string>
+    <string name="lang_packs_header">የቋንቋ ጥቅሎች</string>
+    <string name="lang_packs_helper">ጥቅሎች ከጀርባ ይዘምናሉ፤ የሞባይል ዳታ ካልፈቀዱ በWi-Fi ብቻ።</string>
+    <string name="lang_how_header">እንዴት እንደሚተይቡ</string>
+    <string name="lang_card_phonetic">ድምፁን በላቲን ፊደላት ይጻፉ።</string>
+    <string name="lang_card_two_key">ተነባቢ ይንኩ፣ ከዚያ አናባቢ ቁልፍ።</string>
+    <string name="lang_card_long_press">ቅርጹን ለመምረጥ ፊደሉን ተጭነው ይያዙ።</string>
+    <string name="lang_numerals_western">123 ምዕራባዊ</string>
+    <string name="lang_numerals_ethiopic">፩፪፫ ግዕዝ</string>
+    <string name="lang_remove">%1$s አስወግድ</string>
+    <string name="lang_remove_title">%1$s ይወገድ?</string>
+    <string name="lang_remove_message">ከቁልፍ ሰሌዳው ቋንቋዎች ይወጣል። በማንኛውም ጊዜ መልሰው ማከል ይችላሉ።</string>
+    <string name="lang_remove_confirm">አስወግድ</string>
 </resources>

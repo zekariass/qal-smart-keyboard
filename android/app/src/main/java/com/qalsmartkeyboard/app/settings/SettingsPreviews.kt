@@ -17,24 +17,30 @@ private fun Themed(dark: Boolean, content: @Composable () -> Unit) = QalSmartKey
 @Preview(name = "Home, light", widthDp = 360, heightDp = 1100)
 @Composable
 private fun HomeLightPreview() = Themed(false) {
-    SettingsHomePage(sample, SettingsHomeState(keyboardReady = false, accountSummary = "Not signed in", appLanguageSummary = "System default"), SettingsHomeActions())
+    SettingsHomePage(sample, SettingsHomeState(keyboardReady = false, accountSummary = "Sign in", appLanguageSummary = "System default", dictionaryWords = 128), SettingsHomeActions())
 }
 
 @Preview(name = "Home, dark", widthDp = 360, heightDp = 1100)
 @Composable
 private fun HomeDarkPreview() = Themed(true) {
-    SettingsHomePage(sample, SettingsHomeState(systemDark = true, accountSummary = "Signed in", appLanguageSummary = "አማርኛ"), SettingsHomeActions())
+    SettingsHomePage(sample, SettingsHomeState(accountSummary = "name@example.com · Premium", appLanguageSummary = "አማርኛ"), SettingsHomeActions())
 }
 
-@Preview(name = "Home, large text", widthDp = 360, heightDp = 1300, fontScale = 1.3f)
+@Preview(name = "Home, large text", widthDp = 360, heightDp = 1500, fontScale = 1.3f)
 @Composable
 private fun HomeLargeTextPreview() = Themed(false) {
     SettingsHomePage(sample, SettingsHomeState(accountSummary = "Guest", appLanguageSummary = "System default", fromKeyboard = true), SettingsHomeActions())
 }
 
-@Preview(name = "Languages", widthDp = 360, heightDp = 640)
+@Preview(name = "Languages & layouts", widthDp = 360, heightDp = 760)
 @Composable
 private fun LanguagesPreview() = Themed(false) {
+    LanguagesPage(sample, onBack = {}, onOpenLanguage = {}, onMove = { _, _ -> }, onManage = {})
+}
+
+@Preview(name = "Languages & layouts, dark", widthDp = 360, heightDp = 760)
+@Composable
+private fun LanguagesDarkPreview() = Themed(true) {
     LanguagesPage(sample, onBack = {}, onOpenLanguage = {}, onMove = { _, _ -> }, onManage = {})
 }
 
@@ -44,11 +50,29 @@ private fun AllLanguagesPreview() = Themed(true) {
     AllLanguagesPage(sample, onBack = {}, onEnable = { _, _ -> })
 }
 
-@Preview(name = "Amharic, large text", widthDp = 360, heightDp = 760, fontScale = 1.3f)
+@Preview(name = "Amharic", widthDp = 360, heightDp = 1500)
 @Composable
 private fun LanguagePreview() = Themed(false) {
-    LanguagePage(sample.language("am")!!, onBack = {}, onMode = {}, onShowSuggestions = {})
+    LanguageDetailPreview(sample)
 }
+
+@Preview(name = "Amharic, large text", widthDp = 360, heightDp = 1900, fontScale = 1.3f)
+@Composable
+private fun LanguageLargeTextPreview() = Themed(false) {
+    LanguageDetailPreview(sample)
+}
+
+@Composable
+private fun LanguageDetailPreview(settings: KeyboardSettings) = LanguagePage(
+    settings = settings,
+    language = settings.language("am")!!,
+    onBack = {},
+    onModeCard = {},
+    onShowSuggestions = {},
+    onNumerals = {},
+    onLatinLayout = {},
+    onRemove = {},
+)
 
 @Preview(name = "Preferences", widthDp = 360, heightDp = 640)
 @Composable
