@@ -1,26 +1,34 @@
 package com.qalsmartkeyboard.app.themes
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,21 +44,27 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.qalsmartkeyboard.app.monetization.rewardStateTextRes
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ai.AiGraph
 import com.qalsmartkeyboard.app.monetization.MonetizationApi
 import com.qalsmartkeyboard.app.monetization.RewardedThemeController
 import com.qalsmartkeyboard.app.monetization.RewardedThemeState
+import com.qalsmartkeyboard.app.monetization.rewardStateTextRes
 import com.qalsmartkeyboard.app.monetization.ThemeCatalogSync
-import com.qalsmartkeyboard.app.settings.SettingsScaffold
+import com.qalsmartkeyboard.app.ui.components.ZekeyAppBar
+import com.qalsmartkeyboard.app.ui.components.ZekeyBadge
+import com.qalsmartkeyboard.app.ui.components.ZekeyBadgeKind
+import com.qalsmartkeyboard.app.ui.components.ZekeyChip
+import com.qalsmartkeyboard.app.ui.components.ZekeyIcons
+import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.ime.theme.CustomTheme
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
@@ -60,7 +74,6 @@ import com.qalsmartkeyboard.ime.theme.ThemeNames
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
  * Whether this device may use premium themes, from the injected port (the cached verified entitlement token). The
@@ -92,20 +105,27 @@ fun rememberPremiumThemeAccess(): State<PremiumThemeAccess> {
     return state
 }
 
-/** The theme picker host: remembers the preview across rotation, stores the choice, plays the rewarded ad. */
+/**
+ * The Themes tab's host: remembers the open apply sheet across rotation, stores the choice, plays the rewarded ad.
+ * A free theme (or any theme for Premium) is applied at once; every other theme opens the sheet and is applied only
+ * when the rewarded session verifies ([ThemePickerModel.applyVerified]).
+ */
 @Composable
 fun ThemesHost(
     appliedId: String,
     store: ThemeStore,
     systemDark: Boolean,
-    onBack: () -> Unit,
+    /** The bar's back arrow; null on the tab root, which has none. */
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    /** A theme to open in the large preview (an ad-gated theme tapped on the settings home). */
+    /** A theme whose apply sheet opens at once (an ad-gated theme tapped on the settings home). */
     initialPreview: String? = null,
     /** The stored custom-theme spec (the `customTheme` setting); empty before the first customization. */
     customSpec: String = "",
     customStore: CustomThemeStore? = null,
     accessOverride: PremiumThemeAccess? = null,
+    /** The sheet's Premium option: opens the plans screen. */
+    onPremium: () -> Unit = {},
 ) {
     val rememberedAccess by rememberPremiumThemeAccess()
     val access = accessOverride ?: rememberedAccess
@@ -139,16 +159,25 @@ fun ThemesHost(
     // The custom theme applies through the editor, which writes the spec; the reward only unlocks the write.
     var pendingCustomSpec by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(rewardState?.unlockedThemeId) {
-        val unlocked = rewardState?.unlockedThemeId ?: return@LaunchedEffect
+        val state = rewardState ?: return@LaunchedEffect
+        val unlocked = state.unlockedThemeId ?: return@LaunchedEffect
         val pending = pendingCustomSpec
         if (unlocked == CustomTheme.ID && pending != null) {
             withContext(Dispatchers.IO) { customStore?.save(pending) }
             pendingCustomSpec = null
             editingCustom = false
         } else {
-            val result = withContext(Dispatchers.Default) { model.apply(unlocked, access, rewarded = true) }
-            if (result == ApplyResult.APPLIED) model.closePreview()
+            val result = withContext(Dispatchers.Default) { model.applyVerified(state, access) }
+            if (result == ApplyResult.APPLIED) {
+                model.closePreview()
+                rewardController?.reset()
+            }
         }
+    }
+    // The sheet exists only for a theme that costs an ad now: once Premium is confirmed it has nothing to offer.
+    val sheetId = model.previewId
+    LaunchedEffect(sheetId, access) {
+        if (sheetId != null && (sheetId == CustomTheme.ID || !ThemePickerModel.isAdGated(sheetId, access))) model.closePreview()
     }
 
     if (editingCustom) {
@@ -183,21 +212,38 @@ fun ThemesHost(
         previewId = model.previewId,
         access = access,
         systemDark = systemDark,
-        onPreview = model::showPreview,
-        onClosePreview = model::closePreview,
+        onPreview = { id ->
+            rewardController?.reset()
+            model.showPreview(id)
+        },
+        onClosePreview = {
+            model.closePreview()
+            rewardController?.reset()
+        },
         onApply = { id -> scope.launch { withContext(Dispatchers.Default) { model.apply(id, access) } } },
         onBack = onBack,
         modifier = modifier,
         rewardedState = rewardState,
         onWatchAd = { id -> (localContext as? Activity)?.let { activity -> rewardController?.show(activity, id) } },
+        onPremium = onPremium,
         customTheme = customTheme,
         onEditCustom = { editingCustom = true },
     )
 }
 
+/** Test tags of the gallery. */
+internal const val THEMES_CUSTOM_ENTRY_TAG = "themes_custom_entry"
+internal fun themeFilterTag(filter: ThemeFilter) = "themes_filter_${filter.name.lowercase()}"
+internal fun themeTileTag(id: String) = "themes_tile_$id"
+
 /**
- * The picker: a gallery of preview cards grouped Light, Dark, Gradient and Custom, a large preview with Apply or
- * the rewarded ad. The system Back (and the bar's arrow) closes the preview first, then the picker.
+ * The Themes tab (U4.1, Figma `31:330`): the custom-theme entry on top, the filter chips, the rule in one sentence
+ * (hidden for Premium) and a gallery of tiles, each a miniature of the keyboard in that theme with its cost label.
+ *
+ * Tapping a tile applies a free theme (or any theme, for Premium) at once through [onApply]; a theme that costs an ad
+ * opens the apply sheet ([ThemeApplySheet], Figma `31:849`) through [onPreview]. The sheet shows while [previewId] is
+ * an ad-gated theme and [onClosePreview] closes it. The screen never applies an ad-gated theme itself: [onWatchAd]
+ * only starts the ad, and the host applies when the backend verifies the reward.
  */
 @Composable
 fun ThemesScreen(
@@ -208,175 +254,177 @@ fun ThemesScreen(
     onPreview: (String) -> Unit,
     onClosePreview: () -> Unit,
     onApply: (String) -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     rewardedState: RewardedThemeState? = null,
     onWatchAd: (String) -> Unit = {},
+    onPremium: () -> Unit = {},
     customTheme: KeyboardTheme = CustomTheme.build(CustomTheme.DEFAULT_SPEC),
     onEditCustom: () -> Unit = {},
 ) {
-    BackHandler { if (previewId != null) onClosePreview() else onBack() }
-    if (previewId != null) {
-        ThemeDetail(previewId, appliedId, access, systemDark, onApply, onClosePreview, modifier, rewardedState, onWatchAd, customTheme, onEditCustom)
-        return
-    }
-    SettingsScaffold(stringResource(R.string.themes_title), onBack, modifier) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            for (group in ThemeGroup.entries) {
-                val ids = ThemePickerModel.idsIn(group)
-                if (ids.isNotEmpty()) {
-                    SectionTitle(stringResource(sectionTitle(group)))
-                    CardGrid(ids) { id ->
-                        // The custom card is the editor's entrance: it opens the editor, never the static preview.
-                        val open: (String) -> Unit = if (id == CustomTheme.ID) ({ onEditCustom() }) else onPreview
-                        ThemeCard(id, appliedId, systemDark, open, customTheme)
+    var filterName by rememberSaveable { mutableStateOf(ThemeFilter.ALL.name) }
+    val filter = ThemeFilter.entries.firstOrNull { it.name == filterName } ?: ThemeFilter.ALL
+    val applied = normalizedApplied(appliedId)
+    val ids = remember(filter) { ThemePickerModel.filteredIds(filter) }
+    val premium = access == PremiumThemeAccess.ALLOWED
+
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
+        ZekeyAppBar(title = stringResource(R.string.nav_themes), onBack = onBack)
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(GRID_COLUMNS),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = ZekeySpacing.s16, end = ZekeySpacing.s16, top = ZekeySpacing.s4, bottom = ZekeySpacing.s16),
+            horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
+            verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s16),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CustomEntry(customTheme, label = if (applied == CustomTheme.ID) null else ThemePickerModel.labelFor(CustomTheme.ID, access), inUse = applied == CustomTheme.ID, onClick = onEditCustom)
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
+                    ThemeFilter.entries.forEach { f ->
+                        ZekeyChip(
+                            text = stringResource(filterLabel(f)),
+                            selected = f == filter,
+                            onClick = { filterName = f.name },
+                            modifier = Modifier.testTag(themeFilterTag(f)),
+                        )
                     }
                 }
             }
-        }
-    }
-}
-
-private fun sectionTitle(group: ThemeGroup): Int = when (group) {
-    ThemeGroup.LIGHT -> R.string.themes_section_light
-    ThemeGroup.DARK -> R.string.themes_section_dark
-    ThemeGroup.GRADIENT -> R.string.themes_section_gradient
-    ThemeGroup.CUSTOM -> R.string.themes_section_custom
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-    )
-}
-
-/** Three cards per row (a gallery, as on Gboard); the last short row keeps the card width. */
-@Composable
-private fun CardGrid(ids: List<String>, card: @Composable (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        ids.chunked(GRID_COLUMNS).forEach { rowIds ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                rowIds.forEach { id -> Column(Modifier.weight(1f)) { card(id) } }
-                repeat(GRID_COLUMNS - rowIds.size) { Spacer(Modifier.weight(1f)) }
+            if (!premium) {
+                item(span = { GridItemSpan(maxLineSpan) }) { RuleNote() }
+            }
+            items(ids, key = { it }) { id ->
+                ThemeTile(
+                    id = id,
+                    applied = applied,
+                    access = access,
+                    systemDark = systemDark,
+                    onClick = {
+                        when {
+                            // The theme in use: nothing changes, so nothing is asked (no ad, no sheet).
+                            id == applied -> Unit
+                            ThemePickerModel.isAdGated(id, access) -> onPreview(id)
+                            else -> onApply(id)
+                        }
+                    },
+                )
             }
         }
+    }
+
+    if (previewId != null && previewId != CustomTheme.ID && ThemePickerModel.isAdGated(previewId, access)) {
+        ThemeApplySheet(
+            themeId = previewId,
+            systemDark = systemDark,
+            rewardedState = rewardedState,
+            onWatchAd = { onWatchAd(previewId) },
+            onPremium = {
+                onClosePreview()
+                onPremium()
+            },
+            onDismiss = onClosePreview,
+        )
     }
 }
 
 private const val GRID_COLUMNS = 3
 
+private fun filterLabel(filter: ThemeFilter): Int = when (filter) {
+    ThemeFilter.ALL -> R.string.themes_filter_all
+    ThemeFilter.LIGHT -> R.string.themes_filter_light
+    ThemeFilter.DARK -> R.string.themes_filter_dark
+    ThemeFilter.GRADIENT -> R.string.themes_filter_gradient
+    ThemeFilter.ETHIOPIAN -> R.string.themes_filter_ethiopian
+}
+
+/** The cost label as a badge: Free or "1 ad"; nothing for Premium. */
 @Composable
-private fun ThemeCard(id: String, appliedId: String, systemDark: Boolean, onPreview: (String) -> Unit, customTheme: KeyboardTheme) {
-    val theme = ThemePickerModel.previewTheme(id, systemDark, customTheme)
-    val system = id == ThemeCatalog.SYSTEM_ID
-    val custom = id == CustomTheme.ID
-    val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
-    val isApplied = id == normalizedApplied(appliedId)
-    val description = themeDescription(name, isApplied)
-    val shape = RoundedCornerShape(10.dp)
-    val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = stringResource(R.string.themes_open_preview)) { onPreview(id) }
-            .semantics(mergeDescendants = true) {
-                contentDescription = description
-            }
-            .padding(2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+private fun CostBadge(label: ThemeLabel) {
+    when (label) {
+        ThemeLabel.FREE -> ZekeyBadge(ZekeyBadgeKind.Free)
+        ThemeLabel.ONE_AD -> ZekeyBadge(ZekeyBadgeKind.OneAd)
+        ThemeLabel.NONE -> Unit
+    }
+}
+
+/** "Make your own" (Figma `31:330`): the custom theme as its own entry; it opens the editor, which saves with one ad. */
+@Composable
+private fun CustomEntry(customTheme: KeyboardTheme, label: ThemeLabel?, inUse: Boolean, onClick: () -> Unit) {
+    val colors = ZekeyTheme.colors
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .testTag(THEMES_CUSTOM_ENTRY_TAG)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(BorderStroke(1.dp, colors.borderSubtle), shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(ZekeySpacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box {
-            KeyboardThemePreview(
-                theme,
-                Modifier.fillMaxWidth().clip(shape).border(if (isApplied) 2.dp else 1.dp, if (isApplied) colors.primary else colors.outlineVariant, shape),
-                showStrip = false,
-            )
-            if (isApplied) {
-                Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(18.dp).background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(ImeR.drawable.zk_ic_check), contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(12.dp))
-                }
-            }
+        KeyboardThemePreview(customTheme, Modifier.width(64.dp).clip(RoundedCornerShape(8.dp)), showStrip = false)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.themes_custom_entry_title), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+            Text(stringResource(R.string.themes_custom_entry_summary), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
-        Text(
-            name,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (isApplied) colors.primary else colors.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+        if (inUse) ZekeyBadge(ZekeyBadgeKind.InUse) else label?.let { CostBadge(it) }
+        Icon(ZekeyIcons.Chevron.painter(), contentDescription = null, tint = colors.iconMuted, modifier = Modifier.size(20.dp))
+    }
+}
+
+/** The rule, once, in one sentence, above the gallery. */
+@Composable
+private fun RuleNote() {
+    val colors = ZekeyTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(colors.surfaceMuted).padding(ZekeySpacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(Modifier.padding(top = 1.dp).size(18.dp).border(1.5.dp, colors.iconMuted, CircleShape), contentAlignment = Alignment.Center) {
+            Text("i", style = MaterialTheme.typography.labelSmall, color = colors.iconMuted)
+        }
+        Text(stringResource(R.string.themes_rule_note), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+    }
+}
+
+/** One gallery tile: the keyboard in that theme, its name and its cost label ("In use" replaces it on the applied one). */
+@Composable
+private fun ThemeTile(id: String, applied: String, access: PremiumThemeAccess, systemDark: Boolean, onClick: () -> Unit) {
+    val theme = ThemePickerModel.previewTheme(id, systemDark)
+    val name = if (id == ThemeCatalog.SYSTEM_ID) stringResource(R.string.themes_system) else themeName(theme)
+    val isApplied = id == applied
+    val colors = ZekeyTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier
+            .testTag(themeTileTag(id))
+            .clip(RoundedCornerShape(16.dp))
+            .semantics(mergeDescendants = true) { selected = isApplied }
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s4),
+    ) {
+        KeyboardThemePreview(
+            theme,
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .border(if (isApplied) 2.dp else 1.dp, if (isApplied) colors.accent else colors.borderSubtle, shape),
+            showStrip = false,
         )
-        if (system) Text(stringResource(R.string.themes_system_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (custom) Text(stringResource(R.string.themes_custom_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-        if (isApplied) Text(stringResource(R.string.themes_applied), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+        Text(name, style = MaterialTheme.typography.labelLarge, color = if (isApplied) colors.accentOnSoft else colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.heightIn(min = 22.dp)) {
+            if (isApplied) ZekeyBadge(ZekeyBadgeKind.InUse) else CostBadge(ThemePickerModel.labelFor(id, access))
+        }
     }
 }
 
 /** An unknown or legacy stored id counts as "system" (the keyboard does the same). */
 internal fun normalizedApplied(appliedId: String) = if (ThemePickerModel.isKnown(appliedId)) appliedId else ThemeCatalog.SYSTEM_ID
-
-@Composable
-private fun themeDescription(name: String, applied: Boolean): String = buildString {
-    append(name)
-    if (applied) append(", ").append(stringResource(R.string.themes_applied))
-}
-
-@Composable
-private fun ThemeDetail(
-    previewId: String,
-    appliedId: String,
-    access: PremiumThemeAccess,
-    systemDark: Boolean,
-    onApply: (String) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier,
-    rewardedState: RewardedThemeState?,
-    onWatchAd: (String) -> Unit,
-    customTheme: KeyboardTheme = CustomTheme.build(CustomTheme.DEFAULT_SPEC),
-    onEditCustom: () -> Unit = {},
-) {
-    val theme: KeyboardTheme = ThemePickerModel.previewTheme(previewId, systemDark, customTheme)
-    val system = previewId == ThemeCatalog.SYSTEM_ID
-    val custom = previewId == CustomTheme.ID
-    val name = if (system) stringResource(R.string.themes_system) else themeName(theme)
-    val adGated = ThemePickerModel.isAdGated(previewId, access)
-    val isApplied = previewId == normalizedApplied(appliedId)
-    SettingsScaffold(name, onClose, modifier) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (system) Text(stringResource(R.string.themes_system_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            KeyboardThemePreview(
-                theme,
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)),
-                showStrip = true,
-                description = stringResource(R.string.themes_preview_description, name),
-            )
-            Text(stringResource(R.string.themes_preview_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            rewardedState?.message?.let {
-                // The shared success text speaks of credits; here the reward is the theme.
-                val res = if (it == "REWARDED") R.string.themes_reward_success else rewardStateTextRes(it)
-                Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-            }
-            rewardedState?.error?.let { Text(stringResource(rewardStateTextRes(it)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-            Spacer(Modifier.height(4.dp))
-            when {
-                isApplied -> Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_applied)) }
-                adGated -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // One ad, one change: the reward verification applies the theme (see ThemesHost).
-                    Button(
-                        onClick = { onWatchAd(previewId) },
-                        enabled = rewardedState?.busy != true,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(if (rewardedState?.busy == true) R.string.rewarded_credits_busy else R.string.themes_watch_ad_to_apply)) }
-                    if (custom) OutlinedButton(onClick = onEditCustom, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_custom_edit)) }
-                }
-                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onApply(previewId); onClose() }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_apply)) }
-                    if (custom) OutlinedButton(onClick = onEditCustom, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.themes_custom_edit)) }
-                }
-            }
-        }
-    }
-}
 
 /** The theme's name in the UI language (ADR 0032). */
 @Composable

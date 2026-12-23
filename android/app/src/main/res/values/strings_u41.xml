@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="themes_custom_entry_title">Make your own</string>
+    <string name="themes_custom_entry_summary">Your photo or colors</string>
+    <string name="themes_filter_all">All</string>
+    <string name="themes_filter_light">Light</string>
+    <string name="themes_filter_dark">Dark</string>
+    <string name="themes_filter_gradient">Gradient</string>
+    <string name="themes_filter_ethiopian">Ethiopian</string>
+    <string name="themes_rule_note">Three themes are free. Every other theme takes one short ad each time you switch to it — or none with Premium.</string>
+    <string name="themes_sheet_body">Watch one short ad to switch to %1$s. Switching to another theme later takes another ad.</string>
+    <string name="themes_sheet_watch">Watch ad and apply</string>
+    <string name="themes_sheet_premium">Get Premium — no ads</string>
+    <string name="themes_sheet_not_now">Not now</string>
+    <string name="themes_sheet_no_ad">No ad right now — try again later. Your theme has not changed.</string>
+    <string name="themes_sheet_closed_early">The ad was closed before it finished, so nothing was applied.</string>
+</resources>

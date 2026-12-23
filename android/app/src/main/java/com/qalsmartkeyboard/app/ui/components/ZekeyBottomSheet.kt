@@ -39,6 +39,8 @@ fun ZekeyBottomSheet(
     title: String,
     modifier: Modifier = Modifier,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    /** Something shown right after the title on the same line, for example a badge. */
+    titleTrailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ZekeyTheme.colors
@@ -59,12 +61,15 @@ fun ZekeyBottomSheet(
                     .padding(horizontal = ZekeySpacing.s20),
                 verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.textPrimary,
-                    modifier = Modifier.semantics { heading() },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                    )
+                    titleTrailing?.invoke()
+                }
                 content()
             }
             if (actions != null) {
