@@ -38,7 +38,7 @@ class FlywayBaselineIT {
     @Test
     void baselineIsAppliedByTheBootedApplicationAndValidates() {
         MigrationInfo[] all = flyway.info().all();
-        assertEquals(40, all.length, "V1 baseline, V2 outbox/scheduler (B1.4), V3 OTP phone ciphertext (B2.1),"
+        assertEquals(41, all.length, "V1 baseline, V2 outbox/scheduler (B1.4), V3 OTP phone ciphertext (B2.1),"
                 + " V4 session SUPERSEDED_RETRY reason (B2.4 follow-up), V5 attestation nonces (B2.3), V6 language-resource discovery columns (B3.1), V7 preferences revisions (B3.3),"
                 + " V8 destination profiles and app rules (B3.4), V9 usage reservations (B4.2), V10 AI provider seeds (B5.1), V11 account deletion progress (B6.2), V12 AI provider cost control (B5.2), V13 dictionary sync (B3.6),"
                 + " V14 AI replay cache (B5.4), V15 language-resource datasets (B3.2),"
@@ -55,7 +55,8 @@ class FlywayBaselineIT {
                 + " V35 simplified time-based billing (TIME_BASED_V3), V36 single-plan catalogue, V37 password manager,"
                 + " V38 advertising, rewarded ads and backend-managed themes,"
                 + " V39 password vault soft delete and crypto revision,"
-                + " V40 every theme but the classics costs one rewarded ad");
+                + " V40 every theme but the classics costs one rewarded ad,"
+                + " V41 classic themes take the redesign palette (U0.4)");
         assertEquals("1", all[0].getVersion().getVersion());
         assertEquals("baseline", all[0].getDescription());
         assertEquals(MigrationState.SUCCESS, all[0].getState());
@@ -148,7 +149,7 @@ class FlywayBaselineIT {
         // + billing_provider_routes and billing_receipt_sequences from V25 (V26 adds no table)
         // + fx_rate_snapshots from V30 + billing_market_offerings from V31 (V32 adds columns, no table); V33 seeds rows only (the chat is stateless: no table)
         // + creative_backup_items from V34 (V35 and V36 change rows only)
-        // + 6 password-manager tables from V37 + 11 advertising/theme tables from V38 (V39 adds columns, V40 seeds rows, no table)
+        // + 6 password-manager tables from V37 + 11 advertising/theme tables from V38 (V39 adds columns, V40 seeds rows, V41 updates rows, no table)
         assertEquals(125, tables);
         assertEquals("u", jdbc.queryForObject(
                 "select relpersistence::text from pg_class where relname = 'ai_replay_cache'", String.class));
