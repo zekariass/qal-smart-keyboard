@@ -1298,4 +1298,15 @@
         <item quantity="other">Jechoonni baratame %1$d fi jechoota walitti hidhaman kiibordiin baratte bilbila kana irraa ni haqamu. Jechoonni ati dabalte ni hafu. Kun deebi\'ee hin fidamu.</item>
     </plurals>
     <string name="pd_clear_learned_confirm">Haqi</string>
+    <!-- U3.8: Create hub (DRAFT, N9) -->
+    <string name="create_intro">Afaan kamiinuu waan ergitu uumi.</string>
+    <string name="create_card_title">Kaardii hojjechuu</string>
+    <string name="create_card_summary">Ayyaanota, guyyaa dhaloota, cidha</string>
+    <string name="create_make_card">Kaardii hojjedhu</string>
+    <string name="create_preview_caption">Mana haaraa baga gammaddan</string>
+    <string name="create_email_title">Barreessaa imeelii</string>
+    <string name="create_email_summary">Jecha muraasaan imeelii ulfinaan</string>
+    <string name="create_wordart_summary">Barreeffama miidhagaa iddoo hundatti maxxansuuf</string>
+    <string name="create_annotate_title">Mallatteessi</string>
+    <string name="create_annotate_summary">Suuraa iskiriiniitii irratti mallattoo kaa\'i</string>
 </resources>

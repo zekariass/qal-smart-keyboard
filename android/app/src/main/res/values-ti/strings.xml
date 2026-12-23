@@ -1298,4 +1298,15 @@
         <item quantity="other">ዝተማህሩ %1$d ቃላትን ኪቦርድ ዝተማህሮ ጥንድታት ቃላትን ካብዚ ስልኪ ይስረዙ። ዝወሰኽካዮም ቃላት ይተርፉ። እዚ ክምለስ ኣይከኣልን።</item>
     </plurals>
     <string name="pd_clear_learned_confirm">ኣጽሪ</string>
+    <!-- U3.8: Create hub (DRAFT, N9) -->
+    <string name="create_intro">ብዝኾነ ቋንቋኹም ንምልኣኽ ዝኸውን ነገር ፍጠሩ።</string>
+    <string name="create_card_title">ሰሪሕ ካርዲ</string>
+    <string name="create_card_summary">በዓላት፣ ልደታት፣ መርዓታት</string>
+    <string name="create_make_card">ካርዲ ስርሑ</string>
+    <string name="create_preview_caption">ንሓዲሽ ገዛ እንኳዕ ደስ ኣበልኩም</string>
+    <string name="create_email_title">ጸሓፊ ኢመይል</string>
+    <string name="create_email_summary">ካብ ውሑዳት ቃላት ኣኽብሮት ዘለዎ ኢመይል</string>
+    <string name="create_wordart_summary">ኣብ ዝኾነ ቦታ ዝልጠፍ ጽብቅቲ ጽሑፍ</string>
+    <string name="create_annotate_title">ምልክት ኣቐምጥ</string>
+    <string name="create_annotate_summary">ኣብ ስክሪንሻት ምልክት ግበሩ</string>
 </resources>

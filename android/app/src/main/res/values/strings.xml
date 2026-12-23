@@ -1304,4 +1304,16 @@
         <item quantity="other">%1$d learned words and the word pairs the keyboard learned are deleted from this phone. Words you added stay. This cannot be undone.</item>
     </plurals>
     <string name="pd_clear_learned_confirm">Clear</string>
+    <!-- U3.8: Create hub (Figma 30:1667) -->
+    <string name="create_intro">Make something to send, in any of your languages.</string>
+    <string name="create_card_title">Card maker</string>
+    <string name="create_card_summary">Holidays, birthdays, weddings</string>
+    <string name="create_make_card">Make a card</string>
+    <string name="create_preview_greeting" translatable="false">እንኳን ደስ አለዎት!</string>
+    <string name="create_preview_caption">Congratulations on the new home</string>
+    <string name="create_email_title">Email writer</string>
+    <string name="create_email_summary">Polite email from a few words</string>
+    <string name="create_wordart_summary">Styled text to paste anywhere</string>
+    <string name="create_annotate_title">Annotate</string>
+    <string name="create_annotate_summary">Mark up a screenshot</string>
 </resources>

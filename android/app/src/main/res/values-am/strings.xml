@@ -1296,4 +1296,15 @@
         <item quantity="other">የተማሩ %1$d ቃላት እና የቁልፍ ሰሌዳው የተማራቸው የቃል ጥንዶች ከዚህ ስልክ ይሰረዛሉ። ያከሏቸው ቃላት ይቀራሉ። ይህ ሊመለስ አይችልም።</item>
     </plurals>
     <string name="pd_clear_learned_confirm">አጽዳ</string>
+    <!-- U3.8: Create hub (DRAFT, N9) -->
+    <string name="create_intro">በሚፈልጓቸው ቋንቋዎች ለመላክ የሚሆን ነገር ይፍጠሩ።</string>
+    <string name="create_card_title">የካርድ ሰሪ</string>
+    <string name="create_card_summary">በዓላት፣ ልደቶች፣ ሠርጎች</string>
+    <string name="create_make_card">ካርድ ይስሩ</string>
+    <string name="create_preview_caption">ለአዲሱ ቤት እንኳን ደስ አለዎት</string>
+    <string name="create_email_title">ኢሜይል ጸሐፊ</string>
+    <string name="create_email_summary">ከጥቂት ቃላት ትሁት ኢሜይል</string>
+    <string name="create_wordart_summary">የትም የሚለጠፍ ያጌጠ ጽሑፍ</string>
+    <string name="create_annotate_title">ማብራሪያ</string>
+    <string name="create_annotate_summary">በስክሪን ቅጽበታዊ ምስል ላይ ምልክት ያድርጉ</string>
 </resources>
