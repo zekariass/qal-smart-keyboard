@@ -235,14 +235,22 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     /** Fades the panel in rising a little (ADR 0035 motion); appears at once with "Remove animations". */
     fun reveal() = Motion.reveal(this, fromYPx = 8f * d)
 
+    /**
+     * Translate closed for good (Done, a new field, or the keyboard stayed hidden): the views that showed its texts go too,
+     * so nothing of them stays in the hidden panel until its next render. A parked session keeps them: not called.
+     */
+    fun clear() {
+        output.removeAllViews()
+        resultView = null
+        lastAnnounced = null
+    }
+
     /** Re-reads the controller: header, box and output. Call on state changes (taps, answers), not per key. */
     fun render() {
         val c = controller
         setBackgroundColor(theme.stripBg)
         if (c == null || !c.isOpen) {
-            output.removeAllViews()
-            resultView = null
-            lastAnnounced = null
+            clear()
             return
         }
         renderHeader(c)

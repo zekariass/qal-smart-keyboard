@@ -2434,6 +2434,8 @@ class KeyboardImeService : InputMethodService() {
             if (translateShown && (translateDirty || !was)) {
                 it.render()
                 if (!was && seenTranslatePicker == TranslatePicker.NONE) it.reveal()
+            } else if (!translateShown && translate?.let { tr -> tr.isOpen || tr.parked } != true) {
+                it.clear() // closed or discarded while hidden: the result views of the dropped texts go too
             }
         }
         translateLanguages?.let {

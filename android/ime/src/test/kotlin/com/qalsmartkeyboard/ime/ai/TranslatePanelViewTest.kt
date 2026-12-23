@@ -145,6 +145,21 @@ class TranslatePanelViewTest {
         assertEquals(View.VISIBLE, h.view.inputLabelView.visibility)
     }
 
+    @Test fun aDiscardWhileHiddenDropsTheResultViewsOnClear() {
+        val h = H("Hi").open()
+        h.type("Good morning")
+        h.view.translateButtonView.performClick()
+        h.actions.answer(0, AiOutcome.Success(AiResult("እንደምን አደርክ", sourceLanguage = "en")))
+        h.layout()
+        assertNotNull(h.view.resultView)
+        h.view.visibility = View.GONE
+        h.c.discard() // no render: the service clears the hidden panel itself
+        assertTrue("the hidden panel still holds the old result until cleared", h.outputTexts().contains("እንደምን አደርክ"))
+        h.view.clear()
+        assertNull(h.view.resultView)
+        assertFalse("nothing of the dropped text stays in the views", h.outputTexts().contains("እንደምን አደርክ"))
+    }
+
     @Test fun translateShowsWorkingThenTheResultWithCopyReplaceAndInsert() {
         val h = H("Hi").open()
         h.type("Good morning")
