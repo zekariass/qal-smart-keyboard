@@ -2,6 +2,12 @@ package com.qalsmartkeyboard.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -20,7 +26,16 @@ import com.qalsmartkeyboard.app.settings.LanguagePage
 import com.qalsmartkeyboard.app.settings.LanguagesPage
 import com.qalsmartkeyboard.app.settings.KeysLayoutPage
 import com.qalsmartkeyboard.app.settings.LanguageTyping
+import com.qalsmartkeyboard.app.settings.LocalSettingsDetailPane
+import com.qalsmartkeyboard.app.settings.SettingsDetailPane
+import com.qalsmartkeyboard.app.settings.SettingsDetailPlaceholder
+import com.qalsmartkeyboard.app.settings.SettingsDestination
 import com.qalsmartkeyboard.app.settings.SettingsHomeActions
+import com.qalsmartkeyboard.app.settings.SettingsHubFilter
+import com.qalsmartkeyboard.app.settings.SettingsListPane
+import com.qalsmartkeyboard.app.settings.SettingsTwoPane
+import com.qalsmartkeyboard.app.settings.searchableSettings
+import com.qalsmartkeyboard.app.ui.rememberAppWindowSize
 import com.qalsmartkeyboard.app.settings.SettingsHomePage
 import com.qalsmartkeyboard.app.settings.SettingsHomeState
 import com.qalsmartkeyboard.app.settings.SettingsNavigation
@@ -109,132 +124,178 @@ fun SettingsScreen(
      * off the main thread. The default (tests, no AI client) is the five keyboard languages.
      */
     translationCatalog: suspend () -> TranslationCatalog = { TranslationCatalog.BUNDLED },
+    /** U5.6: the home page and the open page side by side (expanded tablet widths); follows the window by default. */
+    twoPane: Boolean = rememberAppWindowSize().isTwoPane,
 ) {
     val scope = rememberCoroutineScope()
     val update: SettingsUpdate = { transform -> scope.launch { repository.update(transform) } }
-    val back: () -> Unit = { navigator.back() }
-
     BackHandler(enabled = !navigator.isHome) { navigator.back() }
     BackHandler(enabled = navigator.isHome && fromKeyboard, onBack = onBackToTyping)
 
-    val destination = navigator.current
-    when (destination?.page) {
-        null -> {
-            val availability by produceState<AiAvailability?>(null, loadAvailability) { value = loadAvailability() }
-            // Read again each time the hub comes back into view (the dictionary page may have changed the count).
-            val dictionaryWords by produceState<Int?>(null, dictionaryWordCount, destination) { value = dictionaryWordCount() }
-            val signedOutText = stringResource(R.string.acct_sign_in)
-            val guestText = stringResource(R.string.settings_account_guest)
-            val signedInText = stringResource(R.string.settings_account_signed_in)
-            val planText = when (HomeAi.plan(availability, account !is AccountStatus.SignedOut)) {
-                HomePlan.FREE -> stringResource(R.string.home_plan_free)
-                HomePlan.PREMIUM -> availability?.planLabel ?: stringResource(R.string.home_plan_premium)
-                HomePlan.UNKNOWN -> null
-            }
-            SettingsHomePage(
-                settings = settings,
-                state = SettingsHomeState(
-                    keyboardReady = keyboardReady,
-                    accountSummary = when (account) {
-                        AccountStatus.Registered -> listOfNotNull(accountLabel, planText).joinToString(" · ").ifEmpty { signedInText }
-                        AccountStatus.Guest -> guestText
-                        is AccountStatus.SignedOut -> signedOutText
-                    },
-                    appLanguageSummary = appLanguageLabel(AppLanguage.get(LocalContext.current)),
-                    fromKeyboard = fromKeyboard,
-                    signedIn = account == AccountStatus.Registered,
-                    dictionaryWords = dictionaryWords,
-                ),
-                actions = SettingsHomeActions(
-                    open = { navigator.open(it) },
-                    setClipboardHistory = { on -> update { it.copy(clipboardHistoryEnabled = on) } },
-                    runSetup = onRunSetup,
-                    openPasswordManager = onOpenPasswordManager,
-                    openPrivacy = onOpenPrivacy,
-                    backToTyping = onBackToTyping,
-                    signIn = onSignIn,
-                ),
-                modifier = modifier,
-            )
-        }
-        SettingsPage.SEARCH -> SettingsSearchPage(
-            settings = settings,
-            onBack = back,
-            onUpdate = update,
-            onOpen = { target ->
-                when (target) {
-                    // A result opens in place of the search, so Back from its page lands on the hub.
-                    is SettingsSearchTarget.Page -> navigator.replace(target.page, target.arg)
-                    SettingsSearchTarget.Hub -> navigator.back()
-                    SettingsSearchTarget.Privacy -> onOpenPrivacy()
-                    SettingsSearchTarget.PasswordManager -> onOpenPasswordManager()
-                    SettingsSearchTarget.Setup -> onRunSetup()
+    val shown = navigator.current
+
+    /** One page (null: the home page) over [nav]; [pane] is set for the home page when it is the list of the two-pane Settings. */
+    @Composable
+    fun PageContent(destination: SettingsDestination?, nav: SettingsNavigation, pageModifier: Modifier, pane: SettingsListPane? = null) {
+        val back: () -> Unit = { nav.back() }
+        when (destination?.page) {
+            null -> {
+                val availability by produceState<AiAvailability?>(null, loadAvailability) { value = loadAvailability() }
+                // Read again each time the hub comes back into view (the dictionary page may have changed the count).
+                val dictionaryWords by produceState<Int?>(null, dictionaryWordCount, destination) { value = dictionaryWordCount() }
+                val signedOutText = stringResource(R.string.acct_sign_in)
+                val guestText = stringResource(R.string.settings_account_guest)
+                val signedInText = stringResource(R.string.settings_account_signed_in)
+                val planText = when (HomeAi.plan(availability, account !is AccountStatus.SignedOut)) {
+                    HomePlan.FREE -> stringResource(R.string.home_plan_free)
+                    HomePlan.PREMIUM -> availability?.planLabel ?: stringResource(R.string.home_plan_premium)
+                    HomePlan.UNKNOWN -> null
                 }
-            },
-            modifier = modifier,
-        )
-        SettingsPage.LANGUAGES -> LanguagesPage(
-            settings = settings,
-            onBack = back,
-            onOpenLanguage = { navigator.open(SettingsPage.LANGUAGE, it) },
-            onMove = { code, to -> scope.launch { repository.moveLanguage(code, to) } },
-            onManage = { navigator.open(SettingsPage.ALL_LANGUAGES) },
-            modifier = modifier,
-            onMobileData = { on -> update { it.copy(packUpdatesOnMobileData = on) } },
-        )
-        SettingsPage.LANGUAGE -> {
-            val language = destination.arg?.let(settings::language)
-            if (language == null) {
-                LaunchedEffect(destination) { navigator.back() }
-            } else {
-                val code = language.languageCode
-                LanguagePage(
+                SettingsHomePage(
+                    pane = pane,
                     settings = settings,
-                    language = language,
-                    onBack = back,
-                    // ADR 0044: a pick is what the keyboard opens in (the mode, and for the Fidel grid its way of typing).
-                    onModeCard = { card -> update { LanguageTyping.apply(it, code, card) } },
-                    onShowSuggestions = { on -> scope.launch { repository.updateLanguage(code) { it.copy(showTransliterationCandidates = on) } } },
-                    onNumerals = { style -> update { it.copy(numeralStyle = style, numeralStyleChosen = true) } },
-                    onLatinLayout = { l -> update { it.copy(latinLayouts = it.latinLayouts + (code to l.name)) } },
-                    onRemove = {
-                        // Removing turns the language off (it stays in "Add a language"); the last one cannot be removed.
-                        if (settings.enabledLanguages.size > 1) {
-                            scope.launch { repository.setLanguageEnabled(code, false) }
-                            navigator.back()
-                        }
-                    },
-                    modifier = modifier,
+                    state = SettingsHomeState(
+                        keyboardReady = keyboardReady,
+                        accountSummary = when (account) {
+                            AccountStatus.Registered -> listOfNotNull(accountLabel, planText).joinToString(" · ").ifEmpty { signedInText }
+                            AccountStatus.Guest -> guestText
+                            is AccountStatus.SignedOut -> signedOutText
+                        },
+                        appLanguageSummary = appLanguageLabel(AppLanguage.get(LocalContext.current)),
+                        fromKeyboard = fromKeyboard,
+                        signedIn = account == AccountStatus.Registered,
+                        dictionaryWords = dictionaryWords,
+                    ),
+                    actions = SettingsHomeActions(
+                        open = { nav.open(it) },
+                        setClipboardHistory = { on -> update { it.copy(clipboardHistoryEnabled = on) } },
+                        runSetup = onRunSetup,
+                        openPasswordManager = onOpenPasswordManager,
+                        openPrivacy = onOpenPrivacy,
+                        backToTyping = onBackToTyping,
+                        signIn = onSignIn,
+                    ),
+                    modifier = pageModifier,
                 )
             }
+            SettingsPage.SEARCH -> SettingsSearchPage(
+                settings = settings,
+                onBack = back,
+                onUpdate = update,
+                onOpen = { target ->
+                    when (target) {
+                        // A result opens in place of the search, so Back from its page lands on the hub.
+                        is SettingsSearchTarget.Page -> nav.replace(target.page, target.arg)
+                        SettingsSearchTarget.Hub -> nav.back()
+                        SettingsSearchTarget.Privacy -> onOpenPrivacy()
+                        SettingsSearchTarget.PasswordManager -> onOpenPasswordManager()
+                        SettingsSearchTarget.Setup -> onRunSetup()
+                    }
+                },
+                modifier = pageModifier,
+            )
+            SettingsPage.LANGUAGES -> LanguagesPage(
+                settings = settings,
+                onBack = back,
+                onOpenLanguage = { nav.open(SettingsPage.LANGUAGE, it) },
+                onMove = { code, to -> scope.launch { repository.moveLanguage(code, to) } },
+                onManage = { nav.open(SettingsPage.ALL_LANGUAGES) },
+                modifier = pageModifier,
+                onMobileData = { on -> update { it.copy(packUpdatesOnMobileData = on) } },
+            )
+            SettingsPage.LANGUAGE -> {
+                val language = destination.arg?.let(settings::language)
+                if (language == null) {
+                    LaunchedEffect(destination) { nav.back() }
+                } else {
+                    val code = language.languageCode
+                    LanguagePage(
+                        settings = settings,
+                        language = language,
+                        onBack = back,
+                        // ADR 0044: a pick is what the keyboard opens in (the mode, and for the Fidel grid its way of typing).
+                        onModeCard = { card -> update { LanguageTyping.apply(it, code, card) } },
+                        onShowSuggestions = { on -> scope.launch { repository.updateLanguage(code) { it.copy(showTransliterationCandidates = on) } } },
+                        onNumerals = { style -> update { it.copy(numeralStyle = style, numeralStyleChosen = true) } },
+                        onLatinLayout = { l -> update { it.copy(latinLayouts = it.latinLayouts + (code to l.name)) } },
+                        onRemove = {
+                            // Removing turns the language off (it stays in "Add a language"); the last one cannot be removed.
+                            if (settings.enabledLanguages.size > 1) {
+                                scope.launch { repository.setLanguageEnabled(code, false) }
+                                nav.back()
+                            }
+                        },
+                        modifier = pageModifier,
+                    )
+                }
+            }
+            SettingsPage.ALL_LANGUAGES -> AllLanguagesPage(
+                settings = settings,
+                onBack = back,
+                onEnable = { code, on -> scope.launch { repository.setLanguageEnabled(code, on) } },
+                modifier = pageModifier,
+            )
+            SettingsPage.TYPING -> TypingPage(settings, back, update, onOpenDictionary = { nav.open(SettingsPage.DICTIONARY) }, modifier = pageModifier)
+            SettingsPage.KEYS_LAYOUT -> KeysLayoutPage(settings, back, update, pageModifier)
+            SettingsPage.VOICE -> VoiceTypingPage(settings, back, update, pageModifier, onOpenInsertLanguage = { nav.open(SettingsPage.VOICE_INSERT_LANGUAGE) })
+            SettingsPage.VOICE_INSERT_LANGUAGE -> {
+                val catalog by produceState(TranslationCatalog.BUNDLED, translationCatalog) { value = translationCatalog() }
+                VoiceInsertLanguagePage(settings, back, update, pageModifier, catalog)
+            }
+            SettingsPage.TRANSLATION -> {
+                val catalog by produceState(TranslationCatalog.BUNDLED, translationCatalog) { value = translationCatalog() }
+                TranslationPage(settings, back, update, pageModifier, catalog)
+            }
+            SettingsPage.DICTIONARY -> PersonalDictionaryPage(
+                source = personalWords ?: rememberUserDictionaryWords(),
+                enabledLanguages = settings.enabledLanguages,
+                onBack = back,
+                syncContent = syncContent,
+                modifier = pageModifier,
+            )
+            SettingsPage.ACCOUNT -> AccountPage(back, accountContent, pageModifier)
+            SettingsPage.APP_LANGUAGE -> AppLanguagePage(back, pageModifier)
+            SettingsPage.ADVANCED -> AdvancedPage(settings, back, update, pageModifier)
+            SettingsPage.ABOUT -> AboutPage(appVersion, coreVersion, back, pageModifier)
         }
-        SettingsPage.ALL_LANGUAGES -> AllLanguagesPage(
-            settings = settings,
-            onBack = back,
-            onEnable = { code, on -> scope.launch { repository.setLanguageEnabled(code, on) } },
-            modifier = modifier,
+    }
+
+    if (!twoPane) {
+        PageContent(shown, navigator, modifier)
+    } else {
+        // U5.6: the list (the home page, search filtering it in place) beside the open page. A row of the list opens its page
+        // in the detail pane through [SettingsNavigation.select], so the choices do not pile up on the back stack.
+        var query by rememberSaveable { mutableStateOf("") }
+        val context = LocalContext.current
+        val configuration = LocalConfiguration.current
+        val index = remember(settings, configuration) { searchableSettings(context, settings) }
+        val visibleRows = remember(index, query) { SettingsHubFilter.rows(index, query) }
+        val listNavigation = remember(navigator) {
+            object : SettingsNavigation {
+                override val current: SettingsDestination? = null
+                override val isHome = true
+                override fun open(page: SettingsPage, arg: String?) = navigator.select(page, arg)
+                override fun back() = false
+            }
+        }
+        val pane = SettingsListPane(
+            selected = shown?.page,
+            query = query,
+            onQueryChange = { query = it },
+            visibleRows = visibleRows,
         )
-        SettingsPage.TYPING -> TypingPage(settings, back, update, onOpenDictionary = { navigator.open(SettingsPage.DICTIONARY) }, modifier = modifier)
-        SettingsPage.KEYS_LAYOUT -> KeysLayoutPage(settings, back, update, modifier)
-        SettingsPage.VOICE -> VoiceTypingPage(settings, back, update, modifier, onOpenInsertLanguage = { navigator.open(SettingsPage.VOICE_INSERT_LANGUAGE) })
-        SettingsPage.VOICE_INSERT_LANGUAGE -> {
-            val catalog by produceState(TranslationCatalog.BUNDLED, translationCatalog) { value = translationCatalog() }
-            VoiceInsertLanguagePage(settings, back, update, modifier, catalog)
-        }
-        SettingsPage.TRANSLATION -> {
-            val catalog by produceState(TranslationCatalog.BUNDLED, translationCatalog) { value = translationCatalog() }
-            TranslationPage(settings, back, update, modifier, catalog)
-        }
-        SettingsPage.DICTIONARY -> PersonalDictionaryPage(
-            source = personalWords ?: rememberUserDictionaryWords(),
-            enabledLanguages = settings.enabledLanguages,
-            onBack = back,
-            syncContent = syncContent,
+        SettingsTwoPane(
             modifier = modifier,
+            list = { PageContent(null, listNavigation, Modifier, pane) },
+            detail = {
+                if (shown == null) {
+                    SettingsDetailPlaceholder()
+                } else {
+                    CompositionLocalProvider(LocalSettingsDetailPane provides SettingsDetailPane(showBack = !navigator.isFirstPage)) {
+                        PageContent(shown, navigator, Modifier)
+                    }
+                }
+            },
         )
-        SettingsPage.ACCOUNT -> AccountPage(back, accountContent, modifier)
-        SettingsPage.APP_LANGUAGE -> AppLanguagePage(back, modifier)
-        SettingsPage.ADVANCED -> AdvancedPage(settings, back, update, modifier)
-        SettingsPage.ABOUT -> AboutPage(appVersion, coreVersion, back, modifier)
     }
 }

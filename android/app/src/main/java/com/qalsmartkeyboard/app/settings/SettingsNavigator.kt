@@ -56,12 +56,30 @@ interface SettingsNavigation {
     /** Pops one page; false when already on the home page. */
     fun back(): Boolean
 
+    /**
+     * Whether the page shown is the first one opened from the home page (not a page opened from another page). The
+     * two-pane Settings (U5.6) shows no back arrow on it: the list beside it is the way back.
+     */
+    val isFirstPage: Boolean get() = true
+
+    /**
+     * Shows [page] from the home page, whatever is open (a row of the two-pane Settings list, U5.6): the pages above the
+     * home page are closed first, so the list's choices do not pile up on the back stack.
+     */
+    fun select(page: SettingsPage, arg: String? = null) {
+        var guard = 0
+        while (!isHome && guard++ < MAX_DEPTH && back()) Unit
+        open(page, arg)
+    }
+
     /** Opens [page] in place of the page shown (the search): Back from it returns to what was below. */
     fun replace(page: SettingsPage, arg: String? = null) {
         back()
         open(page, arg)
     }
 }
+
+private const val MAX_DEPTH = 32
 
 /**
  * The settings back stack, without a navigation library: an empty stack is the home page. It survives rotation and
@@ -79,6 +97,8 @@ class SettingsNavigator internal constructor(initial: List<String>) : SettingsNa
     }
 
     override fun back(): Boolean = stack.removeLastOrNull() != null
+
+    override val isFirstPage: Boolean get() = stack.size <= 1
 
     /** Back to the home page (deep links). */
     fun reset() = stack.clear()

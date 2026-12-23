@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- U5.6: draft translation, to be reviewed. -->
+    <string name="settings_live_preview">ቀጥታዊ ቅድመ-ርኢት</string>
+    <string name="settings_pane_empty_title">ቅንብር ምረጽ</string>
+    <string name="settings_pane_empty_body">ኣብዚ ንምርኣይን ንምቕያርን ካብ ጸጋም ሓደ ጐዳን ምረጽ።</string>
+</resources>
