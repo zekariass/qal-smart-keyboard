@@ -375,8 +375,8 @@ data class KeyboardSettings(
         private val PROFILE_CODE = Regex("[A-Za-z0-9_]{1,100}")
         private val MODE_TOKEN = Regex("[A-Z_]{1,24}")
 
-        /** The custom-theme spec as the IME encodes it (`v1,` + four AARRGGBB lowercase hex colors); anything else is dropped. */
-        private val CUSTOM_THEME_SPEC = Regex("v1(?:,[0-9a-f]{8}){4}")
+        /** The custom-theme spec as the IME encodes it (`v1,` + four AARRGGBB lowercase hex colors; `v2,` adds the key style 0-2 and the photo id); anything else is dropped. */
+        private val CUSTOM_THEME_SPEC = Regex("v1(?:,[0-9a-f]{8}){4}|v2(?:,[0-9a-f]{8}){4},[0-2],[0-9a-f]{8}")
 
         /** A destination id as the AI client makes them: `lang:en` or a destination profile's local id. */
         private val DESTINATION_ID = Regex("[A-Za-z0-9:_-]{1,80}")
