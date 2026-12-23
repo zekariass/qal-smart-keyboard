@@ -24,9 +24,9 @@
     <string name="onb_try_prompt">Try typing \"selam\".</string>
     <string name="onb_try_salam">Nice! You typed ሰላም. Now try \"ameseginalehu\".</string>
     <string name="onb_try_thanks">Wonderful! You typed አመሰግናለሁ. Zekey is ready.</string>
-    <string name="onb_chip_longpress">Long-press for ሱ ሲ ሳ</string>
+    <string name="onb_chip_longpress">su → ሱ · si → ሲ · sa → ሳ</string>
     <string name="onb_chip_globe">🌐 switches language</string>
-    <string name="onb_chip_space">Hold space to move cursor</string>
+    <string name="onb_chip_space">Hold space for the language list</string>
     <string name="onb_step_progress">Step %1$d of %2$d</string>
     <string name="onb_progress_description">Setup progress: step %1$d of %2$d</string>
     <string name="onb_skip_description">Skip setup. You can run it again from Settings.</string>
@@ -64,7 +64,7 @@
     <string name="onb_tutorial_missing_selected">Another keyboard is active. Go back and choose Zekey before finishing setup.</string>
     <string name="onb_return_to_keyboard_setup">Back to keyboard setup</string>
     <string name="onb_tip_phonetic">Type in Latin letters, for example selam, to compose supported Ge\'ez characters.</string>
-    <string name="onb_tip_globe_long">Long-press the language switch key to change layouts.</string>
+    <string name="onb_tip_globe_long">Long-press 🌐 to switch languages and typing modes.</string>
     <string name="onb_tip_space">Long-press the space bar to pick a language from a list.</string>
     <string name="onb_finish">Finish setup</string>
 
@@ -1226,7 +1226,7 @@
     <string name="home_ai_neutral">Rewrite, translate and fix your text with AI.</string>
     <string name="home_get_pro">Get Pro</string>
     <string name="home_tip_format">Tip: %1$s</string>
-    <string name="home_tip_fidel">Long-press any key to see its whole fidel family — ሰ ሱ ሲ ሳ ሴ ስ ሶ.</string>
+    <string name="home_tip_fidel">Phonetic typing: s + u → ሱ, s + i → ሲ, s + a → ሳ.</string>
     <plurals name="home_languages_active">
         <item quantity="one">%1$d active</item>
         <item quantity="other">%1$d active</item>

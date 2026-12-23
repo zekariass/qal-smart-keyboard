@@ -25,9 +25,9 @@
     <string name="onb_try_prompt">\"selam\" jedhanii yaalaa.</string>
     <string name="onb_try_salam">Gaarii dha! ሰላም barreessiteetta. Amma \"ameseginalehu\" yaalaa.</string>
     <string name="onb_try_thanks">Baay\'ee gaarii! አመሰግናለሁ barreessiteetta. Zekey qophiidha.</string>
-    <string name="onb_chip_longpress">ሱ ሲ ሳ argachuuf turaa tuqaa</string>
+    <string name="onb_chip_longpress">su → ሱ · si → ሲ · sa → ሳ</string>
     <string name="onb_chip_globe">🌐 afaan jijjiira</string>
-    <string name="onb_chip_space">Kaasaa socho\'suuf iddoo duwwaa qabaa</string>
+    <string name="onb_chip_space">Tarree afaanii argachuuf iddoo duwwaa qabaa</string>
     <string name="onb_step_progress">Tarkaanfii %1$d kan %2$d keessaa</string>
     <string name="onb_skip_description">Qophii irra darbaa. Qindaa\'ina keessaa irra deebi\'uun gaggeessuu dandeessu.</string>
     <string name="onb_back">Deebi\'aa</string>
@@ -1220,7 +1220,7 @@
     <string name="home_ai_neutral">Barreeffama keessan AIn foyyeessaa, hiikaa fi sirreessaa.</string>
     <string name="home_get_pro">Pro argadhaa</string>
     <string name="home_tip_format">Gorsa: %1$s</string>
-    <string name="home_tip_fidel">Dhaabbii kamiyyuu tuqaatii qabadhaa maatii qubee isaa guutuu argitu — ሰ ሱ ሲ ሳ ሴ ስ ሶ.</string>
+    <string name="home_tip_fidel">Barreeffama foonetikii: s + u → ሱ, s + i → ሲ, s + a → ሳ.</string>
     <plurals name="home_languages_active">
         <item quantity="one">%1$d hojiirra</item>
         <item quantity="other">%1$d hojiirra</item>
