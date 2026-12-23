@@ -239,14 +239,17 @@ class TypingKeysPagesTest {
         compose.onNodeWithContentDescription("Keyboard preview at key height 80%").assertExists()
     }
 
-    @Test fun theKeyboardModeOffersFullWidthAndOneHandedAndThereIsNoSoundRow() {
+    @Test fun theKeyboardModeOffersFullWidthOneHandedAndFloatingAndThereIsNoSoundRow() {
         compose.setContent { KeysLayoutPage(KeyboardSettings.DEFAULT, onBack = {}, onUpdate = {}) }
         compose.onNodeWithTag(KEYS_MODE_ROW_TAG).assertExists()
         compose.onNodeWithText("Keyboard mode").assertExists()
         compose.onNodeWithText("Used in portrait. Landscape remembers its own.").assertExists()
         compose.onNodeWithText("Full width").assertIsSelected()
         compose.onNodeWithText("One-handed").assertIsEnabled().assertIsNotSelected()
-        compose.onNodeWithText("Floating is coming soon").assertExists()
+        compose.onNodeWithText("Floating").assertIsEnabled().assertIsNotSelected()
+        // U2.10: on a phone nothing is still to come: no note (tablets say "Split is coming soon").
+        compose.onAllNodesWithText("Floating is coming soon").assertCountEquals(0)
+        compose.onAllNodesWithText("Split is coming soon").assertCountEquals(0)
         compose.onAllNodesWithText("One-handed and floating are coming soon").assertCountEquals(0)
         // The keyboard has no key sound, so the page has no such setting.
         compose.onAllNodesWithText("Sound on keypress").assertCountEquals(0)
@@ -271,6 +274,43 @@ class TypingKeysPagesTest {
         waitFor { it.keyboardModePortrait == "FULL" }
         assertEquals("LEFT", stored().oneHandedSidePortrait)
         compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
+    }
+
+    /** U2.10: Floating is written for the orientation in use, as the keyboard reads it; the preview shows the card. */
+    @Test fun floatingIsSavedForPortraitAndTheKeyboardReadsIt() {
+        show()
+        compose.onNodeWithText("Keys & layout").performClick()
+        compose.onNodeWithText("Floating").performScrollTo().performClick()
+        waitFor { it.keyboardModePortrait == "FLOATING" }
+        assertEquals("FULL", stored().keyboardModeLandscape)
+        assertEquals(KeyboardMode.FLOATING, ime().keyboardShape(landscape = false).mode)
+        assertEquals(KeyboardMode.FULL, ime().keyboardShape(landscape = true).mode)
+        compose.onNodeWithText("Floating").assertIsSelected()
+        compose.onNodeWithText("Full width").assertIsNotSelected()
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, floating").assertExists()
+        // Full width again; the floating place is kept for next time.
+        runBlocking { repository.update { it.copy(floatingXPortrait = 0.2f) } }
+        compose.onNodeWithText("Full width").performScrollTo().performClick()
+        waitFor { it.keyboardModePortrait == "FULL" }
+        assertEquals(0.2f, stored().floatingXPortrait, 0f)
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%").assertExists()
+    }
+
+    @Test @Config(qualifiers = "sw600dp-w800dp-h1280dp")
+    fun aTabletSaysSplitIsComingSoon() {
+        compose.setContent { KeysLayoutPage(KeyboardSettings.DEFAULT, onBack = {}, onUpdate = {}) }
+        compose.onNodeWithText("Split is coming soon").assertExists()
+    }
+
+    @Test fun thePreviewShowsAFloatingCard() {
+        var floating by mutableStateOf(false)
+        compose.setContent { KeyboardPreview(100, spaceLabel = "English", floating = floating) }
+        val full = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
+        floating = true
+        compose.waitForIdle()
+        val card = compose.onNodeWithTag(KEYS_PREVIEW_TAG).getUnclippedBoundsInRoot()
+        assertEquals(full.width.value, card.width.value, 0.5f)
+        compose.onNodeWithContentDescription("Keyboard preview at key height 100%, floating").assertExists()
     }
 
     @Test fun thePreviewDocksTheKeysToTheSideWithTheRailBesideThem() {
