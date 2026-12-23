@@ -1232,4 +1232,9 @@
     <string name="zk_meter_value">%2$d keessaa %1$d</string>
     <string name="zk_status_success">Milkaa\'eera</string>
     <string name="zk_status_warning">Akeekkachiisa</string>
+    <!-- U3.1: the bottom bar's four tabs (ADR 0053). -->
+    <string name="nav_home">Mana</string>
+    <string name="nav_themes">Bifoota</string>
+    <string name="nav_create">Uumi</string>
+    <string name="nav_settings">Qindaa\'ina</string>
 </resources>

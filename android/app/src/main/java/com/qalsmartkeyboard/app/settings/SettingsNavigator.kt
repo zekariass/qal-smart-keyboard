@@ -35,23 +35,37 @@ data class SettingsDestination(val page: SettingsPage, val arg: String? = null) 
 }
 
 /**
+ * How the settings screen moves between its pages. In the app each page is a route of the activity's back stack (U3.1,
+ * `AppNavigator.settings`); [SettingsNavigator] is the stand-alone stack the screen falls back to (previews, tests).
+ */
+interface SettingsNavigation {
+    /** The page shown, or null for the home page. */
+    val current: SettingsDestination?
+
+    val isHome: Boolean
+
+    fun open(page: SettingsPage, arg: String? = null)
+
+    /** Pops one page; false when already on the home page. */
+    fun back(): Boolean
+}
+
+/**
  * The settings back stack, without a navigation library: an empty stack is the home page. It survives rotation and
  * process death (the keys are saved), and the host's `BackHandler` pops it.
  */
-class SettingsNavigator internal constructor(initial: List<String>) {
+class SettingsNavigator internal constructor(initial: List<String>) : SettingsNavigation {
     private val stack = mutableStateListOf<String>().apply { addAll(initial.filter { SettingsDestination.parse(it) != null }) }
 
-    /** The page shown, or null for the home page. */
-    val current: SettingsDestination? get() = stack.lastOrNull()?.let(SettingsDestination::parse)
+    override val current: SettingsDestination? get() = stack.lastOrNull()?.let(SettingsDestination::parse)
 
-    val isHome: Boolean get() = stack.isEmpty()
+    override val isHome: Boolean get() = stack.isEmpty()
 
-    fun open(page: SettingsPage, arg: String? = null) {
+    override fun open(page: SettingsPage, arg: String?) {
         stack += SettingsDestination(page, arg).key
     }
 
-    /** Pops one page; false when already on the home page. */
-    fun back(): Boolean = stack.removeLastOrNull() != null
+    override fun back(): Boolean = stack.removeLastOrNull() != null
 
     /** Back to the home page (deep links). */
     fun reset() = stack.clear()

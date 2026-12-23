@@ -90,6 +90,6 @@ fun StatusCard(
 private data class StatusStyle(
     val soft: androidx.compose.ui.graphics.Color,
     val strong: androidx.compose.ui.graphics.Color,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val icon: ZekeyIcon,
     val label: String,
 )

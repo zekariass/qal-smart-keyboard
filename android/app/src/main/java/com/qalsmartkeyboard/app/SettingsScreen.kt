@@ -23,7 +23,7 @@ import com.qalsmartkeyboard.app.settings.PreferencesPage
 import com.qalsmartkeyboard.app.settings.SettingsHomeActions
 import com.qalsmartkeyboard.app.settings.SettingsHomePage
 import com.qalsmartkeyboard.app.settings.SettingsHomeState
-import com.qalsmartkeyboard.app.settings.SettingsNavigator
+import com.qalsmartkeyboard.app.settings.SettingsNavigation
 import com.qalsmartkeyboard.app.settings.SettingsPage
 import com.qalsmartkeyboard.app.settings.SettingsUpdate
 import com.qalsmartkeyboard.app.settings.TranslationPage
@@ -56,8 +56,8 @@ internal fun languageName(code: String): String = when (code) {
 }
 
 /**
- * The keyboard settings (A1.5, redesigned in ADR 0036): the home page and its sub-pages, with their own back stack
- * ([navigator]; the system Back pops it). Screens outside settings (themes, Word Art, the e-mail writer, privacy,
+ * The keyboard settings (A1.5, redesigned in ADR 0036): the home page and its sub-pages. In the app [navigator] is the
+ * activity's back stack (each page a route, U3.1); the stand-alone default keeps its own stack. The system Back pops it. Screens outside settings (themes, Word Art, the e-mail writer, privacy,
  * sign-in, setup) belong to the activity and are reached through the `on…` callbacks.
  */
 @Composable
@@ -65,7 +65,7 @@ fun SettingsScreen(
     settings: KeyboardSettings,
     repository: SettingsRepository,
     modifier: Modifier = Modifier,
-    navigator: SettingsNavigator = rememberSettingsNavigator(),
+    navigator: SettingsNavigation = rememberSettingsNavigator(),
     themeAccess: PremiumThemeAccess = PremiumThemeAccess.NEEDS_CHECK,
     systemDark: Boolean = false,
     /** Qal is turned on and selected; when false the home page shows a setup prompt. */
