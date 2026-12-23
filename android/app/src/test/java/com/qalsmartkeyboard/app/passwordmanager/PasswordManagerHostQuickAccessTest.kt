@@ -20,7 +20,11 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
@@ -178,7 +182,7 @@ class PasswordManagerHostQuickAccessTest {
         val repository = openVaultWith(login("Gmail", username = "alice@example.com"))
         showHost(repository)
         waitText("Gmail")
-        compose.onNodeWithContentDescription(str(R.string.pm_more_actions_for, "Gmail")).performClick()
+        compose.onNodeWithText("Gmail").performTouchInput { longClick() }
         click(str(R.string.pm_copy_username))
         assertEquals("alice@example.com", clip())
         waitText(str(R.string.pm_copied))
@@ -194,14 +198,19 @@ class PasswordManagerHostQuickAccessTest {
         assertTrue(repository.isUnlocked())
     }
 
-    @Test fun theUnlockScreenOffersOnlyPasswordAndRecoveryKeyTabsAndNoFingerprintWithoutEnrolment() {
+    @Test fun theUnlockScreenOffersThePasswordAndForgotAndNoFingerprintWithoutEnrolment() {
         val repository = lockedDeviceWithEntry()
         showHost(repository)
         waitText(str(R.string.pm_unlock_title))
-        assertTrue(shown(str(R.string.pm_tab_password)))
-        assertTrue(shown(str(R.string.pm_tab_recovery_key)))
+        assertTrue(shown(str(R.string.pmu_unlock_promise)))
+        assertTrue(shown(str(R.string.pm_master_password)))
+        assertTrue(shown(str(R.string.pm_forgot_password)))
+        // The recovery key lives behind "Forgot...", not beside the password.
+        assertFalse(shown(str(R.string.pm_recovery_key)))
         assertFalse(shown("Biometric"))
         assertFalse(shown(str(R.string.pm_unlock_biometric)))
+        click(str(R.string.pm_forgot_password))
+        assertTrue(shown(str(R.string.pm_recovery_key)))
     }
 
     // ------------------------------------------------------------------ R3-12: the search stays while an entry is open
@@ -224,8 +233,8 @@ class PasswordManagerHostQuickAccessTest {
 
     private fun openNewCustomForm(repository: PasswordVaultRepository) {
         showHost(repository)
-        waitDescription(str(R.string.pm_add_password))
-        compose.onNodeWithContentDescription(str(R.string.pm_add_password)).performClick()
+        waitText(str(R.string.pm_add_password))
+        compose.onNodeWithText(str(R.string.pm_add_password)).performClick()
         waitText(str(R.string.pm_choose_website))
         click(str(R.string.pm_add_custom_website))
         waitText(str(R.string.pm_website_name))
@@ -384,8 +393,8 @@ class PasswordManagerHostQuickAccessTest {
         ), 1))
         server.offline = true
         showHost(repository)
-        waitDescription(str(R.string.pm_add_password))
-        compose.onNodeWithContentDescription(str(R.string.pm_add_password)).performClick()
+        waitText(str(R.string.pm_add_password))
+        compose.onNodeWithText(str(R.string.pm_add_password)).performClick()
         waitText(str(R.string.pm_choose_website))
         waitText("Netflix")
         assertFalse("no failure text while a saved list is shown", shown(str(R.string.pm_websites_failed)))
@@ -556,8 +565,8 @@ class PasswordManagerHostQuickAccessTest {
     @Test fun theSecuritySettingsOpenTheQuickAccessScreenAndBackReturnsThere() {
         val repository = openVaultWith(login("Gmail"))
         showHost(repository)
-        waitDescription(str(R.string.pm_security))
-        compose.onNodeWithContentDescription(str(R.string.pm_security)).performClick()
+        waitFor("the security card") { compose.onAllNodesWithTag(VaultTestTags.SECURITY_CARD).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performClick()
         waitText(str(R.string.pm_qa_row_subtitle))
         click(str(R.string.pm_qa_title))
         waitText(str(R.string.pm_qa_intro))

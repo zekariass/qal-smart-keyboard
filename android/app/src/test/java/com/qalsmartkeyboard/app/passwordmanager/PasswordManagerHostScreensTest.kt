@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -136,7 +137,7 @@ class PasswordManagerHostScreensTest {
     }
 
     private fun openSecurity() {
-        compose.onNodeWithContentDescription(str(R.string.pm_security)).performClick()
+        compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performClick()
         waitText(str(R.string.pm_change_master_password))
     }
 
