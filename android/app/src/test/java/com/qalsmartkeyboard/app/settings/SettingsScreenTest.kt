@@ -177,9 +177,9 @@ class SettingsScreenTest {
     @Test fun everyHubRowOpensItsPage() {
         show()
         compose.onNodeWithText("Typing & autocorrect").performClick()
-        compose.onNodeWithText("Haptic feedback").assertIsOn()
+        compose.onNodeWithText("Next-word suggestions").assertIsOn()
         systemBack()
-        compose.onNodeWithText("Keys & layout").performClick() // the same page until U3.5 splits it
+        compose.onNodeWithText("Keys & layout").performClick()
         compose.onNodeWithText("Haptic feedback").assertIsOn()
         systemBack()
         compose.onNodeWithText("Voice typing").performClick()
@@ -236,7 +236,7 @@ class SettingsScreenTest {
 
     @Test fun subPagesOpenAndBackReturnsHome() {
         show()
-        compose.onNodeWithText("Typing & autocorrect").performClick()
+        compose.onNodeWithText("Keys & layout").performClick()
         compose.onNodeWithText("Haptic feedback").assertIsOn()
         compose.onNodeWithText("Haptic feedback").performClick() // the whole row toggles
         waitFor { !it.hapticsEnabled }
@@ -254,16 +254,6 @@ class SettingsScreenTest {
         waitFor { it.aiPreferredTarget == "ti" }
         systemBack()
         compose.onNodeWithText("Tigrinya").assertExists() // the row's summary
-    }
-
-    /** ADR 0035: the keyboard's clipboard history is also a Preferences switch, on by default. */
-    @Test fun clipboardHistorySwitchIsOnByDefaultAndToggles() {
-        show()
-        compose.onNodeWithText("Typing & autocorrect").performClick()
-        compose.onNodeWithText("Clipboard history").performScrollTo().assertIsOn()
-        compose.onNodeWithText("Recent copies, kept for 1 hour in memory only").assertExists()
-        compose.onNodeWithText("Clipboard history").performClick()
-        waitFor { !it.clipboardHistoryEnabled }
     }
 
     /** ADR 0049 D6: the dictation follow-up switch and the "Insert dictation in" language live on the Voice typing page. */

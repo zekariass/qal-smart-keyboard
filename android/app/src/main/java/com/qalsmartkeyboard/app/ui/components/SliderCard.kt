@@ -23,7 +23,7 @@ import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 
 /**
  * A card with a [title], the current [valueLabel], a slider and optional [helper] text. The slider is announced as
- * "[title]" with the [valueLabel] as its state.
+ * "[title]" with the [valueLabel] as its state. [scaleLabels] are drawn under the track.
  */
 @Composable
 fun SliderCard(
@@ -36,6 +36,8 @@ fun SliderCard(
     steps: Int = 0,
     helper: String? = null,
     enabled: Boolean = true,
+    /** Short labels spread under the track, left to right (for example Short, Medium, Tall). */
+    scaleLabels: List<String> = emptyList(),
     onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val colors = ZekeyTheme.colors
@@ -81,6 +83,11 @@ fun SliderCard(
                         stateDescription = valueLabel
                     },
             )
+            if (scaleLabels.isNotEmpty()) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    scaleLabels.forEach { Text(text = it, style = MaterialTheme.typography.bodySmall, color = colors.textTertiary) }
+                }
+            }
             if (helper != null) {
                 Text(text = helper, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
             }

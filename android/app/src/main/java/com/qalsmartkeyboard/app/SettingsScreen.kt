@@ -18,7 +18,7 @@ import com.qalsmartkeyboard.app.settings.AppLanguagePage
 import com.qalsmartkeyboard.app.settings.DictionaryPage
 import com.qalsmartkeyboard.app.settings.LanguagePage
 import com.qalsmartkeyboard.app.settings.LanguagesPage
-import com.qalsmartkeyboard.app.settings.PreferencesPage
+import com.qalsmartkeyboard.app.settings.KeysLayoutPage
 import com.qalsmartkeyboard.app.settings.LanguageTyping
 import com.qalsmartkeyboard.app.settings.SettingsHomeActions
 import com.qalsmartkeyboard.app.settings.SettingsHomePage
@@ -28,6 +28,7 @@ import com.qalsmartkeyboard.app.settings.SettingsPage
 import com.qalsmartkeyboard.app.settings.SettingsSearchStubPage
 import com.qalsmartkeyboard.app.settings.SettingsUpdate
 import com.qalsmartkeyboard.app.settings.TranslationPage
+import com.qalsmartkeyboard.app.settings.TypingPage
 import com.qalsmartkeyboard.app.settings.VoiceInsertLanguagePage
 import com.qalsmartkeyboard.app.settings.VoiceTypingPage
 import com.qalsmartkeyboard.app.settings.appLanguageLabel
@@ -197,7 +198,8 @@ fun SettingsScreen(
             onEnable = { code, on -> scope.launch { repository.setLanguageEnabled(code, on) } },
             modifier = modifier,
         )
-        SettingsPage.PREFERENCES -> PreferencesPage(settings, back, update, modifier)
+        SettingsPage.TYPING -> TypingPage(settings, back, update, onOpenDictionary = { navigator.open(SettingsPage.DICTIONARY) }, modifier = modifier)
+        SettingsPage.KEYS_LAYOUT -> KeysLayoutPage(settings, back, update, modifier)
         SettingsPage.VOICE -> VoiceTypingPage(settings, back, update, modifier, onOpenInsertLanguage = { navigator.open(SettingsPage.VOICE_INSERT_LANGUAGE) })
         SettingsPage.VOICE_INSERT_LANGUAGE -> {
             val catalog by produceState(TranslationCatalog.BUNDLED, translationCatalog) { value = translationCatalog() }

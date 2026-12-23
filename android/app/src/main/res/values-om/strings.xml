@@ -1259,4 +1259,24 @@
     <string name="lang_remove_title">%1$s haqamu?</string>
     <string name="lang_remove_message">Tarree afaanota kiiboordii keessaa ba\'a. Yeroo kamiyyuu deebisanii dabaluu dandeessu.</string>
     <string name="lang_remove_confirm">Balleessi</string>
+    <!-- U3.5: Typing &amp; autocorrect, Keys &amp; layout (DRAFT, N9) -->
+    <string name="typing_suggestions_header">Yaadota</string>
+    <string name="typing_suggestions_row_summary">Filannoowwan jechaa furtuuwwan olitti</string>
+    <string name="typing_autocorrect_header">Of-sirreessuu</string>
+    <string name="typing_autocorrect_row_summary">Yeroo space tuqamu dogoggora ifa ta\'e sirreessa</string>
+    <string name="typing_autocorrect_om_summary">Gosa jalqabaa: tarreen jechootaa xiqqoo waan ta\'eef jechoota sirrii jijjiiruu danda\'a</string>
+    <string name="typing_uses_suggestions">Yaadota fayyadama. Of-sirreessuun hin jiru.</string>
+    <string name="typing_learned_note">Jechoonni barataman bilbila kana irra qofa turu. Galmee jechootaa dhuunfaa keessatti ilaalaa ykn haqaa.</string>
+    <string name="typing_open_dictionary">Galmee jechootaa dhuunfaa bani</string>
+    <string name="keys_height_title">Dheerina furtuu</string>
+    <string name="keys_height_short">Gabaabaa</string>
+    <string name="keys_height_medium">Giddu-galeessa</string>
+    <string name="keys_height_tall">Dheeraa</string>
+    <string name="keys_height_value">%1$s · %2$d%%</string>
+    <string name="keys_key_preview_summary">Yeroo tuqamu furtuu guddaa agarsiisi</string>
+    <string name="keys_mode_title">Haala kiiboordii</string>
+    <string name="keys_mode_full">Bal\'ina guutuu</string>
+    <string name="keys_mode_soon">Haala harka tokkoo fi kan sochoo\'u dhiyeenyatti dhufa</string>
+    <string name="keys_preview_header">Dursa-ilaalcha kallattii</string>
+    <string name="keys_preview_description">Dursa-ilaalcha kiiboordii dheerina furtuu %1$d%%</string>
 </resources>

@@ -1,6 +1,9 @@
 package com.qalsmartkeyboard.app
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -9,7 +12,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
+import com.qalsmartkeyboard.app.settings.KEYS_PREVIEW_TAG
 import com.qalsmartkeyboard.app.settings.languageRowTag
+import com.qalsmartkeyboard.app.settings.suggestionsOnlyRowTag
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
 import com.qalsmartkeyboard.ime.KeyboardLabels
@@ -31,7 +36,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * ADR 0032: the settings (hub, App language, Languages & layouts, a language page, Preferences, Advanced; ADR 0036, U3.4) render in Amharic, Tigrinya
+ * ADR 0032: the settings (hub, App language, Languages & layouts, a language page, Typing & autocorrect, Keys & layout, Advanced; ADR 0036, U3.4, U3.5) render in Amharic, Tigrinya
  * and Afaan Oromoo with no missing resource; App language names every option in its own language.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -92,15 +97,40 @@ class SettingsLocalisationTest {
         compose.onNodeWithText(c.getString(R.string.lang_remove, c.getString(com.qalsmartkeyboard.ime.R.string.language_name_am))).performScrollTo().assertExists()
         compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
         compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
+        // Typing & autocorrect (U3.5): both group headers, the rows, the Amharic note and the dictionary button, all localised.
         compose.onNodeWithText(c.getString(R.string.settings_typing_title)).performScrollTo().performClick()
-        compose.onNodeWithText(c.getString(R.string.settings_key_height, KeyboardSettings.DEFAULT.keyHeightPercent)).assertExists()
-        compose.onNodeWithContentDescription(c.getString(R.string.onb_back)).performClick()
+        compose.onNodeWithText(c.getString(R.string.typing_suggestions_header).uppercase()).assertExists()
+        compose.onNodeWithText(c.getString(R.string.typing_autocorrect_header).uppercase()).performScrollTo().assertExists()
+        for (id in listOf(R.string.settings_next_word, R.string.settings_learn_words, R.string.typing_autocorrect_row_summary, R.string.typing_autocorrect_om_summary, R.string.typing_learned_note, R.string.typing_open_dictionary)) {
+            compose.onNodeWithText(c.getString(id)).performScrollTo().assertExists()
+        }
+        for (code in listOf("am", "ti")) compose.onNodeWithTag(suggestionsOnlyRowTag(code)).performScrollTo().assertExists()
+        assertNotEquals("Uses suggestions. Autocorrect is not available.", c.getString(R.string.typing_uses_suggestions))
+        compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
+        // Keys & layout (U3.5): the slider with its value, the rows, the disabled mode row and the live preview.
+        compose.onNodeWithText(c.getString(R.string.settings_keys_title)).performScrollTo().performClick()
+        val medium = c.getString(R.string.keys_height_medium)
+        compose.onNodeWithText(c.getString(R.string.keys_height_value, medium, KeyboardSettings.DEFAULT.keyHeightPercent)).assertExists()
+        for (id in listOf(R.string.keys_height_title, R.string.keys_height_short, R.string.keys_height_tall, R.string.settings_number_row, R.string.settings_key_preview, R.string.keys_key_preview_summary, R.string.keys_mode_title, R.string.keys_mode_full, R.string.keys_mode_soon, R.string.settings_haptics)) {
+            compose.onAllNodesWithText(c.getString(id)).onFirst().performScrollTo().assertExists()
+        }
+        for (id in listOf(R.string.keys_height_title, R.string.keys_height_medium, R.string.keys_mode_title, R.string.keys_preview_header)) {
+            assertNotEquals("Keys string $id is untranslated", EN_KEYS[id], c.getString(id))
+        }
+        compose.onNodeWithTag(KEYS_PREVIEW_TAG).assertContentDescriptionEquals(c.getString(R.string.keys_preview_description, KeyboardSettings.DEFAULT.keyHeightPercent))
+        compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
         compose.onNodeWithText(c.getString(R.string.settings_advanced)).performScrollTo().performClick()
         compose.onNodeWithText(c.getString(R.string.settings_reset)).assertExists()
     }
 
     private companion object {
         /** The English texts of the strings U3.4 added, to prove each locale replaced them. */
+        val EN_KEYS = mapOf(
+            R.string.keys_height_title to "Key height",
+            R.string.keys_height_medium to "Medium",
+            R.string.keys_mode_title to "Keyboard mode",
+            R.string.keys_preview_header to "Live preview",
+        )
         val EN_HUB = mapOf(
             R.string.nav_settings to "Settings",
             R.string.settings_search_title to "Search settings",

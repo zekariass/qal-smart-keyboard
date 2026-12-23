@@ -1259,4 +1259,24 @@
     <string name="lang_remove_title">%1$s ይወገድ?</string>
     <string name="lang_remove_message">ካብ ቋንቋታት ኪቦርድ ይወጽእ። ኣብ ዝኾነ እዋን ተመሊስኩም ክትውስኽዎ ትኽእሉ።</string>
     <string name="lang_remove_confirm">ኣወግድ</string>
+    <!-- U3.5: Typing &amp; autocorrect, Keys &amp; layout (DRAFT, N9) -->
+    <string name="typing_suggestions_header">እማመታት</string>
+    <string name="typing_suggestions_row_summary">ልዕሊ መጠወቕታት ዝርከቡ ምርጫታት ቃላት</string>
+    <string name="typing_autocorrect_header">ባዕላዊ ምእላይ</string>
+    <string name="typing_autocorrect_row_summary">ስፔስ ምስ ዝጥውቕ ንጹር ጌጋታት ይእርም</string>
+    <string name="typing_autocorrect_om_summary">ናይ መጀመርታ ዓይነት፦ ዝርዝር ቃላት ንእሽቶ ስለዝኾነ ትኽክለኛ ቃላት ክቕይር ይኽእል</string>
+    <string name="typing_uses_suggestions">እማመታት ይጥቀም። ባዕላዊ ምእላይ የለን።</string>
+    <string name="typing_learned_note">ዝተማሃርካዮም ቃላት ኣብዛ ተለፎን ጥራይ እዮም ዚቕሩ። ኣብ ናይ ውልቀ መዝገበ ቃላት ርኣዮም ወይ ደምስሶም።</string>
+    <string name="typing_open_dictionary">ናይ ውልቀ መዝገበ ቃላት ክፈት</string>
+    <string name="keys_height_title">ቁመት መጠወቒ</string>
+    <string name="keys_height_short">ሓጺር</string>
+    <string name="keys_height_medium">ማእኸላይ</string>
+    <string name="keys_height_tall">ነዊሕ</string>
+    <string name="keys_height_value">%1$s · %2$d%%</string>
+    <string name="keys_key_preview_summary">ምስ ዝጥውቕ ዓቢ መጠወቒ ኣርኢ</string>
+    <string name="keys_mode_title">ኣገባብ ኪቦርድ</string>
+    <string name="keys_mode_full">ምሉእ ስፍሓት</string>
+    <string name="keys_mode_soon">ሓደ-ኢድን ተንሳፋፍን ኣገባባት ኣብ ቀረባ ይመጹ</string>
+    <string name="keys_preview_header">ቀጥታ ቅድመ-ርእይቶ</string>
+    <string name="keys_preview_description">ቅድመ-ርእይቶ ኪቦርድ ኣብ %1$d%% ቁመት መጠወቒ</string>
 </resources>

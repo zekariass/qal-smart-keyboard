@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.app.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,7 @@ import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
  * scrolling column with 16 dp gutters and 16 dp between blocks. The small bar stays pinned; the [large] bar (the Settings
  * tab root) is the first thing in the scrolling column and scrolls away with it. It draws edge to edge: the bar takes the
  * status bar inset and the content the navigation bar (a tab root's bottom bar consumes that inset before it gets here).
+ * [bottom], when given, is pinned under the scrolling content and takes the navigation bar inset instead.
  */
 @Composable
 fun SettingsPageFrame(
@@ -34,6 +36,8 @@ fun SettingsPageFrame(
     modifier: Modifier = Modifier,
     large: Boolean = false,
     backDescription: String? = null,
+    /** Pinned under the scrolling content (Keys & layout's live preview); it then takes the navigation bar inset. */
+    bottom: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -49,7 +53,7 @@ fun SettingsPageFrame(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(scroll)
-                .navigationBarsPadding(),
+                .then(if (bottom == null) Modifier.navigationBarsPadding() else Modifier),
         ) {
             if (large) ZekeyAppBar(title = title, large = true, onBack = onBack, backDescription = backDescription)
             Column(
@@ -58,6 +62,7 @@ fun SettingsPageFrame(
                 content = content,
             )
         }
+        if (bottom != null) Box(Modifier.fillMaxWidth().navigationBarsPadding()) { bottom() }
     }
 }
 
