@@ -4,6 +4,7 @@ import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import com.qalsmartkeyboard.ime.ai.AiActionsHolder
+import com.qalsmartkeyboard.ime.ai.AiEmailField
 import com.qalsmartkeyboard.ime.ai.AiEmailStep
 import com.qalsmartkeyboard.ime.ai.AiPanelView
 import com.qalsmartkeyboard.ime.ai.AiScreen
@@ -89,6 +90,36 @@ class AiInputViewRecreationTest {
         shadowOf(s.mainLooper).idle()
         assertEquals(AiEmailStep.Preview, ws.email.step)
         assertEquals("Dear team, thank you for Friday.", ws.email.body.text)
+    }
+
+    /** The same field started again while a word is open in an AI box: the word stays, the next key goes after it. */
+    @Test fun aRestartOfTheSameFieldKeepsTheOpenWordOfAnAiBox() {
+        val actions = FakeAiActions()
+        AiActionsHolder.factory = { actions }
+        val s = Robolectric.buildService(KeyboardImeService::class.java).create().get()
+        s.onCreateInputView()
+        for (i in 0 until 100) {
+            shadowOf(s.mainLooper).idle()
+            if (s.field<Any>("aiToolbar") != null) break
+            Thread.sleep(50)
+        }
+        val info = mailField()
+        s.onStartInput(info, false)
+        s.field<AiToolHost>("aiToolHost")!!.openEmail()
+        val ws = s.field<AiWorkspace>("aiWorkspace")!!
+        ws.email.startTyping(AiEmailField.INSTRUCTIONS)
+        val controller = s.field<Lazy<KeyboardController>>("controller\$delegate")!!.value
+        fun tapLetter(i: Int) = controller.onKey(controller.layout.rows.flatten().filter { it.kind == KeyKind.CHAR && it.isLetter }[i])
+        tapLetter(0)
+        tapLetter(1)
+        val typed = ws.email.instructions.text
+        assertTrue("a word is open in the box", typed.isNotEmpty() && ws.email.instructions.buffer.isComposing)
+        s.onStartInput(info, true) // the app restarts its input in the same field
+        shadowOf(s.mainLooper).idle()
+        assertTrue("still typing in the box", ws.typing)
+        tapLetter(2)
+        val after = ws.email.instructions.text
+        assertTrue("'$after' keeps '$typed'", after.startsWith(typed) && after.length > typed.length)
     }
 
     @Test fun anotherFieldAfterANewInputViewStillDropsTheTask() {

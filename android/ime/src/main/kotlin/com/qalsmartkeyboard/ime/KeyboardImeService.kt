@@ -2108,6 +2108,9 @@ class KeyboardImeService : InputMethodService() {
             initialSelStart = info.initialSelStart,
             initialSelEnd = info.initialSelEnd,
         )
+        // The composer starts over: a box the keys type into (an AI box kept on a restart of the same field) keeps its
+        // open word as typed text, else the next key would replace that word.
+        (controller.emoji.redirect ?: fieldTyping()?.sink)?.finishComposing()
         controller.composer.reset()
         val profile = InputProfile.from(
             info.inputType,
