@@ -17,8 +17,6 @@ import java.io.File
 class BackendThemeSeedTest {
     private class Seeded(val key: String, val access: String, val manifest: String)
 
-    private val CLASSICS_AWAITING_BACKEND_MIGRATION = setOf(ThemeCatalog.CLASSIC_LIGHT_ID, ThemeCatalog.CLASSIC_DARK_ID)
-
     private val migrationDir = File("../../backend/src/main/resources/db/migration")
 
     private fun migrations(): List<File> {
@@ -27,12 +25,22 @@ class BackendThemeSeedTest {
             .sortedBy { it.name.substringBefore("__").drop(1).toInt() }
     }
 
-    /** The theme rows the migrations insert, last write wins (a later migration cannot insert the same key: ON CONFLICT DO NOTHING). */
+    /**
+     * The theme rows the migrations insert (the first insert wins: a later one hits ON CONFLICT DO NOTHING), with the manifest
+     * of every later `UPDATE themes SET manifest = '…'::jsonb … WHERE theme_key = '…'` applied in migration order.
+     */
     private fun seeded(): Map<String, Seeded> {
+        val update = Regex("""UPDATE themes SET manifest = '(\{.*?\})'::jsonb[^;]*?WHERE theme_key = '([a-z][a-z0-9_]*)'""", RegexOption.DOT_MATCHES_ALL)
         val row = Regex("""\('([a-z][a-z0-9_]*)', '[^']*', (?:NULL|'[^']*'), '(\{.*?\})'::jsonb, \d+, '(FREE|PREMIUM|REWARDED_AD)', 'PUBLISHED'""")
         val out = LinkedHashMap<String, Seeded>()
         for (file in migrations()) {
-            for (m in row.findAll(file.readText())) out.putIfAbsent(m.groupValues[1], Seeded(m.groupValues[1], m.groupValues[3], m.groupValues[2]))
+            val text = code(file)
+            for (m in row.findAll(text)) out.putIfAbsent(m.groupValues[1], Seeded(m.groupValues[1], m.groupValues[3], m.groupValues[2]))
+            for (m in update.findAll(text)) {
+                val key = m.groupValues[2]
+                val old = out[key] ?: error("${file.name} updates theme $key, which no earlier migration inserts")
+                out[key] = Seeded(key, old.access, m.groupValues[1])
+            }
         }
         return out
     }
@@ -75,14 +83,7 @@ class BackendThemeSeedTest {
 
     @Test fun everySeededManifestHoldsTheColorsTheAppBundles() {
         val seeded = seeded()
-        for (theme in ThemeCatalog.all) {
-            // U0.4 restyled the two classics in the app; the V38 seed still holds their old green palette. Remote manifests take
-            // precedence over bundled themes once synced, so a backend migration must update both rows (see the U0.4 notes); until
-            // it lands this test checks only that the rows exist. Remove this exemption in the same change as that migration.
-            if (theme.id in CLASSICS_AWAITING_BACKEND_MIGRATION) continue
-            assertManifestMatches(theme, seeded.getValue(theme.id).manifest)
-        }
-        for (id in CLASSICS_AWAITING_BACKEND_MIGRATION) assertTrue(id, id in seeded)
+        for (theme in ThemeCatalog.all) assertManifestMatches(theme, seeded.getValue(theme.id).manifest)
     }
 
     @Test fun theCustomManifestIsTheDefaultDesignTheEditorStartsFrom() {
