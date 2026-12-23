@@ -295,6 +295,12 @@ interface ModePreferences {
 
     /** The Layout & size panel's key-height slider (U2.8), in percent ([KeyboardSettings.KEY_HEIGHT_MIN]..MAX): saved like the app's slider. */
     fun setKeyHeightPercent(percent: Int) {}
+
+    /** U2.9: the keyboard's shape (full width or one-handed, and the side) remembered for [landscape] or portrait. */
+    fun keyboardShape(landscape: Boolean): KeyboardShape = KeyboardShape.DEFAULT
+
+    /** U2.9: saves the shape for [landscape] or portrait (the Layout panel's mode cards, the one-handed rail). */
+    fun setKeyboardShape(landscape: Boolean, shape: KeyboardShape) {}
 }
 
 /** In-memory preferences: used by tests and before settings load. */
@@ -311,6 +317,9 @@ open class InMemoryModePreferences : ModePreferences {
     override fun setLatinLayout(language: String, layout: LatinLayout) { latin[language] = layout }
     override fun fidelVariant(language: String) = fidel[language] ?: FidelVariant.DEFAULT
     override fun setFidelVariant(language: String, variant: FidelVariant) { fidel[language] = variant }
+    private val shapes = HashMap<Boolean, KeyboardShape>()
+    override fun keyboardShape(landscape: Boolean) = shapes[landscape] ?: KeyboardShape.DEFAULT
+    override fun setKeyboardShape(landscape: Boolean, shape: KeyboardShape) { shapes[landscape] = shape }
 }
 
 /** Direct-Fidel layout data, copied from the core's `FidelLayout` so the UI model does not depend on FFI types. */

@@ -3,6 +3,8 @@ package com.qalsmartkeyboard.ime
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.NumeralStyle
+import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.shape
+import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.withShape
 
 /**
  * Bridges the settings store (A1.5) to the controller: the enabled languages and every other
@@ -138,5 +140,27 @@ class SettingsPreferences(
         if (keyHeightPercent == v) return
         pendingKeyHeight = v to settings().keyHeightPercent
         saveSettings { it.copy(keyHeightPercent = v) }
+    }
+
+    /**
+     * U2.9: the keyboard shape per orientation, saved from the Layout panel and the one-handed rail like the values above: the
+     * keyboard uses the new shape at once, the store answers a moment later; dropped as soon as the stored value changes.
+     */
+    private val pendingShape = HashMap<Boolean, Pair<KeyboardShape, KeyboardShape>>()
+
+    override fun keyboardShape(landscape: Boolean): KeyboardShape {
+        val stored = settings().shape(landscape)
+        val (value, base) = pendingShape[landscape] ?: return stored
+        if (stored != base) {
+            pendingShape.remove(landscape)
+            return stored
+        }
+        return value
+    }
+
+    override fun setKeyboardShape(landscape: Boolean, shape: KeyboardShape) {
+        if (keyboardShape(landscape) == shape) return
+        pendingShape[landscape] = shape to settings().shape(landscape)
+        saveSettings { it.withShape(landscape, shape) }
     }
 }
