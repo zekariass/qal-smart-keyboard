@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Afaan Oromoo, not yet reviewed by native speakers. -->
+<resources>
+    <string name="themes_custom_entry_title">Kan keessan uumaa</string>
+    <string name="themes_custom_entry_summary">Suuraa ykn halluu keessan</string>
+    <string name="themes_filter_all">Hunda</string>
+    <string name="themes_filter_light">Ifaa</string>
+    <string name="themes_filter_dark">Dukkana</string>
+    <string name="themes_filter_gradient">Bifa Jijjiiramu</string>
+    <string name="themes_filter_ethiopian">Itoophiyaa</string>
+    <string name="themes_rule_note">Bifoonni sadii bilisaan argamu. Bifoonni biroo yeroo tokko tokkoo isaan jijjiirtanitti beeksisa gabaabaa tokko barbaadu — Premium waliin garuu hin barbaadan.</string>
+    <string name="themes_sheet_body">Gara %1$s jijjiiruuf beeksisa gabaabaa tokko ilaalaa. Booda gara bifa biraatti jijjiiruun beeksisa biraa barbaada.</string>
+    <string name="themes_sheet_watch">Beeksisa ilaalaa hojii irra oolchaa</string>
+    <string name="themes_sheet_premium">Premium argadhaa — beeksisa malee</string>
+    <string name="themes_sheet_not_now">Amma miti</string>
+    <string name="themes_sheet_no_ad">Amma beeksisni hin jiru — booda irra deebi\'aa yaalaa. Bifni keessan hin jijjiiramne.</string>
+    <string name="themes_sheet_closed_early">Beeksisni osoo hin xumuramin cufameera, kanaafuu homtuu hojii irra hin oolle.</string>
+</resources>

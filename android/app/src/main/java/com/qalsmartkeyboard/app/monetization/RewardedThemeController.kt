@@ -29,6 +29,14 @@ data class RewardedThemeState(
     val unlockedThemeId: String? = null,
 )
 
+/**
+ * What the state becomes when the ad screen closes: null when the ad was watched to its reward (the backend session is then
+ * polled and is the only thing that can unlock a theme), otherwise "closed early" with nothing unlocked. [earned] is the
+ * SDK's own signal that the viewer reached the reward; it only decides whether to ask the backend, never unlocks anything.
+ */
+internal fun RewardedThemeState.afterAdDismissed(earned: Boolean): RewardedThemeState? =
+    if (earned) null else copy(busy = false, error = "AD_CLOSED_EARLY", message = null, unlockedThemeId = null)
+
 /** Starts a backend theme session, attaches its token to AdMob SSV, polls verification and updates the encrypted cache. */
 class RewardedThemeController(
     private val context: Context,
@@ -40,6 +48,11 @@ class RewardedThemeController(
         private set
 
     private var owner: String? = null
+
+    /** Clears a finished attempt's message or error (a sheet closing or opening); an attempt in progress is left alone. */
+    fun reset() {
+        if (!state.busy) state = RewardedThemeState()
+    }
 
     fun show(activity: Activity, themeId: String) {
         if (state.busy) return
@@ -81,15 +94,22 @@ class RewardedThemeController(
 
             override fun onAdLoaded(loaded: RewardedAd) {
                 loaded.setServerSideVerificationOptions(ServerSideVerificationOptions.Builder().setCustomData(token).build())
+                var earned = false
                 loaded.fullScreenContentCallback = object : FullScreenContentCallback() {
-                    override fun onAdDismissedFullScreenContent() = poll(sessionId, themeId)
+                    override fun onAdDismissedFullScreenContent() {
+                        // An ad closed before its reward applies nothing and needs no backend poll.
+                        val closed = state.afterAdDismissed(earned)
+                        if (closed != null) state = closed else poll(sessionId, themeId)
+                    }
                     override fun onAdFailedToShowFullScreenContent(error: AdError) {
                         state = state.copy(busy = false, error = "AD_FAILED", message = null)
                     }
                 }
                 state = state.copy(message = null)
                 loaded.show(activity) {
-                    // Client-side reward is intentionally ignored; only the verified backend session unlocks the theme.
+                    // The client-side reward only tells us the ad ran to its end (so the backend is worth asking);
+                    // only the verified backend session unlocks the theme.
+                    earned = true
                 }
             }
         })

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Tigrinya, not yet reviewed by native speakers. -->
+<resources>
+    <string name="themes_custom_entry_title">ናትኩም ስሩሑ</string>
+    <string name="themes_custom_entry_summary">ፎቶኹም ወይ ሕብርታትኩም</string>
+    <string name="themes_filter_all">ኩሉ</string>
+    <string name="themes_filter_light">ብሩህ</string>
+    <string name="themes_filter_dark">ጸሊም</string>
+    <string name="themes_filter_gradient">ቅልመት</string>
+    <string name="themes_filter_ethiopian">ኢትዮጵያዊ</string>
+    <string name="themes_rule_note">ሰለስተ ገጽታታት ነጻ እዮም። ካልኦት ገጽታታት ናብኦም ዝቐየርኩምሉ ግዜ ሓደ ሓጺር መወዓውዒ የድልዩ — ብፕሪሚየም ግን ኣየድልዩን።</string>
+    <string name="themes_sheet_body">ናብ %1$s ንምቕያር ሓደ ሓጺር መወዓውዒ ርአዩ። ደሓር ናብ ካልእ ገጽታ ምቕያር ካልእ መወዓውዒ የድልዮ።</string>
+    <string name="themes_sheet_watch">መወዓውዒ ርእዩ ተግብሩ</string>
+    <string name="themes_sheet_premium">ፕሪሚየም ረኽቡ — ብዘይ መወዓውዒ</string>
+    <string name="themes_sheet_not_now">ሕጂ ኣይኮነን</string>
+    <string name="themes_sheet_no_ad">ሕጂ ዝኾነ መወዓውዒ የለን — ደሓር ከም ብሓድሽ ፈትኑ። ገጽታኹም ኣይተቐየረን።</string>
+    <string name="themes_sheet_closed_early">መወዓውዒ ከይወዳእ ተዓጽዩ፣ ስለዚ ዝኾነ ነገር ኣይተተግበረን።</string>
+</resources>

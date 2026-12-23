@@ -451,8 +451,11 @@ class MainActivity : FragmentActivity() {
                                 customSpec = settings.customTheme,
                                 customStore = repository.customThemeStore(),
                                 systemDark = systemDark,
-                                onBack = { nav.leave(destination) },
+                                // The tab root has no back arrow (the bottom bar leaves it); the picker opened from the settings
+                                // home and the keyboard's Theme shortcut keep one.
+                                onBack = if (destination is AppDestination.Themes && !destination.fromKeyboard) null else ({ nav.leave(destination) }),
                                 initialPreview = (destination as? AppDestination.ThemePicker)?.preview,
+                                onPremium = { nav.open(AppDestination.Plans()) },
                             )
                             // The branded sign-in screen (images/auth-screen.png) draws its own backdrop and handles the
                             // system insets itself (no innerPadding). Back leaves it for the screen below (from the
