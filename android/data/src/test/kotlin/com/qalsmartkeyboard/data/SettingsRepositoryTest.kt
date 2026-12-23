@@ -89,6 +89,16 @@ class SettingsRepositoryTest {
         assertFalse(open().current().crashReports)
     }
 
+    @Test fun emojiPanelTabPersistsAcrossRestartAndAnUnknownValueFallsBackToEmoji() = runBlocking {
+        val first = open()
+        assertEquals("EMOJI", first.current().emojiPanelTab)
+        first.update { it.copy(emojiPanelTab = "STICKERS") }
+        closeAll()
+        assertEquals("STICKERS", open().current().emojiPanelTab)
+        assertEquals("EMOJI", KeyboardSettings(emojiPanelTab = "GIFS").sanitized().emojiPanelTab)
+        assertEquals("WORD_ART", KeyboardSettings(emojiPanelTab = "WORD_ART").sanitized().emojiPanelTab)
+    }
+
     @Test fun emojiRecentsAndTonesPersistAcrossRestartAndStartEmpty() = runBlocking {
         val first = open()
         assertTrue(first.current().recentEmoji.isEmpty())

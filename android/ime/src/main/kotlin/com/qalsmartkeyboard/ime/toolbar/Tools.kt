@@ -18,6 +18,11 @@ enum class Tool(val icon: ToolIcon) {
     TRANSLATE(ToolIcon.TRANSLATE),
     AI(ToolIcon.AI),
     CLIPBOARD(ToolIcon.CLIPBOARD),
+
+    /**
+     * U2.5: the one Emoji · Stickers · Word Art panel ([com.qalsmartkeyboard.ime.emoji.EmojiTab]); it opens on the tab used last.
+     * Stickers and Word Art are no tools of their own any more ([ToolPins.migrate] maps an old saved name to this one).
+     */
     EMOJI(ToolIcon.EMOJI),
     VOICE(ToolIcon.MIC),
 
@@ -26,7 +31,6 @@ enum class Tool(val icon: ToolIcon) {
 
     /** U1.3: Write Email as a hub tile; the same task as the AI tools grid's [AiTool.EMAIL]. */
     EMAIL(ToolIcon.EMAIL),
-    WORD_ART(ToolIcon.WORD_ART),
 
     /** The language & typing sheet (U1.2, [ToolPanel.LANGUAGE]): the same sheet the globe's long press opens. */
     WRITING_MODE(ToolIcon.WRITING_MODE),
@@ -46,8 +50,6 @@ enum class Tool(val icon: ToolIcon) {
     /** T8.4 Draw & Sketch (ADR 0048): free, on-device; the canvas takes the key area ([ToolPanel.DRAW]). */
     DRAW(ToolIcon.DRAW),
 
-    /** T8.7 Sticker maker: making and keeping stickers is free and on-device; the bundled premium packs are plan-gated inside the panel ([ToolPanel.STICKERS]). */
-    STICKERS(ToolIcon.STICKER),
     LANGUAGES(ToolIcon.LANGUAGES),
     THEME(ToolIcon.THEME),
 
@@ -57,6 +59,21 @@ enum class Tool(val icon: ToolIcon) {
      */
     PASSWORD_MANAGER(ToolIcon.LOCK),
     SETTINGS(ToolIcon.SETTINGS),
+}
+
+/**
+ * Saved bar pins and shortcuts name a [Tool] by its enum name. U2.5 folded two tools into [Tool.EMOJI]: a saved `STICKERS`
+ * or `WORD_ART` now means the one Emoji panel. An unknown name is dropped (never a crash), and a pin that maps to a tool
+ * already pinned is kept once, at its first place.
+ */
+object ToolPins {
+    private val RENAMED = mapOf("STICKERS" to Tool.EMOJI, "WORD_ART" to Tool.EMOJI)
+
+    /** The tool saved as [name]: the current one, the tool a removed one became, or null (not a tool any more). */
+    fun migrateName(name: String): Tool? = RENAMED[name] ?: Tool.entries.firstOrNull { it.name == name }
+
+    /** [names] as saved, migrated, without unknown names and without repeats, in order. */
+    fun migrate(names: List<String>): List<Tool> = names.mapNotNull { migrateName(it) }.distinct()
 }
 
 /**
@@ -76,7 +93,7 @@ enum class ToolGroup { WRITE, INSERT, UTILITIES, KEYBOARD }
 val Tool.group: ToolGroup
     get() = when (this) {
         Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL -> ToolGroup.WRITE
-        Tool.EMOJI, Tool.STICKERS, Tool.CLIPBOARD, Tool.WORD_ART, Tool.DRAW -> ToolGroup.INSERT
+        Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW -> ToolGroup.INSERT
         Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR -> ToolGroup.UTILITIES
         Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.LAYOUT, Tool.THEME, Tool.SETTINGS -> ToolGroup.KEYBOARD
     }
@@ -142,9 +159,7 @@ object ToolSet {
         }
         val insert = buildList {
             if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.EMOJI))
-            if (c.utilitiesAllowed) add(ToolEntry(Tool.STICKERS))
             if (c.clipboardAllowed) add(ToolEntry(Tool.CLIPBOARD))
-            if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.WORD_ART))
             if (c.utilitiesAllowed) add(ToolEntry(Tool.DRAW))
         }
         val utilities = buildList {
@@ -219,7 +234,6 @@ interface ToolHost {
     /** U1.3: the hub's Write Email tile: the e-mail writer in place of the keys (the tools panel has closed). */
     fun openEmail() {}
     fun startVoice()
-    fun openWordArt()
 
     /** The settings' Languages page in the companion app (the Languages tile, the language sheet's "Manage"). */
     fun openLanguages()
@@ -247,10 +261,10 @@ interface ToolHost {
 
 /**
  * Which tool panel replaces the key area: the tools grid, the clipboard, the AI tools grid (ADR 0041), the current
- * language's key layouts (ADR 0043), the language & typing sheet (U1.2), or one of the T8.3 utilities (calculator, unit and currency converter, calendar, QR), Draw & Sketch (T8.4), the Sticker maker (T8.7)
- * and the vault panel (ADR 0051).
+ * language's key layouts (ADR 0043), the language & typing sheet (U1.2), or one of the T8.3 utilities (calculator, unit and currency converter, calendar, QR), Draw & Sketch (T8.4)
+ * and the vault panel (ADR 0051). The Sticker maker (T8.7) and Word Art are tabs of the emoji panel (U2.5), not tool panels.
  */
-enum class ToolPanel { NONE, TOOLS, CLIPBOARD, AI, LAYOUT, LANGUAGE, CALCULATOR, CONVERTER, CALENDAR, QR, DRAW, STICKERS, PASSWORDS }
+enum class ToolPanel { NONE, TOOLS, CLIPBOARD, AI, LAYOUT, LANGUAGE, CALCULATOR, CONVERTER, CALENDAR, QR, DRAW, PASSWORDS }
 
 /**
  * The tools, clipboard and AI tools panels' open state, free of Views (JVM-tested). Only one is open at a time; any
@@ -368,10 +382,6 @@ class ToolsController(
                 open(ToolPanel.DRAW)
                 return
             }
-            Tool.STICKERS -> {
-                open(ToolPanel.STICKERS)
-                return
-            }
             Tool.PASSWORD_MANAGER -> {
                 open(ToolPanel.PASSWORDS)
                 return
@@ -385,11 +395,10 @@ class ToolsController(
             Tool.VOICE -> host.startVoice()
             Tool.ASK_AI -> host.openAskAi()
             Tool.EMAIL -> host.openEmail()
-            Tool.WORD_ART -> host.openWordArt()
             Tool.LANGUAGES -> host.openLanguages()
             Tool.THEME -> host.openTheme()
             Tool.SETTINGS -> host.openSettings()
-            Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS,
+            Tool.CLIPBOARD, Tool.AI, Tool.LAYOUT, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW,
             Tool.PASSWORD_MANAGER -> Unit
         }
     }

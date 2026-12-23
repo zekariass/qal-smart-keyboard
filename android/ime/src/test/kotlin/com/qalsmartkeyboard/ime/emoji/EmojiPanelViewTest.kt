@@ -77,8 +77,9 @@ class EmojiPanelViewTest {
     @Test fun tabsKeysAndEmojiAreLabelledButtons() {
         val h = H()
         val names = h.nodes().map { it.first }
-        for (label in listOf("Search emoji", "Recent", "Smileys and emotion", "People and body", "Animals and nature", "Food and drink",
-            "Travel and places", "Activities", "Objects", "Symbols", "Flags", "Back to keyboard", "Space", "Delete")) {
+        // U2.5: the tab strip and the search button belong to the hub; this view has the category bar (ABC, the categories, backspace).
+        for (label in listOf("Recent", "Smileys and emotion", "People and body", "Animals and nature", "Food and drink",
+            "Travel and places", "Activities", "Objects", "Symbols", "Flags", "Back to keyboard", "Delete")) {
             assertTrue("missing $label in $names", label in names)
         }
         // The panel opens on the first category (no recents yet), so its first emoji is there with its CLDR name.
@@ -110,14 +111,44 @@ class EmojiPanelViewTest {
         }
     }
 
-    @Test fun tappingTheSearchTabOpensTheSearchAndTheBackKeyClosesThePanel() {
+    @Test fun theCategoryBarHasAbcAtItsLeftAndBackspaceAtItsRight() {
         val h = H()
-        h.tap(h.panel, 10f * d, 10f * d) // first slot: search
-        assertEquals(EmojiMode.SEARCH, h.controller.emoji.mode)
-        h.controller.emoji.closeSearch()
-        // Bottom row, first key: ABC.
+        val names = h.nodes().map { it.first }
+        assertTrue("no Space or Enter key any more (Figma 19:1023)", "Space" !in names && "Enter" !in names)
+        // The last category button is Flags, the first Recent; both are selected-state nodes of the bar.
+        val provider = h.panel.accessibilityNodeProvider!!
+        val abc = h.nodes().first { it.first == "Back to keyboard" }.second
+        val del = h.nodes().first { it.first == "Delete" }.second
+        val abcBounds = android.graphics.Rect().also { provider.createAccessibilityNodeInfo(abc)!!.getBoundsInParent(it) }
+        val delBounds = android.graphics.Rect().also { provider.createAccessibilityNodeInfo(del)!!.getBoundsInParent(it) }
+        assertTrue(abcBounds.right <= delBounds.left)
+        assertTrue("ABC is a 48 dp wide touch target", abcBounds.width() >= 48 * d - 1)
+        assertTrue("backspace is a 48 dp wide touch target", delBounds.width() >= 48 * d - 1)
+        assertTrue("the bar is 44 dp high", abcBounds.height() >= 44 * d - 1)
+    }
+
+    @Test fun theCategoryBarTapsJumpToASectionAndAbcClosesThePanel() {
+        val h = H()
+        val provider = h.panel.accessibilityNodeProvider!!
+        val flags = h.nodes().first { it.first == "Flags" }.second
+        assertTrue(provider.performAction(flags, AccessibilityNodeInfo.ACTION_CLICK, null))
+        repeat(40) { h.panel.computeScroll() }
+        // The first key of the bar: ABC.
         h.tap(h.panel, 20f * d, h.panel.height - 10f * d)
         assertEquals(EmojiMode.CLOSED, h.controller.emoji.mode)
+    }
+
+    @Test fun theCategoryFollowingTheScrollIsTheSelectedOne() {
+        val h = H()
+        val provider = h.panel.accessibilityNodeProvider!!
+        fun selected() = h.nodes().filter { provider.createAccessibilityNodeInfo(it.second)!!.isSelected }.map { it.first }
+        assertEquals(1, selected().size)
+        val flags = h.nodes().first { it.first == "Flags" }.second
+        provider.performAction(flags, AccessibilityNodeInfo.ACTION_CLICK, null)
+        // The jump is a 250 ms animation: let the clock run past it.
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(400))
+        repeat(5) { h.panel.computeScroll() }
+        assertEquals(listOf("Flags"), selected())
     }
 
     @Test fun searchStripShowsResultsAndInsertsOnTap() {

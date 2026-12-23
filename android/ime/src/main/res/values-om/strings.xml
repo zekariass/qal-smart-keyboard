@@ -1051,4 +1051,9 @@
     <string name="vault_filling_for">%1$s keessatti guutaa jira</string>
     <string name="vault_from_play">%1$s · Google Play irraa</string>
     <string name="vault_never_shown">Jechoonni darbaa ni guutamu malee asitti hin mul\'atan.</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel (non-English: DRAFT until the G0 panel) -->
+    <string name="emoji_tab_role">Tab</string>
+    <string name="emoji_search_active">Barbaacha, barreeffama ammaa: %1$s</string>
+    <string name="sticker_search">Istikeraawwan barbaadaa</string>
+    <string name="sticker_no_results">Istikeraan hin argamne</string>
 </resources>

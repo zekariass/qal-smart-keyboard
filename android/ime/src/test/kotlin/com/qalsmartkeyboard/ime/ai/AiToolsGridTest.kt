@@ -107,7 +107,6 @@ class AiToolsGridTest {
             override fun runAiTool(tool: AiTool) = tool.runOn(aiHost)
             override fun openEmoji() {}
             override fun startVoice() {}
-            override fun openWordArt() {}
             override fun openLanguages() {}
             override fun openTheme() {}
             override fun openSettings() {}

@@ -32,8 +32,10 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.qalsmartkeyboard.ime.emoji.EmojiController
 import com.qalsmartkeyboard.ime.emoji.EmojiExecutor
+import com.qalsmartkeyboard.ime.emoji.EmojiHubView
 import com.qalsmartkeyboard.ime.emoji.EmojiLoader
 import com.qalsmartkeyboard.ime.emoji.EmojiMode
+import com.qalsmartkeyboard.ime.emoji.EmojiTab
 import com.qalsmartkeyboard.ime.emoji.EmojiPanelView
 import com.qalsmartkeyboard.ime.emoji.EmojiSearchBar
 import com.qalsmartkeyboard.ime.emoji.FileGlyphCache
@@ -116,6 +118,9 @@ import com.qalsmartkeyboard.ime.vault.VaultFillPortHolder
 import com.qalsmartkeyboard.ime.vault.VaultPanelController
 import com.qalsmartkeyboard.ime.vault.keepsKeys
 import com.qalsmartkeyboard.ime.sticker.PackAccess
+import com.qalsmartkeyboard.ime.sticker.StickerHit
+import com.qalsmartkeyboard.ime.sticker.StickerRef
+import com.qalsmartkeyboard.ime.sticker.StickerScreen
 import com.qalsmartkeyboard.ime.sticker.StickerController
 import com.qalsmartkeyboard.ime.sticker.StickerSource
 import com.qalsmartkeyboard.ime.sticker.StickerStore
@@ -162,6 +167,7 @@ class KeyboardImeService : InputMethodService() {
     private var bar: KeyboardBar? = null
     private var monetisationBanner: MonetisationBannerView? = null
     private var emojiPanel: EmojiPanelView? = null
+    private var emojiHub: EmojiHubView? = null
     private var emojiSearch: EmojiSearchBar? = null
     private var wordArtPanel: WordArtPanelView? = null
     private var wordArtBar: WordArtBar? = null
@@ -184,6 +190,10 @@ class KeyboardImeService : InputMethodService() {
     private var vaultFieldBar: VaultFieldBar? = null
     private var seenToolPanel = ToolPanel.NONE
     private var seenEmojiMode = EmojiMode.CLOSED
+
+    /** U2.5: the sticker maker's session (its list read, its plan state asked) is open from the first visit of the Stickers tab until the panel closes. */
+    private var stickerSession = false
+    private var seenStickerTyping = false
     private var engine: KeyboardEngine? = null
     private var runtime: PackRuntime? = null
     private var loaded: PackRuntime.Loaded? = null
@@ -253,6 +263,7 @@ class KeyboardImeService : InputMethodService() {
         monetisationBanner?.theme = t
         overlayView?.theme = t
         emojiPanel?.theme = t
+        emojiHub?.theme = t
         emojiSearch?.theme = t
         wordArtPanel?.theme = t
         wordArtBar?.theme = t
@@ -579,7 +590,7 @@ class KeyboardImeService : InputMethodService() {
             post = { r -> main.post(r) },
             onChanged = { stickerPanel?.refresh(); refreshViews() },
         ).also {
-            it.onInserted = { tools.close() }
+            it.onInserted = { controller.emoji.close() }
             stickersOrNull = it
             controller.fieldTyping = ::fieldTyping
         }
@@ -785,10 +796,6 @@ class KeyboardImeService : InputMethodService() {
                 voiceHost.target = null
                 voice.onMicTapped()
             }
-        }
-        override fun openWordArt() {
-            openEmoji()
-            controller.emoji.openWordArt()
         }
         override fun openLanguages() = openCompanion(AiLink.LANGUAGES)
         override fun openTheme() = openCompanion(AiLink.THEMES)
@@ -1053,7 +1060,7 @@ class KeyboardImeService : InputMethodService() {
                             if (aiWorkspace?.isOpen == true) aiPanelDirty = true
                             if (translate?.isOpen == true) translateDirty = true
                             if (tools.panel == ToolPanel.AI) aiToolsPanel?.render() // the notice line and the locks
-                            if (tools.panel == ToolPanel.STICKERS && stickersOrNull?.typing == null) stickerPanel?.render() // the packs' locks
+                            if (controller.emoji.mode == EmojiMode.STICKERS && stickersOrNull?.typing == null) stickerPanel?.refresh() // the packs' locks
                             // A verified purchase (or a spent credit) reaches the strip at once; premium hides it immediately.
                             if (bar?.visibility == View.VISIBLE && monetisationAllowed()) monetisationBanner?.bind(actions.availability)
                             if (aiPanelDirty || translateDirty) refreshViews()
@@ -1099,13 +1106,15 @@ class KeyboardImeService : InputMethodService() {
 
     /** The panel field the keys type into: the translate box while translate mode is on, else an AI panel field. */
     private fun fieldTyping(): FieldTyping? =
-        translate?.fieldTyping() ?: aiWorkspace?.fieldTyping() ?: when (tools.panel) {
-            ToolPanel.STICKERS -> stickersOrNull?.fieldTyping()
+        translate?.fieldTyping() ?: aiWorkspace?.fieldTyping() ?: stickerFieldTyping() ?: when (tools.panel) {
             ToolPanel.DRAW -> if (drawCreated) draw.fieldTyping() else null
             ToolPanel.QR -> qrCode.fieldTyping()
             ToolPanel.PASSWORDS -> if (vaultCreated) vault.fieldTyping() else null
             else -> null
         }
+
+    /** The sticker maker's text or caption field while the Stickers tab is up and the keys type into it (U2.5). */
+    private fun stickerFieldTyping(): FieldTyping? = if (controller.emoji.mode == EmojiMode.STICKERS) stickersOrNull?.fieldTyping() else null
 
     /** Leaves translate mode: a running call is cancelled, the box's text (and an open composition in it) dropped. */
     private fun closeTranslate() {
@@ -1698,19 +1707,18 @@ class KeyboardImeService : InputMethodService() {
         val panel = EmojiPanelView(ui).also {
             it.controller = controller
             it.overlay = overlay
-            it.visibility = View.GONE
-            it.heightProvider = { k.preferredHeightPx() }
             emojiPanel = it
         }
         val search = EmojiSearchBar(ui).also {
             it.controller = controller
             it.visibility = View.GONE
+            // A sticker of the search results: inserted like a tap on the Stickers tab; a locked pack opens that pack instead.
+            it.onSticker = ::insertStickerHit
+            it.stickersLocked = { stickersOrNull?.locked() ?: true }
             emojiSearch = it
         }
         val wordArt = WordArtPanelView(ui).also {
             it.controller = controller
-            it.visibility = View.GONE
-            it.heightProvider = { k.preferredHeightPx() }
             wordArtPanel = it
         }
         val wordArtStrip = WordArtBar(ui).also {
@@ -1815,8 +1823,6 @@ class KeyboardImeService : InputMethodService() {
             drawPanel = it
         }
         val stickerView = StickerPanelView(ui).also {
-            it.visibility = View.GONE
-            it.heightProvider = { aiPanelHeightPx(k) }
             it.controller = stickers
             it.executor = stickerThread
             it.mainPost = { r -> main.post(r) }
@@ -1829,6 +1835,17 @@ class KeyboardImeService : InputMethodService() {
             }
             it.haptics = { controller.prefs.hapticsEnabled }
             stickerPanel = it
+        }
+        // U2.5: the one Emoji · Stickers · Word Art panel. The three bodies take what the strip leaves of the key area.
+        val hub = EmojiHubView(ui, panel, stickerView, wordArt).also {
+            it.controller = controller
+            it.heightProvider = { k.preferredHeightPx() }
+            it.haptics = { controller.prefs.hapticsEnabled }
+            it.visibility = View.GONE
+            panel.heightProvider = it::bodyHeightPx
+            stickerView.heightProvider = it::bodyHeightPx
+            wordArt.heightProvider = it::bodyHeightPx
+            emojiHub = it
         }
         val aiToolsView = AiToolsPanelView(ui).also {
             it.visibility = View.GONE
@@ -1887,6 +1904,8 @@ class KeyboardImeService : InputMethodService() {
             vaultPanel = it
         }
         seenToolPanel = ToolPanel.NONE
+        stickerSession = false // a new view: the Stickers tab is built again if the panel stands on it
+        seenStickerTyping = false
         inlineState.clear() // the new bar starts without chips
         val space = View(ui).also { headroom = it }
         followUpStrip = DictationFollowUpView(ui).also {
@@ -1919,13 +1938,12 @@ class KeyboardImeService : InputMethodService() {
             addView(vaultView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(k, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(ai, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(panel, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(wordArt, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(hub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(voiceView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(toolsView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(layoutView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(languageView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            for (v in listOf(calcView, converterView, calendarView, qrView, drawView, stickerView)) {
+            for (v in listOf(calcView, converterView, calendarView, qrView, drawView)) {
                 addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
             addView(aiToolsView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -1994,7 +2012,9 @@ class KeyboardImeService : InputMethodService() {
     private fun returnToStickerMaker() {
         if (!drawForSticker) return
         drawForSticker = false
-        tools.activate(Tool.STICKERS)
+        tools.close() // leaves Draw; the panel then stands on the Stickers tab, in the maker
+        toolHost.openEmoji()
+        controller.emoji.selectTab(EmojiTab.STICKERS)
         stickersOrNull?.startMake(StickerSource.DRAWING)
     }
 
@@ -2155,7 +2175,7 @@ class KeyboardImeService : InputMethodService() {
             return true
         }
         // The sticker maker: Back leaves typing, then the maker, then a selection, before the panel itself closes.
-        if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tools.panel == ToolPanel.STICKERS) {
+        if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && controller.emoji.mode == EmojiMode.STICKERS) {
             val st = stickersOrNull
             if (st != null) {
                 if (st.typing != null) controller.commitComposition()
@@ -2225,6 +2245,7 @@ class KeyboardImeService : InputMethodService() {
         drawPanel?.let { it.canvasView.session = draw.session; it.release() }
         stickersOrNull?.discard() // what was typed or chosen for a sticker is not kept
         stickerPanel?.release()
+        stickerSession = false
         clipHistory.prune()
         // ADR 0052: the AI tasks are kept for a quick return (same field, a couple of minutes), their requests cancelled;
         // when the input session itself ends they are dropped now.
@@ -2279,8 +2300,14 @@ class KeyboardImeService : InputMethodService() {
         val translateTyping = translateOpen && !picking && tr?.typing == true
         val translateStrip = translateTyping || searchingLanguages
         val translateShown = translateOpen && !picking && !translateTyping
+        // Emoji panel (ADR 0028, U2.5): one panel with three tabs. It takes the key area, or (search, Word Art's text, the
+        // sticker maker's texts) the keys are back with a strip in the bar's place.
+        val mode = controller.emoji.mode
+        val inSearch = mode == EmojiMode.SEARCH
+        val inWordArtTyping = mode == EmojiMode.WORD_ART_TYPING
+        val inTabs = mode == EmojiMode.PANEL || mode == EmojiMode.STICKERS || mode == EmojiMode.WORD_ART
         // T8.7: the sticker maker's text or caption is typed with the keys back and its strip in the bar's place.
-        val stickerTyping = tools.panel == ToolPanel.STICKERS && stickersOrNull?.typing != null
+        val stickerTyping = mode == EmojiMode.STICKERS && stickersOrNull?.typing != null
         // T8.15: so is the text of a drawing.
         val drawTyping = tools.panel == ToolPanel.DRAW && drawCreated && draw.typing
         // And so is the QR code's text.
@@ -2302,13 +2329,6 @@ class KeyboardImeService : InputMethodService() {
             it.rtl = controller.candidatesRtl
             it.showFidelForms(if (fidelBar) controller.fidelBarForms() else emptyList(), controller.fidelBarCurrentOrder())
         }
-        // Emoji panel (ADR 0028): the panel takes the key area, or (search) the keys are back with the search strip in the bar's place.
-        val mode = controller.emoji.mode
-        val inPanel = mode == EmojiMode.PANEL
-        val inSearch = mode == EmojiMode.SEARCH
-        // Word Art (ADR 0030): its panel takes the key area too; while its text field is typed into the keys are back with its strip.
-        val inWordArt = mode == EmojiMode.WORD_ART
-        val inWordArtTyping = mode == EmojiMode.WORD_ART_TYPING
         // Voice typing (ADR 0029): its panel takes the key area at the same height; the bar's mic shows its state.
         val voiceOpen = voice.isOpen
         strip?.micShown = voice.micVisible
@@ -2335,12 +2355,6 @@ class KeyboardImeService : InputMethodService() {
             it.visibility = if (show) View.VISIBLE else View.GONE
             if (show && !was && seenToolPanel == ToolPanel.DRAW) it.render() // back from typing: the text typed is on the canvas
         }
-        stickerPanel?.let {
-            val was = it.visibility == View.VISIBLE
-            val show = toolPanel == ToolPanel.STICKERS && !stickerTyping
-            it.visibility = if (show) View.VISIBLE else View.GONE
-            if (show && !was && seenToolPanel == ToolPanel.STICKERS) it.render() // back from typing: the text typed shows in the preview
-        }
         if (toolPanel != seenToolPanel) {
             val leavingPanel = seenToolPanel
             // Before anything clear() or close() triggers: those fire the controllers' onChanged, which re-enters
@@ -2358,13 +2372,7 @@ class KeyboardImeService : InputMethodService() {
                 drawPanel?.release() // bitmaps and thumbnails are freed with the panel
                 if (drawCreated && draw.typing) controller.onCompositionAbandoned()
                 if (drawCreated) draw.close() // a text being typed is dropped; the drawing stays
-                if (toolPanel != ToolPanel.STICKERS) drawForSticker = false
-            }
-            if (leavingPanel == ToolPanel.STICKERS) {
-                // Thumbnails are freed with the panel; the texts typed are dropped (the choices stay on a trip to Draw).
-                stickerPanel?.release()
-                if (stickersOrNull?.typing != null) controller.onCompositionAbandoned()
-                stickersOrNull?.close(keepMaker = toolPanel == ToolPanel.DRAW)
+                drawForSticker = false // left anywhere but through "Use in sticker" or Back, which clear it themselves
             }
             val rise = 8f * resources.displayMetrics.density
             when (toolPanel) {
@@ -2381,12 +2389,6 @@ class KeyboardImeService : InputMethodService() {
                 ToolPanel.CALENDAR -> calendarPanel?.let { dateConverter.useToday(); it.render(); Motion.reveal(it, fromYPx = rise) }
                 ToolPanel.QR -> qrPanel?.let { it.render(); Motion.reveal(it, fromYPx = rise) }
                 ToolPanel.DRAW -> drawPanel?.let { it.render(); Motion.reveal(it, fromYPx = rise) }
-                ToolPanel.STICKERS -> stickerPanel?.let {
-                    aiToolbar?.onToolbarOpened() // the plan state behind the packs' locks (throttled, sends no text)
-                    stickers.open()
-                    it.render()
-                    Motion.reveal(it, fromYPx = rise)
-                }
                 ToolPanel.AI -> aiToolsPanel?.let {
                     // The user opened the AI tools: the cached plan state is rendered at once; a throttled background
                     // refresh may update it (ADR 0007 D40, as the AI row did). No text is read or sent.
@@ -2452,7 +2454,6 @@ class KeyboardImeService : InputMethodService() {
             toolPanel == ToolPanel.CALENDAR -> ui.getString(R.string.tool_calendar)
             toolPanel == ToolPanel.QR -> ui.getString(R.string.tool_qr)
             toolPanel == ToolPanel.DRAW -> ui.getString(R.string.tool_draw)
-            toolPanel == ToolPanel.STICKERS -> ui.getString(R.string.tool_stickers)
             toolPanel == ToolPanel.PASSWORDS -> ui.getString(R.string.tool_password_manager)
             picker == TranslatePicker.SOURCE -> ui.getString(R.string.translate_from_title)
             picker == TranslatePicker.DESTINATION -> ui.getString(R.string.translate_into_title)
@@ -2461,7 +2462,7 @@ class KeyboardImeService : InputMethodService() {
         strip?.panelAction = if (toolPanel == ToolPanel.LANGUAGE) ui.getString(R.string.lang_sheet_manage) else null
         syncActiveTools()
         bar?.sync() // the field's shortcuts (clipboard, emoji, voice) follow the field and the settings
-        surface?.visibility = if (inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !stickerTyping && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE
+        surface?.visibility = if ((inTabs && !stickerTyping) || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE
         // T8.12: the follow-up strip sits above the keys and gives way to whatever panel hides them.
         syncFollowUpTimer()
         followUpStrip?.let {
@@ -2469,12 +2470,15 @@ class KeyboardImeService : InputMethodService() {
             it.visibility = if (show) View.VISIBLE else View.GONE
             if (show) followUpRender?.invoke()
         }
-        emojiPanel?.visibility = if (inPanel) View.VISIBLE else View.GONE
+        emojiHub?.let {
+            it.visibility = if (inTabs && !stickerTyping) View.VISIBLE else View.GONE
+            if (it.visibility == View.VISIBLE) it.sync()
+        }
         val barShown = !(inSearch || inWordArtTyping || aiTyping || translateStrip || stickerTyping || drawTyping || qrTyping || vaultTyping)
         bar?.visibility = if (barShown) View.VISIBLE else View.GONE
         // Inline autofill chips (ADR 0051): in the bar's middle while it shows the keys' bar, not while a word is composed
         // (its candidates take the middle) or while a panel holds the key area or the bar.
-        val panelHolds = toolPanel != ToolPanel.NONE || inPanel || inWordArt || voiceOpen || aiPanelShown || aiQuickOpen || translateOpen
+        val panelHolds = toolPanel != ToolPanel.NONE || inTabs || voiceOpen || aiPanelShown || aiQuickOpen || translateOpen
         val composingWord = (controller.showCandidateStrip && controller.candidates.isNotEmpty()) || controller.fidelBarForms().isNotEmpty()
         bar?.showInline(inlineState.visible(panelOpen = panelHolds, composing = composingWord, barShown = barShown), voice.micVisible)
         // Directly above the tools bar, and only while that bar itself is present. No network is started here:
@@ -2544,21 +2548,67 @@ class KeyboardImeService : InputMethodService() {
             translate?.onKeyboardLanguageChanged()
         }
         emojiSearch?.visibility = if (inSearch) View.VISIBLE else View.GONE
-        wordArtPanel?.visibility = if (inWordArt) View.VISIBLE else View.GONE
         wordArtBar?.visibility = if (inWordArtTyping) View.VISIBLE else View.GONE
         if (mode != seenEmojiMode) {
-            if (inPanel) emojiPanel?.onOpened()
-            seenEmojiMode = mode
+            val from = seenEmojiMode
+            seenEmojiMode = mode // before anything below fires an onChanged that comes back here
+            // A fresh opening starts the grid at its top (on whichever tab the panel opens); a tab shown again, or back from the
+            // search, keeps its place.
+            if (from == EmojiMode.CLOSED && inTabs) emojiPanel?.onOpened()
+            when (mode) {
+                EmojiMode.PANEL -> if (from != EmojiMode.CLOSED) emojiPanel?.onShownAgain()
+                EmojiMode.STICKERS -> stickerPanel?.let {
+                    if (!stickerSession) {
+                        stickerSession = true
+                        aiToolbar?.onToolbarOpened() // the plan state behind the packs' locks (throttled, sends no text)
+                        stickers.open()
+                        it.render()
+                    } else {
+                        it.onShown()
+                    }
+                }
+                EmojiMode.CLOSED -> endStickerSession()
+                else -> Unit
+            }
         }
-        if (inPanel) emojiPanel?.refresh()
+        if (stickerSession && mode == EmojiMode.STICKERS) {
+            // Back from typing a maker text: the text typed shows in the preview.
+            if (seenStickerTyping && !stickerTyping) stickerPanel?.render()
+        }
+        seenStickerTyping = stickerTyping
+        if (mode == EmojiMode.PANEL) emojiPanel?.refresh()
         if (inSearch) emojiSearch?.render()
-        if (inWordArt) wordArtPanel?.refresh()
+        if (mode == EmojiMode.WORD_ART) wordArtPanel?.refresh()
         if (inWordArtTyping) wordArtBar?.let {
             it.render()
             it.micShown = voice.micVisible
             it.micActive = dictatingInto(controller.emoji.wordArt.buffer)
         }
         surface?.onLayoutChanged()
+    }
+
+    /**
+     * The panel closed (or the keyboard was hidden): the Stickers tab's thumbnails are freed and what was typed or chosen for a
+     * sticker is dropped; the maker's choices stay on a trip to Draw ([drawForSticker]).
+     */
+    private fun endStickerSession() {
+        if (!stickerSession) return
+        stickerSession = false
+        stickerPanel?.release()
+        if (stickersOrNull?.typing != null) controller.onCompositionAbandoned()
+        stickersOrNull?.close(keepMaker = drawForSticker)
+    }
+
+    /** A sticker found by the search strip: inserted like a tap on the Stickers tab; where the plan locks the packs, the pack opens instead. */
+    private fun insertStickerHit(hit: StickerHit) {
+        val st = stickersOrNull ?: return
+        if (st.locked()) {
+            // The pack's own page says why it is locked and has "See plans".
+            controller.emoji.closeSearch()
+            st.selectTab(hit.pack)
+            return
+        }
+        st.insert(StickerRef.Pack(hit.pack, hit.sticker.id), ui.getString(R.string.sticker_insert_description), ui.getString(R.string.sticker_share_title))
     }
 
     /** The monetisation strip is offered in this field and orientation ([MonetisationBannerView.allowedIn]). */
@@ -2577,7 +2627,7 @@ class KeyboardImeService : InputMethodService() {
         val aiShown = ws?.isOpen == true || aiToolbar?.showing == true || tools.panel == ToolPanel.AI
         strip?.setActiveTools(
             buildSet {
-                if (mode == EmojiMode.PANEL || mode == EmojiMode.SEARCH || mode == EmojiMode.WORD_ART || mode == EmojiMode.WORD_ART_TYPING) add(Tool.EMOJI)
+                if (mode != EmojiMode.CLOSED) add(Tool.EMOJI)
                 if (aiShown) add(Tool.AI)
                 if (translate?.isOpen == true) add(Tool.TRANSLATE)
             },

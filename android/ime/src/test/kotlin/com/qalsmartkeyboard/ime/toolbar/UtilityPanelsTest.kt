@@ -45,7 +45,7 @@ class UtilityPanelsTest {
     /** The panel height on the reference phone (1080x2340 at 2.625): the 328dp keyboard area less the 44dp bar. */
     private val PANEL_DP = 284
 
-    private val utilityTools = listOf(Tool.STICKERS, Tool.DRAW, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR) // the hub's tile order
+    private val utilityTools = listOf(Tool.DRAW, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR) // the hub's tile order
 
     private fun profile(type: Int) = InputProfile.from(type, 0, false, 0)
 
@@ -68,7 +68,6 @@ class UtilityPanelsTest {
         override fun runAiTool(tool: AiTool) {}
         override fun openEmoji() {}
         override fun startVoice() {}
-        override fun openWordArt() {}
         override fun openLanguages() {}
         override fun openTheme() {}
         override fun openSettings() {}
@@ -113,7 +112,6 @@ class UtilityPanelsTest {
             Tool.CALENDAR to ToolPanel.CALENDAR,
             Tool.QR to ToolPanel.QR,
             Tool.DRAW to ToolPanel.DRAW,
-            Tool.STICKERS to ToolPanel.STICKERS,
         )
         for ((tool, panel) in expect) {
             t.toggleTools()

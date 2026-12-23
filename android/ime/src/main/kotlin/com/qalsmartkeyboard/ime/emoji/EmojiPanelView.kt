@@ -26,8 +26,6 @@ import com.qalsmartkeyboard.ime.KeyboardController
 import com.qalsmartkeyboard.ime.PopupItem
 import com.qalsmartkeyboard.ime.PopupOverlay
 import com.qalsmartkeyboard.ime.R
-import com.qalsmartkeyboard.ime.enterIcon
-import com.qalsmartkeyboard.ime.enterLabelText
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
@@ -54,14 +52,16 @@ internal fun EmojiCategory.titleRes(): Int = when (this) {
 internal val TONE_STRINGS = intArrayOf(R.string.emoji_tone_1, R.string.emoji_tone_2, R.string.emoji_tone_3, R.string.emoji_tone_4, R.string.emoji_tone_5)
 
 /**
- * The emoji panel (ADR 0028): replaces the key area at the same height. Top: the search entry and the category tabs;
- * middle: one scrolling grid of all categories (a tab jumps to its section, the highlighted tab follows the scroll);
- * bottom: ABC (back to the keys), space, backspace, enter. Custom-drawn like [com.qalsmartkeyboard.ime.KeyboardSurface]
- * (one Canvas, no per-cell views, so scrolling stays smooth). A long press on an emoji with skin tones opens the
- * variant popup in the shared [PopupOverlay]. Colours come from the keyboard theme tokens only.
+ * The Emoji tab of the one Emoji · Stickers · Word Art panel (ADR 0028, U2.5, Figma `19:1023`). The tab strip with the search
+ * button above is [EmojiHubView]'s; this view is what sits under it, at the height the hub gives it. Middle: one scrolling grid
+ * of all categories, Recent first (a category button jumps to its section, the highlighted one follows the scroll);
+ * bottom: the category bar with ABC (back to the keys) at its left end and backspace (held = repeats) at its right.
+ * Custom-drawn like [com.qalsmartkeyboard.ime.KeyboardSurface] (one Canvas, no per-cell views, so scrolling stays smooth). A long
+ * press on an emoji with skin tones opens the variant popup in the shared [PopupOverlay]. Colours come from the keyboard theme
+ * tokens only.
  *
- * Accessibility: every tab, key and visible emoji is a virtual view (an emoji reads its CLDR name); emoji with skin
- * tones offer each tone as an action; the grid scrolls with the scroll actions.
+ * Accessibility: every category button, key and visible emoji is a virtual view (an emoji reads its CLDR name; the category
+ * following the scroll is selected); emoji with skin tones offer each tone as an action; the grid scrolls with the scroll actions.
  */
 class EmojiPanelView(context: Context) : View(context) {
     var controller: KeyboardController? = null
@@ -93,14 +93,11 @@ class EmojiPanelView(context: Context) : View(context) {
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-    private val tabsH get() = (if (height < 210 * d) 34f else 40f) * d
-    private val bottomH get() = (if (height < 210 * d) 38f else 46f) * d
-    private val gridTop get() = tabsH
+    private val bottomH get() = (if (height < 210 * d) 40f else 44f) * d
+    private val gridTop get() = 0f
     private val gridBottom get() = height - bottomH
     private val gridH get() = (gridBottom - gridTop).coerceAtLeast(1f)
-    private val headerH = 28f * d
-    private val gap = 4f * d
-    private val rowGap = 7f * d
+    private val headerH = 24f * d
 
     private var catalog: EmojiCatalog? = null
     private var base: List<EmojiSection> = emptyList()
@@ -124,7 +121,7 @@ class EmojiPanelView(context: Context) : View(context) {
         invalidate()
     }
 
-    /** The panel was opened (or came back from search): the grid is rebuilt with the current recents and starts at the top. */
+    /** The panel was opened: the grid is rebuilt with the current recents and starts at the top. */
     fun onOpened() {
         val e = emoji ?: return
         refresh()
@@ -135,7 +132,21 @@ class EmojiPanelView(context: Context) : View(context) {
         nodes.invalidateRoot()
     }
 
-    private fun cols(): Int = max(6, (width / (42f * d)).toInt())
+    /** The tab is shown again (from another tab or from the search): the recents are re-read, the scroll position stays. */
+    fun onShownAgain() {
+        if (emoji == null) return
+        refresh()
+        rebuild(keepScroll = true)
+        invalidate()
+    }
+
+    /** How far the grid is scrolled (tests: a tab switch keeps it). */
+    internal val scrollPosition: Float get() = scrollY
+
+    /** Scrolls the grid to [y] at once (tests). */
+    internal fun scrollToForTest(y: Float) = scrollTo(y)
+
+    private fun cols(): Int = max(6, (width / (46f * d)).toInt())
 
     private fun rebuild(keepScroll: Boolean) {
         val e = emoji
@@ -176,26 +187,30 @@ class EmojiPanelView(context: Context) : View(context) {
 
     // ------------------------------------------------------------------ drawing
 
-    private val bottomWeights = floatArrayOf(1.5f, 4f, 1.5f, 1.5f)
-    private val bottomRects = Array(4) { RectF() }
+    // The category bar (Figma "Categories"): ABC, one button per category (Recent first), backspace.
+    private val categories = EmojiCategory.entries
+    private val bottomItems get() = categories.size + 2
+    private val deleteItem get() = bottomItems - 1
+    private val abcW get() = 52f * d
+    private val deleteW get() = 48f * d
+    private val itemRect = RectF()
 
-    private fun layoutBottom() {
-        val total = bottomWeights.sum()
-        val unit = (width - 6f * d) / total
-        var x = 3f * d
+    /** The rectangle of bar item [i] (0 = ABC, 1..N = the categories, last = backspace) into [out]. */
+    private fun layoutItem(i: Int, out: RectF = itemRect): RectF {
         val top = gridBottom
-        for (i in 0 until 4) {
-            val w = unit * bottomWeights[i]
-            bottomRects[i].set(x + gap / 2, top + rowGap / 2, x + w - gap / 2, top + bottomH - rowGap / 2)
-            x += w
+        val edge = 4f * d
+        val catsLeft = edge + abcW
+        val catsRight = width - edge - deleteW
+        val catW = (catsRight - catsLeft) / categories.size
+        when {
+            i == 0 -> out.set(edge, top, catsLeft, top + bottomH)
+            i == deleteItem -> out.set(catsRight, top, width - edge, top + bottomH)
+            else -> out.set(catsLeft + catW * (i - 1), top, catsLeft + catW * i, top + bottomH)
         }
+        return out
     }
 
-    /** Tab slots: the search entry, the categories, then the Word Art tab (ADR 0030). */
-    private val slots get() = EmojiCategory.entries.size + 2
-    private val wordArtSlot get() = slots - 1
-
-    private fun slotWidth() = width / slots.toFloat()
+    private fun categoryAt(item: Int): EmojiCategory? = categories.getOrNull(item - 1)?.takeIf { item in 1..categories.size }
 
     private fun drawBackground(canvas: Canvas) {
         if (!theme.isGradient) {
@@ -218,63 +233,12 @@ class EmojiPanelView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         drawBackground(canvas)
-        drawTabs(canvas)
         drawGrid(canvas)
         drawBottom(canvas)
     }
 
-    private fun drawTabs(canvas: Canvas) {
-        fill.color = theme.stripBg
-        canvas.drawRect(0f, 0f, width.toFloat(), tabsH, fill)
-        val sw = slotWidth()
-        val cur = currentCategory()
-        val cy = tabsH / 2f
-        for (slot in 0 until slots) {
-            val cx = sw * slot + sw / 2f
-            val selected = slot in 1..EmojiCategory.entries.size && EmojiCategory.entries[slot - 1] == cur
-            if (slot == pressedSlot && region == Region.TABS) {
-                fill.color = theme.pressed
-                canvas.drawRoundRect(sw * slot + 2 * d, 3 * d, sw * (slot + 1) - 2 * d, tabsH - 3 * d, 8 * d, 8 * d, fill)
-            }
-            when {
-                slot == 0 -> drawMagnifier(canvas, cx, cy, 8f * d, theme.stripText)
-                slot == wordArtSlot -> {
-                    text.color = theme.stripText
-                    text.textSize = 13f * d
-                    text.isFakeBoldText = true
-                    canvas.drawText(WORD_ART_LABEL, cx, cy - (text.descent() + text.ascent()) / 2, text)
-                    text.isFakeBoldText = false
-                }
-                EmojiCategory.entries[slot - 1] == EmojiCategory.RECENT -> drawClock(canvas, cx, cy, 9f * d, if (selected) theme.accentText else theme.stripText)
-                else -> {
-                    glyph.textSize = 19f * d
-                    glyph.alpha = if (selected) 255 else 150
-                    canvas.drawText(EmojiCategory.entries[slot - 1].glyph, cx, cy - (glyph.descent() + glyph.ascent()) / 2, glyph)
-                    glyph.alpha = 255
-                }
-            }
-            if (selected) {
-                fill.color = theme.accent
-                canvas.drawRoundRect(cx - 12 * d, tabsH - 4 * d, cx + 12 * d, tabsH - 1.5f * d, 2 * d, 2 * d, fill)
-            }
-        }
-        fill.color = theme.stripDivider
-        canvas.drawRect(0f, tabsH - d, width.toFloat(), tabsH, fill)
-    }
-
-    private fun drawMagnifier(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
-        icon.color = color
-        icon.strokeWidth = 1.8f * d
-        canvas.drawCircle(cx - r * 0.2f, cy - r * 0.2f, r * 0.7f, icon)
-        canvas.drawLine(cx + r * 0.3f, cy + r * 0.3f, cx + r * 0.95f, cy + r * 0.95f, icon)
-    }
-
-    private fun drawClock(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int) {
-        icon.color = color
-        icon.strokeWidth = 1.8f * d
-        canvas.drawCircle(cx, cy, r, icon)
-        canvas.drawLine(cx, cy, cx, cy - r * 0.6f, icon)
-        canvas.drawLine(cx, cy, cx + r * 0.45f, cy + r * 0.2f, icon)
+    private fun drawClock(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+        ToolIcons.draw(context, canvas, ToolIcon.CLOCK, cx, cy, size, color, iconPaint)
     }
 
     private fun drawGrid(canvas: Canvas) {
@@ -289,7 +253,7 @@ class EmojiPanelView(context: Context) : View(context) {
             return
         }
         val cw = width.toFloat() / m.cols
-        glyph.textSize = m.cellH * 0.58f
+        glyph.textSize = m.cellH * 0.6f
         var i = m.firstRowAt(scrollY)
         while (i < m.rows.size) {
             val r = m.rows[i]
@@ -298,11 +262,13 @@ class EmojiPanelView(context: Context) : View(context) {
             val sec = m.sections[r.section]
             when {
                 r.cellStart == -1 -> {
+                    // Figma: a small capitalised section title ("RECENT"); scripts without capitals draw as they are.
                     text.color = theme.hintText
-                    text.textSize = 12.5f * d
+                    text.textSize = 11.5f * d
                     text.textAlign = Paint.Align.LEFT
                     text.isFakeBoldText = true
-                    canvas.drawText(context.getString(sec.category.titleRes()), 10f * d, y + r.height / 2f - (text.descent() + text.ascent()) / 2, text)
+                    val title = context.getString(sec.category.titleRes()).uppercase(java.util.Locale.getDefault())
+                    canvas.drawText(title, 14f * d, y + r.height / 2f - (text.descent() + text.ascent()) / 2, text)
                     text.isFakeBoldText = false
                     text.textAlign = Paint.Align.CENTER
                 }
@@ -329,50 +295,65 @@ class EmojiPanelView(context: Context) : View(context) {
     }
 
     private fun drawBottom(canvas: Canvas) {
-        layoutBottom()
-        val c = controller ?: return
-        val radius = theme.cornerRadiusDp * d
-        for (i in 0 until 4) {
-            val r = bottomRects[i]
+        val barTop = gridBottom
+        fill.color = theme.stripBg
+        canvas.drawRect(0f, barTop, width.toFloat(), height.toFloat(), fill)
+        fill.color = theme.stripDivider
+        canvas.drawRect(0f, barTop, width.toFloat(), barTop + d, fill)
+        val cur = currentCategory()
+        for (i in 0 until bottomItems) {
+            val r = layoutItem(i)
             val down = region == Region.BOTTOM && pressedSlot == i
-            fill.color = when {
-                down -> theme.pressed
-                i == 3 -> theme.accent
-                i == 1 -> theme.key
-                else -> theme.special
+            val cx = r.centerX()
+            val cy = r.centerY()
+            when {
+                i == 0 -> {
+                    // ABC: the pill that returns to the keys.
+                    val h = min(28f * d, r.height() - 8f * d)
+                    fill.color = if (down) theme.pressed else theme.special
+                    canvas.drawRoundRect(r.left + 2 * d, cy - h / 2, r.right - 2 * d, cy + h / 2, h / 2, h / 2, fill)
+                    text.color = theme.specialText
+                    text.textSize = 13f * d
+                    text.isFakeBoldText = true
+                    val w = text.measureText("ABC")
+                    if (w > r.width() - 8 * d) text.textSize = text.textSize * (r.width() - 8 * d) / w
+                    canvas.drawText("ABC", cx, cy - (text.descent() + text.ascent()) / 2, text)
+                    text.isFakeBoldText = false
+                }
+                i == deleteItem -> {
+                    if (down) {
+                        fill.color = theme.pressed
+                        canvas.drawCircle(cx, cy, min(r.width(), r.height()) / 2f - 2 * d, fill)
+                    }
+                    ToolIcons.draw(context, canvas, ToolIcon.BACKSPACE, cx, cy, 22f * d, theme.stripText, iconPaint)
+                }
+                else -> {
+                    val cat = categoryAt(i) ?: continue
+                    val selected = cat == cur
+                    if (down) {
+                        fill.color = theme.pressed
+                        canvas.drawRoundRect(r.left + 1 * d, r.top + 4 * d, r.right - 1 * d, r.bottom - 4 * d, 8 * d, 8 * d, fill)
+                    }
+                    if (cat == EmojiCategory.RECENT) {
+                        drawClock(canvas, cx, cy, 20f * d, if (selected) theme.accentText else theme.stripText)
+                    } else {
+                        glyph.textSize = 18f * d
+                        glyph.alpha = if (selected) 255 else 150
+                        canvas.drawText(cat.glyph, cx, cy - (glyph.descent() + glyph.ascent()) / 2, glyph)
+                        glyph.alpha = 255
+                    }
+                    if (selected) {
+                        fill.color = theme.accent
+                        canvas.drawRoundRect(cx - 9 * d, r.bottom - 3.5f * d, cx + 9 * d, r.bottom - 1.5f * d, 2 * d, 2 * d, fill)
+                    }
+                }
             }
-            if (theme.hasShadow) {
-                val keyFill = fill.color
-                fill.color = theme.shadow
-                val dy = theme.shadowDyDp * d
-                canvas.drawRoundRect(r.left, r.top + dy, r.right, r.bottom + dy, radius, radius, fill)
-                fill.color = keyFill
-            }
-            canvas.drawRoundRect(r, radius, radius, fill)
-            if (theme.hasBorder) {
-                val hw = borderPaint.strokeWidth / 2f
-                borderPaint.color = theme.border
-                canvas.drawRoundRect(r.left + hw, r.top + hw, r.right - hw, r.bottom - hw, radius, radius, borderPaint)
-            }
-            // Delete and Enter draw the keyboard's icons (ADR 0035), like the keys they stand for.
-            if (i >= 2) {
-                val icon = if (i == 2) ToolIcon.BACKSPACE else enterIcon(c.profile.enterLabel)
-                val size = min(min(r.width(), r.height()) * 0.5f, 24f * d)
-                ToolIcons.draw(context, canvas, icon, r.centerX(), r.centerY(), size, if (i == 3) theme.onAccent else theme.specialText, iconPaint)
-                continue
-            }
-            val label = if (i == 0) "ABC" else c.indicator
-            text.color = when (i) { 1 -> theme.hintText; 3 -> theme.onAccent; else -> theme.specialText }
-            text.textSize = (if (i == 1) 13f else if (label.length > 2) 15f else 21f) * d
-            val w = text.measureText(label)
-            if (w > r.width() - 4 * d) text.textSize = text.textSize * (r.width() - 4 * d) / w
-            canvas.drawText(label, r.centerX(), r.centerY() - (text.descent() + text.ascent()) / 2, text)
         }
     }
 
     // ------------------------------------------------------------------ touch
 
-    private enum class Region { NONE, TABS, GRID, BOTTOM }
+    private enum class Region { NONE, GRID, BOTTOM }
 
     private var region = Region.NONE
     private var pressedSlot = -1
@@ -404,18 +385,14 @@ class EmojiPanelView(context: Context) : View(context) {
     private var popupCellH = 0f
     private var popupSel = -1
 
-    private fun regionAt(y: Float) = when {
-        y < gridTop -> Region.TABS
-        y >= gridBottom -> Region.BOTTOM
-        else -> Region.GRID
-    }
+    private fun regionAt(y: Float) = if (y >= gridBottom) Region.BOTTOM else Region.GRID
 
     private fun bottomIndexAt(x: Float, y: Float): Int {
-        layoutBottom()
         var best = -1
         var bestD = Float.MAX_VALUE
-        for (i in 0 until 4) {
-            val r = bottomRects[i]
+        val r = RectF()
+        for (i in 0 until bottomItems) {
+            layoutItem(i, r)
             val dx = max(0f, max(r.left - x, x - r.right))
             val dy = max(0f, max(r.top - y, y - r.bottom))
             val dd = dx * dx + dy * dy
@@ -439,10 +416,9 @@ class EmojiPanelView(context: Context) : View(context) {
                 velocity?.recycle()
                 velocity = VelocityTracker.obtain().also { it.addMovement(e) }
                 when (region) {
-                    Region.TABS -> pressedSlot = (e.x / slotWidth()).toInt().coerceIn(0, slots - 1)
                     Region.BOTTOM -> {
                         pressedSlot = bottomIndexAt(e.x, e.y)
-                        if (pressedSlot == 2) {
+                        if (pressedSlot == deleteItem) {
                             tap(c)
                             c.onKey(BACKSPACE)
                             repeating = true
@@ -473,10 +449,9 @@ class EmojiPanelView(context: Context) : View(context) {
                         scrollTo(scrollY - (e.y - lastY))
                         lastY = e.y
                     }
-                } else if (region == Region.BOTTOM || region == Region.TABS) {
-                    // Sliding off the pressed key or tab cancels it.
-                    val still = if (region == Region.TABS) regionAt(e.y) == Region.TABS && (e.x / slotWidth()).toInt().coerceIn(0, slots - 1) == pressedSlot
-                    else regionAt(e.y) == Region.BOTTOM && bottomIndexAt(e.x, e.y) == pressedSlot
+                } else if (region == Region.BOTTOM) {
+                    // Sliding off the pressed button cancels it.
+                    val still = regionAt(e.y) == Region.BOTTOM && bottomIndexAt(e.x, e.y) == pressedSlot
                     if (!still && pressedSlot != -1) { stopRepeat(); pressedSlot = -1; invalidate() }
                 }
             }
@@ -505,13 +480,9 @@ class EmojiPanelView(context: Context) : View(context) {
                             postInvalidateOnAnimation()
                         }
                     }
-                    region == Region.TABS -> if (pressedSlot >= 0 && pressedSlot == (e.x / slotWidth()).toInt().coerceIn(0, slots - 1)) {
-                        tap(c)
-                        onTab(pressedSlot)
-                    }
                     region == Region.BOTTOM -> {
                         val i = bottomIndexAt(e.x, e.y)
-                        if (pressedSlot == i && i != 2) { tap(c); onBottom(c, i) }
+                        if (pressedSlot == i && i != deleteItem) { tap(c); onBottom(c, i) }
                     }
                 }
                 finishTouch()
@@ -545,26 +516,17 @@ class EmojiPanelView(context: Context) : View(context) {
         removeCallbacks(repeat)
     }
 
+    /** ABC returns to the keys; a category button scrolls to its section. */
     private fun onBottom(c: KeyboardController, i: Int) {
-        when (i) {
-            0 -> c.emoji.close()
-            1 -> c.onKey(SPACE)
-            3 -> c.onKey(ENTER)
+        if (i == 0) {
+            c.emoji.close()
+            return
         }
+        categoryAt(i)?.let { jumpTo(it) }
     }
 
-    /** Slot 0 opens the search, the last one Word Art; the others jump to their category's section. */
-    private fun onTab(slot: Int) {
-        if (slot == 0) {
-            emoji?.openSearch()
-            return
-        }
-        if (slot == wordArtSlot) {
-            emoji?.openWordArt()
-            return
-        }
+    private fun jumpTo(cat: EmojiCategory) {
         val m = model ?: return
-        val cat = EmojiCategory.entries[slot - 1]
         val s = m.sections.indexOfFirst { it.category == cat }
         if (s < 0) return
         val target = m.sectionTop(s).coerceIn(0f, maxScroll())
@@ -679,7 +641,6 @@ class EmojiPanelView(context: Context) : View(context) {
     private fun flatBase(m: EmojiGridModel, section: Int): Int = (0 until section).sumOf { m.sections[it].cells.size }
 
     private inner class Nodes : ExploreByTouchHelper(this) {
-        private val tabBase = 0
         private val keyBase = 20
         private val cellBase = 1000
 
@@ -687,7 +648,6 @@ class EmojiPanelView(context: Context) : View(context) {
 
         override fun getVirtualViewAt(x: Float, y: Float): Int {
             when (regionAt(y)) {
-                Region.TABS -> return tabBase + (x / slotWidth()).toInt().coerceIn(0, slots - 1)
                 Region.BOTTOM -> return keyBase + bottomIndexAt(x, y)
                 else -> {
                     val m = model ?: return INVALID_ID
@@ -698,7 +658,6 @@ class EmojiPanelView(context: Context) : View(context) {
         }
 
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
-            for (i in 0 until slots) ids += tabBase + i
             val m = model
             if (m != null) {
                 var i = m.firstRowAt(scrollY)
@@ -715,7 +674,7 @@ class EmojiPanelView(context: Context) : View(context) {
                     i++
                 }
             }
-            for (i in 0 until 4) ids += keyBase + i
+            for (i in 0 until bottomItems) ids += keyBase + i
         }
 
         private fun locate(id: Int): Pair<Int, Int>? {
@@ -732,28 +691,16 @@ class EmojiPanelView(context: Context) : View(context) {
             val bounds = Rect()
             var description = ""
             when {
-                id in tabBase until tabBase + slots -> {
-                    val sw = slotWidth()
-                    val slot = id - tabBase
-                    bounds.set((sw * slot).toInt(), 0, ceil(sw * (slot + 1)).toInt(), tabsH.toInt())
-                    description = when (slot) {
-                        0 -> context.getString(R.string.emoji_search)
-                        wordArtSlot -> context.getString(R.string.wordart_tab)
-                        else -> context.getString(EmojiCategory.entries[slot - 1].titleRes())
-                    }
-                    node.isSelected = slot in 1..EmojiCategory.entries.size && EmojiCategory.entries[slot - 1] == currentCategory()
-                }
-                id in keyBase until keyBase + 4 -> {
-                    layoutBottom()
-                    val r = bottomRects[id - keyBase]
+                id in keyBase until keyBase + bottomItems -> {
+                    val i = id - keyBase
+                    val r = layoutItem(i, RectF())
                     bounds.set(r.left.toInt(), r.top.toInt(), ceil(r.right).toInt(), ceil(r.bottom).toInt())
-                    val c = controller
-                    description = when (id - keyBase) {
-                        0 -> context.getString(R.string.emoji_back_to_keys)
-                        1 -> context.getString(R.string.emoji_space)
-                        2 -> context.getString(R.string.emoji_delete)
-                        else -> c?.profile?.enterLabel?.let { enterLabelText(context, it) } ?: context.getString(R.string.kb_key_enter)
+                    description = when {
+                        i == 0 -> context.getString(R.string.emoji_back_to_keys)
+                        i == deleteItem -> context.getString(R.string.emoji_delete)
+                        else -> context.getString(categories[i - 1].titleRes())
                     }
+                    node.isSelected = categoryAt(i) == currentCategory()
                 }
                 else -> {
                     val loc = locate(id)
@@ -791,10 +738,9 @@ class EmojiPanelView(context: Context) : View(context) {
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
             val c = controller ?: return false
             when {
-                id in tabBase until tabBase + slots -> if (action == AccessibilityNodeInfoCompat.ACTION_CLICK) onTab(id - tabBase) else return false
-                id in keyBase until keyBase + 4 -> if (action == AccessibilityNodeInfoCompat.ACTION_CLICK) {
+                id in keyBase until keyBase + bottomItems -> if (action == AccessibilityNodeInfoCompat.ACTION_CLICK) {
                     val i = id - keyBase
-                    if (i == 2) c.onKey(BACKSPACE) else onBottom(c, i)
+                    if (i == deleteItem) c.onKey(BACKSPACE) else onBottom(c, i)
                 } else return false
                 else -> {
                     val loc = locate(id) ?: return false
@@ -816,9 +762,6 @@ class EmojiPanelView(context: Context) : View(context) {
 
     private companion object {
         val BACKSPACE = Key(KeyKind.BACKSPACE, "⌫", description = "Delete") // only fed to the controller; TalkBack reads emoji_delete
-        val SPACE = Key(KeyKind.SPACE, " ", " ")
-        val ENTER = Key(KeyKind.ENTER, "")
         const val TONE_ACTION = 0x7F0F0000
-        const val WORD_ART_LABEL = "Aa✨"
     }
 }

@@ -13,6 +13,7 @@ import com.qalsmartkeyboard.ime.KeyKind
 import com.qalsmartkeyboard.ime.KeyboardController
 import com.qalsmartkeyboard.ime.PassthroughComposer
 import com.qalsmartkeyboard.ime.emoji.EmojiDataTest
+import com.qalsmartkeyboard.ime.emoji.EmojiHubView
 import com.qalsmartkeyboard.ime.emoji.EmojiLoader
 import com.qalsmartkeyboard.ime.emoji.EmojiMode
 import com.qalsmartkeyboard.ime.emoji.EmojiPanelView
@@ -63,32 +64,42 @@ class WordArtKeyboardTest {
 
     // ------------------------------------------------------------------ the tab
 
-    @Test fun theWordArtTabIsInTheEmojiTabRowAndOpensIt() {
-        val r = Rig()
-        r.controller.emoji.open(true)
-        val panel = EmojiPanelView(ctx).also { it.controller = r.controller; it.heightProvider = { heightPx } }
-        panel.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
-        panel.onOpened()
-        val provider = panel.accessibilityNodeProvider!!
-        val tabs = panel.accessibilityIds().map { it to provider.createAccessibilityNodeInfo(it)!!.contentDescription?.toString() }
-        val tab = tabs.firstOrNull { it.second == "Word Art" }
-        assertNotNull("tabs: $tabs", tab)
-        assertTrue(provider.performAction(tab!!.first, AccessibilityNodeInfo.ACTION_CLICK, null))
-        assertEquals(EmojiMode.WORD_ART, r.controller.emoji.mode)
+    private fun hubFor(r: Rig): EmojiHubView {
+        val hub = EmojiHubView(ctx, EmojiPanelView(ctx), com.qalsmartkeyboard.ime.toolbar.StickerPanelView(ctx), WordArtPanelView(ctx))
+        hub.controller = r.controller
+        hub.emojiBody.controller = r.controller
+        hub.wordArtBody.controller = r.controller
+        hub.heightProvider = { heightPx }
+        hub.emojiBody.heightProvider = hub::bodyHeightPx
+        hub.stickerBody.heightProvider = hub::bodyHeightPx
+        hub.wordArtBody.heightProvider = hub::bodyHeightPx
+        hub.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        hub.layout(0, 0, hub.measuredWidth, hub.measuredHeight)
+        hub.sync()
+        return hub
     }
 
-    @Test fun tappingTheLastSlotOfTheTabRowOpensWordArt() {
+    @Test fun theWordArtTabIsATabOfTheOnePanelAndOpensIt() {
         val r = Rig()
         r.controller.emoji.open(true)
-        val panel = EmojiPanelView(ctx).also { it.controller = r.controller; it.heightProvider = { heightPx } }
-        panel.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        panel.layout(0, 0, panel.measuredWidth, panel.measuredHeight)
-        panel.onOpened()
-        val t = android.os.SystemClock.uptimeMillis()
-        val x = widthPx - 6f * d
-        panel.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, 10f * d, 0))
-        panel.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, 10f * d, 0))
+        val hub = hubFor(r)
+        val tab = hub.tabView(com.qalsmartkeyboard.ime.emoji.EmojiTab.WORD_ART)
+        assertEquals("Word Art", tab.text.toString())
+        assertTrue(tab.performClick())
+        assertEquals(EmojiMode.WORD_ART, r.controller.emoji.mode)
+        hub.sync()
+        assertEquals(View.VISIBLE, hub.wordArtBody.visibility)
+        assertEquals(View.GONE, hub.emojiBody.visibility)
+    }
+
+    @Test fun tappingTheLastTabOfTheStripOpensWordArt() {
+        val r = Rig()
+        r.controller.emoji.open(true)
+        val hub = hubFor(r)
+        val tab = hub.tabView(com.qalsmartkeyboard.ime.emoji.EmojiTab.WORD_ART)
+        // The tab sits inside the strip and is a full 48 dp touch target.
+        assertTrue(tab.height >= (48 * ctx.resources.displayMetrics.density).toInt())
+        assertTrue(tab.performClick())
         assertEquals(EmojiMode.WORD_ART, r.controller.emoji.mode)
     }
 
@@ -139,10 +150,10 @@ class WordArtKeyboardTest {
         r.controller.emoji.startWordArtTyping()
         assertTrue(r.controller.emoji.back())
         assertEquals(EmojiMode.WORD_ART, r.controller.emoji.mode)
-        assertTrue(r.controller.emoji.back())
-        assertEquals(EmojiMode.PANEL, r.controller.emoji.mode)
+        // U2.5: Back from a tab closes the panel (it used to step to the emoji panel first).
         assertTrue(r.controller.emoji.back())
         assertEquals(EmojiMode.CLOSED, r.controller.emoji.mode)
+        assertFalse(r.controller.emoji.back())
     }
 
     @Test fun nothingTypedInTheFieldIsLearnedOrAutoCapitalised() {

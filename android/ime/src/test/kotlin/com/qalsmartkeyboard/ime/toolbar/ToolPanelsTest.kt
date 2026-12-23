@@ -70,7 +70,7 @@ class ToolPanelsTest {
         val (p, picked) = toolsPanel(richField)
         assertEquals("same height as the keys it replaces", keysPx, p.measuredHeight)
         val labels = texts(p)
-        for (l in listOf("Write", "Translate", "Ask AI", "Voice typing", "Write Email", "Emoji", "Stickers", "Clipboard", "Word Art", "Draw", "Calculator", "Units", "Currency", "Calendar", "QR code", "Passwords", "Languages", "Writing mode", "Layout", "Theme", "Settings")) {
+        for (l in listOf("Write", "Translate", "Ask AI", "Voice typing", "Write Email", "Emoji", "Clipboard", "Draw", "Calculator", "Units", "Currency", "Calendar", "QR code", "Passwords", "Languages", "Writing mode", "Layout", "Theme", "Settings")) {
             assertTrue("$l in $labels", l in labels)
         }
         // Every Tool entry has a tile in a field that offers them all.

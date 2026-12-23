@@ -13,7 +13,6 @@ fun toolLabel(c: Context, tool: Tool): String = c.getString(
         Tool.VOICE -> R.string.voice_mic
         Tool.ASK_AI -> R.string.tool_ask_ai
         Tool.EMAIL -> R.string.tool_email
-        Tool.WORD_ART -> R.string.wordart_tab
         Tool.WRITING_MODE -> R.string.tool_writing_mode
         Tool.LAYOUT -> R.string.tool_layout
         Tool.CALCULATOR -> R.string.tool_calculator
@@ -22,7 +21,6 @@ fun toolLabel(c: Context, tool: Tool): String = c.getString(
         Tool.CALENDAR -> R.string.tool_calendar
         Tool.QR -> R.string.tool_qr
         Tool.DRAW -> R.string.tool_draw
-        Tool.STICKERS -> R.string.tool_stickers
         Tool.LANGUAGES -> R.string.tool_languages
         Tool.THEME -> R.string.tool_theme
         Tool.PASSWORD_MANAGER -> R.string.tool_password_manager
