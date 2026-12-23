@@ -90,26 +90,30 @@ fun SettingsHomePage(
                 settings.enabledLanguages.joinToString(", ") { nativeLanguageName(it) },
                 ImeR.drawable.zk_ic_globe,
                 { actions.open(SettingsPage.LANGUAGES) },
+                SettingsKeys.HUB_LANGUAGES,
             )
             HubRow(
                 stringResource(R.string.settings_typing_title),
                 stringResource(R.string.settings_typing_summary),
                 ImeR.drawable.zk_ic_spell_check,
                 { actions.open(SettingsPage.TYPING) },
+                SettingsKeys.HUB_TYPING,
             )
             HubRow(
                 stringResource(R.string.settings_keys_title),
                 stringResource(R.string.settings_keys_summary),
                 ImeR.drawable.zk_ic_layout,
                 { actions.open(SettingsPage.KEYS_LAYOUT) },
+                SettingsKeys.HUB_KEYS,
             )
-            HubRow(stringResource(R.string.settings_voice_typing), voiceSummary(settings), ImeR.drawable.zk_ic_mic, { actions.open(SettingsPage.VOICE) })
+            HubRow(stringResource(R.string.settings_voice_typing), voiceSummary(settings), ImeR.drawable.zk_ic_mic, { actions.open(SettingsPage.VOICE) }, SettingsKeys.HUB_VOICE)
             HubRow(
                 stringResource(R.string.pd_title),
                 state.dictionaryWords?.let { pluralStringResource(R.plurals.pd_word_count, it, it) }
                     ?: stringResource(R.string.settings_dictionary_summary),
                 ImeR.drawable.zk_ic_book,
                 { actions.open(SettingsPage.DICTIONARY) },
+                SettingsKeys.HUB_DICTIONARY,
                 last = true,
             )
         }
@@ -120,9 +124,11 @@ fun SettingsHomePage(
                 translationSummary(settings),
                 ImeR.drawable.zk_ic_translate,
                 { actions.open(SettingsPage.TRANSLATION) },
+                SettingsKeys.HUB_TRANSLATE,
             )
             // Clipboard history has no other page since U3.5: the row toggles the setting in place.
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.HUB_CLIPBOARD),
                 title = stringResource(R.string.settings_clipboard_history),
                 subtitle = stringResource(R.string.settings_clipboard_history_summary),
                 leadingIcon = painterResource(ImeR.drawable.zk_ic_clipboard),
@@ -136,14 +142,16 @@ fun SettingsHomePage(
                 state.accountSummary,
                 ImeR.drawable.zk_ic_user,
                 if (state.fromKeyboard && !state.signedIn) actions.signIn else ({ actions.open(SettingsPage.ACCOUNT) }),
+                SettingsKeys.HUB_ACCOUNT,
             )
             HubRow(
                 stringResource(R.string.settings_privacy_data_title),
                 stringResource(R.string.settings_privacy_data_summary),
                 ImeR.drawable.zk_ic_shield,
                 actions.openPrivacy,
+                SettingsKeys.HUB_PRIVACY,
             )
-            HubRow(stringResource(R.string.pm_title), null, ImeR.drawable.zk_ic_key, actions.openPasswordManager, last = true)
+            HubRow(stringResource(R.string.pm_title), null, ImeR.drawable.zk_ic_key, actions.openPasswordManager, SettingsKeys.HUB_PASSWORDS, last = true)
         }
 
         GroupedCard(header = stringResource(R.string.settings_group_app)) {
@@ -152,29 +160,33 @@ fun SettingsHomePage(
                 state.appLanguageSummary,
                 ImeR.drawable.zk_ic_phone,
                 { actions.open(SettingsPage.APP_LANGUAGE) },
+                SettingsKeys.HUB_APP_LANGUAGE,
             )
             HubRow(
                 stringResource(R.string.settings_setup_title),
                 stringResource(R.string.settings_setup_prompt).takeIf { !state.keyboardReady },
                 ImeR.drawable.zk_ic_keyboard,
                 actions.runSetup,
+                SettingsKeys.HUB_SETUP,
             )
-            HubRow(stringResource(R.string.settings_advanced), null, R.drawable.ic_settings_build, { actions.open(SettingsPage.ADVANCED) })
-            HubRow(stringResource(R.string.settings_about), null, ImeR.drawable.zk_ic_info, { actions.open(SettingsPage.ABOUT) }, last = true)
+            HubRow(stringResource(R.string.settings_advanced), null, R.drawable.ic_settings_build, { actions.open(SettingsPage.ADVANCED) }, SettingsKeys.HUB_ADVANCED)
+            HubRow(stringResource(R.string.settings_about), null, ImeR.drawable.zk_ic_info, { actions.open(SettingsPage.ABOUT) }, SettingsKeys.HUB_ABOUT, last = true)
         }
     }
 }
 
-/** A hub row: icon tile, title, one summary line, chevron. [last] drops the divider. */
+/** A hub row: icon tile, title, one summary line, chevron. [id] is its search index entry; [last] drops the divider. */
 @Composable
 private fun HubRow(
     title: String,
     summary: String?,
     @DrawableRes icon: Int,
     onClick: () -> Unit,
+    id: String,
     last: Boolean = false,
 ) {
     ListRow(
+        modifier = Modifier.settingsRow(id),
         title = title,
         subtitle = summary,
         leadingIcon = painterResource(icon),
@@ -203,7 +215,7 @@ private fun SearchField(onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium,
         color = colors.surfaceMuted,
         border = BorderStroke(1.dp, colors.borderSubtle),
-        modifier = Modifier.fillMaxWidth().testTag(SETTINGS_SEARCH_TAG),
+        modifier = Modifier.fillMaxWidth().testTag(SETTINGS_SEARCH_TAG), // the way into the search itself: no entry
     ) {
         Row(
             Modifier

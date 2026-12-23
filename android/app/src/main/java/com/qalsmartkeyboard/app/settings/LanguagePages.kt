@@ -223,10 +223,11 @@ fun LanguagesPage(
             onClick = onManage,
             variant = ZekeyButtonVariant.Secondary,
             leadingIcon = painterResource(ImeR.drawable.zk_ic_plus),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().settingsRow(SettingsKeys.LANGUAGES_ADD),
         )
         GroupedCard(header = stringResource(R.string.lang_switching_header)) {
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.LANGUAGES_SWITCH_HINT),
                 title = stringResource(R.string.lang_switch_hint_title),
                 subtitle = stringResource(R.string.lang_switch_hint_body),
                 leadingIcon = painterResource(ImeR.drawable.zk_ic_globe),
@@ -237,7 +238,7 @@ fun LanguagesPage(
                 ListRow(
                     title = stringResource(R.string.settings_pack_mobile_data),
                     trailing = ListRowTrailing.Toggle(settings.packUpdatesOnMobileData, onMobileData),
-                    modifier = Modifier.testTag(LANGUAGE_MOBILE_DATA_TAG),
+                    modifier = Modifier.testTag(LANGUAGE_MOBILE_DATA_TAG).settingsRow(SettingsKeys.PACKS_MOBILE_DATA),
                 )
             }
             Helper(stringResource(R.string.lang_packs_helper))
@@ -274,6 +275,7 @@ private fun ActiveLanguageRow(
         Row(
             Modifier
                 .testTag(languageRowTag(code))
+                .settingsRow(SettingsKeys.language(SettingsKeys.LANGUAGE_ROW, code))
                 .clickable(role = Role.Button, onClick = onOpen)
                 .semantics {
                     customActions = listOfNotNull(
@@ -347,6 +349,7 @@ fun AllLanguagesPage(
                     onCheckedChange = { on -> onEnable(l.languageCode, on) },
                     summary = languageLine(native, uiName, if (locked) stringResource(R.string.settings_languages_last) else null),
                     enabled = !locked,
+                    modifier = Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANGUAGE_ROW, l.languageCode)),
                 )
             }
         }
@@ -387,13 +390,16 @@ fun LanguagePage(
             SectionLabel(stringResource(R.string.lang_how_header))
             if (cards.isNotEmpty()) {
                 val selected = LanguageTyping.selected(settings, code)
-                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
+                Column(
+                    Modifier.selectableGroup().settingsRow(SettingsKeys.language(SettingsKeys.LANG_MODE, code)),
+                    verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
+                ) {
                     cards.forEach { card ->
                         ModeCard(card, selected = card == selected, onSelect = { onModeCard(card) })
                     }
                 }
             } else {
-                GroupedCard {
+                GroupedCard(Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_MODE, code))) {
                     ListRow(
                         title = layoutLabel(code, settings.modeInForce(code) ?: language.inputMode, latin),
                         subtitle = LanguageTyping.description(LocalContext.current, settings, code),
@@ -409,7 +415,7 @@ fun LanguagePage(
                     options = listOf(stringResource(R.string.lang_numerals_western), stringResource(R.string.lang_numerals_ethiopic)),
                     selectedIndex = if (settings.effectiveNumeralStyle == NumeralStyle.ETHIOPIC) 1 else 0,
                     onSelect = { onNumerals(if (it == 1) NumeralStyle.ETHIOPIC else NumeralStyle.WESTERN) },
-                    modifier = Modifier.testTag(LANGUAGE_NUMERALS_TAG),
+                    modifier = Modifier.testTag(LANGUAGE_NUMERALS_TAG).settingsRow(SettingsKeys.language(SettingsKeys.LANG_NUMERALS, code)),
                 )
                 Helper(stringResource(R.string.settings_numerals_note))
             }
@@ -420,6 +426,7 @@ fun LanguagePage(
             Column {
                 GroupedCard(header = stringResource(R.string.settings_prefs_keys)) {
                     ListRow(
+                        modifier = Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_SUGGESTIONS, code)),
                         title = stringResource(R.string.settings_show_candidates),
                         trailing = ListRowTrailing.Toggle(language.showTransliterationCandidates, onShowSuggestions),
                     )
@@ -440,7 +447,10 @@ fun LanguagePage(
         if (KeyLayouts.hasLatinLayouts(code)) {
             Column {
                 val context = LocalContext.current
-                GroupedCard(header = stringResource(R.string.settings_key_layout_title)) {
+                GroupedCard(
+                    modifier = Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_KEY_LAYOUT, code)),
+                    header = stringResource(R.string.settings_key_layout_title),
+                ) {
                     Column(Modifier.selectableGroup()) {
                         LatinLayout.entries.forEach { l ->
                             SettingsRadioRow(
@@ -463,6 +473,7 @@ fun LanguagePage(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .testTag(LANGUAGE_REMOVE_TAG)
+                    .settingsRow(SettingsKeys.language(SettingsKeys.LANG_REMOVE, code))
                     .clickable(enabled = !onlyOne, role = Role.Button) { confirmRemove = true },
                 contentAlignment = Alignment.Center,
             ) {

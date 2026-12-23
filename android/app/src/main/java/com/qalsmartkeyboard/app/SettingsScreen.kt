@@ -25,7 +25,8 @@ import com.qalsmartkeyboard.app.settings.SettingsHomePage
 import com.qalsmartkeyboard.app.settings.SettingsHomeState
 import com.qalsmartkeyboard.app.settings.SettingsNavigation
 import com.qalsmartkeyboard.app.settings.SettingsPage
-import com.qalsmartkeyboard.app.settings.SettingsSearchStubPage
+import com.qalsmartkeyboard.app.settings.SettingsSearchPage
+import com.qalsmartkeyboard.app.settings.SettingsSearchTarget
 import com.qalsmartkeyboard.app.settings.SettingsUpdate
 import com.qalsmartkeyboard.app.settings.TranslationPage
 import com.qalsmartkeyboard.app.settings.TypingPage
@@ -156,7 +157,22 @@ fun SettingsScreen(
                 modifier = modifier,
             )
         }
-        SettingsPage.SEARCH -> SettingsSearchStubPage(back, modifier)
+        SettingsPage.SEARCH -> SettingsSearchPage(
+            settings = settings,
+            onBack = back,
+            onUpdate = update,
+            onOpen = { target ->
+                when (target) {
+                    // A result opens in place of the search, so Back from its page lands on the hub.
+                    is SettingsSearchTarget.Page -> navigator.replace(target.page, target.arg)
+                    SettingsSearchTarget.Hub -> navigator.back()
+                    SettingsSearchTarget.Privacy -> onOpenPrivacy()
+                    SettingsSearchTarget.PasswordManager -> onOpenPasswordManager()
+                    SettingsSearchTarget.Setup -> onRunSetup()
+                }
+            },
+            modifier = modifier,
+        )
         SettingsPage.LANGUAGES -> LanguagesPage(
             settings = settings,
             onBack = back,

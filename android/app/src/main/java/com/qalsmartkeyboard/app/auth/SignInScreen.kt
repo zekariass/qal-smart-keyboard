@@ -64,6 +64,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.api.SignedOutReason
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.settings.SettingsKeys
+import com.qalsmartkeyboard.app.settings.settingsRow
 import kotlinx.coroutines.delay
 import com.qalsmartkeyboard.ime.R as ImeR
 
@@ -607,15 +609,15 @@ fun AccountSection(
                 is AccountStatus.SignedOut -> {
                     val ended = status.reason != null && status.reason != SignedOutReason.SIGNED_OUT
                     Text(stringResource(if (ended) R.string.acct_session_ended else R.string.acct_signed_out))
-                    Button(onClick = onSignIn) { Text(stringResource(R.string.acct_sign_in)) }
+                    Button(onClick = onSignIn, modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_SIGN_IN)) { Text(stringResource(R.string.acct_sign_in)) }
                 }
                 AccountStatus.Guest -> {
                     Text(stringResource(R.string.acct_guest))
-                    Button(onClick = onSignIn) { Text(stringResource(R.string.acct_sign_in)) }
+                    Button(onClick = onSignIn, modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_SIGN_IN)) { Text(stringResource(R.string.acct_sign_in)) }
                 }
                 AccountStatus.Registered -> {
                     Text(if (label != null) stringResource(R.string.acct_signed_in_as, label) else stringResource(R.string.acct_signed_in))
-                    OutlinedButton(onClick = { confirming = true }) { Text(stringResource(R.string.acct_sign_out)) }
+                    OutlinedButton(onClick = { confirming = true }, modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_SIGN_OUT)) { Text(stringResource(R.string.acct_sign_out)) }
                 }
             }
         }

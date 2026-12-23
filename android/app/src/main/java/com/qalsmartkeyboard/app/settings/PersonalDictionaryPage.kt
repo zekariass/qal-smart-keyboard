@@ -148,7 +148,10 @@ fun PersonalDictionaryPage(
         onBack = onBack,
         modifier = modifier,
         actions = listOf(
-            ZekeyAppBarAction(painterResource(ImeR.drawable.zk_ic_plus), stringResource(R.string.pd_add_action), enabled = words != null) { showAdd = true },
+            ZekeyAppBarAction(
+                painterResource(ImeR.drawable.zk_ic_plus), stringResource(R.string.pd_add_action), enabled = words != null,
+                modifier = Modifier.settingsRow(SettingsKeys.DICTIONARY_ADD),
+            ) { showAdd = true },
         ),
     ) {
         PersonalTabs(
@@ -384,7 +387,7 @@ private fun ClearLearnedCard(count: Int, onClick: () -> Unit) {
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, colors.borderSubtle),
-        modifier = Modifier.fillMaxWidth().testTag(PD_CLEAR_TAG),
+        modifier = Modifier.fillMaxWidth().testTag(PD_CLEAR_TAG).settingsRow(SettingsKeys.DICTIONARY_CLEAR),
     ) {
         Column(
             Modifier

@@ -13,15 +13,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ui.components.ZekeyAppBar
 import com.qalsmartkeyboard.app.ui.components.ZekeyAppBarAction
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
-import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 
 /**
  * The frame of a redesigned settings page (U3.4): the shared app bar over the page background, then the content in a
@@ -66,20 +62,5 @@ fun SettingsPageFrame(
             )
         }
         if (bottom != null) Box(Modifier.fillMaxWidth().navigationBarsPadding()) { bottom() }
-    }
-}
-
-/**
- * The settings search page until U3.7 builds it: the page the hub's search field opens. U3.7 replaces this composable (the
- * route, [SettingsPage.SEARCH], stays).
- */
-@Composable
-fun SettingsSearchStubPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    SettingsPageFrame(stringResource(R.string.settings_search_title), onBack, modifier) {
-        Text(
-            stringResource(R.string.settings_search_stub),
-            style = MaterialTheme.typography.bodyLarge,
-            color = ZekeyTheme.colors.textSecondary,
-        )
     }
 }
