@@ -418,6 +418,8 @@
     <string name="kb_key_switch_to_abc">ናብ ABC ላቲን መጠወቕታት ቀይሩ</string>
     <string name="kb_key_numbers_symbols">ቁጽርታትን ምልክታትን</string>
     <string name="kb_key_more_symbols">ተወሰኽቲ ምልክታት</string>
+    <string name="kb_key_birr">ብር</string>
+    <string name="kb_key_ethiopic_numerals_toggle">ቁጽርታት ግእዝ</string>
     <string name="kb_key_letters">ፊደላት</string>
     <string name="kb_key_switch_language">ቋንቋ ቀይሩ</string>
     <string name="kb_key_shift">Shift</string>

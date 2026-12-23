@@ -12,6 +12,9 @@ enum class KeyKind {
 
     /** Opens the emoji panel (ADR 0028); only in fields that take emoji ([InputProfile.allowsEmoji]). */
     EMOJI,
+
+    /** U1.4: the ፩፪ key of the am/ti symbols page: flips the digit row between Western digits and Ethiopic numerals. */
+    NUMERAL_TOGGLE,
 }
 
 /**
@@ -90,7 +93,18 @@ data class LayoutContext(
     val latinLayout: LatinLayout = LatinLayout.DEFAULT,
     /** ADR 0043: the digit row above the letters; off = the digits on long-press of the top letter row. */
     val numberRow: Boolean = true,
+    /** U1.4: the ፩፪ key of the am/ti symbols page was pressed: the symbols pages' digit row is the opposite of [ethiopicNumerals]. */
+    val numeralsFlipped: Boolean = false,
 ) {
+    /**
+     * U1.4 (Figma "4 · Numbers & symbols", `5:571`): the Ethiopic symbols pages, for Amharic and Tigrinya typed natively:
+     * Ethiopic numerals as hints on the digits, the birr word, a Ge'ez punctuation row and the ፩፪ toggle.
+     */
+    val geezSymbols: Boolean get() = ethiopicNumeralKeys
+
+    /** Whether the symbols pages' digit row types Ethiopic numerals now: the numeral style, flipped by the ፩፪ key. */
+    val symbolsEthiopicDigits: Boolean get() = ethiopicNumerals != (geezSymbols && numeralsFlipped)
+
     /** Ethiopic punctuation and numerals are offered while an Ethiopic language is typed natively. */
     val ethiopic: Boolean get() = LanguageCatalog.isEthiopic(mode.language) && !mode.isAbc && grid != null
 
@@ -400,7 +414,7 @@ object Layouts {
     }
 
     private fun letters(profile: InputProfile, ctx: LayoutContext): KeyboardLayout {
-        val toSym = Key(KeyKind.TO_SYMBOLS, "?123", weight = 1.25f, description = L.keyNumbersSymbols)
+        val toSym = Key(KeyKind.TO_SYMBOLS, "?123", weight = LETTERS_PAGE_KEY_WEIGHT, description = L.keyNumbersSymbols)
         val bottom = when (profile.kind) {
             FieldKind.EMAIL -> listOf(toSym, ch("@"), ch(","), plainSpace(3f), ch("."), enter())
             FieldKind.URI -> listOf(toSym, ch("/"), plainSpace(2f), ch("."), Key(KeyKind.CHAR, ".com", ".com", 1.5f), enter())
@@ -493,10 +507,10 @@ object Layouts {
             row.map { k ->
                 val popup = if (grid.longPress) k.forms.map { PopupItem(it.label, it.text) } else emptyList()
                 if (grid.twoKey) {
-                    Key(KeyKind.FIDEL_CONSONANT, k.label, k.seriesId, popup = popup, description = k.label)
+                    Key(KeyKind.FIDEL_CONSONANT, k.label, k.seriesId, popup = popup, popupColumns = PopupGeometry.fidelColumns(popup.size), description = k.label)
                 } else {
                     // Long-press only (ADR 0043): the key shows what a tap types (the default form, ስ), its family in TalkBack.
-                    Key(KeyKind.CHAR, k.tapText, k.tapText, popup = popup, description = k.label)
+                    Key(KeyKind.CHAR, k.tapText, k.tapText, popup = popup, popupColumns = PopupGeometry.fidelColumns(popup.size), description = k.label)
                 }
             }
         }.toMutableList()
@@ -529,7 +543,83 @@ object Layouts {
         plainSpace(if (profile.allowsEmoji) 4.5f else 4f), ch("."), enter(),
     )
 
+    /** Ge'ez punctuation of the Amharic / Tigrinya symbols page (Figma `5:571`); the others stay on the period key's long-press. */
+    private val GEEZ_SYMBOL_MARKS = listOf("።", "፣", "፤", "፥", "፦")
+
+    /** A Ge'ez mark key; the full stop's long-press offers the paragraph mark ፨ (the marks the row has no key for stay reachable). */
+    private fun geezMarkKey(mark: String): Key {
+        val extra = if (mark == FULL_STOP) listOf("፨") else emptyList()
+        return Key(
+            KeyKind.CHAR, mark, mark,
+            popup = extra.map { PopupItem(it, description = L.keyEthiopicPunctuation.format(it)) },
+            description = L.keyEthiopicPunctuation.format(mark),
+        )
+    }
+
+    /** The question mark; its long-press offers the Ethiopic question mark ፧ (the hint in the corner). */
+    private fun questionKey() = Key(
+        KeyKind.CHAR, "?", "?", popup = listOf(PopupItem("፧", description = L.keyEthiopicPunctuation.format("፧"))), hint = "፧",
+    )
+
+    /** The birr word key (ብር): a tap types it, a long-press offers the dollar and percent signs it replaced on this page. */
+    private fun birrKey() = Key(
+        KeyKind.CHAR, "ብር", "ብር", popup = listOf(PopupItem("$", description = "$"), PopupItem("%", description = "%")),
+        popupColumns = 2, description = L.keyBirr,
+    )
+
+    /**
+     * The digit row of the Ethiopic symbols pages: Western digits with the Ethiopic numeral as the corner hint (the ፲ ten
+     * lives on the 0 key's long-press, the hint stays off it: Ethiopic has no zero), or, after the ፩፪ key, the numerals
+     * with the Western digits as hints.
+     */
+    private fun geezDigitRow(ctx: LayoutContext): List<Key> {
+        val row = digitRow(ctx.copy(ethiopicNumerals = ctx.symbolsEthiopicDigits))
+        return if (ctx.symbolsEthiopicDigits) row else row.map { if (it.text == "0") it.copy(hint = "") else it }
+    }
+
+    /**
+     * The bottom row of the Ethiopic symbols pages: ABC where ?123 is on the letters page (same place, same width), the
+     * comma, ፩፪, the space bar, the period and Enter.
+     */
+    private fun bottomGeez(profile: InputProfile, ctx: LayoutContext): List<Key> {
+        val keys = listOf(
+            Key(KeyKind.TO_LETTERS, "ABC", weight = LETTERS_PAGE_KEY_WEIGHT, description = L.keyLetters),
+            emojiComma(symbolKey(',', ctx), profile),
+            Key(KeyKind.NUMERAL_TOGGLE, "፩፪", weight = 1f, description = L.keyEthiopicNumeralsToggle),
+        )
+        val after = listOf(ch("."), enter())
+        val space = maxOf(MIN_SPACE_WEIGHT, ROW_UNITS - (keys + after).sumOf { it.weight.toDouble() }.toFloat())
+        return keys + plainSpace(space) + after
+    }
+
+    /** The width of ?123 on the letters page and of ABC on the symbols pages: the key stays where the finger left it. */
+    private const val LETTERS_PAGE_KEY_WEIGHT = 1.25f
+
+    private fun symbolsGeez1(profile: InputProfile, ctx: LayoutContext): KeyboardLayout {
+        val rows = listOf(
+            geezDigitRow(ctx),
+            symbolKeys("@#", ctx) + birrKey() + symbolKeys("_&-+()/", ctx),
+            listOf(Key(KeyKind.TO_SYMBOLS_2, "=\\<", weight = 1.5f, description = L.keyMoreSymbols)) +
+                GEEZ_SYMBOL_MARKS.map { geezMarkKey(it) } + symbolKey('!', ctx) + questionKey() + backspace(),
+            bottomGeez(profile, ctx),
+        )
+        return KeyboardLayout(Page.SYMBOLS, rows)
+    }
+
+    private fun symbolsGeez2(profile: InputProfile, ctx: LayoutContext) = KeyboardLayout(
+        Page.SYMBOLS_2,
+        listOf(
+            geezDigitRow(ctx),
+            chars("~`|^{}[]<>"),
+            chars("=\\£€¥°©®™•"),
+            // What the first page gave up for the Ge'ez row (the semicolon, colon, star and quotes, dollar and percent).
+            listOf(Key(KeyKind.TO_SYMBOLS, "?123", weight = 1.5f, description = L.keyNumbersSymbols)) + chars(";:*\"'$%") + listOf(backspace()),
+            bottomGeez(profile, ctx),
+        ),
+    )
+
     private fun symbols1(profile: InputProfile, ctx: LayoutContext): KeyboardLayout {
+        if (ctx.geezSymbols) return symbolsGeez1(profile, ctx)
         val marks = ctx.ethiopicMarks
         val rows = buildList {
             add(digitRow(ctx))
@@ -545,7 +635,7 @@ object Layouts {
         return KeyboardLayout(Page.SYMBOLS, rows, if (rows.size > 5) 49f else KeyboardMetrics.ROW_DP)
     }
 
-    private fun symbols2(profile: InputProfile, ctx: LayoutContext) = KeyboardLayout(
+    private fun symbols2(profile: InputProfile, ctx: LayoutContext) = if (ctx.geezSymbols) symbolsGeez2(profile, ctx) else KeyboardLayout(
         Page.SYMBOLS_2,
         listOf(
             digitRow(ctx),

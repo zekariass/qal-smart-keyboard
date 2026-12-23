@@ -170,7 +170,8 @@ class CoreLayoutsTest {
         assertEquals("1", one.hint)
         s.tap(one)
         assertEquals("ሰ።፩", s.ed.text.toString())
-        s.tap(sym.first { it.text == "፨" })
+        // U1.4 (Figma 5:571): five marks are keys of the page; ፨ is the full stop key's long press (and ፧ the question mark's).
+        s.pick(sym.first { it.text == "።" }.popup.first { it.text == "፨" })
         assertEquals("ሰ።፩፨", s.ed.text.toString())
         s.tap(s.key(KeyKind.TO_LETTERS))
         // no Ethiopic extras in English or in ABC

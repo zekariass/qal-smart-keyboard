@@ -132,6 +132,7 @@ class KeyboardSurface(context: Context) : View(context) {
     private var popupCellW = 0f
     private var popupCellH = 0f
     private var popupSel = -1
+    private var popupPanel: PopupGeometry.Panel? = null
 
     private var announcedMode: String? = null
 
@@ -282,6 +283,7 @@ class KeyboardSurface(context: Context) : View(context) {
                 key.kind == KeyKind.FIDEL_VOWEL -> vowelFill
                 key.kind == KeyKind.CHAR || key.kind == KeyKind.SPACE || key.kind == KeyKind.FIDEL_CONSONANT -> keyColor
                 key.kind == KeyKind.SHIFT && c.shift != ShiftState.OFF -> pressedColor
+                key.kind == KeyKind.NUMERAL_TOGGLE && c.numeralsFlipped -> pressedColor
                 else -> specialColor
             }
             val r = p.rect
@@ -393,21 +395,17 @@ class KeyboardSurface(context: Context) : View(context) {
 
     private fun showPopup(p: Placed) {
         val items = p.key.popup
-        val cols = min(p.key.popupColumns, items.size).coerceAtLeast(1)
-        val rows = ceil(items.size / cols.toFloat()).toInt()
         text.textSize = 20f * d
         val widest = items.maxOf { text.measureText(it.label) }
-        val cw = if (cols == 1) max(widest + 40f * d, 120f * d) else max(44f * d, widest + 16f * d)
-        val ch = if (cols == 1) 44f * d else 48f * d
-        val pw = cw * cols
-        val ph = ch * rows
-        val left = (p.rect.centerX() - pw / 2).coerceIn(0f, max(0f, width - pw))
-        val top = p.rect.top - ph - 4f * d
-        popupRect = RectF(left, top, left + pw, top + ph)
+        val panel = PopupGeometry.panel(
+            items.size, p.key.popupColumns, widest, p.rect.left, p.rect.right, p.rect.top, width.toFloat(), d,
+        )
+        popupPanel = panel
+        popupRect = RectF(panel.left, panel.top, panel.right, panel.bottom)
         popupItems = items
-        popupCols = cols
-        popupCellW = cw
-        popupCellH = ch
+        popupCols = panel.cols
+        popupCellW = panel.cellW
+        popupCellH = panel.cellH
         popupSel = defaultSelection(p.key)
         popupOpen = true
         pushPopup()
@@ -422,16 +420,10 @@ class KeyboardSurface(context: Context) : View(context) {
         val ol = IntArray(2)
         getLocationInWindow(sl)
         o.getLocationInWindow(ol)
-        o.show(popupItems, popupCols, popupCellW, popupCellH, popupRect.left + sl[0] - ol[0], popupRect.top + sl[1] - ol[1], popupSel)
+        o.show(popupItems, popupCols, popupCellW, popupCellH, popupRect.left + sl[0] - ol[0], popupRect.top + sl[1] - ol[1], popupSel, popupPanel?.pad ?: 0f)
     }
 
-    private fun popupIndexAt(x: Float, y: Float): Int {
-        if (!popupRect.contains(x, y)) return -1
-        val col = ((x - popupRect.left) / popupCellW).toInt().coerceIn(0, popupCols - 1)
-        val row = ((y - popupRect.top) / popupCellH).toInt()
-        val i = row * popupCols + col
-        return if (i in popupItems.indices) i else -1
-    }
+    private fun popupIndexAt(x: Float, y: Float): Int = popupPanel?.indexAt(x, y, popupItems.size) ?: -1
 
     // ------------------------------------------------------------------ key press preview
 
@@ -470,6 +462,7 @@ class KeyboardSurface(context: Context) : View(context) {
         overlay?.hide()
         popupSel = -1
         popupItems = emptyList()
+        popupPanel = null
     }
 
     // ------------------------------------------------------------------ touch
@@ -601,9 +594,9 @@ class KeyboardSurface(context: Context) : View(context) {
         const val VOWEL_TINT = 0.25f
 
         /** Key press preview bubble: smallest width, height, and the gap above the key. */
-        const val PREVIEW_MIN_W_DP = 52f
-        const val PREVIEW_H_DP = 56f
-        const val PREVIEW_GAP_DP = 6f
+        const val PREVIEW_MIN_W_DP = KeyPreview.WIDTH_DP
+        const val PREVIEW_H_DP = KeyPreview.HEIGHT_DP
+        const val PREVIEW_GAP_DP = KeyPreview.GAP_DP
     }
 
     // ------------------------------------------------------------------ accessibility
@@ -640,6 +633,7 @@ class KeyboardSurface(context: Context) : View(context) {
                 if (f.active) context.getString(R.string.kb_key_vowel_active, f.label, f.order) else context.getString(R.string.kb_key_vowel_unavailable, f.order)
             } ?: key.spoken
             KeyKind.FIDEL_CONSONANT -> if (c?.isSelectedConsonant(key) == true) context.getString(R.string.kb_key_selected, key.spoken) else key.spoken
+            KeyKind.NUMERAL_TOGGLE -> if (c?.numeralsFlipped == true) context.getString(R.string.kb_key_selected, key.spoken) else key.spoken
             else -> key.spoken
         }
     }

@@ -60,7 +60,7 @@ class KeyPreviewTest {
     // ------------------------------------------------------------------ geometry
 
     private val w = 60f
-    private val h = 56f
+    private val h = 60f
     private val gap = 6f
 
     @Test fun bubbleIsCentredAboveTheKey() {
@@ -87,9 +87,30 @@ class KeyPreviewTest {
         assertEquals(0f, tight.top, 0.001f)
     }
 
-    @Test fun bubbleWidthIsWiderThanTheKeyWithAMinimum() {
+    @Test fun bubbleIs52By60WithTheKeyWidthAsItsOnlyMinimum() {
+        // Figma "2 · Typing": 52 x 60 dp, radius 12, 6 dp above the key. A key wider than the bubble keeps its own width.
+        assertEquals(52f, KeyPreview.WIDTH_DP, 0f)
+        assertEquals(60f, KeyPreview.HEIGHT_DP, 0f)
+        assertEquals(12f, KeyPreview.RADIUS_DP, 0f)
+        assertEquals(6f, KeyPreview.GAP_DP, 0f)
         assertEquals(52f, KeyPreview.width(20f, 52f), 0.001f)
-        assertEquals(65f, KeyPreview.width(50f, 52f), 0.001f)
+        assertEquals(52f, KeyPreview.width(50f, 52f), 0.001f)
+        assertEquals(60f, KeyPreview.width(60f, 52f), 0.001f)
+    }
+
+    @Test fun bubbleSizedLikeTheDesignIsCentredClampedAndAnchoredToItsKey() {
+        val bw = KeyPreview.WIDTH_DP
+        val bh = KeyPreview.HEIGHT_DP
+        val area = 394f
+        val keyW = 34f
+        // centre, left edge, right edge: the bubble stays inside the area and over its key, 6 dp above it.
+        for (keyLeft in listOf(0f, 180f, area - keyW)) {
+            val p = KeyPreview.place(keyLeft, keyLeft + keyW, 300f, bw, bh, KeyPreview.GAP_DP, area, 0f)
+            assertTrue("inside the area", p.left >= 0f && p.left + bw <= area)
+            assertTrue("over its key", p.left <= keyLeft + keyW && p.left + bw >= keyLeft)
+            assertEquals(300f - bh - KeyPreview.GAP_DP, p.top, 0.001f)
+        }
+        assertEquals((180f + keyW / 2) - bw / 2, KeyPreview.place(180f, 180f + keyW, 300f, bw, bh, 6f, area, 0f).left, 0.001f)
     }
 
     // ------------------------------------------------------------------ setting and password fields

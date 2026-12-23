@@ -427,6 +427,8 @@
     <string name="kb_key_switch_to_abc">Switch to ABC Latin keys</string>
     <string name="kb_key_numbers_symbols">Numbers and symbols</string>
     <string name="kb_key_more_symbols">More symbols</string>
+    <string name="kb_key_birr">Birr</string>
+    <string name="kb_key_ethiopic_numerals_toggle">Ethiopic numerals</string>
     <string name="kb_key_letters">Letters</string>
     <string name="kb_key_switch_language">Switch language</string>
     <string name="kb_key_shift">Shift</string>

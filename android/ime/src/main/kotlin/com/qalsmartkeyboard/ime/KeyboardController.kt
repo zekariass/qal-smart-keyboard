@@ -390,8 +390,17 @@ class KeyboardController(
     private data class LayoutKey(
         val page: Page, val profile: InputProfile, val mode: TypingMode, val langs: List<String>,
         val ethiopicNumerals: Boolean, val heightScale: Float,
-        val latin: LatinLayout, val fidel: FidelVariant, val numberRow: Boolean,
+        val latin: LatinLayout, val fidel: FidelVariant, val numberRow: Boolean, val numeralsFlipped: Boolean,
     )
+
+    /**
+     * U1.4: the ፩፪ key of the Amharic / Tigrinya symbols pages was pressed: their digit row types the opposite of the
+     * numeral style setting (Ethiopic numerals with Western hints, or the other way round). Kept while the keyboard
+     * stays in the field; the next field starts as the setting says.
+     */
+    var numeralsFlipped: Boolean = false
+        private set
+
 
     private var cachedLayout: Pair<LayoutKey, KeyboardLayout>? = null
 
@@ -401,13 +410,13 @@ class KeyboardController(
             val latin = prefs.latinLayout(m.language)
             val fidel = prefs.fidelVariant(m.language)
             val numberRow = prefs.numberRow && !compactHeight()
-            val key = LayoutKey(page, profile, m, availableLanguages(), prefs.ethiopicNumerals, prefs.keyHeightScale, latin, fidel, numberRow)
+            val key = LayoutKey(page, profile, m, availableLanguages(), prefs.ethiopicNumerals, prefs.keyHeightScale, latin, fidel, numberRow, numeralsFlipped)
             cachedLayout?.takeIf { it.first == key }?.let { return it.second }
             val hints = if (m.kind == LayoutKind.PHONETIC) composer.phoneticHints(m.language) else null
             val grid = grid(m.language)?.let { KeyLayouts.apply(it, fidel) }
             val ctx = LayoutContext(
                 m, grid, indicator, languagePicker(), prefs.ethiopicNumerals, hints,
-                latinLayout = latin, numberRow = numberRow,
+                latinLayout = latin, numberRow = numberRow, numeralsFlipped = numeralsFlipped,
             )
             val base = Layouts.forPage(page, profile, ctx)
             val scaled = KeyboardLayout(base.page, base.rows, base.rowHeightDp * prefs.keyHeightScale)
@@ -418,6 +427,7 @@ class KeyboardController(
         emoji.close()
         profile = newProfile
         page = Layouts.startPage(newProfile)
+        numeralsFlipped = false
         shift = ShiftState.OFF
         applyMode()
         refreshAutoCapital()
@@ -533,6 +543,7 @@ class KeyboardController(
             KeyKind.TO_SYMBOLS -> page = Page.SYMBOLS
             KeyKind.TO_SYMBOLS_2 -> page = Page.SYMBOLS_2
             KeyKind.TO_LETTERS -> { page = Page.LETTERS; refreshAutoCapital() }
+            KeyKind.NUMERAL_TOGGLE -> numeralsFlipped = !numeralsFlipped
         }
         onChanged()
     }

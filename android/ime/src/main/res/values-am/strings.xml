@@ -417,6 +417,8 @@
     <string name="kb_key_switch_to_abc">ወደ ABC የላቲን ቁልፎች ይቀይሩ</string>
     <string name="kb_key_numbers_symbols">ቁጥሮችና ምልክቶች</string>
     <string name="kb_key_more_symbols">ተጨማሪ ምልክቶች</string>
+    <string name="kb_key_birr">ብር</string>
+    <string name="kb_key_ethiopic_numerals_toggle">የግዕዝ ቁጥሮች</string>
     <string name="kb_key_letters">ፊደላት</string>
     <string name="kb_key_switch_language">ቋንቋ ይቀይሩ</string>
     <string name="kb_key_shift">Shift</string>

@@ -418,6 +418,8 @@
     <string name="kb_key_switch_to_abc">Gara furtuuwwan Laatinii ABC tti jijjiiraa</string>
     <string name="kb_key_numbers_symbols">Lakkoofsotaa fi mallattoolee</string>
     <string name="kb_key_more_symbols">Mallattoolee dabalataa</string>
+    <string name="kb_key_birr">Birrii</string>
+    <string name="kb_key_ethiopic_numerals_toggle">Lakkoofsota Gi\'iizii</string>
     <string name="kb_key_letters">Qubeelee</string>
     <string name="kb_key_switch_language">Afaan jijjiiraa</string>
     <string name="kb_key_shift">Shift</string>
