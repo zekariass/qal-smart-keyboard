@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.KeyboardMode
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolIcons
 import kotlin.math.min
@@ -25,6 +26,9 @@ import kotlin.math.min
  *
  * The keyboard window and its insets do not change: the bar above stays full width and the rail fills the gap, so the app
  * keeps the same space and the touchable region still covers bar, keys and rail ([KeyboardImeService.onComputeInsets]).
+ *
+ * U5.5 split (a tablet held sideways): no rail; the keys take the whole width and draw two halves at the sides themselves
+ * ([KeyboardSurface.split], [SplitKeyboard]), the middle being keyboard background that takes touches and types nothing.
  *
  * The panels that replace the keys (emoji, clipboard, AI, voice, tools, layout, passwords, translate, ...) are siblings of this
  * view in the column and take the full width: the service hides this whole view (keys and rail) while one shows.
@@ -115,6 +119,10 @@ class KeyAreaView(context: Context, val keys: KeyboardSurface) : ViewGroup(conte
             addView(switchButton, at)
             addView(expandButton, at + 1)
         }
+        // U5.5: split halves (a tablet held sideways; the shape is already resolved) and the tablet's side margins at full
+        // width and split, where the keys span the screen.
+        keys.split = shape.isSplit
+        keys.tabletMargins = shape.mode == KeyboardMode.FULL || shape.isSplit
         val rail = if (shape.oneHanded) View.VISIBLE else View.GONE
         switchButton.visibility = rail
         expandButton.visibility = rail

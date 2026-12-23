@@ -110,10 +110,10 @@ class KeyboardInsetsTest {
     }
 
     @Test fun landscapeRowsAreShorterAndFitTheScreen() {
-        // A tablet held sideways (a phone has its own 38 dp rule, U5.4).
-        val h = KeyboardMetrics.rowHeightDp(50f, 1f, 5, screenWidthDp = 1280, screenHeightDp = 800)
+        // A wide screen held sideways that is neither a phone (its own 38 dp rule, U5.4) nor a tablet (U5.5).
+        val h = KeyboardMetrics.rowHeightDp(50f, 1f, 5, screenWidthDp = 960, screenHeightDp = 540)
         assertTrue("landscape row $h", h < 50f * KeyboardMetrics.LANDSCAPE_FACTOR + 0.01f)
-        assertTrue("keys use at most their share of the height", h * 5 <= 800 * KeyboardMetrics.LANDSCAPE_SHARE + 0.01f)
+        assertTrue("keys use at most their share of the height", h * 5 <= 540 * KeyboardMetrics.LANDSCAPE_SHARE + 0.01f)
         assertTrue(h >= KeyboardMetrics.MIN_ROW_DP)
     }
 
@@ -145,9 +145,9 @@ class KeyboardInsetsTest {
             assertFalse("$w x $h", KeyboardMetrics.isShortLandscape(w, h))
             assertEquals(CandidateStripView.HEIGHT_DP, KeyboardMetrics.barHeightDp(w, h), 0.01f)
         }
-        assertEquals(37.5f, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 1280, 800), 0.01f)
-        // A tablet's landscape rows keep the old 0.75 rule (U5.5 owns the tablet).
-        assertEquals(42f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1280, 800), 0.01f)
+        // U5.5: a tablet's landscape rows are 52 dp keys plus the row gap; a layout's own row height keeps its ratio.
+        assertEquals(60f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1280, 800), 0.01f)
+        assertEquals(50f * 60f / 56f, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 1280, 800), 0.01f)
     }
 
     @Test fun keyHeightSettingIsHonouredInBothOrientations() {

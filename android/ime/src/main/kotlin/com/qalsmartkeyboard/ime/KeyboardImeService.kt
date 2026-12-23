@@ -104,6 +104,7 @@ import com.qalsmartkeyboard.ime.toolbar.CalendarPanelView
 import com.qalsmartkeyboard.ime.toolbar.ConverterPanelView
 import com.qalsmartkeyboard.ime.toolbar.LanguageSheetView
 import com.qalsmartkeyboard.ime.toolbar.LayoutPanelView
+import com.qalsmartkeyboard.ime.toolbar.KeyboardMode
 import com.qalsmartkeyboard.ime.toolbar.QrFieldBar
 import com.qalsmartkeyboard.ime.toolbar.QrPanelView
 import com.qalsmartkeyboard.ime.toolbar.DrawPanelView
@@ -341,9 +342,16 @@ class KeyboardImeService : InputMethodService() {
     }
     private val userDictionary by lazy { UserDictionary.get(applicationContext) }
 
-    /** U2.9: the keyboard's shape (full width or one-handed and its side), remembered per orientation in the settings. */
+    /**
+     * U2.9: the keyboard's shape (full width, one-handed and its side, floating, U5.5 split on tablets held sideways),
+     * remembered per orientation in the settings.
+     */
     private val shapes by lazy {
-        KeyboardShapes(settingsPrefs) { resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+        KeyboardShapes(
+            settingsPrefs,
+            landscape = { resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE },
+            tablet = { KeyboardShapes.isTablet(resources.configuration.smallestScreenWidthDp) },
+        )
     }
     private val controller by lazy {
         KeyboardController(
@@ -1804,7 +1812,10 @@ class KeyboardImeService : InputMethodService() {
             it.keyHeightPercent = { Math.round(controller.prefs.keyHeightScale * 100f) }
             it.onKeyHeight = { percent -> controller.setKeyHeightPercent(percent) }
             // U2.9: Full width and One-handed (free for everyone, plan Q3); a new mode closes the panel to show it on the keys.
+            // U5.5: Split is listed and can be chosen on a tablet held sideways.
             it.modeInForce = { shapes.current.mode }
+            it.modeAvailable = { m -> shapes.available(m) }
+            it.showSplit = { shapes.available(KeyboardMode.SPLIT) }
             it.onMode = { m ->
                 if (shapes.choose(m)) {
                     tools.close()

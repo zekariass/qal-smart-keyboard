@@ -332,14 +332,15 @@ class OneHandedTest {
 
     @Test fun oneHandedDocksRightByDefaultAndEachOrientationRemembersItsOwnShape() {
         val s = Store()
-        assertEquals(KeyboardShape(KeyboardMode.FULL, OneHandedSide.RIGHT), s.shapes.current)
+        // No choice made yet (U5.5): full width on a phone, docked right when one-handed comes.
+        assertEquals(KeyboardShape(KeyboardMode.FULL, OneHandedSide.RIGHT, auto = true), s.shapes.current)
         assertTrue(s.shapes.choose(KeyboardMode.ONE_HANDED))
         // In force at once, saved through the settings store a moment later.
         assertEquals(right, s.shapes.current)
         s.flush()
         assertEquals("ONE_HANDED", s.settings.keyboardModePortrait)
         assertEquals("RIGHT", s.settings.oneHandedSidePortrait)
-        assertEquals("FULL", s.settings.keyboardModeLandscape)
+        assertEquals("AUTO", s.settings.keyboardModeLandscape)
         // Landscape is its own: still full width.
         s.landscape = true
         assertEquals(KeyboardShape.DEFAULT, s.shapes.current)
@@ -373,14 +374,14 @@ class OneHandedTest {
     }
 
     @Test fun modesNotBuiltYetAreRefusedAndAStoredOneShowsFullWidth() {
-        // Split is not built yet (U5.5); Floating is since U2.10.
+        // Split exists only on a tablet held sideways (U5.5): on a phone a stored one is full width and choosing it is refused.
         val s = Store(KeyboardSettings.DEFAULT.copy(keyboardModePortrait = "SPLIT"))
         assertEquals(KeyboardMode.FULL, s.shapes.current.mode)
         assertFalse(s.shapes.choose(KeyboardMode.SPLIT))
         assertTrue(s.saves.isEmpty())
         // Bad stored values are cleaned by the settings model.
         val bad = KeyboardSettings.DEFAULT.copy(keyboardModeLandscape = "SIDEWAYS", oneHandedSideLandscape = "UP").sanitized()
-        assertEquals("FULL", bad.keyboardModeLandscape)
+        assertEquals("AUTO", bad.keyboardModeLandscape)
         assertEquals("RIGHT", bad.oneHandedSideLandscape)
     }
 

@@ -1064,7 +1064,6 @@
     <string name="layout_badge_new">አዲስ</string>
     <string name="layout_badge_soon">በቅርቡ</string>
     <string name="layout_mode_soon_desc">%1$s፣ በቅርቡ ይመጣል</string>
-    <string name="layout_modes_soon_split">የተከፈለ ሁነታ በቅርቡ ይመጣል</string>
     <string name="layout_key_height">የቁልፍ ቁመት</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">የቁጥር ረድፍ</string>

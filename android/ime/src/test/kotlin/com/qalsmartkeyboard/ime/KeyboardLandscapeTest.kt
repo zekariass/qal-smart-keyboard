@@ -17,8 +17,8 @@ import org.robolectric.annotation.Config
 
 /**
  * U5.4 (Figma `35:792`): the keyboard on a phone held sideways. Keys are 38 dp (the key-height setting scales the row), the
- * bar 40 dp, the function keys keep their portrait width in dp and the letters take the rest; portrait and tablets do not
- * change. The metrics come from the current configuration, never from the view's construction.
+ * bar 40 dp, the function keys keep their portrait width in dp and the letters take the rest; portrait does not change and
+ * tablets have their own rows (U5.5). The metrics come from the current configuration, never from the view's construction.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -144,18 +144,21 @@ class KeyboardLandscapeTest {
     }
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-xxhdpi")
-    fun aTabletInLandscapeKeepsItsOldRowsBarAndProportionalKeys() {
+    fun aTabletInLandscapeHasItsOwnRowsBarAndProportionalKeys() {
         assertEquals(800, ctx.resources.configuration.smallestScreenWidthDp)
         val k = keys()
         val rows = k.rows()
         assertEquals(5, rows.size)
         assertEquals(48f, KeyboardMetrics.barHeightDp(1280, 800), 0f)
-        assertEquals(5 * 42f + 6f, k.surface.measuredHeight / d, 0.1f)
-        // Widths are the plain weight share of the row, function keys included.
+        // U5.5 (TB2): 52 dp keys at full width too, and 20 dp side margins.
+        assertEquals(5 * 60f + 6f, k.surface.measuredHeight / d, 0.1f)
+        // Widths are the plain weight share of the row (no phone-landscape rule), function keys included.
+        val side = 20f * d - 3f * d
         for (row in rows) {
             val total = row.sumOf { it.first.weight.toDouble() }.toFloat()
-            val unit = (k.surface.measuredWidth - 6f * d) / total
+            val unit = (k.surface.measuredWidth - 2 * side) / total
             for ((key, rect) in row) assertEquals(unit * key.weight - 6f * d, rect.width(), 0.5f)
+            assertEquals(20f * d, row.first().second.left, 0.5f)
         }
     }
 

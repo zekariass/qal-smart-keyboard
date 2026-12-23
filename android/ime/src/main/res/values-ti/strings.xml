@@ -1066,7 +1066,6 @@
     <string name="layout_badge_new">ሓድሽ</string>
     <string name="layout_badge_soon">ኣብ ቀረባ</string>
     <string name="layout_mode_soon_desc">%1$s፣ ኣብ ቀረባ ይመጽእ</string>
-    <string name="layout_modes_soon_split">ዝተኸፈለ ኣገባብ ኣብ ቀረባ ይመጽእ</string>
     <string name="layout_key_height">ቁመት መጠወቒ</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">መስርዕ ቁጽሪ</string>

@@ -1065,7 +1065,6 @@
     <string name="layout_badge_new">Haaraa</string>
     <string name="layout_badge_soon">Dhiyeenyatti</string>
     <string name="layout_mode_soon_desc">%1$s, dhiyeenyatti dhufa</string>
-    <string name="layout_modes_soon_split">Haalli hiramee dhiyeenyatti dhufa</string>
     <string name="layout_key_height">Dheerina furtuu</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">Sarara lakkoofsaa</string>
