@@ -94,7 +94,7 @@ emulator's view of the host; release default is a placeholder `https://` host), 
 Core library desugaring is on (D28) for the generated client's `java.time` types.
 
 ## Personal dictionary (A1.8)
-`PersonalDictionarySection` (bottom of the settings screen): per language the number of words, "Show words" (paged, 50 at a time) with a Delete button per word, and "Clear all" behind a confirmation. It uses the same process-wide `UserDictionary` as the keyboard (`android/ime/README.md`), so a deletion also reaches a running keyboard and is saved encrypted. Words appear on screen only; nothing is logged or uploaded.
+`PersonalDictionaryPage` (settings, Typing & autocorrect > Open Personal dictionary; U3.6) over a `PersonalWordsSource` (`UserDictionaryWords` in the app, a fake in the JVM tests): "My words" and "Learned" tabs with counts, search, a language filter, one row per word (swipe it away, or the "Delete" accessibility action), "+" for an add sheet (word and language; the dictionary has no shortcuts), and "Clear learned words" with the count behind a confirmation (the words the user added stay). Dictionary sync stays on the page. It uses the same process-wide `UserDictionary` as the keyboard (`android/ime/README.md`), so a change also reaches a running keyboard and is saved encrypted. Words appear on screen only; nothing is logged or uploaded.
 
 All user-visible text is in `res/values/strings.xml` (English; add `values-am`, `values-ti`, `values-om` later).
 

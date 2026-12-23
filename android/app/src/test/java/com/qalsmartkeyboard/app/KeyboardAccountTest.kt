@@ -99,7 +99,7 @@ class KeyboardAccountTest {
                 accountLabel = label,
                 onSignIn = { signIns++ },
                 fromKeyboard = fromKeyboard,
-                dictionaryContent = {}, // no native core on the JVM
+                personalWords = FakePersonalWords(), // no native core on the JVM
                 accountContent = { AccountSection(account, onSignIn = { signIns++ }, onSignOut = {}, label = label) },
                 appVersion = "1.0",
             )

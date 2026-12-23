@@ -171,21 +171,6 @@ private fun TranslationLanguageChoice(
 internal fun translationSummary(settings: KeyboardSettings): String =
     settings.aiPreferredTarget?.let { languageName(it) } ?: stringResource(R.string.settings_translate_auto)
 
-/** "Dictionary": dictionary sync (A2.4), then the personal dictionary (A1.8). Both are slots the host supplies. */
-@Composable
-fun DictionaryPage(
-    onBack: () -> Unit,
-    syncContent: @Composable () -> Unit,
-    dictionaryContent: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SettingsScaffold(stringResource(R.string.settings_dictionary), onBack, modifier) {
-        syncContent()
-        SettingsHeader(stringResource(R.string.pd_title))
-        dictionaryContent()
-    }
-}
-
 /** "Account": the account section (sign in, sign out), owned by the host that owns the sign-in state. */
 @Composable
 fun AccountPage(onBack: () -> Unit, content: @Composable () -> Unit, modifier: Modifier = Modifier) {

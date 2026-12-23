@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.height
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
+import com.qalsmartkeyboard.app.FakePersonalWords
 import com.qalsmartkeyboard.app.SettingsScreen
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
@@ -75,7 +76,7 @@ class TypingKeysPagesTest {
 
     private fun show() = compose.setContent {
         val settings by repository.settings.collectAsState(initial = KeyboardSettings.DEFAULT)
-        SettingsScreen(settings, repository, dictionaryContent = {}, accountContent = {})
+        SettingsScreen(settings, repository, personalWords = FakePersonalWords(), accountContent = {})
     }
 
     private fun stored(): KeyboardSettings = runBlocking { repository.current() }
@@ -176,7 +177,7 @@ class TypingKeysPagesTest {
         compose.onNodeWithText("Typing & autocorrect").performClick()
         compose.onNodeWithText("Learned words stay on this phone. See or clear them in Personal dictionary.").performScrollTo().assertExists()
         compose.onNodeWithText("Open Personal dictionary").performScrollTo().performClick()
-        compose.onNodeWithText("Dictionary").assertExists() // the dictionary page's title (its content is a slot on the JVM)
+        compose.onNodeWithText("Personal dictionary").assertExists() // the dictionary page's title
     }
 
     // ---------------------------------------------------------------- Keys & layout

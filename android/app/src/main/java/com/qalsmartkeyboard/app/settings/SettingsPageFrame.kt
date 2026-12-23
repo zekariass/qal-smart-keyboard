@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ui.components.ZekeyAppBar
+import com.qalsmartkeyboard.app.ui.components.ZekeyAppBarAction
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 
@@ -36,6 +37,8 @@ fun SettingsPageFrame(
     modifier: Modifier = Modifier,
     large: Boolean = false,
     backDescription: String? = null,
+    /** Trailing icon buttons of the app bar (at most two), for example the personal dictionary's "Add a word". */
+    actions: List<ZekeyAppBarAction> = emptyList(),
     /** Pinned under the scrolling content (Keys & layout's live preview); it then takes the navigation bar inset. */
     bottom: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -47,7 +50,7 @@ fun SettingsPageFrame(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        if (!large) ZekeyAppBar(title = title, onBack = onBack, backDescription = backDescription)
+        if (!large) ZekeyAppBar(title = title, onBack = onBack, backDescription = backDescription, actions = actions)
         Column(
             Modifier
                 .weight(1f)
@@ -55,7 +58,7 @@ fun SettingsPageFrame(
                 .verticalScroll(scroll)
                 .then(if (bottom == null) Modifier.navigationBarsPadding() else Modifier),
         ) {
-            if (large) ZekeyAppBar(title = title, large = true, onBack = onBack, backDescription = backDescription)
+            if (large) ZekeyAppBar(title = title, large = true, onBack = onBack, backDescription = backDescription, actions = actions)
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = ZekeySpacing.s16).padding(top = ZekeySpacing.s4, bottom = ZekeySpacing.s24),
                 verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s16),

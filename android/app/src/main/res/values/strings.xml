@@ -122,16 +122,9 @@
     <!-- Personal dictionary (A1.8) -->
     <string name="pd_title">Personal dictionary</string>
     <string name="pd_body">Words you add or the keyboard learns, stored encrypted on this phone. Nothing is learned in password fields.</string>
-    <string name="pd_empty">No words yet.</string>
     <string name="pd_loading">Loading…</string>
-    <string name="pd_show">Show words</string>
-    <string name="pd_hide">Hide words</string>
     <string name="pd_show_more">Show more</string>
     <string name="pd_delete_description">Delete %1$s from the dictionary</string>
-    <string name="pd_clear_all">Clear all</string>
-    <string name="pd_clear_title">Clear your personal dictionary?</string>
-    <string name="pd_clear_message">All added and learned words and word pairs, in every language, are deleted from this device. This cannot be undone.</string>
-    <string name="pd_clear_confirm">Clear all</string>
     <string name="pd_cancel">Cancel</string>
 
     <string name="sync_dict_title">Sync personal dictionary</string>
@@ -1285,4 +1278,31 @@
     <string name="keys_mode_soon">One-handed and floating are coming soon</string>
     <string name="keys_preview_header">Live preview</string>
     <string name="keys_preview_description">Keyboard preview at key height %1$d%%</string>
+    <!-- U3.6: Personal dictionary -->
+    <string name="pd_tab_mine">My words · %1$d</string>
+    <string name="pd_tab_learned">Learned · %1$d</string>
+    <string name="pd_search_hint">Search words</string>
+    <string name="pd_filter_all">All</string>
+    <string name="pd_add_action">Add a word</string>
+    <string name="pd_add_title">Add a word</string>
+    <string name="pd_add_word_label">Word</string>
+    <string name="pd_add_language_label">Language</string>
+    <string name="pd_add_confirm">Add</string>
+    <string name="pd_add_error">This word cannot be added. Use one word, without spaces.</string>
+    <string name="pd_mine_empty_title">No words of your own yet</string>
+    <string name="pd_mine_empty_body">Add names and words you want the keyboard to know.</string>
+    <string name="pd_learned_empty_title">Nothing learned yet</string>
+    <string name="pd_learned_empty_body">Words you type more than once appear here.</string>
+    <string name="pd_no_match">No words match.</string>
+    <string name="pd_clear_learned_title">Clear learned words</string>
+    <string name="pd_clear_learned_question">Clear learned words?</string>
+    <plurals name="pd_clear_learned_summary">
+        <item quantity="one">Removes %1$d word learned from typing</item>
+        <item quantity="other">Removes %1$d words learned from typing</item>
+    </plurals>
+    <plurals name="pd_clear_learned_message">
+        <item quantity="one">%1$d learned word and the word pairs the keyboard learned are deleted from this phone. Words you added stay. This cannot be undone.</item>
+        <item quantity="other">%1$d learned words and the word pairs the keyboard learned are deleted from this phone. Words you added stay. This cannot be undone.</item>
+    </plurals>
+    <string name="pd_clear_learned_confirm">Clear</string>
 </resources>

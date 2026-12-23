@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
+import com.qalsmartkeyboard.app.FakePersonalWords
 import com.qalsmartkeyboard.app.SettingsScreen
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
@@ -99,7 +100,7 @@ class SettingsScreenTest {
             onRunSetup = { setupRuns++ },
             onOpenPrivacy = { privacyOpens++ },
             onOpenPasswordManager = { passwordOpens++ },
-            dictionaryContent = {}, // no native core on the JVM
+            personalWords = FakePersonalWords(), // no native core on the JVM
             accountContent = { androidx.compose.material3.Text("Account page") },
             dictionaryWordCount = { dictionaryWords },
             appVersion = "1.0",
@@ -186,7 +187,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Use voice typing").assertExists()
         systemBack()
         compose.onNodeWithText("Personal dictionary").performClick()
-        compose.onNodeWithText("Dictionary").assertExists()
+        compose.onNodeWithText("Add a word").assertExists() // the personal dictionary page (its app bar action)
         systemBack()
         compose.onNodeWithText("Translate into").performClick()
         compose.onNodeWithText("The default language for Translate in the keyboard.").assertExists()
@@ -322,7 +323,7 @@ class SettingsScreenTest {
                 KeyboardSettings.DEFAULT, repository,
                 fromKeyboard = true,
                 onSignIn = { signIns++ },
-                dictionaryContent = {},
+                personalWords = FakePersonalWords(),
                 appVersion = "1.0",
             )
         }
@@ -338,7 +339,7 @@ class SettingsScreenTest {
                 KeyboardSettings.DEFAULT, repository,
                 account = com.qalsmartkeyboard.app.auth.AccountStatus.Registered,
                 accountLabel = "z•••@example.com",
-                dictionaryContent = {},
+                personalWords = FakePersonalWords(),
                 accountContent = { androidx.compose.material3.Text("Sign out") },
                 appVersion = "1.0",
             )

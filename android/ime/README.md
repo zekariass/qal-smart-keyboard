@@ -138,15 +138,16 @@ buffered there. A Latin word typed in ABC for am/ti; tokens with digits or symbo
 acronyms, single letters, words over 48 characters; the word being typed when the field is left or the mode switches; text the
 user is deleting (a backspace into committed text drops the open word and the context). Words must be in the language's script
 (Ethiopic for am/ti, Latin for om/en). **Explicit add:** long-press a candidate on the strip (same field rules); it is learned at
-once, not on a second sighting. **Remove:** the settings screen ("Personal dictionary": per-word delete and "Clear all"). Deleting
-forgets the user entry and any pending sightings of that word; shipped words stay. "Clear all" also clears pending sightings.
+once, not on a second sighting. **Remove:** the settings screen ("Personal dictionary": per-word delete and "Clear learned words"). Deleting
+forgets the user entry and any pending sightings of that word; shipped words stay. `clearLearned` removes the words learned from typing, the learned word pairs and the pending sightings and keeps the words added on purpose (`entries`, `learnedCount` read them); `clearAll` still clears everything.
 
 **Storage:** one file per language under `noBackupFilesDir/userdict/` (a backup could not restore the Keystore key, so
-it is excluded). Content = `"QUF2"` + the core's user-dictionary bytes + the core's user-bigram bytes + the pending sightings (a count, then per word
-its UTF-8 length, bytes and sighting count), encrypted by
+it is excluded). Content = `"QUF3"` + the core's user-dictionary bytes + the core's user-bigram bytes + the pending sightings (a count, then per word
+its UTF-8 length, bytes and sighting count) + the words the user added on purpose (a count, then per word its UTF-8 length and bytes; the
+settings' "My words" against "Learned"), encrypted by
 `:data`'s `EncryptedFileStore` with AES-256-GCM (fresh 96-bit IV per write, file name bound as AAD) under a non-exportable
 Android Keystore key (`qal.userdict.v1`, no user authentication). Writes are atomic (temp file, `fsync`, rename). A missing
-file starts empty (a `"QUF1"` file from before pending sightings still loads); an unreadable, undecryptable (wrong or lost key) or malformed file also starts empty, is overwritten by the
+file starts empty (a `"QUF2"` file from before the added-words set loads with the never-used words counted as added, and a `"QUF1"` file from before pending sightings still loads); an unreadable, undecryptable (wrong or lost key) or malformed file also starts empty, is overwritten by the
 next save, and only a reason code is logged, never a word. If the Keystore cannot be used the dictionary works in memory only;
 nothing is ever written unencrypted. **Lifecycle:** `load` (and `attach` to the engine) run on the pack-loader thread after the
 packs are loaded; changes made before that are ignored. Saves are debounced (5 s) on a background thread, requested at once on
