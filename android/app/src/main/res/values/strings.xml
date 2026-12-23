@@ -1227,4 +1227,16 @@
     <string name="themes_rewarded_disclosure_permanent">Watch one advertisement to permanently unlock this theme.</string>
     <string name="themes_rewarded_disclosure_temporary">Watch one advertisement to use this theme for %1$s.</string>
     <string name="themes_rewarded_premium_option">Premium subscribers can use this theme without watching an ad.</string>
+    <!-- Shared companion components (ui/components) -->
+    <string name="zk_back">Back</string>
+    <string name="zk_badge_free">Free</string>
+    <string name="zk_badge_one_ad">▶ 1 ad</string>
+    <string name="zk_badge_in_use">In use</string>
+    <string name="zk_badge_ai">AI</string>
+    <string name="zk_badge_recommended">Recommended</string>
+    <string name="zk_pro">Pro</string>
+    <string name="zk_loading">Loading</string>
+    <string name="zk_meter_value">%1$d of %2$d</string>
+    <string name="zk_status_success">Success</string>
+    <string name="zk_status_warning">Warning</string>
 </resources>
