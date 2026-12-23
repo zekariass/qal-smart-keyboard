@@ -499,7 +499,8 @@ class MainActivity : FragmentActivity() {
                                     viewModel = privacy,
                                     onSignIn = { openSignIn(nav) },
                                     onPlans = { nav.open(AppDestination.Plans()) },
-                                    modifier = Modifier.padding(innerPadding),
+                                    // The dashboard draws its own app bar and the pages behind it take the insets in the host (no innerPadding).
+                                    modifier = Modifier,
                                     syncCard = { DictionarySyncSection(accountStatus) },
                                     crashReportsOn = settings.crashReports,
                                     onCrashReports = { on -> lifecycleScope.launch { repository.update { it.copy(crashReports = on) } } },

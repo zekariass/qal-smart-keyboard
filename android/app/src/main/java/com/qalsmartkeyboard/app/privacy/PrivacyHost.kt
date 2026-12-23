@@ -7,6 +7,8 @@ import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,7 +63,6 @@ fun PrivacyHost(
         if (!signedIn) return@LaunchedEffect
         when (route) {
             PrivacyRoute.DASHBOARD -> viewModel.loadDashboard()
-            PrivacyRoute.CONSENTS -> viewModel.loadConsents()
             PrivacyRoute.CONSENT_HISTORY -> viewModel.loadConsentHistory()
             PrivacyRoute.HISTORY -> viewModel.loadHistory()
             PrivacyRoute.EXPORT -> viewModel.openExport()
@@ -70,29 +71,23 @@ fun PrivacyHost(
     }
 
     val back = { onRoute(PrivacyRoute.DASHBOARD) }
+    // The dashboard is a redesigned page that takes the status bar inset itself; the pages behind it still need it from here.
+    val inner = modifier.statusBarsPadding().navigationBarsPadding()
     when (route) {
         PrivacyRoute.DASHBOARD -> PrivacyDashboardScreen(
             account, consents, deletion, history.enabled && history.consentGranted == true, onRoute, onSignIn, onClose, modifier,
             crashReportsOn = crashReportsOn,
             onCrashReports = onCrashReports,
+            onSet = viewModel::setConsent,
+            onDismissWithdrawn = viewModel.consents::dismissWithdrawn,
+            syncCard = syncCard,
             adPrivacy = {
                 (context as? Activity)?.let { activity ->
                     AdPrivacySection(remember(activity) { UmpConsentPort(activity) }, AdConsentMarker.isMarked(activity))
                 }
             },
         )
-        PrivacyRoute.CONSENTS -> ConsentsScreen(
-            account, consents,
-            onSet = viewModel::setConsent,
-            onDismissWithdrawn = viewModel.consents::dismissWithdrawn,
-            onOpenHistory = { onRoute(PrivacyRoute.HISTORY) },
-            onOpenConsentHistory = { onRoute(PrivacyRoute.CONSENT_HISTORY) },
-            onSignIn = onSignIn,
-            onBack = back,
-            modifier = modifier,
-            syncCard = syncCard,
-        )
-        PrivacyRoute.CONSENT_HISTORY -> ConsentHistoryScreen(consents, viewModel::moreConsentHistory, back, modifier)
+        PrivacyRoute.CONSENT_HISTORY -> ConsentHistoryScreen(consents, viewModel::moreConsentHistory, back, inner)
         PrivacyRoute.HISTORY -> HistoryScreen(
             account, history,
             onEnable = viewModel::enableHistory,
@@ -105,7 +100,7 @@ fun PrivacyHost(
             onPlans = onPlans,
             onSignIn = onSignIn,
             onBack = back,
-            modifier = modifier,
+            modifier = inner,
         )
         PrivacyRoute.EXPORT -> ExportScreen(
             account, export,
@@ -113,7 +108,7 @@ fun PrivacyHost(
             onSave = { name -> picker.launch(name) },
             onSignIn = onSignIn,
             onBack = back,
-            modifier = modifier,
+            modifier = inner,
         )
         PrivacyRoute.DELETE -> DeleteAccountScreen(
             account, deletion,
@@ -123,7 +118,7 @@ fun PrivacyHost(
             onSignIn = onSignIn,
             onDone = { viewModel.deletion.acknowledge(); onClose() },
             onBack = back,
-            modifier = modifier,
+            modifier = inner,
         )
     }
 }

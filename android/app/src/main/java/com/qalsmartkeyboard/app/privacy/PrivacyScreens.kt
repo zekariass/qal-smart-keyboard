@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -34,9 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -48,14 +45,14 @@ import java.text.DateFormat
 import java.util.Date
 
 /** The screens of the privacy area (A2.6). */
-enum class PrivacyRoute { DASHBOARD, CONSENTS, CONSENT_HISTORY, HISTORY, EXPORT, DELETE }
+enum class PrivacyRoute { DASHBOARD, CONSENT_HISTORY, HISTORY, EXPORT, DELETE }
 
 private val spacing = Arrangement.spacedBy(12.dp)
 
 private fun formatTime(ms: Long?): String =
     if (ms == null) "" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
 
-private fun formatDay(ms: Long?): String = if (ms == null) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
+internal fun formatDay(ms: Long?): String = if (ms == null) "" else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
 
 @Composable
 private fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
@@ -74,10 +71,10 @@ private fun Section(title: String, modifier: Modifier = Modifier, content: @Comp
 private fun Small(text: String) = Text(text, style = MaterialTheme.typography.bodySmall)
 
 @Composable
-private fun ErrorText(text: String) = Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+internal fun ErrorText(text: String) = Text(text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
 
 @Composable
-private fun messageText(m: PrivacyMessage): String = when (m) {
+internal fun messageText(m: PrivacyMessage): String = when (m) {
     PrivacyMessage.Offline -> stringResource(R.string.pv_err_offline)
     PrivacyMessage.Timeout -> stringResource(R.string.pv_err_timeout)
     PrivacyMessage.SignedOut -> stringResource(R.string.pv_err_signed_out)
@@ -106,96 +103,12 @@ private fun formatRetry(seconds: Long): String = when {
 private fun BackButton(onBack: () -> Unit) = OutlinedButton(onClick = onBack) { Text(stringResource(R.string.onb_back)) }
 
 @Composable
-private fun SignInHint(account: AccountStatus, onSignIn: () -> Unit) {
+internal fun SignInHint(account: AccountStatus, onSignIn: () -> Unit) {
     if (account is AccountStatus.SignedOut) {
         Section(stringResource(R.string.acct_title)) {
             Text(stringResource(R.string.pv_signed_out_note))
             Button(onClick = onSignIn) { Text(stringResource(R.string.acct_sign_in)) }
         }
-    }
-}
-
-// ------------------------------------------------------------------ dashboard
-
-/** What stays on the device, what goes to the server and when, the current decisions, and the way to the other screens. */
-@Composable
-fun PrivacyDashboardScreen(
-    account: AccountStatus,
-    consents: ConsentsState,
-    deletion: DeletionState,
-    historyOn: Boolean,
-    onOpen: (PrivacyRoute) -> Unit,
-    onSignIn: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** ADR 0024: the local crash-report switch (on by default; works signed out too). */
-    crashReportsOn: Boolean = true,
-    onCrashReports: (Boolean) -> Unit = {},
-    /** The ad-consent entry point ([AdPrivacySection]); it draws nothing unless the consent SDK requires one. */
-    adPrivacy: @Composable () -> Unit = {},
-) {
-    val uri = LocalUriHandler.current
-    val privacyUrl = stringResource(R.string.privacy_notice_url)
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = spacing) {
-        Title(stringResource(R.string.pv_title))
-        if (deletion.phase == DeletionPhase.PENDING || deletion.phase == DeletionPhase.CANCELLING) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.pv_deletion_banner, formatDay(deletion.info?.scheduledPurgeAtMs)), color = MaterialTheme.colorScheme.error)
-                    Button(onClick = { onOpen(PrivacyRoute.DELETE) }) { Text(stringResource(R.string.pv_delete_cancel_button)) }
-                }
-            }
-        }
-        SignInHint(account, onSignIn)
-        Section(stringResource(R.string.pv_device_title)) {
-            Text(stringResource(R.string.pv_device_keystrokes))
-            Text(stringResource(R.string.pv_device_dictionary))
-            Text(stringResource(R.string.pv_device_offline))
-        }
-        Section(stringResource(R.string.pv_server_title)) {
-            Text(stringResource(R.string.pv_server_ai))
-            Text(stringResource(R.string.pv_server_account))
-            Text(stringResource(R.string.pv_server_never))
-        }
-        Section(stringResource(R.string.pv_choices_title)) {
-            for (code in listOf(ConsentCatalog.AI_PROCESSING, ConsentCatalog.SAVE_AI_HISTORY, ConsentCatalog.DICTIONARY_SYNC, ConsentCatalog.ANALYTICS)) {
-                val def = ConsentCatalog.of(code) ?: continue
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(def.title), Modifier.weight(1f))
-                    Text(consentStatus(consents.granted(code), account), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.pv_history_row), Modifier.weight(1f))
-                Text(stringResource(if (historyOn) R.string.pv_on else R.string.pv_off))
-            }
-            Button(onClick = { onOpen(PrivacyRoute.CONSENTS) }) { Text(stringResource(R.string.pv_manage_consents)) }
-            OutlinedButton(onClick = { onOpen(PrivacyRoute.HISTORY) }) { Text(stringResource(R.string.pv_open_history)) }
-            OutlinedButton(onClick = { onOpen(PrivacyRoute.CONSENT_HISTORY) }) { Text(stringResource(R.string.pv_open_consent_history)) }
-        }
-        Section(stringResource(R.string.pv_voice_title)) {
-            Text(stringResource(R.string.pv_voice_body))
-        }
-        Section(stringResource(R.string.pv_crash_title)) {
-            // One toggleable row, so TalkBack reads the label with the state.
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = crashReportsOn, role = Role.Switch, onValueChange = onCrashReports),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.pv_crash_switch), Modifier.weight(1f))
-                Switch(checked = crashReportsOn, onCheckedChange = null)
-            }
-            Small(stringResource(R.string.pv_crash_body))
-        }
-        adPrivacy()
-        Section(stringResource(R.string.pv_data_title)) {
-            Text(stringResource(R.string.pv_data_body))
-            if (account == AccountStatus.Guest) Small(stringResource(R.string.pv_guest_note))
-            OutlinedButton(onClick = { onOpen(PrivacyRoute.EXPORT) }) { Text(stringResource(R.string.pv_export_button)) }
-            OutlinedButton(onClick = { onOpen(PrivacyRoute.DELETE) }) { Text(stringResource(R.string.pv_delete_button)) }
-        }
-        OutlinedButton(onClick = { uri.openUri(privacyUrl) }) { Text(stringResource(R.string.onb_privacy_link)) }
-        BackButton(onBack)
     }
 }
 
@@ -220,99 +133,14 @@ fun AdPrivacySection(port: ConsentPort, asked: Boolean) {
 }
 
 @Composable
-private fun consentStatus(granted: Boolean?, account: AccountStatus): String = when {
+internal fun consentStatus(granted: Boolean?, account: AccountStatus): String = when {
     account is AccountStatus.SignedOut -> stringResource(R.string.pv_needs_account_short)
     granted == true -> stringResource(R.string.pv_on)
     granted == false -> stringResource(R.string.pv_off)
     else -> stringResource(R.string.pv_not_set)
 }
 
-// ------------------------------------------------------------------ consents
-
-@Composable
-fun ConsentsScreen(
-    account: AccountStatus,
-    state: ConsentsState,
-    onSet: (code: String, granted: Boolean) -> Unit,
-    onDismissWithdrawn: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenConsentHistory: () -> Unit,
-    onSignIn: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** The A2.4 sync card (owns the `DICTIONARY_SYNC` switch and the local sync flag). */
-    syncCard: @Composable () -> Unit = {},
-) {
-    val uri = LocalUriHandler.current
-    val privacyUrl = stringResource(R.string.privacy_notice_url)
-    val termsUrl = stringResource(R.string.terms_url)
-    var confirming by rememberSaveable { mutableStateOf<String?>(null) }
-    val usable = account !is AccountStatus.SignedOut
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = spacing) {
-        Title(stringResource(R.string.pv_consents_title))
-        Text(stringResource(R.string.pv_consents_intro))
-        SignInHint(account, onSignIn)
-        if (state.loading) Text(stringResource(R.string.pv_loading))
-        state.message?.let { ErrorText(messageText(it)) }
-        state.justWithdrawn?.let { code ->
-            val def = ConsentCatalog.of(code)
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.pv_withdrawn_title), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    def?.effect?.let { Text(stringResource(it)) }
-                    if (code == ConsentCatalog.SAVE_AI_HISTORY) {
-                        OutlinedButton(onClick = onOpenHistory) { Text(stringResource(R.string.pv_open_history)) }
-                    }
-                    TextButton(onClick = onDismissWithdrawn) { Text(stringResource(R.string.pv_ok)) }
-                }
-            }
-        }
-        for (def in ConsentCatalog.all) {
-            when (def.kind) {
-                ConsentKind.SYNC_CARD -> syncCard()
-                ConsentKind.REQUIRED -> Section(stringResource(def.title)) {
-                    Text(stringResource(def.body))
-                    val record = state.current[def.code]
-                    Text(
-                        if (record?.granted == true) stringResource(R.string.pv_accepted, formatDay(record.recordedAtMs)) else stringResource(R.string.pv_required_state),
-                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                    )
-                    Small(stringResource(R.string.pv_not_revocable))
-                    TextButton(onClick = { uri.openUri(if (def.code == ConsentCatalog.TERMS) termsUrl else privacyUrl) }) { Text(stringResource(R.string.pv_read_text)) }
-                }
-                ConsentKind.INFO -> Section(stringResource(def.title)) {
-                    Text(stringResource(def.body))
-                    Text(consentStatus(state.granted(def.code), account), fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-                    def.effect?.let { Small(stringResource(it)) }
-                }
-                ConsentKind.SWITCH -> Section(stringResource(def.title)) {
-                    Text(stringResource(def.body))
-                    val granted = state.granted(def.code)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(consentStatus(granted, account), Modifier.weight(1f))
-                        Switch(
-                            checked = granted == true,
-                            enabled = usable && state.busy == null && state.loaded,
-                            onCheckedChange = { on -> if (on) onSet(def.code, true) else confirming = def.code },
-                        )
-                    }
-                }
-            }
-        }
-        OutlinedButton(onClick = onOpenConsentHistory) { Text(stringResource(R.string.pv_open_consent_history)) }
-        BackButton(onBack)
-    }
-    confirming?.let { code ->
-        val def = ConsentCatalog.of(code)
-        AlertDialog(
-            onDismissRequest = { confirming = null },
-            title = { Text(stringResource(R.string.pv_withdraw_title, def?.title?.let { stringResource(it) }.orEmpty())) },
-            text = { Text(def?.effect?.let { stringResource(it) }.orEmpty()) },
-            confirmButton = { TextButton(onClick = { confirming = null; onSet(code, false) }) { Text(stringResource(R.string.pv_withdraw)) } },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.pd_cancel)) } },
-        )
-    }
-}
+// ------------------------------------------------------------------ consent history
 
 @Composable
 fun ConsentHistoryScreen(
@@ -507,7 +335,7 @@ fun ExportScreen(
     val limited = retryAt != null && clock < retryAt
     val usable = account !is AccountStatus.SignedOut
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = spacing) {
-        Title(stringResource(R.string.pv_export_title))
+        Title(stringResource(R.string.pvx_download))
         Text(stringResource(R.string.pv_export_intro))
         Small(stringResource(R.string.pv_export_contents))
         if (account == AccountStatus.Guest) Small(stringResource(R.string.pv_guest_note))
@@ -564,7 +392,7 @@ fun DeleteAccountScreen(
     val matches = typed.trim().equals(word, ignoreCase = true)
     val info = state.info
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = spacing) {
-        Title(stringResource(R.string.pv_delete_title))
+        Title(stringResource(R.string.pvx_delete_account))
         state.message?.let { ErrorText(messageText(it)) }
         when (state.phase) {
             DeletionPhase.SCHEDULED_SIGNED_OUT -> {
@@ -583,7 +411,7 @@ fun DeleteAccountScreen(
                 } else {
                     Text(stringResource(R.string.pv_delete_started))
                 }
-                OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pv_export_button)) }
+                OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pvx_download)) }
             }
             else -> {
                 if (account is AccountStatus.SignedOut) {
@@ -596,7 +424,7 @@ fun DeleteAccountScreen(
                     if (account == AccountStatus.Guest) Text(stringResource(R.string.pv_delete_guest_note), color = MaterialTheme.colorScheme.error)
                     Section(stringResource(R.string.pv_delete_export_first_title)) {
                         Text(stringResource(R.string.pv_delete_export_first))
-                        OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pv_export_button)) }
+                        OutlinedButton(onClick = onExport) { Text(stringResource(R.string.pvx_download)) }
                     }
                     OutlinedTextField(
                         value = typed,
