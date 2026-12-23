@@ -70,6 +70,9 @@ enum class ToolIcon {
 
     /** The Write pill's mark (U1.1): the Zekey sparkles. */
     SPARKLES,
+
+    /** The tools hub's markers (U1.3): the Pro crown and the "on the bar" pin. */
+    CROWN, PIN,
 }
 
 object ToolIcons {
@@ -133,6 +136,8 @@ object ToolIcons {
         put(ToolIcon.REFRESH, R.drawable.zk_ic_refresh)
         put(ToolIcon.EXTERNAL, R.drawable.zk_ic_external)
         put(ToolIcon.SPARKLES, R.drawable.zk_ic_sparkles)
+        put(ToolIcon.CROWN, R.drawable.zk_ic_crown)
+        put(ToolIcon.PIN, R.drawable.zk_ic_pin)
     }
 
     /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */

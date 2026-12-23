@@ -616,6 +616,12 @@
     <string name="tool_password_manager">Jecha icciitii</string>
     <string name="tool_settings">Qindaa\'ina</string>
     <string name="tool_locked">%1$s, cufameera</string>
+    <string name="tool_group_write">Barreessi</string>
+    <string name="tool_group_insert">Galchi</string>
+    <string name="tool_group_utilities">Meeshaalee</string>
+    <string name="tool_group_keyboard">Kiiboordii fi iccitii</string>
+    <string name="tool_pro">%1$s, Pro</string>
+    <string name="tool_on_bar">%1$s, baarii irra jira</string>
     <string name="clip_clear_all">Hunda haqaa</string>
     <string name="clip_empty">Barreeffamni isin garagalchitan asitti mul\'ata</string>
     <string name="clip_history_off">Seenaan kuusaa garagalchaa cufameera</string>

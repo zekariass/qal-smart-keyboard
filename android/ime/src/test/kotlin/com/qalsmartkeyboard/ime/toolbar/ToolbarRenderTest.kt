@@ -319,7 +319,7 @@ class ToolbarRenderTest {
         val tools = ToolsPanelView(ctx).also {
             it.theme = theme
             it.heightProvider = { keys(am).preferredHeightPx() }
-            it.tiles = { ToolSet.tiles(ToolContext(InputProfile.DEFAULT, aiReady = true, voiceOffered = true, writingModes = true, layouts = true)) }
+            it.sections = { ToolSet.sections(ToolContext(InputProfile.DEFAULT, aiReady = true, voiceOffered = true, writingModes = true, layouts = true)) }
             it.render()
         }
         shoot(listOf(bar(theme) { st, _ -> st.panelTitle = "Tools" }, tools), File(out, "tools-layout-${theme.id}.png"))
@@ -451,7 +451,7 @@ class ToolbarRenderTest {
             val tools = ToolsPanelView(ctx).also {
                 it.theme = theme
                 it.heightProvider = { keys.preferredHeightPx() }
-                it.tiles = { ToolSet.tiles(ToolContext(InputProfile.DEFAULT, aiReady = true, aiBlocked = true, voiceOffered = true, writingModes = true)) }
+                it.sections = { ToolSet.sections(ToolContext(InputProfile.DEFAULT, aiReady = true, aiBlocked = true, voiceOffered = true, writingModes = true)) }
                 it.render()
             }
             val history = ClipboardHistory().apply { add("https://example.com/a/long/link"); add("ሰላም ነው? ነገ እንገናኝ።"); add("Meeting at 3pm") }

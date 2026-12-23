@@ -615,6 +615,12 @@
     <string name="tool_password_manager">የይለፍ ቃላት</string>
     <string name="tool_settings">ቅንብሮች</string>
     <string name="tool_locked">%1$s፣ ተቆልፏል</string>
+    <string name="tool_group_write">ጻፍ</string>
+    <string name="tool_group_insert">አስገባ</string>
+    <string name="tool_group_utilities">መገልገያዎች</string>
+    <string name="tool_group_keyboard">ኪቦርድ እና ግላዊነት</string>
+    <string name="tool_pro">%1$s፣ Pro</string>
+    <string name="tool_on_bar">%1$s፣ በኪቦርድ አሞሌ ላይ</string>
     <string name="clip_clear_all">ሁሉንም ያጽዱ</string>
     <string name="clip_empty">የሚቀዱት ጽሑፍ እዚህ ይታያል</string>
     <string name="clip_history_off">የቅንጥብ ሰሌዳ ታሪክ ጠፍቷል</string>

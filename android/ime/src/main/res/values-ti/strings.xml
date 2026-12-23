@@ -617,6 +617,12 @@
     <string name="tool_password_manager">ፓስዎርዳት</string>
     <string name="tool_settings">ቅጥዕታት</string>
     <string name="tool_locked">%1$s፣ ተዓጽዩ</string>
+    <string name="tool_group_write">ጽሓፍ</string>
+    <string name="tool_group_insert">ኣእቱ</string>
+    <string name="tool_group_utilities">መሳርሒታት</string>
+    <string name="tool_group_keyboard">ኪቦርድን ብሕታውነትን</string>
+    <string name="tool_pro">%1$s፣ Pro</string>
+    <string name="tool_on_bar">%1$s፣ ኣብ ባር</string>
     <string name="clip_clear_all">ኩሉ ደምስሱ</string>
     <string name="clip_empty">እትቐድሕዎ ጽሑፍ ኣብዚ ክርአ እዩ</string>
     <string name="clip_history_off">ታሪኽ ሰሌዳ ቅዳሕ ጠፊኡ ኣሎ</string>
