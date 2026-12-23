@@ -76,15 +76,28 @@ class FloatingServiceTest {
 
     /** The shape store is shared by the tests of this class: every test starts at full width. */
     private fun Rig.fullWidth() {
-        val area = s.field<KeyAreaView>("keyArea")!!
-        s.field<LayoutPanelView>("layoutPanel")!!.onMode(KeyboardMode.FULL)
-        settle()
-        assertEquals(KeyboardMode.FULL, area.shape.mode)
+        choose(KeyboardMode.FULL)
+        assertEquals(KeyboardMode.FULL, s.field<KeyAreaView>("keyArea")!!.shape.mode)
     }
 
     private fun Rig.floating() {
-        s.field<LayoutPanelView>("layoutPanel")!!.onMode(KeyboardMode.FLOATING)
-        settle()
+        choose(KeyboardMode.FLOATING)
+        assertEquals(KeyboardMode.FLOATING, s.field<KeyAreaView>("keyArea")!!.shape.mode)
+    }
+
+    /**
+     * Picks [mode] in the Layout panel until the keyboard shows it. The store is shared by this class's tests and is read
+     * off the main thread: a fresh service may not have loaded the previous test's shape yet, so a first pick can be
+     * a no-op that the late load then overrides. Bounded, so a real failure still fails.
+     */
+    private fun Rig.choose(mode: KeyboardMode) {
+        val area = s.field<KeyAreaView>("keyArea")!!
+        for (attempt in 0 until 50) {
+            s.field<LayoutPanelView>("layoutPanel")!!.onMode(mode)
+            settle()
+            if (area.shape.mode == mode) return
+            Thread.sleep(20)
+        }
     }
 
     private fun Rig.card(): Rect = s.field<KeyboardColumn>("column")!!.rectInWindow()
