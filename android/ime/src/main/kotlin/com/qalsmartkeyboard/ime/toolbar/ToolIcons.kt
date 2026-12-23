@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.ime.toolbar
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
@@ -224,6 +225,8 @@ object ToolIcons {
         val stroke = Path()
         val fill = Path()
         var width = VECTOR_STROKE
+        // A vector drawable is compiled XML; its <path> elements are read directly (the id is a drawable on purpose).
+        @SuppressLint("ResourceType")
         val parser = context.resources.getXml(res)
         try {
             var event = parser.eventType

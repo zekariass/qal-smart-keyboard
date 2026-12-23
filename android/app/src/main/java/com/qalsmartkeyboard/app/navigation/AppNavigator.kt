@@ -1,5 +1,7 @@
 package com.qalsmartkeyboard.app.navigation
 
+import android.annotation.SuppressLint
+import androidx.annotation.VisibleForTesting
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -25,8 +27,13 @@ class AppNavigator(
     /** The screen shown (null before the graph is set). */
     val current: AppDestination? get() = controller.currentBackStackEntry?.appDestination()
 
-    /** The back stack, bottom first, without the graph's own entry. */
+    /**
+     * The back stack, bottom first, without the graph's own entry. Tests only: `currentBackStack` is restricted to the
+     * navigation library group, so the app itself never depends on it (it uses the public entry and pop APIs).
+     */
+    @VisibleForTesting
     val stack: List<AppDestination>
+        @SuppressLint("RestrictedApi")
         get() = controller.currentBackStack.value.filter { it.destination !is NavGraph }.mapNotNull { it.appDestination() }
 
     /** Opens [destination] on top of the current stack. */
