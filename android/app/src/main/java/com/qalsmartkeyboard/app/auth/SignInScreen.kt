@@ -22,16 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,7 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,10 +58,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.qalsmartkeyboard.api.SignedOutReason
 import com.qalsmartkeyboard.app.R
-import com.qalsmartkeyboard.app.settings.SettingsKeys
-import com.qalsmartkeyboard.app.settings.settingsRow
 import kotlinx.coroutines.delay
 import com.qalsmartkeyboard.ime.R as ImeR
 
@@ -167,12 +160,16 @@ fun SignInPane(
     hasGuestSession: Boolean,
     modifier: Modifier = Modifier,
     guestFirst: Boolean = false,
-    /** Embedded onboarding presentation: only the chosen form, without the standalone title or method chooser. */
+    /** Only the chosen method's form, without the other ways to sign in below it (the screen shows the chooser first). */
     compactOptions: Boolean = false,
+    /** The method chooser (Figma 32:584): Google, Phone and Email buttons and the terms line instead of a form. */
+    chooser: Boolean = false,
+    /** A chooser button for Phone or Email was tapped (after [SignInActions.onMethod]): the screen then shows that form. */
+    onChooseMethod: (SignInMethod) -> Unit = {},
 ) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (state.step) {
-            SignInStep.OPTIONS -> OptionsStep(state, actions, googleAvailable, guestAvailable && !hasGuestSession, hasGuestSession, guestFirst, compactOptions)
+            SignInStep.OPTIONS -> OptionsStep(state, actions, googleAvailable, guestAvailable && !hasGuestSession, hasGuestSession, guestFirst, compactOptions, chooser, onChooseMethod)
             SignInStep.CODE, SignInStep.EMAIL_CODE -> CodeStep(state, actions)
             SignInStep.RESET_REQUEST -> ResetRequestStep(state, actions)
             SignInStep.RESET_CODE -> ResetCodeStep(state, actions)
@@ -233,19 +230,11 @@ private fun OptionsStep(
     hasGuestSession: Boolean,
     guestFirst: Boolean = false,
     compactOptions: Boolean = false,
+    chooser: Boolean = false,
+    onChooseMethod: (SignInMethod) -> Unit = {},
 ) {
     val idle = state.busy == null
-    if (!compactOptions) {
-        Text(
-            stringResource(R.string.si_title),
-            color = AuthText,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().semantics { heading() },
-        )
-    }
-    if (hasGuestSession) {
+    if (hasGuestSession && !compactOptions) {
         Text(
             stringResource(R.string.si_guest_keep),
             color = AuthTextMuted,
@@ -253,16 +242,31 @@ private fun OptionsStep(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        GuestBenefits()
     }
     // Guest-first (the keyboard's no-account promise): the guest session is the primary action on top, the account
     // forms the alternative below the divider. Otherwise the account forms lead and the guest button trails them.
-    if (guestFirst && guestAvailable) {
+    if (guestFirst && guestAvailable && !compactOptions) {
         GuestBlock(state, actions, idle, primary = true)
         AuthDivider()
     }
-    if (!compactOptions) {
-        AuthMethodSelector(state.method, actions.onMethod)
+    if (chooser) {
+        // Google can create an account, and the server refuses one without the age attestation: the box shows once Google
+        // asked for it (or it is ticked), as on the e-mail sign-in form.
+        if (googleAvailable) {
+            if (state.message == SignInMessage.AgeRequired || state.ageConfirmed) AgeConfirmation(state, actions)
+            GoogleSignInButton(enabled = idle, busy = state.busy == Busy.GOOGLE, onClick = actions.onGoogle)
+        }
+        AuthMethodButton(
+            R.string.si_continue_phone, ImeR.drawable.zk_ic_phone, enabled = idle,
+            onClick = { actions.onMethod(SignInMethod.PHONE); onChooseMethod(SignInMethod.PHONE) },
+        )
+        AuthMethodButton(
+            R.string.si_continue_email, ImeR.drawable.zk_ic_mail, enabled = idle,
+            onClick = { actions.onMethod(SignInMethod.EMAIL); onChooseMethod(SignInMethod.EMAIL) },
+        )
+        AuthTermsLine()
+        if (!guestFirst && guestAvailable) GuestBlock(state, actions, idle, primary = false)
+        return
     }
     if (state.method == SignInMethod.EMAIL) {
         EmailAuthForm(state, actions)
@@ -587,52 +591,6 @@ private fun DoneStep(state: SignInState, actions: SignInActions) {
         else -> Unit
     }
     PrimaryAuthButton(R.string.si_done_button, enabled = true, onClick = actions.onDone)
-}
-
-/**
- * "Account" card for the settings screen. [label] is who is signed in ([AuthRepository.accountLabel]: a masked phone
- * number or e-mail), shown as "Signed in as ..." when known.
- */
-@Composable
-fun AccountSection(
-    status: AccountStatus,
-    onSignIn: () -> Unit,
-    onSignOut: () -> Unit,
-    modifier: Modifier = Modifier,
-    label: String? = null,
-) {
-    var confirming by rememberSaveable { mutableStateOf(false) }
-    Card(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.acct_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            when (status) {
-                is AccountStatus.SignedOut -> {
-                    val ended = status.reason != null && status.reason != SignedOutReason.SIGNED_OUT
-                    Text(stringResource(if (ended) R.string.acct_session_ended else R.string.acct_signed_out))
-                    Button(onClick = onSignIn, modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_SIGN_IN)) { Text(stringResource(R.string.acct_sign_in)) }
-                }
-                AccountStatus.Guest -> {
-                    Text(stringResource(R.string.acct_guest))
-                    Button(onClick = onSignIn, modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_SIGN_IN)) { Text(stringResource(R.string.acct_sign_in)) }
-                }
-                AccountStatus.Registered -> {
-                    Text(if (label != null) stringResource(R.string.acct_signed_in_as, label) else stringResource(R.string.acct_signed_in))
-                    OutlinedButton(onClick = { confirming = true }, modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_SIGN_OUT)) { Text(stringResource(R.string.acct_sign_out)) }
-                }
-            }
-        }
-    }
-    if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.acct_sign_out_title)) },
-            text = { Text(stringResource(R.string.acct_sign_out_message)) },
-            confirmButton = {
-                TextButton(onClick = { confirming = false; onSignOut() }) { Text(stringResource(R.string.acct_sign_out)) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.pd_cancel)) } },
-        )
-    }
 }
 
 /** 426: the app is older than the platform minimum. Typing is unaffected; "Not now" returns to the app. */

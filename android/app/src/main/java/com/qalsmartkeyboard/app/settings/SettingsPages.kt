@@ -180,9 +180,8 @@ internal fun translationSummary(settings: KeyboardSettings): String =
 /** "Account": the account section (sign in, sign out), owned by the host that owns the sign-in state. */
 @Composable
 fun AccountPage(onBack: () -> Unit, content: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    SettingsScaffold(stringResource(R.string.acct_title), onBack, modifier) {
-        Column(Modifier.padding(16.dp)) { content() }
-    }
+    // U4.4: the redesigned account page (profile card, plan card, links) in the shared page frame.
+    SettingsPageFrame(stringResource(R.string.acct_title), onBack, modifier) { content() }
 }
 
 /** "Advanced": language-pack updates on mobile data, and "Reset to defaults" (after a confirmation). */

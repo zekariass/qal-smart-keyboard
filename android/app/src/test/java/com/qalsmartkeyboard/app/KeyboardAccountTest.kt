@@ -68,7 +68,8 @@ class KeyboardAccountTest {
 
     @Test fun signedInShowsWhoAndSignOut() {
         compose.setContent { AccountSection(AccountStatus.Registered, onSignIn = {}, onSignOut = {}, label = "+251 9•• ••• 567") }
-        compose.onNodeWithText("Signed in as +251 9•• ••• 567").assertExists()
+        compose.onNodeWithText("+251 9•• ••• 567").assertExists()
+        compose.onNodeWithText("Signed in").assertExists()
         compose.onNodeWithText("Sign in").assertDoesNotExist()
         compose.onNodeWithText("Sign out").performClick() // asks first
         compose.onNodeWithText("Sign out?").assertExists()
@@ -84,7 +85,7 @@ class KeyboardAccountTest {
         compose.setContent { AccountSection(status, onSignIn = {}, onSignOut = {}, label = "z•••@example.com") }
         compose.onNodeWithText("Sign in").assertExists()
         status = AccountStatus.Registered // signed in elsewhere (the keyboard's sign-in or another screen)
-        compose.onNodeWithText("Signed in as z•••@example.com").assertExists()
+        compose.onNodeWithText("z•••@example.com").assertExists()
         status = AccountStatus.SignedOut(null)
         compose.onNodeWithText("Sign in").assertExists()
     }

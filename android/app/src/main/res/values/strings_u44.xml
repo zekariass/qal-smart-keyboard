@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U4.4: Sign in and Account (Figma 32:584, 32:642). -->
+<resources>
+    <string name="si_chooser_title">Sign in to Zekey</string>
+    <string name="si_chooser_body">Keep your plan, AI credits and password backup on any phone. Typing works without an account.</string>
+    <string name="si_continue_phone">Continue with Phone</string>
+    <string name="si_continue_email">Continue with Email</string>
+    <string name="si_terms">By continuing you accept the %1$s and the %2$s.</string>
+    <string name="si_terms_link">Terms of use</string>
+    <string name="si_privacy_link">Privacy notice</string>
+    <string name="si_not_now">Not now</string>
+    <string name="si_close">Close</string>
+    <string name="acct_plan_label">Your plan</string>
+    <string name="acct_get_premium">Get Premium</string>
+    <string name="acct_ai_today">AI actions today</string>
+    <string name="acct_ai_credits">AI credits</string>
+    <string name="acct_profile_signed_in">Signed in</string>
+    <string name="acct_menu_plans">Plans &amp; payment</string>
+    <string name="acct_menu_history">Credit history</string>
+    <string name="acct_menu_history_summary">Credits you bought, earned and used</string>
+    <string name="acct_menu_backup">Password backup</string>
+    <string name="acct_menu_backup_summary">Your vault, encrypted and synced</string>
+</resources>

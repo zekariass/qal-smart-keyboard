@@ -1,13 +1,11 @@
 package com.qalsmartkeyboard.app.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,13 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -31,76 +27,76 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
- * The sign-in screen's palette: fixed dark surfaces rather than theme colours, with purple reserved for
- * accents and important actions — the auth screen is a branded dark surface on every keyboard theme.
+ * The sign-in screen's palette (U4.4): the Zekey tokens of the app theme, so the screen follows the light or dark app
+ * theme like every other page. Purple stays the one accent; the AI gradient is not used here (U-R2).
  */
-private val AuthGradientStart = Color(0xFF9D4EDD)
-private val AuthGradientEnd = Color(0xFF5A5AF0)
-internal val AuthOnAccent = Color.White
-internal val AuthBgTop = Color(0xFF09080F)
-internal val AuthBgBottom = Color(0xFF09080F)
-internal val AuthAccent = Color(0xFF8B5CF6)
-internal val AuthText = Color(0xFFF4F1FF)
-internal val AuthTextMuted = Color(0xFFB4A4DD)
-internal val AuthFieldFill = Color(0xFF251C42)
-internal val AuthFieldBorder = Color(0xFF4E3D7D)
-internal val AuthFieldFocused = Color(0xFF9D7BFF)
-internal val AuthControlFill = Color(0xFF1E1538)
-internal val AuthControlBorder = Color(0xFF3B2C63)
-internal val AuthOutline = Color(0xFF5C4791)
-internal val AuthDisabledFill = Color(0xFF2C2350)
-internal val AuthErrorText = Color(0xFFFFB4AB)
-internal val AuthNoticeText = Color(0xFF9D8CFF)
+internal val AuthOnAccent: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.textOnAccent
+internal val AuthBg: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.background
+internal val AuthAccent: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.accent
+internal val AuthText: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.textPrimary
+internal val AuthTextMuted: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.textSecondary
+internal val AuthFieldFill: Color @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.surface
+internal val AuthFieldBorder: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.borderDefault
+internal val AuthFieldFocused: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.accent
+internal val AuthControlFill: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.surfaceMuted
+internal val AuthControlBorder: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.borderSubtle
+internal val AuthOutline: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.borderDefault
+internal val AuthDisabledFill: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.surfaceMuted
+internal val AuthErrorText: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.danger
+internal val AuthNoticeText: Color @Composable @ReadOnlyComposable get() = ZekeyTheme.colors.accentOnSoft
 
-internal fun authGradientBrush(): Brush = Brush.linearGradient(listOf(AuthGradientStart, AuthGradientEnd))
-
-/** The full-bleed backdrop: the same near-black surface as the rest of the application setup screens. */
+/** The full-bleed page background of the sign-in screen. */
 @Composable
 internal fun AuthBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.background(AuthBgBottom)) {
+    Box(modifier.background(AuthBg)) {
         content()
     }
 }
 
 /**
- * The branded dark container the pane draws on when embedded in a themed screen (the onboarding account step):
- * same backdrop as the standalone screen, rounded with a soft border, so the fixed light text stays readable.
+ * The standalone sign-in screen (Figma 32:584). The chooser shows a close button, the Zekey tile, the title and the
+ * sentence, the three methods, the terms line and "Not now" at the bottom; a method's form and the code steps show a
+ * back arrow instead of the close button. The caller decides which of the two via [chooser].
  */
-@Composable
-internal fun AuthSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(AuthBgTop, AuthBgBottom)))
-            .border(1.dp, AuthControlBorder, RoundedCornerShape(24.dp))
-            .padding(horizontal = 20.dp, vertical = 18.dp),
-        content = content,
-    )
-}
-
-/** The standalone sign-in screen (images/auth-screen.png): backdrop, branding header, pane, and the back pill. */
 @Composable
 fun SignInRoute(
     state: SignInState,
@@ -113,125 +109,190 @@ fun SignInRoute(
     guestFirst: Boolean = false,
 ) {
     SignInStepBackHandler(state.step, actions)
+    // The chooser is the first thing shown; picking Phone or Email shows that form (Back returns to the chooser). A saved
+    // or restored flow past the options step shows its step directly.
+    var chooser by rememberSaveable { mutableStateOf(true) }
+    val atOptions = state.step == SignInStep.OPTIONS
+    BackHandler(enabled = atOptions && !chooser) { chooser = true }
+    val showChooser = chooser && atOptions
     AuthBackground(modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp),
+                .imePadding(),
         ) {
-            AuthHeader()
-            Spacer(Modifier.height(4.dp))
-            SignInPane(state, actions, googleAvailable, guestAvailable, hasGuestSession, Modifier.fillMaxWidth(), guestFirst = guestFirst)
             if (state.step != SignInStep.DONE) {
-                Spacer(Modifier.height(10.dp))
-                AuthBackButton(onClick = onBack)
+                Row(Modifier.fillMaxWidth().padding(horizontal = ZekeySpacing.s4, vertical = ZekeySpacing.s8)) {
+                    if (showChooser) {
+                        AuthTopButton(ImeR.drawable.zk_ic_x, stringResource(R.string.si_close), onClick = onBack)
+                    } else {
+                        AuthTopButton(ImeR.drawable.zk_ic_arrow_left, stringResource(R.string.zk_back), mirror = true) {
+                            when {
+                                atOptions -> chooser = true
+                                state.step == SignInStep.RESET_CODE -> actions.onForgot()
+                                else -> actions.onChangeNumber()
+                            }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = ZekeySpacing.s24, vertical = ZekeySpacing.s16),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (atOptions) {
+                        AuthHeader(compact = !showChooser, method = state.method)
+                        Spacer(Modifier.height(ZekeySpacing.s24))
+                    }
+                    SignInPane(
+                        state, actions, googleAvailable, guestAvailable, hasGuestSession, Modifier.fillMaxWidth(),
+                        guestFirst = guestFirst,
+                        chooser = showChooser,
+                        compactOptions = atOptions && !showChooser,
+                        onChooseMethod = { chooser = false },
+                    )
+                }
+            }
+            if (showChooser) {
+                TextButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).padding(bottom = ZekeySpacing.s8),
+                ) {
+                    Text(
+                        stringResource(R.string.si_not_now),
+                        color = AuthAccent,
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
     }
 }
 
-/** The branding above the form: the app icon tile with its badge and the app name. */
+/** The close or back button at the top left: a 48 dp target with a spoken name. */
 @Composable
-internal fun AuthHeader(modifier: Modifier = Modifier) {
+private fun AuthTopButton(icon: Int, description: String, mirror: Boolean = false, onClick: () -> Unit) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(
+            painterResource(icon),
+            contentDescription = description,
+            tint = ZekeyTheme.colors.iconDefault,
+            modifier = Modifier.size(24.dp).then(if (mirror && rtl) Modifier.scale(scaleX = -1f, scaleY = 1f) else Modifier),
+        )
+    }
+}
+
+/**
+ * The branding above the chooser: the Zekey tile (a violet rounded square with a "Z"), the title and the one sentence
+ * that says what an account is for. [compact] (a method's form) keeps the tile off and shows the method as the title.
+ */
+@Composable
+internal fun AuthHeader(compact: Boolean, method: SignInMethod, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.TopEnd) {
+        if (!compact) {
             Box(
-                Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(authGradientBrush())
-                    .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
+                Modifier.size(72.dp).clip(RoundedCornerShape(22.dp)).background(AuthAccent),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(ImeR.drawable.zk_ic_keyboard), contentDescription = null, tint = AuthOnAccent, modifier = Modifier.size(30.dp))
+                Text(
+                    "Z",
+                    color = AuthOnAccent,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                )
             }
-            Box(
-                Modifier.offset(x = 5.dp, y = (-5).dp).size(22.dp).clip(CircleShape)
-                    .background(Color.White).border(1.dp, AuthControlBorder, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(ImeR.drawable.zk_ic_crown), contentDescription = null, tint = AuthAccent, modifier = Modifier.size(14.dp))
-            }
+            Spacer(Modifier.height(ZekeySpacing.s16))
         }
-        Spacer(Modifier.height(6.dp))
         Text(
-            stringResource(R.string.si_brand),
+            stringResource(
+                when {
+                    !compact -> R.string.si_chooser_title
+                    method == SignInMethod.EMAIL -> R.string.si_continue_email
+                    else -> R.string.si_continue_phone
+                },
+            ),
             color = AuthText,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().semantics { heading() },
         )
-    }
-}
-
-/** "Sync your data / Keep your settings / Access premium" — why a guest should sign in. */
-@Composable
-internal fun GuestBenefits(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BenefitItem(ImeR.drawable.zk_ic_sparkles, R.string.si_benefit_sync, Modifier.weight(1f))
-        BenefitItem(R.drawable.ic_settings_tune, R.string.si_benefit_settings, Modifier.weight(1f))
-        BenefitItem(ImeR.drawable.zk_ic_crown, R.string.si_benefit_premium, Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun BenefitItem(icon: Int, label: Int, modifier: Modifier = Modifier) {
-    Column(modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(AuthControlFill)
-                .border(1.dp, AuthControlBorder, RoundedCornerShape(11.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = AuthFieldFocused, modifier = Modifier.size(19.dp))
+        if (!compact) {
+            Spacer(Modifier.height(ZekeySpacing.s8))
+            Text(
+                stringResource(R.string.si_chooser_body),
+                color = AuthTextMuted,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            stringResource(label),
-            color = AuthTextMuted,
-            style = MaterialTheme.typography.labelSmall,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-        )
     }
 }
 
-/** "Phone | Email" — the reference's pill segmented control; the selected option takes the brand gradient. */
+/** One of the three methods on the chooser: an outlined 56 dp pill with an icon and a centred label. */
 @Composable
-internal fun AuthMethodSelector(method: SignInMethod, onMethod: (SignInMethod) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(AuthControlFill)
-            .border(1.dp, AuthControlBorder, RoundedCornerShape(28.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+internal fun AuthMethodButton(
+    label: Int,
+    icon: Int?,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    busy: Boolean = false,
+    tintIcon: Boolean = true,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(28.dp),
+        border = BorderStroke(1.dp, AuthOutline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = AuthFieldFill,
+            contentColor = AuthText,
+            disabledContentColor = AuthTextMuted,
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
-        AuthSegment(method == SignInMethod.PHONE, ImeR.drawable.zk_ic_phone, R.string.si_method_phone, Modifier.weight(1f)) { onMethod(SignInMethod.PHONE) }
-        AuthSegment(method == SignInMethod.EMAIL, ImeR.drawable.zk_ic_mail, R.string.si_method_email, Modifier.weight(1f)) { onMethod(SignInMethod.EMAIL) }
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = AuthTextMuted)
+            Spacer(Modifier.width(10.dp))
+        } else if (icon != null) {
+            Icon(painterResource(icon), contentDescription = null, tint = if (tintIcon) LocalContentColor.current else Color.Unspecified, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(stringResource(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     }
 }
 
+/** "By continuing you accept the Terms of use and the Privacy notice." with both names as links. */
 @Composable
-private fun AuthSegment(selected: Boolean, icon: Int, label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.clip(RoundedCornerShape(24.dp))
-            .then(if (selected) Modifier.background(authGradientBrush()) else Modifier)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(vertical = 8.dp)
-            .semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tint = if (selected) AuthOnAccent else AuthTextMuted
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            stringResource(label),
-            color = tint,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
+internal fun AuthTermsLine(modifier: Modifier = Modifier) {
+    val terms = stringResource(R.string.si_terms_link)
+    val privacy = stringResource(R.string.si_privacy_link)
+    val sentence = stringResource(R.string.si_terms, terms, privacy)
+    val termsUrl = stringResource(R.string.terms_url)
+    val privacyUrl = stringResource(R.string.privacy_notice_url)
+    val linkStyle = TextLinkStyles(SpanStyle(color = AuthAccent, textDecoration = TextDecoration.Underline))
+    val text = buildAnnotatedString {
+        append(sentence)
+        for ((name, url) in listOf(terms to termsUrl, privacy to privacyUrl)) {
+            val at = sentence.indexOf(name)
+            if (at >= 0) addLink(LinkAnnotation.Url(url, linkStyle), at, at + name.length)
+        }
     }
+    Text(
+        text,
+        color = AuthTextMuted,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** The rounded lavender fields of the design: dark fill, soft purple border that brightens on focus. */
@@ -258,7 +319,7 @@ internal fun authTextFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.
     unfocusedTrailingIconColor = AuthTextMuted,
 )
 
-/** The full-width gradient action ("Send code", "Sign in with email", "Verify", ...). */
+/** The full-width accent action ("Send code", "Sign in with email", "Verify", ...). */
 @Composable
 internal fun PrimaryAuthButton(
     label: Int,
@@ -274,14 +335,13 @@ internal fun PrimaryAuthButton(
         enabled = enabled,
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
+            containerColor = AuthAccent,
             contentColor = AuthOnAccent,
-            disabledContainerColor = Color.Transparent,
+            disabledContainerColor = AuthDisabledFill,
             disabledContentColor = AuthTextMuted,
         ),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape)
-            .then(if (enabled) Modifier.background(authGradientBrush()) else Modifier.background(AuthDisabledFill)),
+        modifier = modifier.fillMaxWidth().heightIn(min = 56.dp),
     ) {
         if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = AuthOnAccent)
@@ -314,7 +374,7 @@ internal fun AuthOutlineButton(
         shape = RoundedCornerShape(26.dp),
         border = BorderStroke(1.dp, if (enabled) AuthOutline else AuthControlBorder),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = AuthControlFill.copy(alpha = 0.45f),
+            containerColor = AuthFieldFill,
             contentColor = AuthText,
             disabledContentColor = AuthTextMuted.copy(alpha = 0.6f),
         ),
@@ -329,31 +389,10 @@ internal fun AuthOutlineButton(
     }
 }
 
-/** "Continue with Google" — the official multicolour mark on the reference's dark outlined button. */
+/** "Continue with Google": Google's multicolour "G" mark (unmodified, no tint) on the outlined method button. */
 @Composable
 internal fun GoogleSignInButton(enabled: Boolean, busy: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(28.dp),
-        border = BorderStroke(1.dp, AuthOutline),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = AuthControlFill,
-            contentColor = AuthText,
-            disabledContentColor = AuthTextMuted,
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-        modifier = modifier.fillMaxWidth().heightIn(min = 50.dp),
-    ) {
-        if (busy) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = AuthTextMuted)
-        } else {
-            // The brand mark must keep its colours (unmodified): no tint.
-            Icon(painterResource(R.drawable.ic_google), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(R.string.si_google), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
-    }
+    AuthMethodButton(R.string.si_google, R.drawable.ic_google, enabled, onClick, modifier, busy = busy, tintIcon = false)
 }
 
 /** The "or" separator between the primary action and Google sign-in: thin lines either side of the label. */
@@ -363,22 +402,5 @@ internal fun AuthDivider(modifier: Modifier = Modifier) {
         HorizontalDivider(Modifier.weight(1f), color = AuthControlBorder)
         Text(stringResource(R.string.si_or), color = AuthTextMuted, style = MaterialTheme.typography.bodyMedium)
         HorizontalDivider(Modifier.weight(1f), color = AuthControlBorder)
-    }
-}
-
-/** The reference's small back pill at the bottom left of the screen. */
-@Composable
-internal fun AuthBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        border = BorderStroke(1.dp, AuthOutline),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = AuthControlFill.copy(alpha = 0.45f), contentColor = AuthText),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-        modifier = modifier,
-    ) {
-        Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.onb_back), style = MaterialTheme.typography.titleSmall)
     }
 }
