@@ -160,4 +160,11 @@ class ThemePhotosTest {
         assertNull(photos.find(unapplied))
         assertNotNull(photos.find(applied))
     }
+
+    @Test fun aPictureSavedInTheSameMillisecondStillGetsItsOwnId() {
+        val photos = CustomThemePhotoFiles(folder.newFolder("d4"), folder.newFolder("s4"))
+        val applied = photos.saveDraft(solid(4, 4, Color.RED)).also { photos.install(it) }
+        // Back-to-back saves land in the same clock millisecond on a fast machine: none may reuse the applied id.
+        repeat(20) { assertNotEquals(applied, photos.saveDraft(solid(4, 4, Color.BLUE))) }
+    }
 }

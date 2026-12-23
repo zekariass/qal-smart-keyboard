@@ -123,9 +123,14 @@ class CustomThemePhotoFiles(private val draftDir: File, private val storedDir: F
         return listOf(draftDir, storedDir).map { ThemeBackgrounds.file(it, id) }.firstOrNull { it.isFile }
     }
 
-    /** Stores the processed [bitmap] as a draft and returns its new id. */
+    /**
+     * Stores the processed [bitmap] as a draft and returns its new id. The id is never one a stored picture already has
+     * (two pictures saved within the same millisecond would otherwise share the clock's id, and the keyboard, which keys
+     * its decoded picture by id, would keep drawing the old one).
+     */
     fun saveDraft(bitmap: Bitmap): Int {
-        val id = ThemePhotos.newId()
+        var id = ThemePhotos.newId()
+        while (id == 0 || find(id) != null) id++
         ThemeBackgrounds.prune(draftDir, keep = 0)
         ThemePhotos.writeJpeg(draftDir, id, bitmap)
         return id
