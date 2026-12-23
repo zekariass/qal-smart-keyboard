@@ -34,6 +34,8 @@ data class HomeFacts(
     /** The keyboard's microphone is on in the voice settings (the keyboard shows it only then). */
     val voiceTypingOn: Boolean = false,
     val micGranted: Boolean = true,
+    /** The keyboard's microphone has asked for the permission at least once (the permission screen was opened). */
+    val micAsked: Boolean = false,
 )
 
 sealed interface HomeStatus {
@@ -51,9 +53,10 @@ object HomeStatusModel {
         if (!facts.imeSelected) return HomeStatus.Needs(HomeIssue.NOT_SELECTED)
         val missing = LanguagePacks.missing(facts.enabledLanguages, facts.packFiles)
         if (missing.isNotEmpty()) return HomeStatus.Needs(HomeIssue.LANGUAGE_PACK_MISSING, missing)
-        // The keyboard shows its microphone when voice typing is on, and asks for the permission on the first tap.
+        // The keyboard shows its microphone when voice typing is on and asks on the first tap; a denial counts as a problem
+        // only after that ask, so people who never tried voice typing see no warning.
         val voiceUsable = facts.voiceTypingOn && facts.enabledLanguages.any { it in VoiceLanguages.KEYBOARD_LANGUAGES }
-        if (voiceUsable && !facts.micGranted) return HomeStatus.Needs(HomeIssue.MIC_PERMISSION)
+        if (voiceUsable && facts.micAsked && !facts.micGranted) return HomeStatus.Needs(HomeIssue.MIC_PERMISSION)
         return HomeStatus.Ready(facts.enabledLanguages)
     }
 }

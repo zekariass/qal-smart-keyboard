@@ -52,6 +52,22 @@ enum class VoicePermissionState {
     GRANTED,
 }
 
+/**
+ * Whether the keyboard's microphone has ever asked for the permission, kept in the app's own local preferences (no
+ * network, nothing shared). [record] runs each time [VoicePermissionActivity] opens; Home flags a denied microphone only
+ * after that, so people who never tried voice typing see no warning. Nothing else is stored here.
+ */
+object VoicePermissionAttempts {
+    const val PREFS = "voice_permission"
+    private const val KEY_OPENED = "opened"
+
+    fun record(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_OPENED, true).apply()
+    }
+
+    fun happened(context: Context): Boolean = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_OPENED, false)
+}
+
 /** Pure decision for the screen, from what Android reports (JVM-testable). */
 object VoicePermissionModel {
     /**
@@ -84,10 +100,11 @@ class VoicePermissionActivity : ComponentActivity() {
         if (granted) done() else update()
     }
 
-    private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
+    private val prefs by lazy { getSharedPreferences(VoicePermissionAttempts.PREFS, MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VoicePermissionAttempts.record(this) // the keyboard's mic asked for the permission: Home may now flag a denial
         update()
         setContent {
             QalSmartKeyboardTheme {
@@ -140,7 +157,6 @@ class VoicePermissionActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val PREFS = "voice_permission"
         private const val KEY_ASKED = "asked"
     }
 }

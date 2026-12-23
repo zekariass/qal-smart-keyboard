@@ -32,6 +32,7 @@ import com.qalsmartkeyboard.app.passwordmanager.PasswordVaultRepositoryProvider
 import com.qalsmartkeyboard.app.settings.SettingsPage
 import com.qalsmartkeyboard.app.settings.nativeLanguageName
 import com.qalsmartkeyboard.app.themes.normalizedApplied
+import com.qalsmartkeyboard.app.voice.VoicePermissionAttempts
 import com.qalsmartkeyboard.app.themes.ThemePickerModel
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.ai.AiAvailability
@@ -76,6 +77,7 @@ fun HomeRoute(
     val micGranted = remember(resumes) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
+    val micAsked = remember(resumes) { VoicePermissionAttempts.happened(context) }
     val dictionaryWords by produceState<Int?>(null, resumes) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -97,6 +99,7 @@ fun HomeRoute(
             packFiles = packFiles,
             voiceTypingOn = settings.voiceTypingEnabled,
             micGranted = micGranted,
+            micAsked = micAsked,
         ),
         registered = registered,
         hasSession = account !is AccountStatus.SignedOut,

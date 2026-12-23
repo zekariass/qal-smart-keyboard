@@ -35,7 +35,8 @@ class HomeModelTest {
         packs: Set<String>? = allPacks,
         voice: Boolean = true,
         mic: Boolean = true,
-    ) = HomeFacts(enabled, selected, languages, packs, voice, mic)
+        asked: Boolean = true,
+    ) = HomeFacts(enabled, selected, languages, packs, voice, mic, asked)
 
     // --- status detection -------------------------------------------------------------------------------------------
 
@@ -68,6 +69,15 @@ class HomeModelTest {
     @Test fun microphoneNotAllowedIsReportedOnlyWhenVoiceTypingIsOn() {
         assertEquals(HomeStatus.Needs(HomeIssue.MIC_PERMISSION), HomeStatusModel.of(facts(mic = false)))
         assertTrue(HomeStatusModel.of(facts(mic = false, voice = false)) is HomeStatus.Ready)
+    }
+
+    @Test fun noMicrophoneWarningBeforeTheKeyboardsMicEverAsked() {
+        assertTrue(HomeStatusModel.of(facts(mic = false, asked = false)) is HomeStatus.Ready)
+    }
+
+    @Test fun microphoneWarningAfterAnAttemptWhileDeniedAndNoneOnceGranted() {
+        assertEquals(HomeStatus.Needs(HomeIssue.MIC_PERMISSION), HomeStatusModel.of(facts(mic = false, asked = true)))
+        assertTrue(HomeStatusModel.of(facts(mic = true, asked = true)) is HomeStatus.Ready)
     }
 
     @Test fun microphoneIsNotAskedForWhenNoActiveLanguageHasVoice() {
