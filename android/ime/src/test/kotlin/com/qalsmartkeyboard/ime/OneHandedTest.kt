@@ -385,6 +385,21 @@ class OneHandedTest {
         assertEquals("RIGHT", bad.oneHandedSideLandscape)
     }
 
+    /** U5.5: quick changes are all in flight; an earlier one landing first never shows over the newest. */
+    @Test fun quickChangesKeepTheNewestInForceWhileTheStoreCatchesUp() {
+        val s = Store()
+        s.shapes.choose(KeyboardMode.ONE_HANDED)
+        s.shapes.choose(KeyboardMode.FLOATING)
+        s.shapes.choose(KeyboardMode.FULL)
+        assertEquals(KeyboardMode.FULL, s.shapes.current.mode)
+        for (save in s.saves.toList()) {
+            s.settings = save(s.settings)
+            assertEquals(KeyboardMode.FULL, s.shapes.current.mode)
+        }
+        s.saves.clear()
+        assertEquals("FULL", s.settings.keyboardModePortrait)
+    }
+
     @Test fun theAppChangingTheStoredShapeWinsOverAPendingKeyboardWrite() {
         val s = Store()
         s.shapes.choose(KeyboardMode.ONE_HANDED) // pending, not yet stored

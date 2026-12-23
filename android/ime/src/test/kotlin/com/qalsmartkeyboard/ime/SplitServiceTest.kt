@@ -69,10 +69,19 @@ class SplitServiceTest {
         return Rect(loc[0], loc[1], loc[0] + width, loc[1] + height)
     }
 
+    /**
+     * A mode card tapped; the new shape shows at once (the settings store answers on its own thread a moment later).
+     */
     private fun Rig.mode(m: KeyboardMode) {
         s.field<LayoutPanelView>("layoutPanel")!!.onMode(m)
-        settle()
-        assertEquals(m, s.field<KeyAreaView>("keyArea")!!.shape.mode)
+        val area = s.field<KeyAreaView>("keyArea")!!
+        var tries = 0
+        do {
+            settle()
+            if (area.shape.mode == m) break
+            Thread.sleep(20)
+        } while (++tries < 100)
+        assertEquals(m, area.shape.mode)
     }
 
     @Test fun theLayoutPanelListsSplitAndOneTapJoinsOrSplitsTheKeys() {
