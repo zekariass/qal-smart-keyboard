@@ -49,6 +49,8 @@ fun ZekeyAppBar(
     collapsed: Boolean = false,
     onBack: (() -> Unit)? = null,
     backPainter: Painter = ZekeyIcons.Back.painter(),
+    /** The spoken name of the back button; "Back" unless the arrow means something else ("Back to typing"). */
+    backDescription: String? = null,
     actions: List<ZekeyAppBarAction> = emptyList(),
 ) {
     require(actions.size <= 2) { "An app bar shows at most two trailing actions" }
@@ -64,7 +66,7 @@ fun ZekeyAppBar(
         ) {
             if (onBack != null) {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(backPainter, contentDescription = stringResource(R.string.zk_back), tint = colors.iconDefault)
+                    Icon(backPainter, contentDescription = backDescription ?: stringResource(R.string.zk_back), tint = colors.iconDefault)
                 }
             } else {
                 Spacer(Modifier.width(ZekeySpacing.s12))

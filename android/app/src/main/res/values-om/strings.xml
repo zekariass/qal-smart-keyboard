@@ -1229,4 +1229,34 @@
         <item quantity="one">seensa %1$d</item>
         <item quantity="other">seensota %1$d</item>
     </plurals>
+    <!-- U3.4: Settings hub, Languages & layouts, language detail (DRAFT, N9) -->
+    <string name="settings_search_title">Qindaa\'ina barbaadi</string>
+    <string name="settings_search_stub">Barbaaduun dhiyeenyatti ni dhufa. Yeroodhaaf garee tokko fuula Qindaa\'inaa irraa banaa.</string>
+    <string name="settings_languages_layouts_title">Afaanonnii fi diriirsa</string>
+    <string name="settings_typing_title">Barreessuu fi sirreessuu ofumaa</string>
+    <string name="settings_typing_summary">Yaada, sirreessuu ofumaa, barachuu</string>
+    <string name="settings_keys_title">Furtuuwwanii fi diriirsa</string>
+    <string name="settings_keys_summary">Dheerina, sarara lakkoofsaa, hollachuu</string>
+    <string name="settings_voice_summary_spoken">Banaadha · akkuma dubbatametti galchi</string>
+    <string name="settings_voice_summary_language">Banaadha · %1$s tiin galchi</string>
+    <string name="settings_dictionary_summary">Jechoota ati dabaltuu fi baratan</string>
+    <string name="settings_privacy_data_title">Iccitii fi daataa</string>
+    <string name="settings_privacy_data_summary">Heyyama, seenaa, ba\'uu, haquu</string>
+    <string name="lang_active_header">Hojii irra jiru · tartiibsuuf harkisi</string>
+    <string name="lang_add">Afaan dabaluu</string>
+    <string name="lang_switching_header">Jijjiiruu</string>
+    <string name="lang_switch_hint_title">Afaanii fi haala argachuuf 🌐 dheeressii tuqi</string>
+    <string name="lang_switch_hint_body">Tarree afaanonnii fi haala barreessuu kiiboordii banuu.</string>
+    <string name="lang_packs_header">Ba\'a afaanii</string>
+    <string name="lang_packs_helper">Ba\'aan duubatti haaromfama; daataa mobaayilaa yoo hin eeyyamne Wi-Fi qofa.</string>
+    <string name="lang_how_header">Akkaataa itti barreessitu</string>
+    <string name="lang_card_phonetic">Sagalee qubee Laatiniin barreessi.</string>
+    <string name="lang_card_two_key">Dubbifamaa tuqi, itti aansee furtuu dubbachiistuu.</string>
+    <string name="lang_card_long_press">Bifa filachuuf qubee dheeressii tuqi.</string>
+    <string name="lang_numerals_western">123 Dhihaa</string>
+    <string name="lang_numerals_ethiopic">፩፪፫ Itoophiyaa</string>
+    <string name="lang_remove">%1$s balleessi</string>
+    <string name="lang_remove_title">%1$s haqamu?</string>
+    <string name="lang_remove_message">Tarree afaanota kiiboordii keessaa ba\'a. Yeroo kamiyyuu deebisanii dabaluu dandeessu.</string>
+    <string name="lang_remove_confirm">Balleessi</string>
 </resources>

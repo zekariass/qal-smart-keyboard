@@ -1229,4 +1229,34 @@
         <item quantity="one">%1$d መእተዊ</item>
         <item quantity="other">%1$d መእተዊታት</item>
     </plurals>
+    <!-- U3.4: Settings hub, Languages & layouts, language detail (DRAFT, N9) -->
+    <string name="settings_search_title">ቅጥዕታት ድለዩ</string>
+    <string name="settings_search_stub">ድላይ ኣብ ቀረባ እዋን ክመጽእ እዩ። ንሕዚ ካብ ናይ ቅጥዕታት ገጽ ሓደ ጉጅለ ክፈቱ።</string>
+    <string name="settings_languages_layouts_title">ቋንቋታትን ኣሰራርዓታትን</string>
+    <string name="settings_typing_title">ኣጻጽሓፍን ርእሰ-ምምሕያሽን</string>
+    <string name="settings_typing_summary">መጓኑያታት፣ ርእሰ-ምምሕያሽ፣ ምምሃር</string>
+    <string name="settings_keys_title">መጠወቂታትን ኣሰራርዓን</string>
+    <string name="settings_keys_summary">ቁመት፣ ተርታ ቁጽሪ፣ ንዝረት</string>
+    <string name="settings_voice_summary_spoken">ክፉት · ከም ዝተዘርበ የእትዉ</string>
+    <string name="settings_voice_summary_language">ክፉት · ብ%1$s የእትዉ</string>
+    <string name="settings_dictionary_summary">ዝውስኽዎምን ዝመሃርዎምን ቃላት</string>
+    <string name="settings_privacy_data_title">ብሕታውነትን ዳታን</string>
+    <string name="settings_privacy_data_summary">ፍቓዳት፣ ታሪኽ፣ ናብ ወጻኢ ምልኣኽ፣ ምስራዝ</string>
+    <string name="lang_active_header">ንጡፍ · ንምስትኳል ሳሕቡ</string>
+    <string name="lang_add">ቋንቋ ወስኽ</string>
+    <string name="lang_switching_header">ምቅያር</string>
+    <string name="lang_switch_hint_title">ንቋንቋን ኣገባብን 🌐 ንነዊሕ ጸቕጡ</string>
+    <string name="lang_switch_hint_body">ናይ ኪቦርድ ዝርዝር ቋንቋታትን ኣገባብ ኣጻጽሓፍን ይኽፈት።</string>
+    <string name="lang_packs_header">ጥቕላላት ቋንቋ</string>
+    <string name="lang_packs_helper">ጥቕላላት ኣብ ድሕሪት ይሕደሱ፤ ዳታ ሞባይል እንተዘይፈቒድኩም ብWi-Fi ጥራይ።</string>
+    <string name="lang_how_header">ከመይ ከም እተጽሕፉ</string>
+    <string name="lang_card_phonetic">ድምጺ ብፊደላት ላቲን ጽሓፉ።</string>
+    <string name="lang_card_two_key">ሓደ ተነባቢ ተንከፉ፣ ድሕሪኡ መጠወቂ ድምጺ።</string>
+    <string name="lang_card_long_press">ቅርጺ ንምምራጽ ፊደል ንነዊሕ ጸቕጡ።</string>
+    <string name="lang_numerals_western">123 ምዕራብ</string>
+    <string name="lang_numerals_ethiopic">፩፪፫ ግእዝ</string>
+    <string name="lang_remove">ኣወግድ %1$s</string>
+    <string name="lang_remove_title">%1$s ይወገድ?</string>
+    <string name="lang_remove_message">ካብ ቋንቋታት ኪቦርድ ይወጽእ። ኣብ ዝኾነ እዋን ተመሊስኩም ክትውስኽዎ ትኽእሉ።</string>
+    <string name="lang_remove_confirm">ኣወግድ</string>
 </resources>

@@ -1235,4 +1235,34 @@
         <item quantity="one">%1$d login</item>
         <item quantity="other">%1$d logins</item>
     </plurals>
+    <!-- U3.4: Settings hub, Languages & layouts, language detail -->
+    <string name="settings_search_title">Search settings</string>
+    <string name="settings_search_stub">Search is coming soon. For now, open a group from the Settings page.</string>
+    <string name="settings_languages_layouts_title">Languages &amp; layouts</string>
+    <string name="settings_typing_title">Typing &amp; autocorrect</string>
+    <string name="settings_typing_summary">Suggestions, autocorrect, learning</string>
+    <string name="settings_keys_title">Keys &amp; layout</string>
+    <string name="settings_keys_summary">Height, number row, haptics</string>
+    <string name="settings_voice_summary_spoken">On · insert as spoken</string>
+    <string name="settings_voice_summary_language">On · insert in %1$s</string>
+    <string name="settings_dictionary_summary">Words you add and learn</string>
+    <string name="settings_privacy_data_title">Privacy &amp; data</string>
+    <string name="settings_privacy_data_summary">Consents, history, export, delete</string>
+    <string name="lang_active_header">Active · drag to reorder</string>
+    <string name="lang_add">Add a language</string>
+    <string name="lang_switching_header">Switching</string>
+    <string name="lang_switch_hint_title">Long-press 🌐 for language &amp; mode</string>
+    <string name="lang_switch_hint_body">Opens the keyboard\'s list of your languages and typing modes.</string>
+    <string name="lang_packs_header">Language packs</string>
+    <string name="lang_packs_helper">Packs update in the background, on Wi-Fi unless you allow mobile data.</string>
+    <string name="lang_how_header">How you type</string>
+    <string name="lang_card_phonetic">Type the sound in Latin letters.</string>
+    <string name="lang_card_two_key">Tap a consonant, then a vowel key.</string>
+    <string name="lang_card_long_press">Hold a letter to pick its form.</string>
+    <string name="lang_numerals_western">123 Western</string>
+    <string name="lang_numerals_ethiopic">፩፪፫ Ethiopic</string>
+    <string name="lang_remove">Remove %1$s</string>
+    <string name="lang_remove_title">Remove %1$s?</string>
+    <string name="lang_remove_message">It is taken off your keyboard languages. You can add it back anytime.</string>
+    <string name="lang_remove_confirm">Remove</string>
 </resources>

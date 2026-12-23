@@ -1,69 +1,60 @@
 package com.qalsmartkeyboard.app.settings
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.languageName
-import com.qalsmartkeyboard.app.themes.ThemeStrip
+import com.qalsmartkeyboard.app.ui.components.GroupedCard
+import com.qalsmartkeyboard.app.ui.components.ListRow
+import com.qalsmartkeyboard.app.ui.components.ListRowTrailing
+import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.data.KeyboardSettings
-import com.qalsmartkeyboard.ime.theme.CustomTheme
-import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.R as ImeR
 
-/** What the home page shows that does not come from [KeyboardSettings]. */
+const val SETTINGS_SEARCH_TAG = "settings_search"
+
+/** What the hub shows that does not come from [KeyboardSettings]. */
 data class SettingsHomeState(
-    val themeAccess: PremiumThemeAccess = PremiumThemeAccess.NEEDS_CHECK,
-    val systemDark: Boolean = false,
-    /** Qal is turned on and selected as the keyboard; when not, a setup prompt sits under the themes. */
+    /** Qal is turned on and selected as the keyboard; when not, the setup row says so. */
     val keyboardReady: Boolean = true,
-    /** The account row's summary (signed in, guest, not signed in). */
+    /** The Account row's summary: "email · plan", "Guest" or "Sign in". */
     val accountSummary: String? = null,
     /** The App language row's summary. */
     val appLanguageSummary: String? = null,
-    /**
-     * Opened from the keyboard's gear: the bar's arrow (and Back) returns to typing, and the account row comes first
-     * (ADR 0035).
-     */
+    /** Opened from the keyboard's gear: the bar's arrow (and Back) returns to typing (ADR 0035). */
     val fromKeyboard: Boolean = false,
     /** Signed in with an account (not a guest): the keyboard-opened account row leads to the account page, else to sign-in. */
     val signedIn: Boolean = false,
+    /** The personal dictionary's word count, or null while it loads (the row then shows a neutral line). */
+    val dictionaryWords: Int? = null,
 )
 
-/** The home page's actions; [open] goes to a settings page, the rest leave settings for a screen the activity owns. */
+/** The hub's actions; [open] goes to a settings page, the rest leave settings for a screen the activity owns. */
 data class SettingsHomeActions(
     val open: (SettingsPage) -> Unit = {},
-    val selectTheme: (String) -> Unit = {},
-    val moreThemes: () -> Unit = {},
+    val setClipboardHistory: (Boolean) -> Unit = {},
     val runSetup: () -> Unit = {},
-    val openEmail: () -> Unit = {},
-    val openWordArt: () -> Unit = {},
-    val openCreative: () -> Unit = {},
     val openPasswordManager: () -> Unit = {},
     val openPrivacy: () -> Unit = {},
     val backToTyping: () -> Unit = {},
@@ -72,9 +63,10 @@ data class SettingsHomeActions(
 )
 
 /**
- * The settings home (ADR 0036, benchmarked on Gboard's settings): the theme strip at the very top, a setup prompt only
- * while the keyboard is not ready, then short rows in four groups. Each row is a title, an optional one-line value and
- * an icon; nothing is explained here that a page explains better.
+ * The Settings tab root (U3.4, Figma "H2 · Settings"): a large bar, the search field, and grouped rows with an icon and
+ * one line saying what is set now. Where each earlier entry went: the theme strip lives in the Themes tab; Write Email
+ * with AI, Word Art and the Creative studio in the Create tab; Passwords stays here and is a tile on Home. "Typing &
+ * autocorrect" and "Keys & layout" both open Preferences until U3.5 splits it.
  */
 @Composable
 fun SettingsHomePage(
@@ -83,170 +75,151 @@ fun SettingsHomePage(
     actions: SettingsHomeActions,
     modifier: Modifier = Modifier,
 ) {
-    SettingsScaffold(
-        title = stringResource(R.string.app_name),
+    SettingsPageFrame(
+        title = stringResource(R.string.nav_settings),
         onBack = if (state.fromKeyboard) actions.backToTyping else null,
         backDescription = stringResource(R.string.settings_back_to_typing),
         modifier = modifier,
+        large = true,
     ) {
-        if (state.fromKeyboard) {
-            HomeCard(modifier = Modifier.padding(top = 6.dp)) {
-                HomeRow(
-                    stringResource(if (state.signedIn) R.string.acct_title else R.string.acct_sign_in),
-                    if (state.signedIn) ({ actions.open(SettingsPage.ACCOUNT) }) else actions.signIn,
-                    summary = state.accountSummary,
-                    icon = ImeR.drawable.zk_ic_user,
-                )
-            }
-        }
-        val customTheme = remember(settings.customTheme) {
-            CustomTheme.build(CustomTheme.parse(settings.customTheme) ?: CustomTheme.DEFAULT_SPEC)
-        }
-        ThemeStrip(settings.theme, state.themeAccess, state.systemDark, onSelect = actions.selectTheme, onMore = actions.moreThemes, customTheme = customTheme)
-        if (!state.keyboardReady) SetupPrompt(actions.runSetup)
+        SearchField { actions.open(SettingsPage.SEARCH) }
 
-        SettingsHeader(stringResource(R.string.settings_group_keyboard))
-        HomeCard {
-            HomeRow(
-                stringResource(R.string.settings_languages_title),
+        GroupedCard(header = stringResource(R.string.settings_group_keyboard)) {
+            HubRow(
+                stringResource(R.string.settings_languages_layouts_title),
+                settings.enabledLanguages.joinToString(", ") { nativeLanguageName(it) },
+                ImeR.drawable.zk_ic_globe,
                 { actions.open(SettingsPage.LANGUAGES) },
-                summary = settings.enabledLanguages.map { languageName(it) }.joinToString(", "),
-                icon = ImeR.drawable.zk_ic_globe,
             )
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_preferences), { actions.open(SettingsPage.PREFERENCES) }, icon = R.drawable.ic_settings_tune)
-            HomeDivider()
-            HomeRow(
-                stringResource(R.string.settings_voice_typing),
-                { actions.open(SettingsPage.VOICE) },
-                summary = stringResource(if (settings.voiceTypingEnabled) R.string.pv_on else R.string.pv_off),
-                icon = ImeR.drawable.zk_ic_mic,
+            HubRow(
+                stringResource(R.string.settings_typing_title),
+                stringResource(R.string.settings_typing_summary),
+                ImeR.drawable.zk_ic_spell_check,
+                { actions.open(SettingsPage.PREFERENCES) },
             )
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_dictionary), { actions.open(SettingsPage.DICTIONARY) }, icon = ImeR.drawable.zk_ic_book)
+            HubRow(
+                stringResource(R.string.settings_keys_title),
+                stringResource(R.string.settings_keys_summary),
+                ImeR.drawable.zk_ic_layout,
+                { actions.open(SettingsPage.PREFERENCES) },
+            )
+            HubRow(stringResource(R.string.settings_voice_typing), voiceSummary(settings), ImeR.drawable.zk_ic_mic, { actions.open(SettingsPage.VOICE) })
+            HubRow(
+                stringResource(R.string.pd_title),
+                state.dictionaryWords?.let { pluralStringResource(R.plurals.pd_word_count, it, it) }
+                    ?: stringResource(R.string.settings_dictionary_summary),
+                ImeR.drawable.zk_ic_book,
+                { actions.open(SettingsPage.DICTIONARY) },
+                last = true,
+            )
         }
 
-        SettingsHeader(stringResource(R.string.settings_group_tools))
-        HomeCard {
-            HomeRow(
+        GroupedCard(header = stringResource(R.string.settings_group_tools)) {
+            HubRow(
                 stringResource(R.string.settings_translate_title),
+                translationSummary(settings),
+                ImeR.drawable.zk_ic_translate,
                 { actions.open(SettingsPage.TRANSLATION) },
-                summary = translationSummary(settings),
-                icon = ImeR.drawable.zk_ic_translate,
             )
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_email_title), actions.openEmail, icon = ImeR.drawable.zk_ic_mail)
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_wordart_title), actions.openWordArt, icon = ImeR.drawable.zk_ic_type)
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_creative_title), actions.openCreative, summary = stringResource(R.string.settings_creative_summary), icon = ImeR.drawable.zk_ic_palette)
-            HomeDivider()
-            HomeRow(stringResource(R.string.pm_title), actions.openPasswordManager, icon = ImeR.drawable.zk_ic_shield)
+            // The same switch as in Preferences: the row toggles it in place.
+            ListRow(
+                title = stringResource(R.string.settings_clipboard_history),
+                subtitle = stringResource(R.string.settings_clipboard_history_summary),
+                leadingIcon = painterResource(ImeR.drawable.zk_ic_clipboard),
+                trailing = ListRowTrailing.Toggle(settings.clipboardHistoryEnabled, actions.setClipboardHistory),
+            )
         }
 
-        SettingsHeader(stringResource(R.string.settings_group_account))
-        HomeCard {
-            if (!state.fromKeyboard) {
-                HomeRow(stringResource(R.string.acct_title), { actions.open(SettingsPage.ACCOUNT) }, summary = state.accountSummary, icon = ImeR.drawable.zk_ic_user)
-                HomeDivider()
-            }
-            HomeRow(stringResource(R.string.pv_entry_title), actions.openPrivacy, icon = ImeR.drawable.zk_ic_shield)
+        GroupedCard(header = stringResource(R.string.settings_group_account)) {
+            HubRow(
+                stringResource(R.string.acct_title),
+                state.accountSummary,
+                ImeR.drawable.zk_ic_user,
+                if (state.fromKeyboard && !state.signedIn) actions.signIn else ({ actions.open(SettingsPage.ACCOUNT) }),
+            )
+            HubRow(
+                stringResource(R.string.settings_privacy_data_title),
+                stringResource(R.string.settings_privacy_data_summary),
+                ImeR.drawable.zk_ic_shield,
+                actions.openPrivacy,
+            )
+            HubRow(stringResource(R.string.pm_title), null, ImeR.drawable.zk_ic_key, actions.openPasswordManager, last = true)
         }
 
-        SettingsHeader(stringResource(R.string.settings_group_app))
-        HomeCard {
-            HomeRow(
+        GroupedCard(header = stringResource(R.string.settings_group_app)) {
+            HubRow(
                 stringResource(R.string.settings_app_language_title),
+                state.appLanguageSummary,
+                ImeR.drawable.zk_ic_phone,
                 { actions.open(SettingsPage.APP_LANGUAGE) },
-                summary = state.appLanguageSummary,
-                icon = ImeR.drawable.zk_ic_phone,
             )
-            if (state.keyboardReady) {
-                HomeDivider()
-                HomeRow(stringResource(R.string.settings_setup_title), actions.runSetup, icon = ImeR.drawable.zk_ic_keyboard)
-            }
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_advanced), { actions.open(SettingsPage.ADVANCED) }, icon = R.drawable.ic_settings_build)
-            HomeDivider()
-            HomeRow(stringResource(R.string.settings_about), { actions.open(SettingsPage.ABOUT) }, icon = ImeR.drawable.zk_ic_info)
+            HubRow(
+                stringResource(R.string.settings_setup_title),
+                stringResource(R.string.settings_setup_prompt).takeIf { !state.keyboardReady },
+                ImeR.drawable.zk_ic_keyboard,
+                actions.runSetup,
+            )
+            HubRow(stringResource(R.string.settings_advanced), null, R.drawable.ic_settings_build, { actions.open(SettingsPage.ADVANCED) })
+            HubRow(stringResource(R.string.settings_about), null, ImeR.drawable.zk_ic_info, { actions.open(SettingsPage.ABOUT) }, last = true)
         }
     }
 }
 
+/** A hub row: icon tile, title, one summary line, chevron. [last] drops the divider. */
 @Composable
-private fun HomeCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val palette = settingsPalette()
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        modifier.fillMaxWidth()
-            .padding(horizontal = 14.dp)
-            .clip(shape)
-            .background(palette.card)
-            .border(1.dp, palette.border, shape),
-        content = content,
+private fun HubRow(
+    title: String,
+    summary: String?,
+    @DrawableRes icon: Int,
+    onClick: () -> Unit,
+    last: Boolean = false,
+) {
+    ListRow(
+        title = title,
+        subtitle = summary,
+        leadingIcon = painterResource(icon),
+        trailing = ListRowTrailing.Chevron,
+        onClick = onClick,
+        showDivider = !last,
     )
 }
 
+/** "On · insert as spoken", "On · insert in Tigrinya" or "Off": the real voice-typing state. */
 @Composable
-private fun HomeDivider() {
-    val palette = settingsPalette()
-    Box(Modifier.fillMaxWidth().padding(start = 70.dp, end = 16.dp)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.border.copy(alpha = 0.58f)))
+private fun voiceSummary(settings: KeyboardSettings): String {
+    val target = settings.voiceInsertLanguage
+    return when {
+        !settings.voiceTypingEnabled -> stringResource(R.string.pv_off)
+        target == null -> stringResource(R.string.settings_voice_summary_spoken)
+        else -> stringResource(R.string.settings_voice_summary_language, languageName(target))
     }
 }
 
+/** The search field of the hub: a field-shaped button that opens the search page. */
 @Composable
-private fun HomeRow(
-    title: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    summary: String? = null,
-    @DrawableRes icon: Int? = null,
-) {
-    val palette = settingsPalette()
-    SettingsRow(
-        title,
-        onClick,
-        modifier = modifier,
-        summary = summary,
-        icon = icon,
-        trailing = {
-            Icon(
-                painterResource(ImeR.drawable.zk_ic_arrow_right),
-                contentDescription = null,
-                tint = palette.textMuted.copy(alpha = 0.76f),
-                modifier = Modifier.size(17.dp),
-            )
-        },
-    )
-}
-
-/** The one call to action of the home page, shown only while Qal is not turned on or not selected. */
-@Composable
-private fun SetupPrompt(onSetUp: () -> Unit) {
-    val palette = settingsPalette()
+private fun SearchField(onClick: () -> Unit) {
+    val colors = ZekeyTheme.colors
     Surface(
-        onClick = onSetUp,
-        shape = RoundedCornerShape(18.dp),
-        color = Color.Transparent,
-        contentColor = Color.White,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = colors.surfaceMuted,
+        border = BorderStroke(1.dp, colors.borderSubtle),
+        modifier = Modifier.fillMaxWidth().testTag(SETTINGS_SEARCH_TAG),
     ) {
         Row(
-            Modifier.fillMaxWidth()
-                .background(Brush.horizontalGradient(listOf(palette.accentStrong, palette.accent)))
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = ZekeySpacing.s16),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
         ) {
-            Icon(painterResource(ImeR.drawable.zk_ic_keyboard), contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(painterResource(ImeR.drawable.zk_ic_search), contentDescription = null, tint = colors.iconMuted, modifier = Modifier.size(20.dp))
             Text(
-                stringResource(R.string.settings_setup_prompt),
-                Modifier.weight(1f),
+                stringResource(R.string.settings_search_title),
                 style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.SemiBold,
+                color = colors.textTertiary,
             )
-            Text(stringResource(R.string.settings_setup_prompt_button), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
     }
 }
