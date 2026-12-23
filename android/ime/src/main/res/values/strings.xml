@@ -10,6 +10,10 @@
     <string name="top_bar_candidate_add">Add to your dictionary</string>
     <string name="top_bar_candidate_autocorrect">%1$s, auto-correction</string>
     <string name="top_bar_back_to_tools">Back to tools</string>
+    <string name="top_bar_write">Write</string>
+    <string name="top_bar_write_with_ai">Write with AI</string>
+    <string name="top_bar_candidate_insert">%1$s, will be inserted with space</string>
+    <string name="top_bar_candidate_keep_typed">Keep what you typed: %1$s</string>
     <!-- Compact monetisation strip above the tools bar; its action is the existing plans screen. -->
     <string name="monetisation_credits_message">%1$d AI credits left · Premium unlocks more</string>
     <string name="monetisation_no_credits_message">No AI credits · Get Premium or buy credits</string>

@@ -70,9 +70,9 @@ class BarAccessibilityTest {
         val h = H()
         val host = h.provider.createAccessibilityNodeInfo(View.NO_ID)!!
         assertEquals(h.strip.slots().size, host.childCount)
-        // Tools button, pill and the shortcuts that fit at 411 dp without a mic: all six.
+        // Tools button, pill and the shortcuts that fit at 411 dp without a mic: the whole Figma bar.
         assertEquals(
-            listOf(Target.Tools, Target.Pill) + listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI).map { Target.Shortcut(it) },
+            listOf(Target.Tools, Target.Pill) + listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS).map { Target.Shortcut(it) },
             h.strip.slots().map { it.target },
         )
     }
@@ -91,12 +91,12 @@ class BarAccessibilityTest {
         assertTrue(h.strip.slots().any { it.target is Target.Shortcut })
     }
 
-    @Test fun theAiMarkIsAButtonNamedAiToolsThatOpensTheGrid() {
-        // ADR 0041: the shortcut is drawn as an "AI" mark; TalkBack reads its name, not the letters.
+    @Test fun theWritePillIsAButtonNamedWriteWithAiThatOpensTheGrid() {
+        // ADR 0041: the shortcut is the Write pill; TalkBack reads "Write with AI".
         val h = H()
         val n = h.node(Target.Shortcut(Tool.AI))
         assertEquals(button, n.className)
-        assertEquals("AI tools", n.contentDescription.toString())
+        assertEquals("Write with AI", n.contentDescription.toString())
         assertTrue(n.hasAction(AccessibilityNodeInfo.ACTION_CLICK))
         assertFalse(n.isSelected)
         assertTrue(h.click(Target.Shortcut(Tool.AI)))
@@ -112,22 +112,24 @@ class BarAccessibilityTest {
         val h = H()
         h.strip.show(listOf(Suggestion("ሰላም", SuggestionKind.TRANSLITERATION), Suggestion("ሰላማ", SuggestionKind.COMPLETION)))
         h.layout()
-        // While composing, a back chevron takes the left end: a named button back to the tools bar.
-        val back = h.node(Target.Back)
-        assertEquals(button, back.className)
-        assertEquals("Back to tools", back.contentDescription.toString())
-        assertTrue(back.hasAction(AccessibilityNodeInfo.ACTION_CLICK))
+        // While composing the grid keeps the left end: still the named Tools button.
+        val tools = h.node(Target.Tools)
+        assertEquals(button, tools.className)
+        assertEquals("Tools", tools.contentDescription.toString())
+        // The middle slot is the word Space inserts, and says so; the others announce the word.
         val c0 = h.node(Target.Candidate(0))
         assertEquals(button, c0.className)
         assertEquals("ሰላም", c0.text.toString())
+        assertEquals("ሰላም, will be inserted with space", c0.contentDescription.toString())
         assertTrue(c0.hasAction(AccessibilityNodeInfo.ACTION_CLICK))
         assertEquals("Add to your dictionary", c0.actionLabel(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+        assertEquals("ሰላማ", h.node(Target.Candidate(1)).contentDescription.toString())
         assertTrue(h.provider.performAction(h.strip.idOf(Target.Candidate(1)), AccessibilityNodeInfo.ACTION_CLICK, null))
         assertTrue(h.provider.performAction(h.strip.idOf(Target.Candidate(0)), AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
         assertEquals(listOf("select 1", "add 0"), h.events)
-        // The chevron's accessibility click switches the bar back to the tools view.
-        assertTrue(h.click(Target.Back))
-        assertEquals(Target.Tools, h.strip.slots().first().target)
+        // The grid's accessibility click opens the tools hub.
+        assertTrue(h.click(Target.Tools))
+        assertEquals("tools", h.events.last())
     }
 
     @Test fun toolsButtonAndShortcutsAreNamedButtons() {
@@ -160,7 +162,7 @@ class BarAccessibilityTest {
         h.ai.render()
         h.layout()
         assertEquals("Translate, locked", h.node(Target.Shortcut(Tool.TRANSLATE)).contentDescription.toString())
-        assertEquals("AI tools, locked", h.node(Target.Shortcut(Tool.AI)).contentDescription.toString())
+        assertEquals("Write with AI, locked", h.node(Target.Shortcut(Tool.AI)).contentDescription.toString())
         assertEquals("Clipboard", h.node(Target.Shortcut(Tool.CLIPBOARD)).contentDescription.toString())
     }
 

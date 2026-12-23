@@ -12,6 +12,10 @@
     <string name="top_bar_candidate_add">Galmee jechootaa keessanitti dabalaa</string>
     <string name="top_bar_candidate_autocorrect">%1$s, ofumaan sirreessuu</string>
     <string name="top_bar_back_to_tools">Gara meeshaaleetti deebi\'i</string>
+    <string name="top_bar_write">Barreessi</string>
+    <string name="top_bar_write_with_ai">AI\'n barreessi</string>
+    <string name="top_bar_candidate_insert">%1$s, iddoo duwwaan wajjin galfama</string>
+    <string name="top_bar_candidate_keep_typed">Waan barreessitan eegaa: %1$s</string>
     <string name="monetisation_credits_message">Kireedii AI %1$d hafeera · Premium dabalata kenna</string>
     <string name="monetisation_no_credits_message">Kireedii AI hin hafne · Premium bitadhaa yookaan kireedii dabalaa</string>
     <string name="monetisation_banner_description">%1$s. %2$s</string>

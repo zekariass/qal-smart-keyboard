@@ -122,24 +122,23 @@ object ToolSet {
     }
 
     /**
-     * The bar's pinned shortcuts in priority order: Translate, AI, Clipboard, Settings, Theme, Emoji — all of them,
-     * the middle scrolling sideways when they do not fit. Voice is not here: the microphone has its own place at the
-     * bar's right end. In a password field and in a field that takes a login name (e-mail, "username") Passwords comes
-     * first (ADR 0051): that is where the vault is needed. Not in a
-     * visible-password or number-password field without a password hint (V2 M1): apps use those for user ids and codes.
+     * The bar's pinned shortcuts in the order of the Figma bar (U1.1): the Write pill (the AI entry), Translate,
+     * Clipboard, Emoji, Settings. Theme is no longer on the bar (it is a Tools hub tile). Voice is not here: the
+     * microphone has its own place at the bar's right end, and the Tools button its own at the left. In a password field
+     * and in a field that takes a login name (e-mail, "username") Passwords comes first (ADR 0051): that is where the
+     * vault is needed. Not in a visible-password or number-password field without a password hint (V2 M1): apps use
+     * those for user ids and codes. The bar itself drops Emoji below [com.qalsmartkeyboard.ime.CandidateStripView.EMOJI_MIN_WIDTH_DP].
      */
     fun shortcutCandidates(c: ToolContext): List<ToolEntry> = buildList {
         if ((c.profile.kind == FieldKind.PASSWORD && !c.profile.ambiguousPassword) || c.profile.looksLikeLogin) add(ToolEntry(Tool.PASSWORD_MANAGER))
         if (c.aiReady) {
-            add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked))
             add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked))
+            add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked))
         }
         if (c.clipboardAllowed) add(ToolEntry(Tool.CLIPBOARD))
-        add(ToolEntry(Tool.SETTINGS))
-        add(ToolEntry(Tool.THEME))
         if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.EMOJI))
+        add(ToolEntry(Tool.SETTINGS))
     }
-
 }
 
 /** What the keyboard does when a tool is chosen (implemented by the service; faked in tests). */

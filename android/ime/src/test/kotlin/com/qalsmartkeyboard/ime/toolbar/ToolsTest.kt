@@ -55,7 +55,7 @@ class ToolsTest {
             assertFalse("$type", c.clipboardAllowed)
             assertEquals("$type", listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
             // ADR 0051: Passwords comes first in a password field, where the vault panel is needed.
-            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
+            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS), ToolSet.shortcutCandidates(c).map { it.tool })
         }
     }
 
@@ -137,9 +137,10 @@ class ToolsTest {
     }
 
     @Test fun shortcutsComeInPriorityOrderAndAllArePinned() {
-        // All six are pinned: the bar scrolls sideways when they do not fit, nothing is dropped.
+        // The Figma bar (U1.1): the Write pill, Translate, Clipboard, Emoji, Settings. Theme is a Tools hub tile only; the
+        // bar drops Emoji by itself below 380 dp, and scrolls sideways when what is left does not fit.
         assertEquals(
-            listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI),
+            listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS),
             ToolSet.shortcutCandidates(full).map { it.tool },
         )
         // Voice is never a shortcut: the microphone has its own place.

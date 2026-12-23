@@ -12,6 +12,10 @@
     <string name="top_bar_candidate_add">ናብ መዝገበ ቃላትኩም ወስኹ</string>
     <string name="top_bar_candidate_autocorrect">%1$s፣ ባዕላዊ መአረሚ</string>
     <string name="top_bar_back_to_tools">ናብ መሳርሒታት ተመለስ</string>
+    <string name="top_bar_write">ጽሓፍ</string>
+    <string name="top_bar_write_with_ai">ብAI ጽሓፍ</string>
+    <string name="top_bar_candidate_insert">%1$s፣ ምስ ባዶ ቦታ ይኣቱ</string>
+    <string name="top_bar_candidate_keep_typed">ዝጸሓፍኩሞ ሕዱግ: %1$s</string>
     <string name="monetisation_credits_message">%1$d ናይ AI ክረዲት ተሪፉ · ፕሪሚየም ተወሳኺ ይህብ</string>
     <string name="monetisation_no_credits_message">ናይ AI ክረዲት የለን · ፕሪሚየም ግዝኡ ወይ ክረዲት ወስኹ</string>
     <string name="monetisation_banner_description">%1$s። %2$s</string>

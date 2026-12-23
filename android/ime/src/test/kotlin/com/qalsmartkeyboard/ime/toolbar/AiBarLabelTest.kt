@@ -25,9 +25,9 @@ import java.util.Locale
 import kotlin.math.abs
 
 /**
- * ADR 0041: the AI entry is an "AI" wordmark in the icon family, not the sparkle: drawn at the 22 dp icon size whatever the
- * font scale, in the strip's colour; active on the accent circle like every tool; the lock badge when locked; named
- * "AI tools" (localised) for TalkBack.
+ * ADR 0041 / U1.1: the AI entry is the Write pill (the brand gradient, a sparkles mark and the label, 89 x 36 dp), the
+ * same size whatever the font scale; open = a ring around it; the lock badge when locked; named "Write with AI"
+ * (localised) for TalkBack. The tools panel's AI tile keeps the "AI" wordmark.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
@@ -76,32 +76,30 @@ class AiBarLabelTest {
     /** A point of the 24-unit icon grid in px, for the icon centred on ([cx], [cy]). */
     private fun at(cx: Float, cy: Float, ux: Float, uy: Float) = Pair((cx + (ux - 12f) / 24f * iconPx).toInt(), (cy + (uy - 12f) / 24f * iconPx).toInt())
 
-    @Test fun theEntryIsAnAiWordmarkAtTheIconSize() {
+    @Test fun theEntryIsTheWritePillWithTheSparklesMarkAndItsLabel() {
         val theme = ThemeCatalog.classicLight
         val s = strip()
         val bmp = draw(s)
         val slot = aiSlot(s)
-        val cx = slot.hit.centerX()
-        val cy = slot.hit.centerY()
-        val b = ink(bmp, cx, cy, theme.stripBg)
-        // A wordmark box: about as wide as the other icons, wider than tall (the sparkle was taller than wide).
-        assertTrue("width ${b.width() / d} dp", b.width() >= iconPx * 0.8f && b.width() <= iconPx + 2 * d)
-        assertTrue("height ${b.height() / d} < width ${b.width() / d}", b.height() < b.width())
-        assertEquals("centred", cx, b.exactCenterX(), 1.5f * d)
-        assertEquals("centred", cy, b.exactCenterY(), 1.5f * d)
-        // The outline's left side, the "I" stem and the gap between the letters, in the strip's text colour.
-        val (ox, oy) = at(cx, cy, 2.5f, 12f)
-        assertTrue("outline", close(bmp.getPixel(ox, oy), theme.stripText, 120))
-        val (ix, iy) = at(cx, cy, 16.8f, 12f)
-        assertTrue("I stem", close(bmp.getPixel(ix, iy), theme.stripText))
-        val (gx, gy) = at(cx, cy, 13.5f, 12f)
-        assertTrue("gap between A and I", close(bmp.getPixel(gx, gy), theme.stripBg))
-        // The A's crossbar.
-        val (ax, ay) = at(cx, cy, 8.5f, 13.2f)
-        assertTrue("A crossbar", close(bmp.getPixel(ax, ay), theme.stripText))
+        // 89 x 36 dp, the brand gradient from violet to pink, in the bar's own colour around it.
+        assertEquals(89f * d, slot.shape.width(), 0.5f)
+        assertEquals(36f * d, slot.shape.height(), 0.5f)
+        val cy = slot.shape.centerY().toInt()
+        assertTrue("start", close(bmp.getPixel((slot.shape.left + 3 * d).toInt(), cy), CandidateStripView.WRITE_START, 30))
+        assertTrue("end", close(bmp.getPixel((slot.shape.right - 3 * d).toInt(), cy), CandidateStripView.WRITE_END, 30))
+        assertTrue("corner", close(bmp.getPixel((slot.shape.left + 1).toInt(), (slot.shape.top + 1).toInt()), theme.stripBg))
+        // The sparkles mark and the label are white on it: white ink in the left (mark) and the right (label) halves.
+        fun whites(x0: Float, x1: Float): Int {
+            var n = 0
+            for (y in slot.shape.top.toInt() until slot.shape.bottom.toInt()) for (x in x0.toInt() until x1.toInt()) if (close(bmp.getPixel(x, y), Color.WHITE, 60)) n++
+            return n
+        }
+        val mid = slot.shape.centerX()
+        assertTrue("the mark", whites(slot.shape.left, mid - 8 * d) > 10)
+        assertTrue("the label", whites(mid - 8 * d, slot.shape.right) > 20)
     }
 
-    @Test fun theMarkDoesNotGrowWithTheFontScale() {
+    @Test fun thePillDoesNotGrowWithTheFontScale() {
         val normal = strip(context(fontScale = 1f))
         val large = strip(context(fontScale = 2f))
         val a = ink(draw(normal), aiSlot(normal).hit.centerX(), aiSlot(normal).hit.centerY(), ThemeCatalog.classicLight.stripBg)
@@ -111,19 +109,14 @@ class AiBarLabelTest {
         assertEquals(aiSlot(normal).hit.width(), aiSlot(large).hit.width(), 0.5f)
     }
 
-    @Test fun activeIsTheAccentCircleWithTheMarkInOnAccent() {
+    @Test fun openIsARingAroundThePillAndTalkBackHearsItSelected() {
         for (theme in listOf(ThemeCatalog.classicLight, ThemeCatalog.classicDark)) {
             val idle = strip(theme = theme)
             val on = strip(theme = theme, active = true)
-            val slot = aiSlot(on)
-            val cx = slot.hit.centerX()
-            val cy = slot.hit.centerY()
-            val ring = Pair((cx - 15 * d).toInt(), cy.toInt()) // inside the 36 dp circle, outside the 22 dp mark
-            assertTrue(close(draw(on).getPixel(ring.first, ring.second), theme.accent))
-            assertTrue(close(draw(idle).getPixel(ring.first, ring.second), theme.stripBg))
-            val (ix, iy) = at(cx, cy, 16.8f, 12f)
-            assertTrue("${theme.id}: the mark in on-accent", close(draw(on).getPixel(ix, iy), theme.onAccent))
-            // TalkBack hears the active state.
+            val r = aiSlot(on).shape
+            val top = Pair(r.centerX().toInt(), (r.top + 1.5f * d).toInt())
+            assertTrue("${theme.id}: the ring", close(draw(on).getPixel(top.first, top.second), theme.stripText, 60))
+            assertFalse("${theme.id}: none when idle", close(draw(idle).getPixel(top.first, top.second), theme.stripText, 60))
             assertTrue(on.accessibilityNodeProvider!!.createAccessibilityNodeInfo(on.idOf(Target.Shortcut(Tool.AI)))!!.isSelected)
         }
     }
@@ -132,10 +125,10 @@ class AiBarLabelTest {
         val theme = ThemeCatalog.classicLight
         val open = strip(theme = theme)
         val locked = strip(theme = theme, locked = true)
-        val slot = aiSlot(locked)
-        val bx = slot.hit.centerX() + iconPx / 2 - 10f * d / 4
-        val by = slot.hit.centerY() + iconPx / 2 - 10f * d / 4
-        // The lock (the Zekey set's outline, in the hint colour) sits on a disc of the bar colour at the mark's lower right.
+        val r = aiSlot(locked).shape
+        val bx = r.right - 6f * d
+        val by = r.bottom - 5f * d
+        // The lock (the Zekey set's outline, in the hint colour) sits on a disc of the bar colour at the pill's lower right.
         val lockPixels = draw(locked)
         var inkPixels = 0
         for (y in (by - 5 * d).toInt()..(by + 5 * d).toInt()) for (x in (bx - 5 * d).toInt()..(bx + 5 * d).toInt()) {
@@ -149,13 +142,10 @@ class AiBarLabelTest {
             if (a.getPixel(x, y) != b.getPixel(x, y)) differing++
         }
         assertTrue("the badge is drawn ($differing px)", differing > (20 * d * d).toInt())
-        // Active hides the badge (the accent circle says it is open).
-        val activeLocked = strip(theme = theme, locked = true, active = true)
-        assertFalse(close(draw(activeLocked).getPixel(bx.toInt(), (by + 1.5f * d).toInt()), theme.hintText, 30))
     }
 
-    @Test fun talkBackHearsAiToolsInTheUiLanguage() {
-        for ((lang, name) in listOf("en" to "AI tools", "am" to "የAI መሣሪያዎች", "ti" to "መሳርሒታት AI", "om" to "Meeshaalee AI")) {
+    @Test fun talkBackHearsWriteWithAiInTheUiLanguage() {
+        for ((lang, name) in listOf("en" to "Write with AI", "am" to "በAI ይጻፉ", "ti" to "ብAI ጽሓፍ", "om" to "AI'n barreessi")) {
             val s = strip(context(lang))
             val n = s.accessibilityNodeProvider!!.createAccessibilityNodeInfo(s.idOf(Target.Shortcut(Tool.AI)))!!
             assertEquals(lang, name, n.contentDescription.toString())
@@ -164,7 +154,7 @@ class AiBarLabelTest {
         }
         val locked = strip(locked = true)
         assertEquals(
-            "AI tools, locked",
+            "Write with AI, locked",
             locked.accessibilityNodeProvider!!.createAccessibilityNodeInfo(locked.idOf(Target.Shortcut(Tool.AI)))!!.contentDescription.toString(),
         )
     }
