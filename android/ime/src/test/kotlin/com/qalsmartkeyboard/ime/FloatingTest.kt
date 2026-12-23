@@ -188,8 +188,8 @@ class FloatingTest {
             addView(popups)
         }
         val moves = ArrayList<FloatingPosition>()
-        val w = (411 * d).roundToInt()
-        val h = (891 * d).roundToInt()
+        val w = ctx.resources.displayMetrics.widthPixels
+        val h = ctx.resources.displayMetrics.heightPixels
 
         init {
             column.floating = true
@@ -243,6 +243,23 @@ class FloatingTest {
             c.keys.theme = t
             c.stack.draw(Canvas(Bitmap.createBitmap(c.w, c.h, Bitmap.Config.ARGB_8888)))
         }
+    }
+
+    /** U5.4 on top: a phone held sideways has a 46 dp row pitch; the floating card's rows are 0.85 of it (39.1 dp). */
+    @Test @Config(qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun inPhoneLandscapeTheCardsRowsAre085OfTheLandscapePitch() {
+        val c = Card()
+        val rows = c.controller.layout.rows.size
+        val docked = KeyboardSurface(ctx).also { it.controller = c.controller }.preferredHeightPx()
+        val floating = c.keys.preferredHeightPx()
+        val pitchDp = (docked - floating) / (rows * (1f - FloatingGeometry.ROW_FACTOR)) / d
+        // 46 dp (fewer when a tall layout must fit 55 % of the 411 dp height).
+        val expected = minOf(KeyboardMetrics.SHORT_LANDSCAPE_ROW_DP, 411 * KeyboardMetrics.SHORT_LANDSCAPE_SHARE / rows)
+        assertEquals(expected, pitchDp, 0.5f)
+        // The card: 420 dp, inside the short screen with the bars.
+        val card = c.card()
+        assertEquals((420 * d).roundToInt(), card.width())
+        assertTrue(c.stack.bounds().contains(card))
     }
 
     @Test fun aTapAtAKeysCentreInTheFloatingCardTypesThatKey() {
