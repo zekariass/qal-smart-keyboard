@@ -443,24 +443,55 @@ class UtilityPanelsTest {
         }
     }
 
-    @Test fun calculatorPadFitsWithItsDisplayInTheBar() {
-        val shown = ArrayList<String>()
-        val p = CalculatorPanelView(ctx).apply {
-            displayInBar = true
-            onDisplay = { text, _, _ -> shown += text }
-            controller = CalculatorController(onChanged = { refresh() })
-        }.opened()
+    @Test fun calculatorFitsWithItsDisplayAndInsertInThePanel() {
+        val p = CalculatorPanelView(ctx).apply { controller = CalculatorController(onChanged = { refresh() }) }.opened()
         assertFitsWithoutScrolling(p, "calculator", listOf(ctx.getString(R.string.util_insert), ctx.getString(R.string.util_copy), ctx.getString(R.string.calc_key_equals)))
-        assertEquals("0", shown.last())
+        // Nothing typed: the large line is the 0, there is no small line.
+        assertEquals("" to "0", p.displayLines.first.toString() to p.displayLines.second.toString())
         p.tap("7"); p.tap(ctx.getString(R.string.calc_key_plus)); p.tap("1")
-        assertEquals("7+1  = 8", shown.last())
+        // With a result: the expression small over "= 8".
+        assertEquals("7+1" to "= 8", p.displayLines.first.toString() to p.displayLines.second.toString())
     }
 
-    @Test fun calculatorWithoutABarKeepsItsDisplayAboveThePad() {
-        val p = CalculatorPanelView(ctx).apply { controller = CalculatorController(onChanged = { refresh() }) }.opened()
-        p.tap("7")
-        assertEquals("7", p.expressionText.toString())
-        assertControlsAreAccessible(p, "calculator (own display)")
+    @Test fun calculatorDisplayShowsTheExpressionOverTheResultAndErrorsInTheCautionColour() {
+        lateinit var p: CalculatorPanelView
+        val calc = CalculatorController(onChanged = { p.refresh() })
+        p = CalculatorPanelView(ctx).apply { controller = calc }.opened()
+        val normal = p.displayColor
+        calc.key(CalcKey.Digit(1)); calc.key(CalcKey.Op('÷')); calc.key(CalcKey.Digit(0)); calc.key(CalcKey.Equals)
+        assertEquals("1÷0", p.displayLines.first.toString())
+        assertEquals(ctx.getString(R.string.calc_error_div0), p.displayLines.second.toString())
+        assertEquals(p.theme.warn, p.displayColor)
+        assertTrue("the error is not drawn in the normal colour", p.displayColor != normal)
+    }
+
+    @Test fun calculatorPadKeepsEveryKeyAndStylesDigitsOperatorsAndEquals() {
+        val p = CalculatorPanelView(ctx).apply { controller = CalculatorController() }.opened()
+        val names = p.controls.map { (it.contentDescription ?: (it as TextView).text).toString() }
+        for (label in listOf("0", "1", "2", "3", "4", "5", "6", "7", "8", "9")) assertTrue("digit $label", label in names)
+        for (id in listOf(
+            R.string.calc_key_plus, R.string.calc_key_minus, R.string.calc_key_multiply, R.string.calc_key_divide, R.string.calc_key_power,
+            R.string.calc_key_percent, R.string.calc_key_open, R.string.calc_key_close, R.string.calc_key_clear, R.string.calc_key_backspace,
+            R.string.calc_key_dot, R.string.calc_key_equals, R.string.util_copy, R.string.util_insert,
+        )) assertTrue(ctx.getString(id), ctx.getString(id) in names)
+        assertEquals(24, p.controls.size)
+        fun key(label: String) = p.controls.first { (it.contentDescription ?: (it as TextView).text).toString() == label } as TextView
+        // Letter keys on the key fill, function keys on the function fill, = and Insert on the accent: the theme's tokens.
+        fun fillOf(v: TextView) = ((v.background as android.graphics.drawable.StateListDrawable).getStateDrawable(1) as android.graphics.drawable.GradientDrawable).color!!.defaultColor
+        assertEquals(p.theme.key, fillOf(key("7")))
+        assertEquals(p.theme.special, fillOf(key(ctx.getString(R.string.calc_key_plus))))
+        assertEquals(p.theme.accent, fillOf(key(ctx.getString(R.string.calc_key_equals))))
+        assertEquals(p.theme.accent, fillOf(key(ctx.getString(R.string.util_insert))))
+        assertEquals(p.theme.onAccent, key(ctx.getString(R.string.util_insert)).currentTextColor)
+    }
+
+    @Test fun calculatorDrawsDarkAndLightAndKeepsItsHeightAtLargeText() {
+        for (theme in listOf(com.qalsmartkeyboard.ime.theme.ThemeCatalog.classicLight, com.qalsmartkeyboard.ime.theme.ThemeCatalog.classicDark)) {
+            val p = CalculatorPanelView(ctx).apply { this.theme = theme; controller = CalculatorController(onChanged = { refresh() }) }.opened()
+            p.tap("9"); p.tap(ctx.getString(R.string.calc_key_multiply)); p.tap("9")
+            assertEquals(theme.stripText, p.displayColor)
+            p.draw(android.graphics.Canvas(android.graphics.Bitmap.createBitmap(widthPx, (PANEL_DP * d).toInt(), android.graphics.Bitmap.Config.ARGB_8888)))
+        }
     }
 
     @Test fun converterFitsInEveryMode() {

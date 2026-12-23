@@ -74,8 +74,8 @@ enum class ToolIcon {
     /** The tools hub's markers (U1.3): the Pro crown and the "on the bar" pin. */
     CROWN, PIN,
 
-    /** The clipboard panel's glyphs (U2.4): the kept-for-an-hour clock and a link clip. */
-    CLOCK, LINK,
+    /** The clipboard and passwords panels (U2.4, U2.7): the kept-for-an-hour clock, a link clip, the verified-app shield, the Fill key. */
+    CLOCK, LINK, SHIELD, KEY,
 }
 
 object ToolIcons {
@@ -143,6 +143,8 @@ object ToolIcons {
         put(ToolIcon.PIN, R.drawable.zk_ic_pin)
         put(ToolIcon.CLOCK, R.drawable.zk_ic_clock)
         put(ToolIcon.LINK, R.drawable.zk_ic_link)
+        put(ToolIcon.SHIELD, R.drawable.zk_ic_shield)
+        put(ToolIcon.KEY, R.drawable.zk_ic_key)
     }
 
     /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */

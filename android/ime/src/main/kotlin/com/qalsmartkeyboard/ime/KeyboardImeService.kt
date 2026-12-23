@@ -1760,15 +1760,6 @@ class KeyboardImeService : InputMethodService() {
             it.visibility = View.GONE
             it.heightProvider = { k.preferredHeightPx() }
             it.controller = calculator
-            // The display lives in the panel bar (one line after the back arrow) so the pad takes the whole key area.
-            it.displayInBar = true
-            it.onDisplay = { text, spoken, warn ->
-                if (tools.panel == ToolPanel.CALCULATOR) {
-                    strip?.panelDetailWarn = warn
-                    strip?.panelDetailDescription = spoken
-                    strip?.panelDetail = text
-                }
-            }
             it.onInsert = ::insertFromUtility
             it.onCopy = ::copyFromUtility
             it.haptics = { controller.prefs.hapticsEnabled }

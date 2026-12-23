@@ -1050,7 +1050,7 @@
     <string name="ai_replace_text">Replace text</string>
     <string name="ai_insert_at_cursor">Insert at cursor</string>
     <string name="ai_show_changes">Show changes</string>
-    <!-- U2.4 Clipboard panel -->
+    <!-- U2.4 Clipboard and U2.7 Passwords panels -->
     <string name="clip_note">Kept for 1 hour, up to %1$d items. Passwords are never kept.</string>
     <string name="clip_empty_note">Copied text is kept for 1 hour, up to %1$d items. Passwords are never kept. Long-press a clip to pin it.</string>
     <string name="clip_age_now">Just now</string>
@@ -1060,4 +1060,7 @@
     <string name="clip_pin_item">Pin</string>
     <string name="clip_unpin_item">Unpin</string>
     <string name="clip_pin_limit">You can pin up to %1$d clips. Unpin one first.</string>
+    <string name="vault_filling_for">Filling for %1$s</string>
+    <string name="vault_from_play">%1$s · from Google Play</string>
+    <string name="vault_never_shown">Passwords are filled, never shown here.</string>
 </resources>
