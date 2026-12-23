@@ -66,7 +66,7 @@ data class SettingsHomeActions(
  * The Settings tab root (U3.4, Figma "H2 · Settings"): a large bar, the search field, and grouped rows with an icon and
  * one line saying what is set now. Where each earlier entry went: the theme strip lives in the Themes tab; Write Email
  * with AI, Word Art and the Creative studio in the Create tab; Passwords stays here and is a tile on Home. "Typing &
- * autocorrect" and "Keys & layout" both open Preferences until U3.5 splits it.
+ * autocorrect" and "Keys & layout" are their own pages (U3.5; they replaced Preferences).
  */
 @Composable
 fun SettingsHomePage(
@@ -95,13 +95,13 @@ fun SettingsHomePage(
                 stringResource(R.string.settings_typing_title),
                 stringResource(R.string.settings_typing_summary),
                 ImeR.drawable.zk_ic_spell_check,
-                { actions.open(SettingsPage.PREFERENCES) },
+                { actions.open(SettingsPage.TYPING) },
             )
             HubRow(
                 stringResource(R.string.settings_keys_title),
                 stringResource(R.string.settings_keys_summary),
                 ImeR.drawable.zk_ic_layout,
-                { actions.open(SettingsPage.PREFERENCES) },
+                { actions.open(SettingsPage.KEYS_LAYOUT) },
             )
             HubRow(stringResource(R.string.settings_voice_typing), voiceSummary(settings), ImeR.drawable.zk_ic_mic, { actions.open(SettingsPage.VOICE) })
             HubRow(
@@ -121,7 +121,7 @@ fun SettingsHomePage(
                 ImeR.drawable.zk_ic_translate,
                 { actions.open(SettingsPage.TRANSLATION) },
             )
-            // The same switch as in Preferences: the row toggles it in place.
+            // Clipboard history has no other page since U3.5: the row toggles the setting in place.
             ListRow(
                 title = stringResource(R.string.settings_clipboard_history),
                 subtitle = stringResource(R.string.settings_clipboard_history_summary),

@@ -12,7 +12,11 @@ enum class SettingsPage {
     /** One typing language; [SettingsDestination.arg] is its code. */
     LANGUAGE,
     ALL_LANGUAGES,
-    PREFERENCES,
+    /** Typing & autocorrect (U3.5). */
+    TYPING,
+
+    /** Keys & layout (U3.5). */
+    KEYS_LAYOUT,
     VOICE,
     VOICE_INSERT_LANGUAGE,
     TRANSLATION,

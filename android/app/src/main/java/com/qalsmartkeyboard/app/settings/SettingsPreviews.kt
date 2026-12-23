@@ -74,8 +74,32 @@ private fun LanguageDetailPreview(settings: KeyboardSettings) = LanguagePage(
     onRemove = {},
 )
 
-@Preview(name = "Preferences", widthDp = 360, heightDp = 640)
+@Preview(name = "Typing & autocorrect", widthDp = 360, heightDp = 900)
 @Composable
-private fun PreferencesPreview() = Themed(false) {
-    PreferencesPage(sample, onBack = {}, onUpdate = {})
+private fun TypingPreview() = Themed(false) {
+    TypingPage(sample, onBack = {}, onUpdate = {}, onOpenDictionary = {})
+}
+
+@Preview(name = "Typing & autocorrect, dark", widthDp = 360, heightDp = 900)
+@Composable
+private fun TypingDarkPreview() = Themed(true) {
+    TypingPage(sample, onBack = {}, onUpdate = {}, onOpenDictionary = {})
+}
+
+@Preview(name = "Keys & layout", widthDp = 360, heightDp = 760)
+@Composable
+private fun KeysLayoutPreview() = Themed(false) {
+    KeysLayoutPage(sample, onBack = {}, onUpdate = {})
+}
+
+@Preview(name = "Keys & layout, dark, tall keys", widthDp = 360, heightDp = 760)
+@Composable
+private fun KeysLayoutDarkPreview() = Themed(true) {
+    KeysLayoutPage(sample.copy(keyHeightPercent = 125), onBack = {}, onUpdate = {})
+}
+
+@Preview(name = "Keys & layout, large text", widthDp = 360, heightDp = 900, fontScale = 1.3f)
+@Composable
+private fun KeysLayoutLargeTextPreview() = Themed(false) {
+    KeysLayoutPage(sample, onBack = {}, onUpdate = {})
 }

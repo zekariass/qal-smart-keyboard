@@ -5,23 +5,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -29,82 +24,11 @@ import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.languageName
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.LanguageRules
-import com.qalsmartkeyboard.data.NumeralStyle
 import com.qalsmartkeyboard.ime.ai.TranslationCatalog
 import com.qalsmartkeyboard.ime.ai.TranslationLanguageSearch
-import kotlin.math.roundToInt
 
 /** Applies a change to the stored settings (the host launches `SettingsRepository.update`). */
 typealias SettingsUpdate = ((KeyboardSettings) -> KeyboardSettings) -> Unit
-
-/** "Preferences": key feedback, key height, clipboard history, text correction (ADR 0039) and numerals. */
-@Composable
-fun PreferencesPage(settings: KeyboardSettings, onBack: () -> Unit, onUpdate: SettingsUpdate, modifier: Modifier = Modifier) {
-    SettingsScaffold(stringResource(R.string.settings_preferences), onBack, modifier) {
-        SettingsHeader(stringResource(R.string.settings_prefs_keys))
-        SettingsSwitchRow(stringResource(R.string.settings_haptics), settings.hapticsEnabled, { on -> onUpdate { it.copy(hapticsEnabled = on) } })
-        SettingsSwitchRow(stringResource(R.string.settings_key_preview), settings.keyPreviewEnabled, { on -> onUpdate { it.copy(keyPreviewEnabled = on) } })
-        // ADR 0043: Gboard's "Number row".
-        SettingsSwitchRow(
-            stringResource(R.string.settings_number_row), settings.numberRow, { on -> onUpdate { it.copy(numberRow = on) } },
-            summary = stringResource(R.string.settings_number_row_summary),
-        )
-        // The slider moves freely and is saved when let go, so a drag is one write (and one sync), not dozens.
-        var height by remember(settings.keyHeightPercent) { mutableFloatStateOf(settings.keyHeightPercent.toFloat()) }
-        val heightLabel = stringResource(R.string.settings_key_height, height.roundToInt())
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
-            Text(heightLabel, style = MaterialTheme.typography.bodyLarge)
-            Slider(
-                value = height,
-                onValueChange = { height = it },
-                onValueChangeFinished = { val v = height.roundToInt(); onUpdate { it.copy(keyHeightPercent = v) } },
-                valueRange = KeyboardSettings.KEY_HEIGHT_MIN.toFloat()..KeyboardSettings.KEY_HEIGHT_MAX.toFloat(),
-                modifier = Modifier.semantics { contentDescription = heightLabel },
-            )
-        }
-        // ADR 0035: the keyboard's clipboard panel keeps recent copies in memory only.
-        SettingsSwitchRow(
-            stringResource(R.string.settings_clipboard_history), settings.clipboardHistoryEnabled,
-            { on -> onUpdate { it.copy(clipboardHistoryEnabled = on) } },
-            summary = stringResource(R.string.settings_clipboard_history_summary),
-        )
-        // ADR 0039: prediction and learning switches (per-language "Show suggestions" stay on the language pages).
-        SettingsHeader(stringResource(R.string.settings_prefs_text))
-        SettingsSwitchRow(
-            stringResource(R.string.settings_next_word), settings.nextWordPredictions,
-            { on -> onUpdate { it.copy(nextWordPredictions = on) } },
-            summary = stringResource(R.string.settings_next_word_summary),
-        )
-        SettingsSwitchRow(
-            stringResource(R.string.settings_autocorrect_en), settings.autocorrectEnglish,
-            { on -> onUpdate { it.copy(autocorrectEnglish = on) } },
-            summary = stringResource(R.string.settings_autocorrect_summary),
-        )
-        SettingsSwitchRow(
-            stringResource(R.string.settings_autocorrect_om), settings.autocorrectOromo,
-            { on -> onUpdate { it.copy(autocorrectOromo = on) } },
-        )
-        SettingsSwitchRow(
-            stringResource(R.string.settings_learn_words), settings.learnWords,
-            { on -> onUpdate { it.copy(learnWords = on) } },
-            summary = stringResource(R.string.settings_learn_words_summary),
-        )
-        SettingsHeader(stringResource(R.string.settings_numerals_title))
-        Column(Modifier.selectableGroup()) {
-            NumeralStyle.entries.forEach { n ->
-                val ethiopic = n == NumeralStyle.ETHIOPIC
-                SettingsRadioRow(
-                    title = stringResource(if (ethiopic) R.string.settings_numerals_ethiopic else R.string.settings_numerals_western),
-                    // ADR 0043 / 0044: the style in force (Western first until one is picked); picking one records the choice.
-                    selected = settings.effectiveNumeralStyle == n,
-                    onSelect = { onUpdate { it.copy(numeralStyle = n, numeralStyleChosen = true) } },
-                    summary = stringResource(if (ethiopic) R.string.settings_numerals_ethiopic_sample else R.string.settings_numerals_western_sample),
-                )
-            }
-        }
-        SettingsNote(stringResource(R.string.settings_numerals_note))
-    }
-}
 
 /**
  * "Voice typing" (ADR 0029): the microphone in the keyboard bar, and where the audio goes. ADR 0049 D6: the follow-up

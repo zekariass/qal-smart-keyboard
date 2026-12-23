@@ -1265,4 +1265,24 @@
     <string name="lang_remove_title">Remove %1$s?</string>
     <string name="lang_remove_message">It is taken off your keyboard languages. You can add it back anytime.</string>
     <string name="lang_remove_confirm">Remove</string>
+    <!-- U3.5: Typing &amp; autocorrect, Keys &amp; layout -->
+    <string name="typing_suggestions_header">Suggestions</string>
+    <string name="typing_suggestions_row_summary">Word choices above the keys</string>
+    <string name="typing_autocorrect_header">Autocorrect</string>
+    <string name="typing_autocorrect_row_summary">Fixes clear typos when you press space</string>
+    <string name="typing_autocorrect_om_summary">Early version: the word list is small, so it may change correct words</string>
+    <string name="typing_uses_suggestions">Uses suggestions. Autocorrect is not available.</string>
+    <string name="typing_learned_note">Learned words stay on this phone. See or clear them in Personal dictionary.</string>
+    <string name="typing_open_dictionary">Open Personal dictionary</string>
+    <string name="keys_height_title">Key height</string>
+    <string name="keys_height_short">Short</string>
+    <string name="keys_height_medium">Medium</string>
+    <string name="keys_height_tall">Tall</string>
+    <string name="keys_height_value">%1$s · %2$d%%</string>
+    <string name="keys_key_preview_summary">Show a bigger key while pressing</string>
+    <string name="keys_mode_title">Keyboard mode</string>
+    <string name="keys_mode_full">Full width</string>
+    <string name="keys_mode_soon">One-handed and floating are coming soon</string>
+    <string name="keys_preview_header">Live preview</string>
+    <string name="keys_preview_description">Keyboard preview at key height %1$d%%</string>
 </resources>
