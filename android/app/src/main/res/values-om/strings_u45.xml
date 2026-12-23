@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): not yet reviewed by native speakers. -->
+<resources>
+    <string name="pvx_title">Iccitii fi daataa</string>
+    <string name="pvx_promise">Waan barreessitan bilbila kana irra turu. Waan armaan gaditti eeyyamtan qofatu ergama.</string>
+    <string name="pvx_group_ai">AI</string>
+    <string name="pvx_group_improve">Zekey fooyyessuuf gargaari</string>
+    <string name="pvx_group_more">Filannoowwan dabalataa</string>
+    <string name="pvx_group_legal">Haalawwan fi beeksisoota</string>
+    <string name="pvx_group_handling">Daataan kee akkamitti qabama</string>
+    <string name="pvx_group_data">Daataa kee</string>
+    <string name="pvx_short_ai">Barruu tarkaanfii AI ati hojjette qofa ergada</string>
+    <string name="pvx_short_history">Iccitiin cufame · jalqabarraa cufaadha</string>
+    <string name="pvx_short_style">Bu\'aan AI akkaataa barreeffama keetii hordofa</string>
+    <string name="pvx_short_analytics">Amaloota fayyadamte lakkaa\'a, barruu hin lakkaa\'u</string>
+    <string name="pvx_short_feedback">Yaada madaallii AI irratti barreessitu</string>
+    <string name="pvx_short_audio">Sagaleen jalqabarraa hin kuufamu</string>
+    <string name="pvx_short_community">Afaanota fooyyessuuf jechootaa fi sirreeffama qoodi</string>
+    <string name="pvx_short_marketing">Oduu amaloota haaraa fi dhiyeessii</string>
+    <string name="pvx_short_creative">Suuraaleen sarvara keenya irratti kuufamu · dhuma-dhumaan iccitiin hin cufamne</string>
+    <string name="pvx_short_payment">Kaffaltii yeroo qopheessitu ni kennama</string>
+    <string name="pvx_download">Daataa koo buusi</string>
+    <string name="pvx_delete_account">Akaawuntii haqi</string>
+    <string name="pvx_delete_account_sub">Akaawuntii fi daataa duumessaa guyyaa 14 booda baasa</string>
+</resources>

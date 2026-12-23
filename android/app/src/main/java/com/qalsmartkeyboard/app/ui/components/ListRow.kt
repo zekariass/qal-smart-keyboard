@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -72,6 +73,8 @@ fun ListRow(
     onClick: (() -> Unit)? = null,
     enabled: Boolean = true,
     showDivider: Boolean = false,
+    /** Overrides the title colour while the row is enabled (a destructive row uses the danger colour). */
+    titleColor: Color = Color.Unspecified,
 ) {
     val colors = ZekeyTheme.colors
     val minHeight = if (subtitle != null) 64.dp else 56.dp
@@ -121,7 +124,7 @@ fun ListRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (enabled) colors.textPrimary else colors.textTertiary,
+                color = if (!enabled) colors.textTertiary else if (titleColor != Color.Unspecified) titleColor else colors.textPrimary,
             )
             if (subtitle != null) {
                 Text(

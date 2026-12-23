@@ -77,7 +77,7 @@ class VoicePermissionTest {
 
     @Test fun thePrivacyDashboardExplainsVoiceTyping() {
         compose.setContent { PrivacyDashboardScreen(AccountStatus.Registered, ConsentsState(), DeletionState(), false, {}, {}, {}) }
-        compose.onNodeWithText("Voice typing").assertExists()
+        compose.onNodeWithText("VOICE TYPING").assertExists()
         compose.onNodeWithText("Zekey doesn't record, store or send your voice", substring = true).assertExists()
     }
 }

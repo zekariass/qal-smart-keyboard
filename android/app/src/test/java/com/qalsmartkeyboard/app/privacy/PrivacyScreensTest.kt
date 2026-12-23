@@ -1,6 +1,12 @@
 package com.qalsmartkeyboard.app.privacy
 
+import android.content.Context
+import androidx.annotation.StringRes
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
@@ -28,106 +34,200 @@ class PrivacyScreensTest {
 
     private fun granted(code: String, on: Boolean) = ConsentRecord(code, "1", on, 1_795_000_000_000L)
 
-    // ---- dashboard
+    // ---- privacy page (dashboard)
 
-    @Test fun dashboardSaysWhatStaysOnTheDeviceAndWhatIsSent() {
-        compose.setContent { PrivacyDashboardScreen(registered, ConsentsState(), DeletionState(), false, {}, {}, {}) }
-        compose.onNodeWithText("Stays on this device").assertExists()
+    private fun page(
+        account: AccountStatus = registered,
+        state: ConsentsState = ConsentsState(loaded = true),
+        deletion: DeletionState = DeletionState(),
+        historyOn: Boolean = false,
+        onOpen: (PrivacyRoute) -> Unit = {},
+        onSignIn: () -> Unit = {},
+        onSet: (String, Boolean) -> Unit = { _, _ -> },
+        onDismissWithdrawn: () -> Unit = {},
+        crashReportsOn: Boolean = true,
+        onCrashReports: (Boolean) -> Unit = {},
+        syncCard: @androidx.compose.runtime.Composable () -> Unit = {},
+    ) = compose.setContent {
+        PrivacyDashboardScreen(
+            account, state, deletion, historyOn, onOpen, onSignIn, {},
+            crashReportsOn = crashReportsOn, onCrashReports = onCrashReports,
+            onSet = onSet, onDismissWithdrawn = onDismissWithdrawn, syncCard = syncCard,
+        )
+    }
+
+    @Test fun thePageOpensWithThePromiseAndSaysWhatStaysOnTheDeviceAndWhatIsSent() {
+        page()
+        compose.onNodeWithText("Privacy & data").assertExists()
+        compose.onNodeWithText("What you type stays on this phone. Only what you allow below is ever sent.").assertExists()
+        compose.onNodeWithText("STAYS ON THIS DEVICE").assertExists()
         compose.onNodeWithText("Everything you type. Keystrokes and drafts are never sent, logged or used for statistics.").assertExists()
-        compose.onNodeWithText("Sent to our servers").assertExists()
+        compose.onNodeWithText("SENT TO OUR SERVERS").assertExists()
         compose.onNodeWithText("Only when you tap an AI action: the text of that action, and nothing else. It is processed and not stored, unless you turned on AI history.").assertExists()
     }
 
-    @Test fun dashboardShowsConsentAndHistoryStatesAndOpensTheScreens() {
-        val opened = mutableListOf<PrivacyRoute>()
-        val state = ConsentsState(loaded = true, current = mapOf("AI_PROCESSING" to granted("AI_PROCESSING", true), "ANALYTICS" to granted("ANALYTICS", false)))
-        compose.setContent { PrivacyDashboardScreen(registered, state, DeletionState(), true, { opened += it }, {}, {}) }
-        compose.onNodeWithText("Manage consents").performClick()
-        compose.onNodeWithText("AI history").performClick()
-        compose.onNodeWithText("Export my data").performClick()
-        compose.onNodeWithText("Delete my account").performClick()
-        assertEquals(listOf(PrivacyRoute.CONSENTS, PrivacyRoute.HISTORY, PrivacyRoute.EXPORT, PrivacyRoute.DELETE), opened)
-    }
-
-    @Test fun dashboardForAGuestExplainsWhatApplies() {
-        compose.setContent { PrivacyDashboardScreen(AccountStatus.Guest, ConsentsState(), DeletionState(), false, {}, {}, {}) }
-        compose.onNodeWithText("You are using a guest session. You can export or delete its data. Dictionary sync is only for accounts with a phone number or Google sign-in.").assertExists()
-        compose.onNodeWithText("Export my data").assertIsEnabled()
-    }
-
-    @Test fun dashboardWhenSignedOutOffersSignIn() {
-        var taps = 0
-        compose.setContent { PrivacyDashboardScreen(signedOut, ConsentsState(), DeletionState(), false, {}, { taps++ }, {}) }
-        compose.onNodeWithText("Sign in").performClick()
-        assertEquals(1, taps)
-        compose.onNodeWithText("Stays on this device").assertExists()
-    }
-
-    @Test fun dashboardShowsAPendingDeletionWithACancelEntry() {
-        val pending = DeletionState(DeletionPhase.PENDING, DeletionInfo("i", "SCHEDULED", 1L, 1_796_198_400_000L, 0))
-        val opened = mutableListOf<PrivacyRoute>()
-        compose.setContent { PrivacyDashboardScreen(registered, ConsentsState(), pending, false, { opened += it }, {}, {}) }
-        compose.onNodeWithText("Cancel deletion").performClick()
-        assertEquals(listOf(PrivacyRoute.DELETE), opened)
-    }
-
-    @Test fun dashboardCrashReportSwitchSaysNoTypedTextAndWorksSignedOut() {
-        val changes = mutableListOf<Boolean>()
-        compose.setContent {
-            PrivacyDashboardScreen(signedOut, ConsentsState(), DeletionState(), false, {}, {}, {}, crashReportsOn = true, onCrashReports = { changes += it })
+    @Test fun everyConsentOfTheCatalogIsListed() {
+        page(syncCard = { androidx.compose.material3.Text("A2.4 sync card") })
+        for (def in ConsentCatalog.all) {
+            if (def.kind == ConsentKind.SYNC_CARD) {
+                compose.onNodeWithText("A2.4 sync card").assertExists()
+            } else {
+                compose.onNodeWithTag(consentRowTag(def.code)).assertExists()
+                val title = str(def.title)
+                assertEquals("$title is listed once", 1, nodeCount(title))
+            }
         }
-        compose.onNodeWithText("Send crash reports — no typed text, ever").assertExists()
-        compose.onNode(isToggleable()).assertIsEnabled().performClick()
-        assertEquals(listOf(false), changes)
     }
 
-    // ---- consents
+    @Test fun everyOptionalConsentHasAShortDescriptionUnderItsRow() {
+        page()
+        for (def in ConsentCatalog.all.filter { it.kind == ConsentKind.SWITCH || it.kind == ConsentKind.INFO }) {
+            val text = str(consentShortText(def))
+            assertEquals("${def.code} has its own short text", true, text != str(def.body))
+            assertEquals("${def.code}: $text", 1, nodeCount(text))
+        }
+    }
 
-    @Test fun termsAndPrivacyAreAcceptedAndRequiredWithoutASwitch() {
-        val state = ConsentsState(loaded = true, current = mapOf("TERMS_ACCEPTANCE" to granted("TERMS_ACCEPTANCE", true)))
-        compose.setContent { ConsentsScreen(registered, state, { _, _ -> }, {}, {}, {}, {}, {}) }
-        compose.onNodeWithText("Terms of use").assertExists()
-        compose.onNodeWithText("Privacy notice").assertExists()
-        compose.onNodeWithText("Required to use an account").assertExists() // the privacy notice has no record yet
-        assertEquals(2, nodeCount("This cannot be withdrawn. To stop, delete your account."))
-        assertEquals(2, nodeCount("Read the text"))
+    @Test fun theGroupsFollowTheFrame() {
+        val optional = ConsentCatalog.all.filter { it.kind == ConsentKind.SWITCH || it.kind == ConsentKind.INFO }.map { it.code }
+        val grouped = PrivacyGroups.ai + PrivacyGroups.improve + PrivacyGroups.more().map { it.code }
+        assertEquals(optional.sorted(), grouped.sorted())
+        assertEquals(listOf("TERMS_ACCEPTANCE", "PRIVACY_NOTICE"), PrivacyGroups.required().map { it.code })
+        assertEquals(
+            listOf("COMMUNITY_CONTRIBUTION", "CREATIVE_BACKUP", "MARKETING", "PAYMENT_MANDATE").sorted(),
+            PrivacyGroups.more().map { it.code }.sorted(),
+        )
     }
 
     @Test fun grantingIsOneTapWithdrawingAsksFirstAndExplainsTheEffect() {
         val calls = mutableListOf<Pair<String, Boolean>>()
         val state = ConsentsState(loaded = true, current = mapOf("AI_PROCESSING" to granted("AI_PROCESSING", true), "ANALYTICS" to granted("ANALYTICS", false)))
-        compose.setContent { ConsentsScreen(registered, state, { c, g -> calls += c to g }, {}, {}, {}, {}, {}) }
-        // Withdraw AI processing: confirmation with the effect text first.
-        switches()[0].performClick() // the first SWITCH consent is AI processing
+        page(state = state, onSet = { c, g -> calls += c to g })
+        // Turning it on is immediate.
+        compose.onNodeWithTag(consentRowTag("ANALYTICS")).performClick()
+        assertEquals(listOf("ANALYTICS" to true), calls)
+        calls.clear()
+        // Turning it off shows the consent's effect text first.
+        compose.onNodeWithTag(consentRowTag("AI_PROCESSING")).performClick()
         compose.onNodeWithText("AI actions stop working until you allow this again. Typing is not affected.").assertExists()
         assertEquals(emptyList<Pair<String, Boolean>>(), calls)
         compose.onNodeWithText("Withdraw").performClick()
         assertEquals(listOf("AI_PROCESSING" to false), calls)
     }
 
-    @Test fun dictionarySyncUsesTheEmbeddedCardNotASecondSwitch() {
-        compose.setContent {
-            ConsentsScreen(registered, ConsentsState(loaded = true), { _, _ -> }, {}, {}, {}, {}, {}, syncCard = {
-                androidx.compose.material3.Text("A2.4 sync card")
-            })
+    @Test fun cancellingTheConfirmationChangesNothing() {
+        val calls = mutableListOf<Pair<String, Boolean>>()
+        page(state = ConsentsState(loaded = true, current = mapOf("MARKETING" to granted("MARKETING", true))), onSet = { c, g -> calls += c to g })
+        compose.onNodeWithTag(consentRowTag("MARKETING")).performClick()
+        compose.onNodeWithText("You will no longer get news and offers.").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<Pair<String, Boolean>>(), calls)
+    }
+
+    @Test fun everySwitchConsentWithdrawsOnlyAfterItsEffectIsShown() {
+        val switchConsents = ConsentCatalog.all.filter { it.kind == ConsentKind.SWITCH }
+        val calls = mutableListOf<Pair<String, Boolean>>()
+        val state = ConsentsState(loaded = true, current = switchConsents.associate { it.code to granted(it.code, true) })
+        page(state = state, onSet = { c, g -> calls += c to g })
+        for (def in switchConsents) {
+            compose.onNodeWithTag(consentRowTag(def.code)).performClick()
+            compose.onNodeWithText(str(def.effect!!)).assertExists()
+            assertEquals(emptyList<Pair<String, Boolean>>(), calls)
+            compose.onNodeWithText("Withdraw").performClick()
+            assertEquals(listOf(def.code to false), calls)
+            calls.clear()
         }
+    }
+
+    @Test fun termsAndPrivacyAreAcceptedAndRequiredWithoutASwitch() {
+        page(state = ConsentsState(loaded = true, current = mapOf("TERMS_ACCEPTANCE" to granted("TERMS_ACCEPTANCE", true))))
+        compose.onNodeWithTag(consentRowTag("TERMS_ACCEPTANCE")).assertExists().assert(!isToggleable())
+        compose.onNodeWithTag(consentRowTag("PRIVACY_NOTICE")).assertExists().assert(!isToggleable())
+        compose.onNodeWithText("Required to use an account").assertExists() // the privacy notice has no record yet
+        assertEquals(1, nodeCount("This cannot be withdrawn. To stop, delete your account."))
+    }
+
+    @Test fun dictionarySyncUsesTheEmbeddedCardNotASecondSwitch() {
+        page(syncCard = { androidx.compose.material3.Text("A2.4 sync card") })
         compose.onNodeWithText("A2.4 sync card").assertExists()
-        assertEquals(ConsentCatalog.all.count { it.kind == ConsentKind.SWITCH }, switches().fetchSemanticsNodes().size)
+        // One switch per switch consent, plus the crash-report switch.
+        assertEquals(ConsentCatalog.all.count { it.kind == ConsentKind.SWITCH } + 1, switches().fetchSemanticsNodes().size)
+    }
+
+    @Test fun thePaymentMandateIsShownButNotSwitchedHere() {
+        page(state = ConsentsState(loaded = true, current = mapOf("PAYMENT_MANDATE" to granted("PAYMENT_MANDATE", true))))
+        compose.onNodeWithTag(consentRowTag("PAYMENT_MANDATE")).assertExists().assert(!isToggleable())
+        compose.onNodeWithText("Given when you set up a payment").assertExists()
     }
 
     @Test fun aWithdrawalShowsItsEffectAndForHistoryALinkToTheSavedItems() {
-        var opened = 0
-        val state = ConsentsState(loaded = true, justWithdrawn = "SAVE_AI_HISTORY")
-        compose.setContent { ConsentsScreen(registered, state, { _, _ -> }, {}, { opened++ }, {}, {}, {}) }
+        val opened = mutableListOf<PrivacyRoute>()
+        var dismissed = 0
+        page(state = ConsentsState(loaded = true, justWithdrawn = "SAVE_AI_HISTORY"), onOpen = { opened += it }, onDismissWithdrawn = { dismissed++ })
         compose.onNodeWithText("Consent withdrawn").assertExists()
         compose.onNodeWithText("New AI results are no longer saved. Items already saved stay until you delete them in AI history.").assertExists()
-        compose.onAllNodesWithText("AI history")[0].performClick()
-        assertEquals(1, opened)
+        compose.onNodeWithTag(PV_ROW_HISTORY_TAG).assertExists()
+        compose.onAllNodesWithText("AI history")[0].performClick() // the card's button comes before the row
+        assertEquals(listOf(PrivacyRoute.HISTORY), opened)
+        compose.onNodeWithText("OK").performClick()
+        assertEquals(1, dismissed)
     }
 
-    @Test fun signedOutConsentSwitchesAreOff() {
-        compose.setContent { ConsentsScreen(signedOut, ConsentsState(), { _, _ -> }, {}, {}, {}, {}, {}) }
-        for (i in 0 until switches().fetchSemanticsNodes().size) switches()[i].assertIsNotEnabled()
+    @Test fun signedOutConsentSwitchesAreOffAndSignInIsOffered() {
+        var taps = 0
+        page(account = signedOut, state = ConsentsState(), onSignIn = { taps++ })
+        for (def in ConsentCatalog.all.filter { it.kind == ConsentKind.SWITCH }) compose.onNodeWithTag(consentRowTag(def.code)).assertIsNotEnabled()
+        compose.onNodeWithText("Sign in").performClick()
+        assertEquals(1, taps)
+        compose.onNodeWithText("STAYS ON THIS DEVICE").assertExists()
+    }
+
+    @Test fun theSwitchesWaitUntilTheDecisionsAreLoaded() {
+        page(state = ConsentsState(loaded = false))
+        compose.onNodeWithTag(consentRowTag("AI_PROCESSING")).assertIsNotEnabled()
+    }
+
+    @Test fun theRowsOpenHistoryConsentHistoryDownloadAndDeletion() {
+        val opened = mutableListOf<PrivacyRoute>()
+        page(historyOn = true, onOpen = { opened += it })
+        compose.onNodeWithText("History is on").assertExists()
+        compose.onNodeWithTag(PV_ROW_HISTORY_TAG).performClick()
+        compose.onNodeWithTag(PV_ROW_CONSENT_HISTORY_TAG).performClick()
+        compose.onNodeWithText("Download my data").performClick()
+        compose.onNodeWithText("Delete account").performClick()
+        assertEquals(listOf(PrivacyRoute.HISTORY, PrivacyRoute.CONSENT_HISTORY, PrivacyRoute.EXPORT, PrivacyRoute.DELETE), opened)
+        compose.onNodeWithText("Removes your account and cloud data after 14 days").assertExists()
+    }
+
+    @Test fun deleteAccountIsTheLastRow() {
+        page()
+        val y = { tag: String -> compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y }
+        val delete = y(PV_ROW_DELETE_TAG)
+        for (tag in listOf(PV_ROW_HISTORY_TAG, PV_ROW_CONSENT_HISTORY_TAG, PV_ROW_DOWNLOAD_TAG, PV_CRASH_TAG, consentRowTag("AI_PROCESSING"), consentRowTag("PAYMENT_MANDATE"))) {
+            assertEquals("$tag is above Delete account", true, y(tag) < delete)
+        }
+    }
+
+    @Test fun thePageForAGuestExplainsWhatApplies() {
+        page(account = AccountStatus.Guest)
+        compose.onNodeWithText("You are using a guest session. You can export or delete its data. Dictionary sync is only for accounts with a phone number or Google sign-in.").assertExists()
+        compose.onNodeWithTag(PV_ROW_DOWNLOAD_TAG).assertIsEnabled()
+    }
+
+    @Test fun aPendingDeletionShowsTheDateAndACancelEntry() {
+        val pending = DeletionState(DeletionPhase.PENDING, DeletionInfo("i", "SCHEDULED", 1L, 1_796_198_400_000L, 0))
+        val opened = mutableListOf<PrivacyRoute>()
+        page(deletion = pending, onOpen = { opened += it })
+        compose.onNodeWithText("Cancel deletion").performClick()
+        assertEquals(listOf(PrivacyRoute.DELETE), opened)
+    }
+
+    @Test fun crashReportSwitchSaysNoTypedTextAndWorksSignedOut() {
+        val changes = mutableListOf<Boolean>()
+        page(account = signedOut, state = ConsentsState(), onCrashReports = { changes += it })
+        compose.onNodeWithText("Send crash reports — no typed text, ever").assertExists()
+        compose.onNodeWithTag(PV_CRASH_TAG).assertIsEnabled().performClick()
+        assertEquals(listOf(false), changes)
     }
 
     @Test fun consentHistoryListsDecisionsAndLoadsMore() {
@@ -303,6 +403,8 @@ class PrivacyScreensTest {
     }
 
     // ---- helpers
+
+    private fun str(@StringRes id: Int): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
 
     private fun nodeCount(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().size
 
