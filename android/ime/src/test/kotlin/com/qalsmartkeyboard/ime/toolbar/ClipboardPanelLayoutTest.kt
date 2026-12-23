@@ -80,13 +80,19 @@ class ClipboardPanelLayoutTest {
 
     // ---- 0 clips ---------------------------------------------------------------------------------------------------
 
-    @Test fun noClipsShowsTheEmptyStateWithTheRulesAndNoCardsOrClearAll() {
+    @Test fun noClipsShowsTheEmptyStateWithTheRealRetentionAndNoButtonOrCards() {
         val p = panel()
         assertEquals(keysPx, p.measuredHeight)
         assertTrue(p.shown.isEmpty())
         val all = texts(p)
-        assertTrue("Text you copy will appear here" in all)
-        assertTrue("the rules are stated", all.any { it.startsWith("Copied text is kept for 1 hour, up to 20 items. Passwords are never kept.") })
+        assertTrue("Nothing copied yet" in all)
+        // The hour in the words comes from the code's own retention, so they cannot drift apart.
+        assertEquals(60L * 60_000, ClipboardHistory.TTL_MS)
+        assertTrue("states the retention and that pins are kept", "Things you copy show up here for 1 hour. Pin the ones you want to keep." in all)
+        assertEquals(ToolIcon.CLIPBOARD, p.emptyState.icon)
+        assertNull("no button", p.emptyState.primaryButton)
+        assertNull(p.emptyState.secondaryButton)
+        assertEquals(View.VISIBLE, p.emptyState.parent.let { (it as View).visibility })
         assertNull(p.clearAllButton)
         assertNull(p.noteText)
         assertNull(p.cardFor(1))
@@ -97,7 +103,8 @@ class ClipboardPanelLayoutTest {
         val p = panel(on = false)
         val all = texts(p)
         assertTrue("Clipboard history is off" in all)
-        assertTrue("no rules are promised for a history that is off", all.none { it.contains("Kept for 1 hour") || it.contains("kept for 1 hour") })
+        assertTrue("no rules are promised for a history that is off", all.none { it.contains("Kept for 1 hour") || it.contains("kept for 1 hour") || it.contains("show up here") })
+        assertNull(p.emptyState.bodyView)
         assertNull(p.clearAllButton)
     }
 

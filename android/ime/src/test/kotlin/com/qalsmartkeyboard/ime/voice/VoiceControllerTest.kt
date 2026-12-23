@@ -198,17 +198,51 @@ class VoiceControllerTest {
 
     // ------------------------------------------------------------------ permission and gating
 
-    @Test fun withoutPermissionTheMicOpensThePermissionScreenOnly() {
+    @Test fun withoutPermissionTheMicOpensThePanelOnTheAllowStateAndAllowAsksForIt() {
         val h = H()
         h.host.permission = false
         h.c.onMicTapped()
-        assertEquals(1, h.host.permissionRequests)
-        assertEquals(VoiceState.Idle, h.c.state)
-        assertEquals(0, h.host.beforeCalls)
-        assertTrue(h.provider.inputs.isEmpty())
-        h.host.permission = true
+        assertEquals("the panel opens to say so; nothing asks yet", 0, h.host.permissionRequests)
+        assertEquals(VoiceState.NeedsPermission, h.c.state)
+        assertTrue(h.c.isOpen)
+        assertTrue(h.c.needsPermission)
+        assertEquals("the panel is prepared like any other voice panel", 1, h.host.beforeCalls)
+        assertTrue("nothing listens", h.provider.inputs.isEmpty())
+        h.c.allowMicrophone()
+        assertEquals("Allow opens the app's permission screen", 1, h.host.permissionRequests)
+        assertEquals(VoiceState.NeedsPermission, h.c.state)
+        // The mic tapped again in this state is the same Allow.
         h.c.onMicTapped()
+        assertEquals(2, h.host.permissionRequests)
+        // Granted meanwhile (the phone's settings): Allow just starts voice typing.
+        h.host.permission = true
+        h.c.allowMicrophone()
         assertEquals(VoiceState.Preparing, h.c.state)
+        assertFalse(h.c.needsPermission)
+        assertEquals(2, h.host.permissionRequests)
+    }
+
+    @Test fun backFromTheAllowStateClosesThePanel() {
+        val h = H()
+        h.host.permission = false
+        h.c.onMicTapped()
+        h.c.backToKeyboard()
+        assertEquals(VoiceState.Idle, h.c.state)
+        assertFalse(h.c.isOpen)
+    }
+
+    @Test fun aSessionThatFailsForWantOfThePermissionShowsTheAllowStateToo() {
+        val h = H()
+        h.c.onMicTapped()
+        h.listener.onReady()
+        h.listener.onError(VoiceErrorKind.PERMISSION)
+        assertTrue(h.c.needsPermission)
+        h.host.permission = false
+        h.c.retry()
+        assertEquals("a retry without the permission shows Allow instead of closing", VoiceState.NeedsPermission, h.c.state)
+        assertEquals(0, h.host.permissionRequests)
+        h.c.allowMicrophone()
+        assertEquals(1, h.host.permissionRequests)
     }
 
     @Test fun theMicIsHiddenInPasswordFieldsWhenTheSettingIsOffOrWithoutAService() {

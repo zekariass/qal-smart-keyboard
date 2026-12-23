@@ -157,7 +157,6 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         setPadding(dp(12f), dp(10f), dp(12f), dp(10f))
         visibility = GONE
     }
-    private val compactText = text(13f)
     private val footer = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL or Gravity.END
@@ -256,7 +255,7 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
         messageTitle.visibility = GONE
         when (state) {
             is VaultPanelState.Ready -> renderList(state)
-            VaultPanelState.Locked -> showCompact(R.string.vault_locked_body, Primary.UNLOCK)
+            VaultPanelState.Locked -> showCompact(R.string.empty_vault_locked_body, Primary.UNLOCK, R.string.empty_vault_locked_title)
             VaultPanelState.DeviceLocked -> showCompact(R.string.vault_device_locked_body)
             VaultPanelState.NoVault -> showCompact(R.string.vault_no_vault_body, Primary.OPEN)
             VaultPanelState.Unavailable -> showCompact(R.string.vault_unavailable_body, Primary.OPEN)
@@ -271,50 +270,37 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
 
     /**
      * The states with no login to offer: one card that keeps the panel a strip (the keys stay under it, see
-     * [com.qalsmartkeyboard.ime.vault.keepsKeys]): the lock badge, the message, and the button that helps. That is the
-     * Unlock pill, or the Open vault pill where the vault has to be set up or reached in the app; otherwise Open vault is
-     * a plain link under the message.
+     * [com.qalsmartkeyboard.ime.vault.keepsKeys]), drawn by the keyboard's empty state in its compact layout (U5.3): the
+     * glyph in a circle, the message and the button that helps. That is Unlock, or Open vault where the vault has to be set up
+     * or reached in the app; otherwise Open vault is a quiet link under the message. [title] names a state that has one
+     * ("Passwords are locked"). Locked is not a security change: the panel still holds no value and the window stays secure.
      */
-    private fun showCompact(text: Int, primary: Primary? = null) {
+    private fun showCompact(text: Int, primary: Primary? = null, title: Int? = null) {
         scroll.visibility = GONE
         messageScroll.visibility = GONE
         compactCard.visibility = VISIBLE
         compactCard.removeAllViews()
-        compactCard.background = GradientDrawable().apply {
-            cornerRadius = 16f * d
-            setColor(theme.key)
-            if (theme.hasBorder) setStroke(dp(theme.borderWidthDp), theme.border)
-        }
-        val badge = FrameLayout(context).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(withAlpha(theme.accent, 0.16f))
-            }
-            addView(GlyphView(context, ToolIcon.LOCK, theme.accent, 22f), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        }
-        compactCard.addView(badge, LinearLayout.LayoutParams(dp(42f), dp(42f)))
-        compactText.text = context.getString(text)
-        compactText.setTextColor(theme.keyText)
-        val column = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12f), 0, dp(10f), 0)
-        }
-        (compactText.parent as? ViewGroup)?.removeView(compactText)
-        column.addView(compactText)
-        if (primary != Primary.OPEN) {
-            val link = action(R.string.vault_open_app, "open", compact = true) { onOpenVault() } as TextView
-            link.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            link.setPadding(0, 0, dp(10f), 0)
-            link.minHeight = dp(30f)
-            column.addView(link)
-        }
-        compactCard.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        when (primary) {
-            Primary.UNLOCK -> compactCard.addView(pill(R.string.vault_unlock, "unlock", ToolIcon.LOCK) { onUnlock() })
-            Primary.OPEN -> compactCard.addView(pill(R.string.vault_open_app, "open", null) { onOpenVault() })
-            null -> Unit
-        }
+        compactCard.background = null // the empty state draws its own card
+        compactCard.setPadding(0, 0, 0, 0)
+        val state = KeyboardEmptyState(context).apply { haptics = this@VaultPanelView.haptics }
+        state.bind(
+            theme, ToolIcon.LOCK,
+            title?.let { context.getString(it) },
+            context.getString(text),
+            primary = when (primary) {
+                Primary.UNLOCK -> EmptyStateAction(context.getString(R.string.vault_unlock), ToolIcon.FINGERPRINT, "vault:unlock") { if (!busy) onUnlock() }
+                Primary.OPEN -> EmptyStateAction(context.getString(R.string.vault_open_app), null, "vault:open") { if (!busy) onOpenVault() }
+                null -> null
+            },
+            secondary = if (primary != Primary.OPEN) EmptyStateAction(context.getString(R.string.vault_open_app), null, "vault:open") { if (!busy) onOpenVault() } else null,
+            compact = true,
+        )
+        compactState = state
+        compactCard.addView(state, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
+
+    /** The compact state shown now (tests), or null. */
+    private var compactState: KeyboardEmptyState? = null
 
     /**
      * Where the app line and the warnings sit: above the header while a message shows, at the top of the scrolling list
@@ -555,7 +541,10 @@ class VaultPanelView(context: Context) : FrameLayout(context) {
 
     /** The text of the current message, banner and notice (tests). */
     internal val titleText: CharSequence? get() = messageTitle.text.takeIf { messageTitle.visibility == VISIBLE }
-    internal val messageText: CharSequence get() = if (compactCard.visibility == VISIBLE) compactText.text else message.text
+    internal val messageText: CharSequence get() = if (compactCard.visibility == VISIBLE) (compactState?.bodyView?.text ?: "") else message.text
+
+    /** The title of the compact state shown now ("Passwords are locked"), or null (tests). */
+    internal val compactTitle: CharSequence? get() = if (compactCard.visibility == VISIBLE) compactState?.titleView?.text else null
     internal val bannerText: CharSequence? get() = banner.text.takeIf { bannerWrap.visibility == VISIBLE }
     internal val whoText: CharSequence? get() = whoDescription.takeIf { who.visibility == VISIBLE }
     internal val noticeText: CharSequence? get() = noticeView.text.takeIf { noticeView.visibility == VISIBLE }

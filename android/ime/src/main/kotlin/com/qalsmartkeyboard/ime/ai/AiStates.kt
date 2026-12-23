@@ -10,11 +10,15 @@ import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import java.text.DateFormat
 import java.util.Date
 
-/** One button of a full-panel state (U2.1 E): its label, and either a link into the app or the panel's Retry. */
-data class AiStateAction(val label: String, val primary: Boolean, val link: AiLink? = null, val retry: Boolean = false)
+/**
+ * One button of a full-panel state (U2.1 E): its label, and either a link into the app, the panel's Retry or, with [dismiss],
+ * "Not now": the panel closes and nothing else happens (U5.3).
+ */
+data class AiStateAction(val label: String, val primary: Boolean, val link: AiLink? = null, val retry: Boolean = false, val dismiss: Boolean = false)
 
 /**
  * A full-panel state in plain words (U2.1 E, Figma 05 "Daily limit"): what happened ([title]), what it means ([body]: when
@@ -23,6 +27,16 @@ data class AiStateAction(val label: String, val primary: Boolean, val link: AiLi
  */
 data class AiStateCopy(val kind: Kind, val title: String, val body: String?, val actions: List<AiStateAction>) {
     enum class Kind { LIMIT, SIGNED_OUT, GUEST_PENDING, OFFLINE, UPDATE }
+
+    /**
+     * Signed out and offline are the keyboard's empty and error states (U5.3, Figma `35:605`): a glyph in a circle, what
+     * happened, what still works and one next step, drawn by [com.qalsmartkeyboard.ime.toolbar.KeyboardEmptyState]. The
+     * daily limit, the pending guest session and the update keep the U2.1 layout.
+     */
+    val emptyStyle: Boolean get() = kind == Kind.SIGNED_OUT || kind == Kind.OFFLINE
+
+    /** The glyph of the empty-state layout: a person (signed out) or the retry arrow (offline). */
+    val icon: ToolIcon get() = if (kind == Kind.OFFLINE) ToolIcon.REFRESH else ToolIcon.PERSON
 }
 
 object AiStates {
@@ -74,14 +88,17 @@ object AiStates {
         AiStateCopy(AiStateCopy.Kind.GUEST_PENDING, c.getString(R.string.ai_status_guest_pending), c.getString(R.string.ai_state_typing_works), emptyList())
     } else {
         AiStateCopy(
-            AiStateCopy.Kind.SIGNED_OUT, c.getString(R.string.ai_status_signed_out), c.getString(R.string.ai_state_typing_works),
-            listOf(AiStateAction(AiMessages.link(c, AiLink.SIGN_IN), primary = true, link = AiLink.SIGN_IN)),
+            AiStateCopy.Kind.SIGNED_OUT, c.getString(R.string.empty_ai_signed_out_title), c.getString(R.string.empty_ai_signed_out_body),
+            listOf(
+                AiStateAction(c.getString(R.string.empty_ai_sign_in), primary = true, link = AiLink.SIGN_IN),
+                AiStateAction(c.getString(R.string.empty_not_now), primary = false, dismiss = true),
+            ),
         )
     }
 
     private fun offline(c: Context) = AiStateCopy(
-        AiStateCopy.Kind.OFFLINE, c.getString(R.string.ai_status_offline), c.getString(R.string.ai_err_offline),
-        listOf(AiStateAction(c.getString(R.string.ai_retry), primary = true, retry = true)),
+        AiStateCopy.Kind.OFFLINE, c.getString(R.string.empty_offline_title), c.getString(R.string.empty_ai_offline_body),
+        listOf(AiStateAction(c.getString(R.string.empty_try_again), primary = true, retry = true)),
     )
 
     private fun update(c: Context) = AiStateCopy(

@@ -117,12 +117,16 @@ class VoiceTargetTest {
         assertEquals("Hello there", b.text)
     }
 
-    @Test fun withoutThePermissionTheScreenOpensAndNothingStaysRouted() {
+    @Test fun withoutThePermissionThePanelAsksAndNothingStaysRoutedOnceItCloses() {
         val h = H()
         h.field.permission = false
         val b = buf("x", 1)
         h.dictateInto(b)
+        assertEquals("the panel is open on the Allow state; Allow has not been tapped", 0, h.field.permissionRequests)
+        assertEquals(VoiceState.NeedsPermission, h.c.state)
+        h.c.allowMicrophone()
         assertEquals(1, h.field.permissionRequests)
+        h.c.cancel()
         assertFalse(h.c.isOpen)
         assertEquals(null, h.routed.target)
         // The bar's microphone afterwards dictates into the app's field again.

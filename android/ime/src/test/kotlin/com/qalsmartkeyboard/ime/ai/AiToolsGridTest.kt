@@ -20,9 +20,11 @@ import com.qalsmartkeyboard.ime.KeyboardSurface
 import com.qalsmartkeyboard.ime.TextSink
 import com.qalsmartkeyboard.ime.ComposerUpdate
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.KeyboardEmptyState
 import com.qalsmartkeyboard.ime.toolbar.Tool
 import com.qalsmartkeyboard.ime.toolbar.ToolContext
 import com.qalsmartkeyboard.ime.toolbar.ToolHost
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolPanel
 import com.qalsmartkeyboard.ime.toolbar.ToolsController
 import org.junit.Assert.assertEquals
@@ -338,19 +340,30 @@ class AiToolsGridTest {
         if (v is ViewGroup) (0 until v.childCount).flatMap { buttonsOf(v.getChildAt(it)) }
         else listOfNotNull((v as? TextView)?.takeIf { it.isClickable })
 
-    @Test fun signedOutIsAFullPanelStateWithOneSignInAction() {
+    @Test fun signedOutIsAFullPanelStateWithSignInAndNotNow() {
         val r = Rig()
         r.actions.availability = AiAvailability(block = AiBlock.SIGNED_OUT)
+        var dismissed = 0
+        r.grid.onDismiss = { dismissed++ }
         r.openFromBar()
         assertEquals(AiStateCopy.Kind.SIGNED_OUT, r.grid.state?.kind)
-        assertEquals("Try AI free — no account needed", r.grid.state?.title)
-        assertEquals("typing is unaffected", "Typing, suggestions and the rest of the keyboard keep working.", r.grid.state?.body)
+        assertEquals("Sign in to use AI", r.grid.state?.title)
+        assertEquals(
+            "says what happened and what still works",
+            "AI runs on Zekey's servers, so it needs an account. Typing, voice and everything else work without one.", r.grid.state?.body,
+        )
         assertTrue("no chips under a state", r.grid.shown.isEmpty())
-        val actions = buttonsOf(r.grid.noticeView!!)
-        assertEquals(listOf("Try now"), actions.map { it.text.toString() })
-        assertEquals(button, actions.single().createAccessibilityNodeInfo().className)
-        assertTrue(actions.single().height >= (48 * d).toInt())
-        actions.single().performClick()
+        val empty = r.grid.noticeView as KeyboardEmptyState
+        assertEquals(ToolIcon.PERSON, empty.icon)
+        val actions = buttonsOf(empty)
+        assertEquals(listOf("Sign in", "Not now"), actions.map { it.text.toString() })
+        assertEquals(button, actions.first().createAccessibilityNodeInfo().className)
+        assertTrue(actions.all { it.height >= (48 * d).toInt() })
+        actions[0].performClick()
+        assertEquals(listOf(AiLink.SIGN_IN), r.links)
+        assertEquals("Sign in does not close the panel", 0, dismissed)
+        actions[1].performClick()
+        assertEquals("Not now closes the panel and opens nothing", 1, dismissed)
         assertEquals(listOf(AiLink.SIGN_IN), r.links)
         // An action reached another way still answers with the sign-in state, sending nothing.
         r.quick.run(AiQuickAction.GRAMMAR)
@@ -373,8 +386,8 @@ class AiToolsGridTest {
         r.actions.availability = AiAvailability(block = AiBlock.SIGNED_OUT)
         r.grid.autoGuestPending = { false }
         r.openFromBar()
-        assertEquals("Try AI free — no account needed", r.grid.state?.title)
-        assertEquals(1, buttonsOf(r.grid.noticeView!!).size)
+        assertEquals("Sign in to use AI", r.grid.state?.title)
+        assertEquals(2, buttonsOf(r.grid.noticeView!!).size)
     }
 
     @Test fun offlineAndUpdateAreFullPanelStatesWithRetryAndUpdate() {
@@ -384,9 +397,11 @@ class AiToolsGridTest {
         off.grid.onRetry = { retried++ }
         off.openFromBar()
         assertEquals(AiStateCopy.Kind.OFFLINE, off.grid.state?.kind)
-        assertEquals("You are offline. AI needs a connection; typing still works.", off.grid.state?.body)
+        assertEquals("You're offline", off.grid.state?.title)
+        assertEquals("AI needs the internet. Your text is still in the field — try again when you're connected.", off.grid.state?.body)
+        assertEquals(ToolIcon.REFRESH, (off.grid.noticeView as KeyboardEmptyState).icon)
         val retry = buttonsOf(off.grid.noticeView!!).single()
-        assertEquals("Retry", retry.text.toString())
+        assertEquals("Try again", retry.text.toString())
         retry.performClick()
         assertEquals(1, retried)
         val upd = Rig()

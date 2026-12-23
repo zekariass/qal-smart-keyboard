@@ -28,6 +28,8 @@ import com.qalsmartkeyboard.ime.ai.AiLanguages
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import com.qalsmartkeyboard.ime.toolbar.DrawnInset
+import com.qalsmartkeyboard.ime.toolbar.EmptyStateAction
+import com.qalsmartkeyboard.ime.toolbar.KeyboardEmptyState
 import com.qalsmartkeyboard.ime.toolbar.Motion
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
@@ -49,6 +51,10 @@ import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
  * hint and warn on the background, on-accent on the accent); the status takes the accent text colour only where it is
  * readable on the background, else the strip text. With "Remove animations" the ring stands still instead of following the
  * level. Recognised text is drawn here and nowhere else; it is never logged (N2).
+ *
+ * Without the microphone permission (U5.3, Figma `35:605`) the body is the keyboard's empty state instead: a microphone
+ * glyph, "Allow the microphone", what the keyboard does with the voice, and an Allow button that opens the app's permission
+ * screen ([VoiceController.allowMicrophone]). The language chips give way to the keyboard button alone.
  */
 class VoicePanelView(context: Context) : LinearLayout(context) {
     var controller: VoiceController? = null
@@ -164,6 +170,21 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         addView(body, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
     }
 
+    /** The no-microphone state (U5.3): in the panel's middle, shown instead of the body while the permission is missing. */
+    val permissionState = KeyboardEmptyState(context)
+    private val permissionScroll = ScrollView(context).apply {
+        isFillViewport = true
+        isVerticalScrollBarEnabled = false
+        visibility = GONE
+        addView(
+            FrameLayout(context).apply {
+                addView(permissionState, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            },
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT),
+        )
+    }
+    private var permissionBound: Pair<KeyboardTheme, Boolean>? = null
+
     /** The picker's rows (language options, "More languages", back). */
     val pickerList = LinearLayout(context).apply { orientation = VERTICAL }
     private val picker = ScrollView(context).apply {
@@ -189,6 +210,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         val middle = FrameLayout(context).apply {
             addView(bodyScroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             addView(picker, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            addView(permissionScroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         addView(middle, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         applyTheme()
@@ -274,7 +296,15 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         (chip.layoutParams as LayoutParams).apply { width = if (both) 0 else LayoutParams.WRAP_CONTENT; weight = if (both) 1f else 0f }
         (insertChip.layoutParams as LayoutParams).apply { width = if (both) 0 else LayoutParams.WRAP_CONTENT; weight = if (both) 1.5f else 0f }
         (spacer.layoutParams as LayoutParams).weight = if (both) 0f else 1f
-        val pickerShown = c.pickerOpen || insertPickerOpen
+        val noMic = c.needsPermission
+        if (noMic) {
+            chip.visibility = GONE
+            insertChip.visibility = GONE
+            (spacer.layoutParams as LayoutParams).weight = 1f
+        } else {
+            chip.visibility = VISIBLE
+        }
+        val pickerShown = !noMic && (c.pickerOpen || insertPickerOpen)
         notice.visibility = if (c.showNotice && !pickerShown) VISIBLE else GONE
         val s = c.state
         val failed = s is VoiceState.Failed
@@ -302,13 +332,30 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         button.isEnabled = button.mode != MainButton.Mode.BUSY
         if (button.mode != MainButton.Mode.STOP) button.setLevel(0f)
         retry.visibility = if (failed && (s as VoiceState.Failed).kind != VoiceErrorKind.UNAVAILABLE) VISIBLE else GONE
-        bodyScroll.visibility = if (pickerShown) INVISIBLE else VISIBLE
+        bodyScroll.visibility = if (pickerShown || noMic) INVISIBLE else VISIBLE
         picker.visibility = if (pickerShown) VISIBLE else GONE
+        permissionScroll.visibility = if (noMic) VISIBLE else GONE
+        if (noMic) bindPermissionState()
         when {
             insertPickerOpen -> renderInsertPicker(c, ins)
             c.pickerOpen -> renderPicker(c)
             else -> shownOptions = emptyList()
         }
+    }
+
+    /** The no-microphone empty state; rebuilt only when the theme or the compact layout changes (render runs often). */
+    private fun bindPermissionState() {
+        val compact = heightProvider().let { it in 1 until dp(COMPACT_BELOW_DP) }
+        val key = theme to compact
+        if (permissionBound == key) return
+        permissionBound = key
+        permissionState.bind(
+            theme, ToolIcon.MIC,
+            context.getString(R.string.empty_voice_title),
+            context.getString(R.string.empty_voice_body),
+            primary = EmptyStateAction(context.getString(R.string.empty_voice_allow), tag = "voice:allow") { controller?.allowMicrophone() },
+            compact = compact,
+        )
     }
 
     /** The preview with its newest word in the hint colour: the recogniser may still change it (Figma: "ትንሽ"). One word stays whole. */
@@ -325,6 +372,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         is VoiceState.Processing -> context.getString(R.string.voice_processing)
         VoiceState.Ready -> context.getString(R.string.voice_ready)
         is VoiceState.Failed -> errorText(context, s.kind, s.tag)
+        VoiceState.NeedsPermission -> ""
     }
 
     private fun renderPicker(c: VoiceController) {
@@ -528,6 +576,9 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         private const val BUTTON_DP = 96f
 
         private const val MIN_TOUCH_DP = 48f
+
+        /** A key area shorter than this (landscape) lays the no-microphone state out as a strip. */
+        private const val COMPACT_BELOW_DP = 230f
 
         /** The status line in the accent colour needs this much contrast on the background. */
         private const val STATUS_CONTRAST = 4.5
