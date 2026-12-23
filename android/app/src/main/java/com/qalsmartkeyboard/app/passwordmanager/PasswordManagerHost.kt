@@ -22,12 +22,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +59,7 @@ import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.autofill.AutofillEnablement
 import com.qalsmartkeyboard.app.autofill.RequesterVerifier
 import com.qalsmartkeyboard.app.creative.activityViewModel
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
 import com.qalsmartkeyboard.data.passwordvault.ImportException
@@ -747,27 +749,32 @@ fun PasswordManagerHost(
     }
 
     val recoveryUnconfirmed = remember(screen, recoveryTick, syncState) { repository.recoveryKeyUnconfirmed }
+    // The vault follows the app's own light or dark choice (U5.1).
+    val appDark = ZekeyTheme.colors.isDark
 
     CompositionLocalProvider(LocalCopyNotice provides onCopied) {
-    VaultBackdrop {
+    VaultBackdrop(dark = appDark) {
     Scaffold(
         containerColor = Color.Transparent,
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (screen == "dashboard" && !vm.needsSignIn && entries.isNotEmpty()) FloatingActionButton(
+            if (screen == "dashboard" && !vm.needsSignIn && entries.isNotEmpty()) ExtendedFloatingActionButton(
                 onClick = { startEditor(null) },
                 shape = CircleShape,
                 containerColor = VaultColors.Primary,
                 contentColor = Color.White,
-            ) { Icon(painterResource(ImeR.drawable.zk_ic_plus), stringResource(R.string.pm_add_password)) }
+                icon = { Icon(painterResource(ImeR.drawable.zk_ic_plus), null) },
+                text = { Text(stringResource(R.string.pm_add_password)) },
+            )
         },
     ) { padding ->
         // The soft keyboard pushes the content up instead of covering the lower fields and the Save button (R3-16): the
         // Scaffold's own insets are marked as used, so the keyboard's inset is added once and not on top of the bars'.
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = VaultColors.Primary, trackColor = VaultColors.PrimarySoft)
-            vm.error?.let { VaultErrorBanner(stringResource(it)) }
+            // A wrong master password is shown in the unlock screen's own field, not in a banner above it.
+            vm.error?.takeUnless { screen == "unlock" && it == R.string.pm_err_wrong_password }?.let { VaultErrorBanner(stringResource(it)) }
             if (unlocked && screen in BANNER_SCREENS && !vm.needsSignIn) {
                 VaultStatusBanners(
                     state = syncState,
@@ -862,6 +869,7 @@ fun PasswordManagerHost(
                     onUnlock = { password -> run { handle(repository.unlockVault(password.toCharArray())) } },
                     onRecover = { key, password -> run { handle(repository.recoverVault(key, password.toCharArray())) } },
                     onReset = { run { wipeVault() } },
+                    passwordError = vm.error?.takeIf { it == R.string.pm_err_wrong_password }?.let { stringResource(it) },
                 )
                 screen == "add" -> {
                     val editor = vm.editor

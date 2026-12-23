@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U5.1: vault screens (unlock, list, detail, generator). -->
+<resources>
+    <string name="pmu_title">Passwords</string>
+    <string name="pmu_unlock_promise">Your passwords are encrypted on this phone. Only you can open them.</string>
+    <string name="pmu_or">or</string>
+    <plurals name="pmu_search_logins">
+        <item quantity="one">Search %1$d login</item>
+        <item quantity="other">Search %1$d logins</item>
+    </plurals>
+    <plurals name="pmu_search_items">
+        <item quantity="one">Search %1$d item</item>
+        <item quantity="other">Search %1$d items</item>
+    </plurals>
+    <plurals name="pmu_health_weak">
+        <item quantity="one">%1$d weak password</item>
+        <item quantity="other">%1$d weak passwords</item>
+    </plurals>
+    <plurals name="pmu_health_reused">
+        <item quantity="one">%1$d reused password</item>
+        <item quantity="other">%1$d reused passwords</item>
+    </plurals>
+    <plurals name="pmu_health_reused_short">
+        <item quantity="one">%1$d reused</item>
+        <item quantity="other">%1$d reused</item>
+    </plurals>
+    <string name="pmu_health_both">%1$s, %2$s</string>
+    <string name="pmu_health_fix">Fix them in Security</string>
+    <string name="pmu_health_ok_title">Your passwords look healthy</string>
+    <string name="pmu_health_ok_body">Security and backup settings</string>
+    <string name="pmu_last_changed">Last changed %1$s</string>
+    <string name="pmu_row_more_label">Copy user name or email</string>
+    <string name="pmu_length">Length</string>
+    <string name="pmu_gen_uppercase">Uppercase (A–Z)</string>
+    <string name="pmu_gen_lowercase">Lowercase (a–z)</string>
+    <string name="pmu_gen_numbers">Numbers (0–9)</string>
+    <string name="pmu_gen_symbols">Symbols (!@#*…)</string>
+    <string name="pmu_gen_lookalikes">Avoid look-alikes</string>
+    <string name="pmu_gen_lookalikes_hint">0, O, l, I</string>
+</resources>

@@ -1,5 +1,8 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -284,9 +292,12 @@ internal fun InfoRow(icon: Int, tint: Color, text: String) {
 }
 
 /**
- * Unlocking. The password field is focused when the screen opens (unless the fingerprint prompt is about to show) and the
- * keyboard's Done key unlocks, so typing the password and pressing Enter is all it takes (R3-05). The fingerprint is a
- * button under the field, not a tab; [focusTick] counts the times the prompt was dismissed, which brings the keyboard up.
+ * Unlocking (frame 33:330). The fingerprint is the big, obvious action and the master password the fallback under it; the
+ * promise ("encrypted on this phone, only you can open them") replaces a long explanation. A wrong password shows the field in
+ * its Error state with [passwordError] under it. The recovery key lives behind "Forgot your master password?" (with "Reset
+ * vault" under it). The password field is focused when the screen opens (unless the fingerprint prompt is about to show) and
+ * the keyboard's Done key unlocks (R3-05); [focusTick] counts the times the prompt was dismissed, which brings the keyboard up.
+ * Everything typed is plain memory: it is not saved across a rotation.
  */
 @Composable
 internal fun UnlockVaultScreen(
@@ -299,16 +310,16 @@ internal fun UnlockVaultScreen(
     onUnlock: (String) -> Unit,
     onRecover: (String, String) -> Unit,
     onReset: () -> Unit,
+    passwordError: String? = null,
 ) {
     var showReset by remember { mutableStateOf(false) }
+    var forgot by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     var recovery by remember { mutableStateOf("") }
     var newPassword by remember { mutableStateOf("") }
     var confirmPassword by remember { mutableStateOf("") }
     var newVisible by remember { mutableStateOf(false) }
-    val tabs = listOf(R.string.pm_tab_password, R.string.pm_tab_recovery_key)
-    var tab by remember { mutableStateOf(0) }
     val focus = remember { FocusRequester() }
     val startFocused = remember { focusPasswordAtStart }
 
@@ -317,48 +328,84 @@ internal fun UnlockVaultScreen(
         ResetVaultScreen(busy = busy, onConfirm = { showReset = false; onReset() }, onBack = { showReset = false })
         return
     }
-    LaunchedEffect(focusTick, tab) {
-        if (tab == 0 && (startFocused || focusTick > 0)) runCatching { focus.requestFocus() }
+    if (forgot) {
+        androidx.activity.compose.BackHandler { forgot = false }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            VaultHeader(stringResource(R.string.pm_tab_recovery_key), { forgot = false })
+            Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.
+                VaultInput(recovery, { recovery = it }, stringResource(R.string.pm_recovery_key), keyboardOptions = SecretKeyboardOptions)
+                VaultPasswordInput(stringResource(R.string.pm_new_master_password), newPassword, { newPassword = it }, newVisible) { newVisible = !newVisible }
+                VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirmPassword, { confirmPassword = it }, newVisible) { newVisible = !newVisible }
+                if (newPassword.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(newPassword))
+                ConfirmMatchText(newPassword, confirmPassword)
+                Text(stringResource(R.string.pm_recovery_key_stays_valid), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                VaultPrimaryButton(
+                    stringResource(R.string.pm_recover_vault),
+                    enabled = !busy && recovery.isNotBlank() && MasterPasswordPolicy.accepts(newPassword) && newPassword == confirmPassword,
+                ) { onRecover(recovery, newPassword) }
+                // Forgot the password and has no recovery key: the only way on is to start over (decision 5).
+                TextButton(onClick = { showReset = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text(stringResource(R.string.pm_reset_vault), color = VaultColors.Error)
+                }
+            }
+        }
+        return
+    }
+    LaunchedEffect(focusTick) {
+        if (startFocused || focusTick > 0) runCatching { focus.requestFocus() }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        VaultHeader(stringResource(R.string.pm_unlock_title), onBack)
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            VaultSegmentedControl(tabs.map { stringResource(it) }, tab) { tab = it }
-            when (tab) {
-                0 -> {
-                    VaultPasswordInput(
-                        stringResource(R.string.pm_master_password), password, { password = it }, visible,
-                        onImeDone = { if (!busy && password.isNotEmpty()) onUnlock(password) },
-                        focusRequester = focus,
-                    ) { visible = !visible }
-                    VaultPrimaryButton(stringResource(R.string.pm_unlock), enabled = !busy && password.isNotEmpty()) { onUnlock(password) }
-                    if (biometricAvailable) {
-                        VaultSecondaryButton(stringResource(R.string.pm_unlock_biometric), enabled = !busy, onClick = onBiometric)
-                    }
-                    TextButton(onClick = { tab = 1 }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                        Text(stringResource(R.string.pm_forgot_password), color = VaultColors.PrimaryText)
-                    }
-                }
-                else -> {
-                    // The recovery key is a secret: no autocorrect, suggestions or keyboard learning.
-                    VaultInput(recovery, { recovery = it }, stringResource(R.string.pm_recovery_key), keyboardOptions = SecretKeyboardOptions)
-                    VaultPasswordInput(stringResource(R.string.pm_new_master_password), newPassword, { newPassword = it }, newVisible) { newVisible = !newVisible }
-                    VaultPasswordInput(stringResource(R.string.pm_confirm_password), confirmPassword, { confirmPassword = it }, newVisible) { newVisible = !newVisible }
-                    if (newPassword.isNotEmpty()) MasterPasswordVerdictText(MasterPasswordPolicy.check(newPassword))
-                    ConfirmMatchText(newPassword, confirmPassword)
-                    Text(stringResource(R.string.pm_recovery_key_stays_valid), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
-                    VaultPrimaryButton(
-                        stringResource(R.string.pm_recover_vault),
-                        enabled = !busy && recovery.isNotBlank() && MasterPasswordPolicy.accepts(newPassword) && newPassword == confirmPassword,
-                    ) { onRecover(recovery, newPassword) }
+        VaultHeader(stringResource(R.string.pmu_title), onBack)
+        Column(
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).background(VaultColors.PrimarySoft), contentAlignment = Alignment.Center) {
+                Icon(painterResource(ImeR.drawable.zk_ic_lock), null, tint = VaultColors.Primary, modifier = Modifier.size(32.dp))
+            }
+            Text(
+                stringResource(R.string.pm_unlock_title), style = MaterialTheme.typography.headlineSmall, color = VaultColors.TextPrimary,
+                textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
+            )
+            Text(stringResource(R.string.pmu_unlock_promise), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary, textAlign = TextAlign.Center)
+            if (biometricAvailable) {
+                FingerprintButton(enabled = !busy, onClick = onBiometric)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HorizontalDivider(Modifier.weight(1f), color = VaultColors.Border)
+                    Text(stringResource(R.string.pmu_or), style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary)
+                    HorizontalDivider(Modifier.weight(1f), color = VaultColors.Border)
                 }
             }
-            // Forgot the password and has no recovery key: the only way on is to start over (decision 5).
-            TextButton(onClick = { showReset = true }, enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(stringResource(R.string.pm_reset_vault), color = VaultColors.Error)
+            VaultPasswordInput(
+                stringResource(R.string.pm_master_password), password, { password = it }, visible,
+                onImeDone = { if (!busy && password.isNotEmpty()) onUnlock(password) },
+                focusRequester = focus,
+                errorText = passwordError,
+            ) { visible = !visible }
+            VaultPrimaryButton(stringResource(R.string.pm_unlock), enabled = !busy && password.isNotEmpty()) { onUnlock(password) }
+            TextButton(onClick = { forgot = true }, enabled = !busy) {
+                Text(stringResource(R.string.pm_forgot_password), color = VaultColors.PrimaryText, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+/** The big round fingerprint action of the unlock screen: one button, named by its label. */
+@Composable
+private fun FingerprintButton(enabled: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.clip(RoundedCornerShape(20.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(88.dp).border(2.dp, VaultColors.Primary, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(painterResource(ImeR.drawable.zk_ic_fingerprint), null, tint = VaultColors.Primary, modifier = Modifier.size(44.dp))
+        }
+        Text(stringResource(R.string.pm_unlock_biometric), style = MaterialTheme.typography.labelLarge, color = VaultColors.PrimaryText)
     }
 }
 
