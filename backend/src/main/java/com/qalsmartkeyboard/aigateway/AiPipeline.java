@@ -1248,9 +1248,13 @@ public class AiPipeline {
 			return alreadyInDestination(p, flags, tried, providerNanos[0]);
 		}
 
+		// AI-08: "already in this language" needs the other provider's agreement; a fallback that could not answer (it
+		// failed, every other provider was gated, or no time was left) leaves the guardrail failure as the answer
+		boolean unconfirmed = false;
 		for (int step = unchanged ? 1 : 0; step < 2; step++) {
 			Duration left = Duration.ofNanos(deadline - (System.nanoTime() - start));
 			if (!left.isPositive()) {
+				unconfirmed = true;
 				break;
 			}
 			// step 0: one retry on the same provider; step 1: one fallback route over the providers not yet tried
@@ -1262,7 +1266,10 @@ public class AiPipeline {
 				return finish(route, r, flags, tried, providerNanos[0]);
 			}
 			if (!r.succeeded()) {
-				continue; // a provider failure on the retry or fallback leaves the guardrail failure as the answer
+				// a provider failure on the retry or fallback leaves the guardrail failure as the answer; a route with
+				// no other provider at all (no attempt, nothing skipped) leaves the first answer alone
+				unconfirmed |= !r.attempts().isEmpty() || !r.skipped().isEmpty();
+				continue;
 			}
 			Set<Flag> again = check(p, route, r, text);
 			if (again.isEmpty()) {
@@ -1272,7 +1279,7 @@ public class AiPipeline {
 			guardrailFailed(p, again);
 			unchanged &= unchangedTranslation(p, again);
 		}
-		if (unchanged) {
+		if (unchanged && !unconfirmed) {
 			return alreadyInDestination(p, flags, tried, providerNanos[0]);
 		}
 		log.warn("AI {} output failed guardrails {} on providers {}; nothing charged", p.feature(), flags, tried);

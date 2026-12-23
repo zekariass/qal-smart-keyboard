@@ -82,6 +82,9 @@ NO_OP skips the same-provider retry (the same model echoes again). When that pro
 detected source, nothing more is tried; otherwise one other provider decides. If every answer was NO_OP only, the answer
 is 400 `VALIDATION_FAILED` with field error `destinationLanguage` / `SAME_LANGUAGE` (like an explicit source equal to the
 destination), released as FAILED, never charged: at most two provider calls instead of three, and no "unsafe result".
+The other provider must have answered: when it failed, was skipped (kill switch, open breaker, cost cap) or no time was
+left, one echo is no proof, and the answer is `OUTPUT_GUARDRAIL_FAILED` as for any other provider error during the
+fallback. Only when there is no other provider at all does the first echo decide alone.
 
 ### Metering on each path
 Success: `settle(reservation, usage.units(unit))` with the **serving** provider's usage. Provider failure, guardrail
