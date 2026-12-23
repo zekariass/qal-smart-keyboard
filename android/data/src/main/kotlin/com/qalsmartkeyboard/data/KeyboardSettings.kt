@@ -224,6 +224,18 @@ data class KeyboardSettings(
     val latinLayouts: Map<String, String> = emptyMap(),
     /** ADR 0043: how the Fidel grid is typed per language (am/ti), as the IME's `FidelVariant` name. Missing = two-key. Device-local. */
     val fidelLayouts: Map<String, String> = emptyMap(),
+    /**
+     * U2.9: the keyboard's shape in portrait and in landscape, each remembered on its own, as the IME's `KeyboardMode` name
+     * ([KEYBOARD_MODES]: `FULL`, `ONE_HANDED`, and the modes still to come). Full width by default. Device-local, not synced.
+     */
+    val keyboardModePortrait: String = KEYBOARD_MODE_DEFAULT,
+    val keyboardModeLandscape: String = KEYBOARD_MODE_DEFAULT,
+    /**
+     * U2.9: the side the one-handed keyboard docks to in portrait and in landscape (`LEFT` or `RIGHT`), kept while the keyboard
+     * is full width so one-handed comes back on the side last used. Right by default: most people are right-handed. Device-local.
+     */
+    val oneHandedSidePortrait: String = ONE_HANDED_SIDE_DEFAULT,
+    val oneHandedSideLandscape: String = ONE_HANDED_SIDE_DEFAULT,
 ) {
     /** Enabled language codes in the user's order. */
     val enabledLanguages: List<String> get() = languages.filter { it.enabled }.map { it.languageCode }
@@ -314,6 +326,10 @@ data class KeyboardSettings(
             writingModes = writingModes.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
             latinLayouts = latinLayouts.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
             fidelLayouts = fidelLayouts.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
+            keyboardModePortrait = keyboardModePortrait.takeIf { it in KEYBOARD_MODES } ?: KEYBOARD_MODE_DEFAULT,
+            keyboardModeLandscape = keyboardModeLandscape.takeIf { it in KEYBOARD_MODES } ?: KEYBOARD_MODE_DEFAULT,
+            oneHandedSidePortrait = oneHandedSidePortrait.takeIf { it in ONE_HANDED_SIDES } ?: ONE_HANDED_SIDE_DEFAULT,
+            oneHandedSideLandscape = oneHandedSideLandscape.takeIf { it in ONE_HANDED_SIDES } ?: ONE_HANDED_SIDE_DEFAULT,
             recentEmoji = recentEmoji.filter { emojiToken(it) }.distinct().take(EMOJI_RECENT_MAX),
             emojiTones = emojiTones.filter { (k, v) -> emojiToken(k) && emojiToken(v) }.entries.take(EMOJI_TONES_MAX).associate { it.key to it.value },
             emojiPanelTab = emojiPanelTab.takeIf { it in EMOJI_TABS } ?: EMOJI_TAB_DEFAULT,
@@ -338,6 +354,14 @@ data class KeyboardSettings(
         val EMOJI_TABS = setOf("EMOJI", "STICKERS", "WORD_ART")
         const val EMOJI_TAB_DEFAULT = "EMOJI"
         const val EMOJI_TONES_MAX = 400
+
+        /** U2.9: the keyboard shapes a saved [KeyboardSettings.keyboardModePortrait] / landscape may name; anything else is full width. */
+        val KEYBOARD_MODES = setOf("FULL", "ONE_HANDED", "FLOATING", "SPLIT")
+        const val KEYBOARD_MODE_DEFAULT = "FULL"
+
+        /** U2.9: the sides a one-handed keyboard docks to; right by default (most people are right-handed). */
+        val ONE_HANDED_SIDES = setOf("LEFT", "RIGHT")
+        const val ONE_HANDED_SIDE_DEFAULT = "RIGHT"
 
         /**
          * ADR 0044 (reverses ADR 0043's default): am/ti typed natively put Western digits on the keys and Ethiopic numerals

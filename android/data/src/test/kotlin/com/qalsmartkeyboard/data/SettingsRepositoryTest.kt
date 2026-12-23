@@ -185,6 +185,22 @@ class SettingsRepositoryTest {
         assertEquals(mapOf("ti" to "LONG_PRESS"), s.fidelLayouts)
     }
 
+    /** U2.9: the keyboard shape persists per orientation; unknown values fall back; old files are full width, docked right. */
+    @Test fun keyboardShapePersistsPerOrientationAndIsSanitised() = runBlocking {
+        val first = open()
+        assertEquals("FULL", first.current().keyboardModePortrait)
+        assertEquals("FULL", first.current().keyboardModeLandscape)
+        assertEquals("RIGHT", first.current().oneHandedSidePortrait)
+        assertEquals("RIGHT", first.current().oneHandedSideLandscape)
+        first.update { it.copy(keyboardModePortrait = "ONE_HANDED", oneHandedSideLandscape = "LEFT", keyboardModeLandscape = "WOBBLY", oneHandedSidePortrait = "UP") }
+        closeAll()
+        val s = open().current()
+        assertEquals("ONE_HANDED", s.keyboardModePortrait)
+        assertEquals("FULL", s.keyboardModeLandscape)
+        assertEquals("RIGHT", s.oneHandedSidePortrait)
+        assertEquals("LEFT", s.oneHandedSideLandscape)
+    }
+
     @Test fun persistedAcrossRestart() = runBlocking {
         val first = open()
         first.update {
