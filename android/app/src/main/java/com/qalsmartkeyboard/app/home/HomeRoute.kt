@@ -153,7 +153,7 @@ internal fun runSystemFix(context: Context, action: HomeFixAction) {
 
 /** Counts up each time the screen resumes, so what Android's settings or the permission dialog changed is read again. */
 @Composable
-private fun rememberResumeCount(): Int {
+internal fun rememberResumeCount(): Int {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var count by remember { mutableIntStateOf(0) }
     DisposableEffect(lifecycle) {
@@ -190,7 +190,7 @@ private fun rememberVaultLoginCount(resumes: Int): State<Int?> {
  * once per resume (throttled to five minutes by the client; it does nothing signed out), as the creative screens do.
  */
 @Composable
-private fun rememberAiAvailability(resumes: Int): State<AiAvailability?> {
+internal fun rememberAiAvailability(resumes: Int): State<AiAvailability?> {
     val context = LocalContext.current
     val state = produceState<AiAvailability?>(null, resumes) {
         val graph = withContext(Dispatchers.IO) { runCatching { AiGraph.get(context) }.getOrNull() } ?: return@produceState

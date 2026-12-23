@@ -39,7 +39,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.qalsmartkeyboard.app.ai.AiGraph
-import com.qalsmartkeyboard.app.auth.AccountSection
+import com.qalsmartkeyboard.app.auth.AccountContent
+import com.qalsmartkeyboard.app.auth.AccountLinks
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.auth.AuthGraph
 import com.qalsmartkeyboard.app.auth.CredentialManagerGoogleSource
@@ -366,10 +367,10 @@ class MainActivity : FragmentActivity() {
                     rerun = false
                 }
             }
-            // The app follows the keyboard theme's lightness, except sign-in and the paywall: those are always branded dark
-            // surfaces, so their system bars must use light icons even when the keyboard theme is light. Setup (U3.2) is a
-            // light or dark screen like the rest of the app.
-            val darkSurface = shown is AppDestination.SignIn || shown is AppDestination.Plans
+            // The app follows the keyboard theme's lightness, except the paywall: it is always a branded dark surface, so its
+            // system bars must use light icons even when the keyboard theme is light. Sign-in (U4.4) and setup (U3.2) are
+            // light or dark screens like the rest of the app.
+            val darkSurface = shown is AppDestination.Plans
             LaunchedEffect(dark, darkSurface) {
                 val style = if (dark || darkSurface) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
@@ -399,17 +400,19 @@ class MainActivity : FragmentActivity() {
                 onOpenPasswordManager = { nav.open(AppDestination.PasswordManager()) },
                 syncContent = { DictionarySyncRow(accountStatus) },
                 accountContent = {
-                    AccountSection(
+                    AccountContent(
                         status = accountStatus,
                         label = accountLabel,
                         onSignIn = { openSignIn(nav) },
                         onSignOut = { signIn.reset(); signIn.signOut() },
-                    )
-                    SettingsRow(
-                        stringResource(R.string.plans_title),
-                        onClick = { nav.open(AppDestination.Plans()) },
-                        summary = stringResource(R.string.plans_account_summary),
-                        modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_PLANS),
+                        // The plan card's upgrade and the links go to the existing screens (the paywall is a route of its own).
+                        links = AccountLinks(
+                            onGetPremium = { nav.open(AppDestination.Plans()) },
+                            onPlans = { nav.open(AppDestination.Plans()) },
+                            onCreditHistory = { nav.open(AppDestination.Plans(focusCredits = true)) },
+                            onPasswordBackup = { nav.open(AppDestination.PasswordManager()) },
+                            onPrivacy = { nav.open(AppDestination.Privacy) },
+                        ),
                     )
                 },
                 coreVersion = coreVersion,
