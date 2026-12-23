@@ -93,8 +93,16 @@ object KeyboardMetrics {
     /** A landscape screen shorter than this (dp) is a phone held sideways, so the keyboard goes compact. Tablets are taller. */
     const val SHORT_LANDSCAPE_MAX_DP = 500
 
-    /** Compact keyboard: no row is taller than this (dp), so leaving out the number row gives its height back to the app. */
-    const val SHORT_LANDSCAPE_ROW_DP = 35f
+    /**
+     * U5.4 (Figma `35:792`): on a phone held sideways the keys are 38 dp tall (the 100 % value; the key-height setting scales it)
+     * and the bar 40 dp ([CandidateStripView.COMPACT_HEIGHT_DP]), so the message being answered and the text field stay visible
+     * above the keyboard. The row pitch is the key plus the same [ROW_GAP_DP] portrait uses.
+     */
+    const val SHORT_LANDSCAPE_KEY_DP = 38f
+    const val SHORT_LANDSCAPE_ROW_DP = SHORT_LANDSCAPE_KEY_DP + ROW_GAP_DP
+
+    /** At most this share of a phone's landscape height goes to the key rows (a layout with a number row or more rows shrinks to fit). */
+    const val SHORT_LANDSCAPE_SHARE = 0.55f
 
     fun isShortLandscape(screenWidthDp: Int, screenHeightDp: Int): Boolean =
         screenWidthDp > screenHeightDp && screenHeightDp in 1 until SHORT_LANDSCAPE_MAX_DP
@@ -112,12 +120,17 @@ object KeyboardMetrics {
         val s = if (scale > 0f) scale else 1f
         val landscape = screenWidthDp > screenHeightDp
         var base = rowDp / s
+        if (isShortLandscape(screenWidthDp, screenHeightDp)) {
+            // A phone held sideways: the default row becomes 38 dp keys; a layout with its own row height keeps its ratio to it.
+            base *= SHORT_LANDSCAPE_ROW_DP / ROW_DP
+            if (rows > 0) base = min(base, screenHeightDp * SHORT_LANDSCAPE_SHARE / rows)
+            return max(base * s, MIN_ROW_DP)
+        }
         if (landscape) base *= LANDSCAPE_FACTOR
         if (rows > 0 && screenHeightDp > 0) {
             val budget = screenHeightDp * (if (landscape) LANDSCAPE_SHARE else PORTRAIT_SHARE)
             base = min(base, budget / rows)
         }
-        if (isShortLandscape(screenWidthDp, screenHeightDp)) base = min(base, SHORT_LANDSCAPE_ROW_DP)
         return max(base * s, MIN_ROW_DP)
     }
 
