@@ -143,6 +143,21 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         rowScroll.clear()
     }
 
+    /**
+     * The AI session ended for good (a discard): the views showing its texts go too, so nothing of them stays in the
+     * hidden panel until its next render. A new input view of the same field (rotation) keeps the session: not called.
+     */
+    fun clear() {
+        reset()
+        header.removeAllViews()
+        body.removeAllViews()
+        footer.removeAllViews()
+        rows.clear()
+        pickerAnchor = null
+        pickerWasOpen = false
+        shimmerView = null
+    }
+
     // ------------------------------------------------------------------ shared pieces
 
     private fun header(ui: AiUi, title: String, onBack: () -> Unit, extra: View? = null) {

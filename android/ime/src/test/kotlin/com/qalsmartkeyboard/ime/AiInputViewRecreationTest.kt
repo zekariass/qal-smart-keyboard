@@ -122,6 +122,34 @@ class AiInputViewRecreationTest {
         assertTrue("'$after' keeps '$typed'", after.startsWith(typed) && after.length > typed.length)
     }
 
+    private fun texts(v: View): List<String> = when (v) {
+        is android.widget.TextView -> listOf(v.text.toString())
+        is android.view.ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    /** A discard (another field) ends the session: no text of it stays in the hidden panels' views. */
+    @Test fun aDiscardLeavesNoTextInTheHiddenPanels() {
+        val actions = FakeAiActions()
+        val (s, ws) = serviceWithARunningEmail(actions, mailField())
+        val panel = s.field<AiPanelView>("aiPanelView")!!
+        assertTrue("the panel quotes the instructions", texts(panel).any { "Thank the team for Friday" in it })
+        // The chat, opened and answered, then left for the e-mail: its view keeps the transcript while hidden.
+        s.field<AiToolHost>("aiToolHost")!!.openChat()
+        ws.chat.input.set("Private question")
+        ws.chat.send()
+        shadowOf(s.mainLooper).idle()
+        actions.answer(1, FakeAiActions.ok("Private answer"))
+        shadowOf(s.mainLooper).idle()
+        val chat = s.field<com.qalsmartkeyboard.ime.ai.ChatPanelView>("chatPanelView")!!
+        assertTrue("the chat shows the answer", texts(chat).any { "Private answer" in it })
+        s.onStartInput(mailField(pkg = "com.example.chat", id = 0x7f0a0077, hint = "Type a message"), false)
+        shadowOf(s.mainLooper).idle()
+        assertEquals(AiScreen.CLOSED, ws.screen)
+        val left = texts(panel) + texts(chat)
+        assertTrue("left: $left", left.none { "Thank the team" in it || "Private" in it })
+    }
+
     @Test fun anotherFieldAfterANewInputViewStillDropsTheTask() {
         val actions = FakeAiActions()
         val (s, ws) = serviceWithARunningEmail(actions, mailField())
