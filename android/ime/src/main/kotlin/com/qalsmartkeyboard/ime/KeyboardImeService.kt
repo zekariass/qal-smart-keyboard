@@ -1751,6 +1751,11 @@ class KeyboardImeService : InputMethodService() {
             it.options = { controller.layoutOptions() }
             it.onChoose = { c -> tools.chooseLayout(c) }
             it.haptics = { controller.prefs.hapticsEnabled }
+            // U2.8: the same values the app's Keys & layout page writes; the keys change at once, the panel stays open.
+            it.numberRow = { controller.prefs.numberRow }
+            it.onNumberRow = { on -> controller.setNumberRow(on) }
+            it.keyHeightPercent = { Math.round(controller.prefs.keyHeightScale * 100f) }
+            it.onKeyHeight = { percent -> controller.setKeyHeightPercent(percent) }
             layoutPanel = it
         }
         // U1.2: the language & typing sheet (globe long-press, the Writing mode tile). A chip tap changes the mode at once

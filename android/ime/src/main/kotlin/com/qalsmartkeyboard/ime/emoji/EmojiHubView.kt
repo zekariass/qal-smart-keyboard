@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -24,6 +23,7 @@ import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.sticker.StickerScreen
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.DrawnInset
 import com.qalsmartkeyboard.ime.toolbar.StickerPanelView
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
@@ -150,11 +150,6 @@ class EmojiHubView(
     // ------------------------------------------------------------------ the strip
 
     /** One tab of the segmented control: an icon and a label, the selected one on a raised pill. 48 dp high to touch. */
-    /** An inset drawable that reports no padding: the inset is only how it is drawn, the touch target stays the whole view. */
-    private class DrawnInset(drawable: android.graphics.drawable.Drawable, l: Int, t: Int, r: Int, b: Int) : InsetDrawable(drawable, l, t, r, b) {
-        override fun getPadding(padding: android.graphics.Rect): Boolean = false
-    }
-
     private inner class TabView(context: Context, private val tab: EmojiTab) : TextView(context) {
         private var chosen = false
 

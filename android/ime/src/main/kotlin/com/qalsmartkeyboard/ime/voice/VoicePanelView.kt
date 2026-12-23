@@ -6,7 +6,10 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -15,28 +18,37 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import com.qalsmartkeyboard.ime.LanguageCatalog
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.ai.AiDestination
 import com.qalsmartkeyboard.ime.ai.AiLanguages
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.DrawnInset
+import com.qalsmartkeyboard.ime.toolbar.Motion
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
+import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 
 /**
- * The voice panel (ADR 0029): it replaces the key area at the same height while voice typing is open, so the keyboard
- * does not jump. Top row: the recognition-language chip (opens the picker) and "ABC" (back to the keyboard). Middle:
- * the one-time privacy note, the status line (listening, processing, error message), the preview of what was heard
- * (not in the field until it is final), the big button (stop while listening, with a level ring that follows the
- * voice; a microphone to start or retry) and Try again after an error. Next to the language chip, "Insert in: <language |
- * As spoken>" (T8.12, ADR 0049 D4) appears only while the controller offers insert languages; it opens a picker of the
- * same kind, and the status line says "Translating…" while the final result is being translated. The picker replaces the middle: am, ti, om, en
- * by name only (a language the speech service cannot take is dimmed, not annotated), then "More languages" when the service lists its languages.
+ * The voice panel (ADR 0029, restyled in U2.6 after the Figma frame `20:759`): it replaces the key area at the same height
+ * while voice typing is open, so the keyboard does not jump. Header: the keyboard button (back to the keys), the language chip
+ * (a globe and the language's own name; it opens the picker) and, next to it, "Insert in: <language | As spoken>" (T8.12,
+ * ADR 0049 D4), which appears only while the controller offers insert languages and opens a picker of the same kind; the
+ * status line says "Translating…" while the final result is being translated. Body: the status line, the preview of what was
+ * heard (not in the field until it is final; while listening the newest word is dimmed, it may still change), the big round
+ * button (stop while listening, inside a ring that swells with the voice; a microphone to start or retry), Try again after an
+ * error, and, on first use, the privacy note with a lock. The picker replaces the body: am, ti, om, en by name only (a
+ * language the speech service cannot take is dimmed, not annotated), then "More languages" when the service lists its languages.
  *
- * Standard views, so TalkBack reads every control with its role; the status line is a polite live region, so state
- * changes (listening, processing, errors) are announced. Colours: theme tokens only, in pairs the contrast test
- * covers (strip text and warn on the background, special label on the special fill, on-accent on the accent).
- * Recognised text is drawn here and nowhere else; it is never logged (N2).
+ * Standard views, so TalkBack reads every control with its role and every target is at least 48 dp (the chips are drawn 36 dp
+ * high inside their 48 dp touch area); the status line is a polite live region, so state changes (listening, processing,
+ * errors) are announced. Colours: theme tokens only, in pairs the contrast test covers (chip label on the key fill, strip text,
+ * hint and warn on the background, on-accent on the accent); the status takes the accent text colour only where it is
+ * readable on the background, else the strip text. With "Remove animations" the ring stands still instead of following the
+ * level. Recognised text is drawn here and nowhere else; it is never logged (N2).
  */
 class VoicePanelView(context: Context) : LinearLayout(context) {
     var controller: VoiceController? = null
@@ -59,7 +71,9 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         }
 
     private val d = resources.displayMetrics.density
+    private fun dp(v: Float) = (v * d).toInt()
 
+    /** The language chip: a globe and the language's own name (U2.6). */
     val chip: TextView = pill().apply {
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
@@ -77,17 +91,29 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             render()
         }
     }
-    val back: TextView = pill().apply {
-        text = context.getString(R.string.voice_back_label)
+
+    /** The keyboard button: back to the keys. */
+    val back: TextView = TextView(context).apply {
+        gravity = Gravity.CENTER
+        minWidth = dp(MIN_TOUCH_DP)
+        minHeight = dp(MIN_TOUCH_DP)
+        setPadding(dp(13f), 0, dp(13f), 0)
         contentDescription = context.getString(R.string.voice_back)
+        isClickable = true
+        isFocusable = true
+        accessibilityDelegate = ButtonRole
         setOnClickListener { controller?.backToKeyboard() }
     }
-    val notice: TextView = label(13f).apply { text = context.getString(R.string.voice_notice) }
-    val status: TextView = label(16f).apply {
+    val notice: TextView = label(12f).apply {
+        text = context.getString(R.string.voice_notice)
+        compoundDrawablePadding = dp(8f)
+    }
+    val status: TextView = label(14f).apply {
         typeface = Typeface.DEFAULT_BOLD
         ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
     }
-    val transcript: TextView = label(18f).apply {
+    val transcript: TextView = label(20f).apply {
+        typeface = Typeface.DEFAULT_BOLD
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.START
     }
@@ -100,7 +126,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
     private var insertPickerOpen = false
 
     /** The status / button area, hidden while a picker covers it (tests). */
-    internal val bodyView: View get() = body
+    internal val bodyView: View get() = bodyScroll
 
     /** What the "Insert in" chip reads and does; null reads the controller (a test supplies its own). */
     internal var insertSource: InsertLanguageSource? = null
@@ -121,14 +147,21 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
 
     private val body = LinearLayout(context).apply {
         orientation = VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        val p = (12 * d).toInt()
-        setPadding(p, 0, p, 0)
-        addView(notice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = (6 * d).toInt() })
+        gravity = Gravity.CENTER
+        val p = dp(16f)
+        setPadding(p, 0, p, dp(6f))
         addView(status, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(transcript, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (4 * d).toInt() })
-        addView(button, LayoutParams((BUTTON_DP * d).toInt(), (BUTTON_DP * d).toInt()).apply { topMargin = (8 * d).toInt() })
-        addView(retry, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * d).toInt() })
+        addView(transcript, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
+        addView(button, LayoutParams(dp(BUTTON_DP), dp(BUTTON_DP)).apply { topMargin = dp(6f) })
+        addView(retry, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2f) })
+        addView(notice, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
+    }
+
+    /** The body scrolls when a large font or a small key area leaves it no room; centred when it fits. */
+    private val bodyScroll = ScrollView(context).apply {
+        isFillViewport = true
+        isVerticalScrollBarEnabled = false
+        addView(body, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
     }
 
     /** The picker's rows (language options, "More languages", back). */
@@ -138,20 +171,23 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         addView(pickerList, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
     }
 
+    /** The header's flexible gap: it takes what the chips leave (the Figma spacer). */
+    private val spacer = View(context)
+
     init {
         orientation = VERTICAL
         val top = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val p = (8 * d).toInt()
-            setPadding(p, p, p, p)
-            addView(chip, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = (8 * d).toInt() })
-            addView(insertChip, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.5f).apply { marginEnd = (8 * d).toInt() })
-            addView(back, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+            setPadding(dp(4f), 0, dp(8f), 0)
+            addView(back, LayoutParams(dp(MIN_TOUCH_DP), dp(MIN_TOUCH_DP)))
+            addView(chip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4f) })
+            addView(insertChip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = dp(4f) })
+            addView(spacer, LayoutParams(0, 1, 1f))
         }
-        addView(top, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(top, LayoutParams(LayoutParams.MATCH_PARENT, dp(MIN_TOUCH_DP)))
         val middle = FrameLayout(context).apply {
-            addView(body, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            addView(bodyScroll, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             addView(picker, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         addView(middle, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
@@ -169,29 +205,45 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         gravity = Gravity.CENTER_HORIZONTAL
     }
 
+    /** A chip: 48 dp to touch, drawn as a 36 dp pill on the key fill (see [applyTheme]). */
     private fun pill() = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        minHeight = (40 * d).toInt()
-        val h = (14 * d).toInt()
+        minHeight = dp(MIN_TOUCH_DP)
+        minWidth = dp(MIN_TOUCH_DP)
+        val h = dp(14f)
         setPadding(h, 0, h, 0)
+        compoundDrawablePadding = dp(6f)
         isClickable = true
         isFocusable = true
         accessibilityDelegate = ButtonRole
     }
 
+    private fun icon(glyph: ToolIcon, color: Int, sizeDp: Float): ToolIconDrawable =
+        ToolIconDrawable(context, glyph, color, dp(sizeDp)).also { it.setBounds(0, 0, dp(sizeDp), dp(sizeDp)) }
+
+    /** The status colour: the accent text where the background shows it at 4.5:1 (every classic theme does), else the strip text. */
+    private fun statusInk(t: KeyboardTheme): Int =
+        if (t.backgroundStops.all { (it ushr 24) == 0xFF && ColorUtils.calculateContrast(t.accentText, it) >= STATUS_CONTRAST }) t.accentText else t.stripText
+
     private fun applyTheme() {
         val t = theme
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (t.isGradient) t.backgroundStops else intArrayOf(t.bgTop, t.bgTop))
-        for (v in listOf(chip, insertChip, back, retry)) {
-            v.background = GradientDrawable().apply {
-                cornerRadius = 20f * d
-                setColor(t.special)
+        for (v in listOf(chip, insertChip, retry)) {
+            val fill = GradientDrawable().apply {
+                cornerRadius = 18f * d
+                setColor(t.key)
+                if (t.hasBorder) setStroke(dp(t.borderWidthDp).coerceAtLeast(1), t.border)
             }
-            v.setTextColor(t.specialText)
+            // The pill is 36 dp tall inside the 48 dp touch area.
+            v.background = DrawnInset(fill, 0, dp(6f), 0, dp(6f))
+            v.setTextColor(t.keyText)
         }
-        notice.setTextColor(t.stripText)
+        chip.setCompoundDrawables(icon(ToolIcon.LANGUAGES, t.keyText, 18f), null, null, null)
+        back.setCompoundDrawables(icon(ToolIcon.KEYBOARD, t.stripText, 22f), null, null, null)
+        notice.setTextColor(t.hintText)
+        notice.setCompoundDrawablesRelative(icon(ToolIcon.LOCK, t.hintText, 14f), null, null, null)
         transcript.setTextColor(t.stripText)
         button.theme = t
         render()
@@ -203,7 +255,8 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
     fun render() {
         val c = controller ?: return
         val tag = c.currentTag
-        chip.text = "${VoiceLanguages.languageName(tag)}  ▾"
+        val lang = VoiceLanguages.languageOf(tag)
+        chip.text = if (lang in VoiceLanguages.KEYBOARD_LANGUAGES) LanguageCatalog.displayName(lang) else VoiceLanguages.languageName(tag)
         chip.contentDescription = context.getString(R.string.voice_language_chip, VoiceLanguages.displayName(tag))
         val ins = insertSource ?: ControllerInsert(c)
         val choices = ins.choices
@@ -216,18 +269,23 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             insertChip.text = "${context.getString(R.string.voice_insert_chip, target)}  ▾"
             insertChip.contentDescription = context.getString(R.string.voice_insert_chip_desc, target)
         }
+        // Two chips share the header (each with a share of the room); one chip keeps its own width and the spacer takes the rest.
+        val both = choices.isNotEmpty()
+        (chip.layoutParams as LayoutParams).apply { width = if (both) 0 else LayoutParams.WRAP_CONTENT; weight = if (both) 1f else 0f }
+        (insertChip.layoutParams as LayoutParams).apply { width = if (both) 0 else LayoutParams.WRAP_CONTENT; weight = if (both) 1.5f else 0f }
+        (spacer.layoutParams as LayoutParams).weight = if (both) 0f else 1f
         val pickerShown = c.pickerOpen || insertPickerOpen
         notice.visibility = if (c.showNotice && !pickerShown) VISIBLE else GONE
         val s = c.state
         val failed = s is VoiceState.Failed
-        status.setTextColor(if (failed) theme.warn else theme.stripText)
+        status.setTextColor(if (failed) theme.warn else statusInk(theme))
         status.text = if (s is VoiceState.Processing && ins.translating) context.getString(R.string.voice_translating) else statusText(s)
         val partial = when (s) {
             is VoiceState.Listening -> s.partial
             is VoiceState.Processing -> s.partial
             else -> ""
         }
-        transcript.text = partial
+        transcript.text = if (s is VoiceState.Listening) dimNewestWord(partial) else partial
         transcript.visibility = if (partial.isEmpty()) GONE else VISIBLE
         button.mode = when (s) {
             VoiceState.Preparing, is VoiceState.Listening -> MainButton.Mode.STOP
@@ -244,13 +302,20 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         button.isEnabled = button.mode != MainButton.Mode.BUSY
         if (button.mode != MainButton.Mode.STOP) button.setLevel(0f)
         retry.visibility = if (failed && (s as VoiceState.Failed).kind != VoiceErrorKind.UNAVAILABLE) VISIBLE else GONE
-        body.visibility = if (pickerShown) INVISIBLE else VISIBLE
+        bodyScroll.visibility = if (pickerShown) INVISIBLE else VISIBLE
         picker.visibility = if (pickerShown) VISIBLE else GONE
         when {
             insertPickerOpen -> renderInsertPicker(c, ins)
             c.pickerOpen -> renderPicker(c)
             else -> shownOptions = emptyList()
         }
+    }
+
+    /** The preview with its newest word in the hint colour: the recogniser may still change it (Figma: "ትንሽ"). One word stays whole. */
+    private fun dimNewestWord(text: String): CharSequence {
+        val cut = text.trimEnd().lastIndexOf(' ') + 1
+        if (cut <= 0 || cut >= text.length) return text
+        return SpannableString(text).apply { setSpan(ForegroundColorSpan(theme.hintText), cut, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
     }
 
     private fun statusText(s: VoiceState): String = when (s) {
@@ -310,8 +375,8 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         gravity = Gravity.START
         setTextColor(theme.stripText)
         if (bold) typeface = Typeface.DEFAULT_BOLD
-        val p = (12 * d).toInt()
-        setPadding(p, (6 * d).toInt(), p, (6 * d).toInt())
+        val p = dp(12f)
+        setPadding(p, dp(6f), p, dp(6f))
     }
 
     private fun row(title: String, selected: Boolean = false, onClick: () -> Unit) =
@@ -320,10 +385,10 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             setTextColor(theme.stripText)
             if (selected) typeface = Typeface.DEFAULT_BOLD
-            minHeight = (48 * d).toInt()
+            minHeight = dp(MIN_TOUCH_DP)
             gravity = Gravity.CENTER_VERTICAL
-            val p = (12 * d).toInt()
-            setPadding(p, (4 * d).toInt(), p, (4 * d).toInt())
+            val p = dp(12f)
+            setPadding(p, dp(4f), p, dp(4f))
             isClickable = true
             isFocusable = true
             accessibilityDelegate = ButtonRole
@@ -342,9 +407,10 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
     }
 
     /**
-     * The big round button: the accent fill with a stop square (listening), a microphone (start, retry) or three dots
-     * (processing). While listening a ring around it grows with the input level ([setLevel], smoothed, one invalidate
-     * per level change).
+     * The big round button (Figma `20:722`): the accent disc with a stop square (listening), a microphone (start, retry) or
+     * three dots (processing). While listening a ring sits around the disc and a soft halo outside it swells with the input
+     * level ([setLevel], smoothed, one invalidate per level change); with "Remove animations" the halo stays at a steady
+     * size and the level is not followed.
      */
     class MainButton(context: Context) : View(context) {
         enum class Mode { STOP, MIC, BUSY }
@@ -362,7 +428,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
                 invalidate()
             }
 
-        /** The smoothed level the ring draws (0..1). */
+        /** The smoothed level the halo draws (0..1). */
         var shownLevel: Float = 0f
             private set
 
@@ -382,7 +448,8 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         }
 
         fun setLevel(level: Float) {
-            // Rise fast, fall slowly: a calm ring that still reacts to speech.
+            // Rise fast, fall slowly: a calm halo that still reacts to speech. Off with "Remove animations".
+            if (level > 0f && !Motion.enabled(context)) return
             val next = if (level > shownLevel) level else shownLevel * 0.7f + level * 0.3f
             if (kotlin.math.abs(next - shownLevel) < 0.01f) return
             shownLevel = next
@@ -392,33 +459,50 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         override fun onDraw(canvas: Canvas) {
             val cx = width / 2f
             val cy = height / 2f
-            val base = minOf(width, height) / 2f - RING_DP * d
-            if (mode == Mode.STOP && shownLevel > 0f) {
-                paint.style = Paint.Style.FILL
-                paint.color = theme.accent
-                paint.alpha = 70
-                canvas.drawCircle(cx, cy, base + RING_DP * d * shownLevel, paint)
-            }
-            paint.alpha = 255
+            val outer = minOf(width, height) / 2f
+            val listening = mode == Mode.STOP
+            val ringR = outer - HALO_DP * d
+            val discR = if (listening) ringR - GAP_DP * d else outer - DISC_INSET_DP * d
             paint.style = Paint.Style.FILL
+            if (listening) {
+                // The halo: from the ring out to the edge, by the level (steady at half with Remove animations).
+                val swell = if (Motion.enabled(context)) shownLevel else STEADY_SWELL
+                paint.color = theme.accent
+                paint.alpha = HALO_ALPHA
+                canvas.drawCircle(cx, cy, ringR + (outer - ringR) * (0.35f + 0.65f * swell), paint)
+                paint.alpha = 255
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 2f * d
+                canvas.drawCircle(cx, cy, ringR - d, paint)
+                paint.style = Paint.Style.FILL
+            }
             paint.color = theme.accent
-            if (!isEnabled) paint.alpha = 160
-            canvas.drawCircle(cx, cy, base, paint)
+            paint.alpha = if (isEnabled) 255 else 160
+            canvas.drawCircle(cx, cy, discR, paint)
             paint.alpha = 255
             paint.color = theme.onAccent
             when (mode) {
                 Mode.STOP -> {
-                    val s = base * 0.36f
+                    val s = discR * 0.4f
                     rect.set(cx - s, cy - s, cx + s, cy + s)
                     canvas.drawRoundRect(rect, s * 0.25f, s * 0.25f, paint)
                 }
-                Mode.BUSY -> for (i in -1..1) canvas.drawCircle(cx + i * base * 0.36f, cy, base * 0.1f, paint)
-                Mode.MIC -> drawMic(canvas, cx, cy, base * 0.5f, paint, d)
+                Mode.BUSY -> for (i in -1..1) canvas.drawCircle(cx + i * discR * 0.36f, cy, discR * 0.1f, paint)
+                Mode.MIC -> drawMic(canvas, cx, cy, discR * 0.5f, paint, d)
             }
         }
 
         companion object {
-            private const val RING_DP = 14f
+            /** From the view's edge in to the ring: the halo's room. */
+            private const val HALO_DP = 6f
+
+            /** Between the ring and the disc. */
+            private const val GAP_DP = 8f
+
+            /** The disc's inset from the edge while no ring is drawn (microphone, processing). */
+            private const val DISC_INSET_DP = 10f
+            private const val HALO_ALPHA = 48
+            private const val STEADY_SWELL = 0.3f
 
             /** A microphone glyph of height about 2*[r] centred on ([cx], [cy]) in [paint]'s colour. */
             fun drawMic(canvas: Canvas, cx: Float, cy: Float, r: Float, paint: Paint, d: Float) {
@@ -440,7 +524,13 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
     }
 
     companion object {
+        /** The big button, with its halo (Figma: 100 dp). */
         private const val BUTTON_DP = 96f
+
+        private const val MIN_TOUCH_DP = 48f
+
+        /** The status line in the accent colour needs this much contrast on the background. */
+        private const val STATUS_CONTRAST = 4.5
 
         /** A language the speech service cannot take is listed dimmed rather than removed or explained. */
         private const val UNSUPPORTED_ALPHA = 0.45f

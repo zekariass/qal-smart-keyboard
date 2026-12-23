@@ -16,6 +16,8 @@ import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.ai.AiMessages
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
+import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 
 /** What the strip's buttons do: the controller's four follow-up actions (a test supplies its own). */
 interface FollowUpActions {
@@ -36,7 +38,7 @@ interface FollowUpActions {
  *
  * Every control is a Button-role view whose touch area is the whole 48dp row height (the pill is drawn smaller inside
  * it) and at least 48dp wide, with a description for TalkBack; the message line is a polite live region, so "Fixed"
- * and failures are announced. Colours: theme tokens in pairs the contrast test covers (special label on the special
+ * and failures are announced. Colours: theme tokens in pairs the contrast test covers (key label on the key
  * fill, on-accent on the accent, strip text and warn on the strip background). The dictated text is never shown,
  * described or logged here (N2): only action names, the destination's label and fixed messages.
  */
@@ -79,8 +81,7 @@ class DictationFollowUpView(context: Context) : LinearLayout(context) {
     /** Undo (after a result) or the retry (after a failure): one chip, relabelled. */
     val action: TextView = chip(accent = true)
     val dismiss: TextView = chip().apply {
-        text = "✕"
-        setPadding(dp(8f), 0, dp(8f), 0)
+        setPadding(dp(13f), 0, dp(13f), 0)
         contentDescription = context.getString(R.string.voice_followup_dismiss)
         setOnClickListener { actions?.dismiss() }
     }
@@ -205,12 +206,16 @@ class DictationFollowUpView(context: Context) : LinearLayout(context) {
             val accent = v.tag == true
             val pill = GradientDrawable().apply {
                 cornerRadius = 18f * d
-                setColor(if (accent) t.accent else t.special)
+                // The same chip as the voice panel's header (U2.6): the key fill, the accent only for Undo / Try again.
+                setColor(if (accent) t.accent else t.key)
+                if (!accent && t.hasBorder) setStroke(dp(t.borderWidthDp).coerceAtLeast(1), t.border)
             }
             // The touch area is the full row; the pill is drawn inset so the chips look slim.
             v.background = InsetDrawable(pill, 0, dp(6f), 0, dp(6f))
-            v.setTextColor(if (accent) t.onAccent else t.specialText)
+            v.setTextColor(if (accent) t.onAccent else t.keyText)
         }
+        val close = dp(18f)
+        dismiss.setCompoundDrawables(ToolIconDrawable(context, ToolIcon.CLOSE, t.keyText, close).apply { setBounds(0, 0, close, close) }, null, null, null)
         message.setTextColor(t.stripText)
     }
 

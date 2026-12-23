@@ -95,8 +95,48 @@ class SettingsPreferences(
         saveSettings { it.copy(fidelLayouts = it.fidelLayouts + (language to variant.name)) }
     }
 
-    override val numberRow: Boolean get() = settings().numberRow
+    /**
+     * The number row and key height saved from the Layout & size panel (U2.8), like the layout choices above: the keys use the
+     * new value at once, the store answers a moment later; dropped as soon as the stored value changes. Main thread only.
+     */
+    private var pendingNumberRow: Pair<Boolean, Boolean>? = null
+    private var pendingKeyHeight: Pair<Int, Int>? = null
+
+    override val numberRow: Boolean
+        get() {
+            val (value, base) = pendingNumberRow ?: return settings().numberRow
+            if (settings().numberRow != base) {
+                pendingNumberRow = null
+                return settings().numberRow
+            }
+            return value
+        }
+
+    override fun setNumberRow(on: Boolean) {
+        if (numberRow == on) return
+        pendingNumberRow = on to settings().numberRow
+        saveSettings { it.copy(numberRow = on) }
+    }
+
     override val hapticsEnabled: Boolean get() = settings().hapticsEnabled
     override val keyPreviewEnabled: Boolean get() = settings().keyPreviewEnabled
-    override val keyHeightScale: Float get() = settings().keyHeightScale
+
+    private val keyHeightPercent: Int
+        get() {
+            val (value, base) = pendingKeyHeight ?: return settings().keyHeightPercent
+            if (settings().keyHeightPercent != base) {
+                pendingKeyHeight = null
+                return settings().keyHeightPercent
+            }
+            return value
+        }
+
+    override val keyHeightScale: Float get() = keyHeightPercent / 100f
+
+    override fun setKeyHeightPercent(percent: Int) {
+        val v = percent.coerceIn(KeyboardSettings.KEY_HEIGHT_MIN, KeyboardSettings.KEY_HEIGHT_MAX)
+        if (keyHeightPercent == v) return
+        pendingKeyHeight = v to settings().keyHeightPercent
+        saveSettings { it.copy(keyHeightPercent = v) }
+    }
 }

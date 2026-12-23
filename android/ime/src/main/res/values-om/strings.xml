@@ -351,7 +351,6 @@
     <string name="voice_mic_stop">Sagaleedhaan barreessuu dhaabaatii barreeffama galchaa</string>
     <string name="voice_language_chip">Afaan sagaleedhaan barreessuu: %1$s. Jijjiiraa</string>
     <string name="voice_back">Gara kiiboordiitti deebi\'aa</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">Dhaabaatii barreeffama galchaa</string>
     <string name="voice_start">Sagaleedhaan barreessuu jalqabaa</string>
     <string name="voice_retry">Irra deebi\'aa yaalaa</string>
@@ -1056,4 +1055,19 @@
     <string name="emoji_search_active">Barbaacha, barreeffama ammaa: %1$s</string>
     <string name="sticker_search">Istikeraawwan barbaadaa</string>
     <string name="sticker_no_results">Istikeraan hin argamne</string>
+    <!-- U2.8 Layout & size panel (non-English: DRAFT until the G0 panel; full width, key height, number row and the soon note mirror the app's Keys & layout draft) -->
+    <string name="layout_section_mode">Haala</string>
+    <string name="layout_section_arrangement">Tartiiba</string>
+    <string name="layout_mode_full">Bal\'ina guutuu</string>
+    <string name="layout_mode_one_handed">Harka tokkoo</string>
+    <string name="layout_mode_floating">Kan sochoo\'u</string>
+    <string name="layout_mode_split">Kan hiramee</string>
+    <string name="layout_badge_new">Haaraa</string>
+    <string name="layout_badge_soon">Dhiyeenyatti</string>
+    <string name="layout_mode_soon_desc">%1$s, dhiyeenyatti dhufa</string>
+    <string name="layout_modes_soon">Haala harka tokkoo fi kan sochoo\'u dhiyeenyatti dhufa</string>
+    <string name="layout_modes_soon_split">Haala harka tokkoo, kan sochoo\'u fi kan hiramee dhiyeenyatti dhufa</string>
+    <string name="layout_key_height">Dheerina furtuu</string>
+    <string name="layout_key_height_value">%1$d%%</string>
+    <string name="layout_number_row">Sarara lakkoofsaa</string>
 </resources>
