@@ -150,8 +150,24 @@ class PasswordManagerHostTransferTest {
         return picker
     }
 
-    private fun plainTextOnDisk(secret: String): List<File> =
-        File(compose.activity.noBackupFilesDir, "password-vault").walkTopDown().filter { it.isFile && secret in it.readText() }.toList()
+    /**
+     * Every vault file that holds [secret] in plain text. The vault saves through a temp file and a rename on a background
+     * thread, so a scan can meet a file being written (Windows locks it) or one renamed away: such a scan is repeated, it
+     * never skips the file, so a plain-text temp file is still caught.
+     */
+    private fun plainTextOnDisk(secret: String): List<File> {
+        val dir = File(compose.activity.noBackupFilesDir, "password-vault")
+        var lastError: java.io.IOException? = null
+        repeat(40) {
+            try {
+                return dir.walkTopDown().filter { it.isFile && secret in it.readText() }.toList()
+            } catch (e: java.io.IOException) {
+                lastError = e
+                Thread.sleep(50)
+            }
+        }
+        throw AssertionError("the vault files stayed unreadable", lastError)
+    }
 
     private val chrome = """
         name,url,username,password,note
