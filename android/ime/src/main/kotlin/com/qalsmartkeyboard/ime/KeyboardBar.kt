@@ -65,6 +65,8 @@ class KeyboardBar(context: Context, val strip: CandidateStripView, val ai: AiToo
             translateLocked = a?.locks(AiTaskKind.TRANSLATE) == true,
             // The AI tools offer every feature: the entry is locked only when the plan includes none of them.
             aiLocked = a != null && AiTaskKind.entries.all { a.locks(it) },
+            chatLocked = a?.locks(AiTaskKind.CHAT) == true,
+            emailLocked = a?.locks(AiTaskKind.EMAIL) == true,
         )
     }
 

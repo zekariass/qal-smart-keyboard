@@ -427,6 +427,8 @@
     <string name="kb_key_switch_to_abc">Switch to ABC Latin keys</string>
     <string name="kb_key_numbers_symbols">Numbers and symbols</string>
     <string name="kb_key_more_symbols">More symbols</string>
+    <string name="kb_key_birr">Birr</string>
+    <string name="kb_key_ethiopic_numerals_toggle">Ethiopic numerals</string>
     <string name="kb_key_letters">Letters</string>
     <string name="kb_key_switch_language">Switch language</string>
     <string name="kb_key_shift">Shift</string>
@@ -628,6 +630,12 @@
     <string name="tool_password_manager">Passwords</string>
     <string name="tool_settings">Settings</string>
     <string name="tool_locked">%1$s, locked</string>
+    <string name="tool_group_write">Write</string>
+    <string name="tool_group_insert">Insert</string>
+    <string name="tool_group_utilities">Utilities</string>
+    <string name="tool_group_keyboard">Keyboard &amp; privacy</string>
+    <string name="tool_pro">%1$s, Pro</string>
+    <string name="tool_on_bar">%1$s, on the bar</string>
     <string name="clip_clear_all">Clear all</string>
     <string name="clip_empty">Text you copy will appear here</string>
     <string name="clip_history_off">Clipboard history is off</string>

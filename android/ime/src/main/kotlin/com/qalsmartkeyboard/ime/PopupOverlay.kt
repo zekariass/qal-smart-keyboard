@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
@@ -43,6 +44,8 @@ class PopupOverlay(context: Context) : View(context) {
     private var left = 0f
     private var top = 0f
     private var sel = -1
+    private var pad = 0f
+    private val box = RectF()
 
     init {
         isClickable = false
@@ -50,7 +53,12 @@ class PopupOverlay(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun show(items: List<PopupItem>, cols: Int, cellW: Float, cellH: Float, left: Float, top: Float, selected: Int) {
+    /**
+     * Shows the popup: [left], [top] is the panel's outer corner; the cells start [pad] inside it ([PopupGeometry]). The emoji
+     * panel's variants pass no padding.
+     */
+    fun show(items: List<PopupItem>, cols: Int, cellW: Float, cellH: Float, left: Float, top: Float, selected: Int, pad: Float = 0f) {
+        this.pad = pad
         this.items = items
         this.cols = cols
         cw = cellW
@@ -95,16 +103,24 @@ class PopupOverlay(context: Context) : View(context) {
 
     private fun invalidatePreview() {
         if (previewText == null) return
-        val pad = (2f * d).toInt() + 1
-        invalidate(pvLeft.toInt() - pad, pvTop.toInt() - pad, (pvLeft + pvW).toInt() + pad, (pvTop + pvH).toInt() + pad)
+        val m = (8f * d).toInt() + 1 // the shadow reaches 5 dp below
+        invalidate(pvLeft.toInt() - m, pvTop.toInt() - m, (pvLeft + pvW).toInt() + m, (pvTop + pvH).toInt() + m)
+    }
+
+    /** The popup surface of the theme: a soft two-step shadow, the border, then the fill (radius [r]). No allocation. */
+    private fun drawSurface(canvas: Canvas, l: Float, t: Float, rt: Float, b: Float, r: Float) {
+        fill.color = SHADOW_FAR
+        canvas.drawRoundRect(l - d, t + 2f * d, rt + d, b + 5f * d, r + d, r + d, fill)
+        fill.color = SHADOW_NEAR
+        canvas.drawRoundRect(l, t + d, rt, b + 2f * d, r, r, fill)
+        fill.color = edge
+        canvas.drawRoundRect(l - d, t - d, rt + d, b + d, r + d, r + d, fill)
+        fill.color = panel
+        canvas.drawRoundRect(l, t, rt, b, r, r, fill)
     }
 
     private fun drawPreview(canvas: Canvas, label: String) {
-        val r = 10f * d
-        fill.color = edge
-        canvas.drawRoundRect(pvLeft - d, pvTop - d, pvLeft + pvW + d, pvTop + pvH + d, r, r, fill)
-        fill.color = panel
-        canvas.drawRoundRect(pvLeft, pvTop, pvLeft + pvW, pvTop + pvH, r, r, fill)
+        drawSurface(canvas, pvLeft, pvTop, pvLeft + pvW, pvTop + pvH, KeyPreview.RADIUS_DP * d)
         text.color = textColor
         text.textSize = PREVIEW_TEXT_DP * d
         val w = text.measureText(label)
@@ -118,34 +134,39 @@ class PopupOverlay(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         previewText?.let { drawPreview(canvas, it) }
         if (items.isEmpty()) return
-        val r = 8f * d
         val rows = (items.size + cols - 1) / cols
-        fill.color = edge
-        canvas.drawRoundRect(left - d, top - d, left + cw * cols + d, top + chh * rows + d, r, r, fill)
-        fill.color = panel
-        canvas.drawRoundRect(left, top, left + cw * cols, top + chh * rows, r, r, fill)
+        val outerR = if (pad > 0f) PopupGeometry.PANEL_RADIUS_DP * d else 8f * d
+        val cellR = if (pad > 0f) PopupGeometry.CELL_RADIUS_DP * d else 8f * d
+        drawSurface(canvas, left, top, left + cw * cols + 2 * pad, top + chh * rows + 2 * pad, outerR)
+        val inset = if (pad > 0f) 0f else 2f * d
         items.forEachIndexed { i, item ->
-            val cell = RectF(left + (i % cols) * cw, top + (i / cols) * chh, left + (i % cols + 1) * cw, top + (i / cols + 1) * chh)
+            box.set(left + pad + (i % cols) * cw, top + pad + (i / cols) * chh, left + pad + (i % cols + 1) * cw, top + pad + (i / cols + 1) * chh)
             if (i == sel) {
-                fill.color = accent
-                canvas.drawRoundRect(cell.left + 2 * d, cell.top + 2 * d, cell.right - 2 * d, cell.bottom - 2 * d, r, r, fill)
+                // The highlighted cell: the accent softened into the panel, its glyph in the accent.
+                fill.color = ColorUtils.blendARGB(panel, accent, SOFT_ACCENT)
+                canvas.drawRoundRect(box.left + inset, box.top + inset, box.right - inset, box.bottom - inset, cellR, cellR, fill)
             }
             text.color = when {
-                i == sel -> onAccent
+                i == sel -> accentText
                 item.selected -> accentText
                 else -> textColor
             }
             text.textSize = 20f * d
             val w = text.measureText(item.label)
-            if (w > cell.width() - 6f * d) text.textSize = 20f * d * (cell.width() - 6f * d) / w
-            text.isFakeBoldText = item.selected
-            canvas.drawText(item.label, cell.centerX(), cell.centerY() - (text.descent() + text.ascent()) / 2, text)
+            if (w > box.width() - 6f * d) text.textSize = 20f * d * (box.width() - 6f * d) / w
+            text.isFakeBoldText = item.selected || i == sel
+            canvas.drawText(item.label, box.centerX(), box.centerY() - (text.descent() + text.ascent()) / 2, text)
             text.isFakeBoldText = false
         }
     }
 }
 
 private const val PREVIEW_TEXT_DP = 30f
+
+/** The popup surfaces' shadow steps (black at 10% and 16%) and how much accent the highlighted cell takes. */
+private const val SHADOW_FAR = 0x1A000000
+private const val SHADOW_NEAR = 0x29000000
+private const val SOFT_ACCENT = 0.16f
 
 /**
  * Stacks the keyboard column (child 0, sized by its content) and the popup overlay (child 1, given

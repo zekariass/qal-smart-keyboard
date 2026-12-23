@@ -45,7 +45,7 @@ class UtilityPanelsTest {
     /** The panel height on the reference phone (1080x2340 at 2.625): the 328dp keyboard area less the 44dp bar. */
     private val PANEL_DP = 284
 
-    private val utilityTools = listOf(Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS)
+    private val utilityTools = listOf(Tool.STICKERS, Tool.DRAW, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR) // the hub's tile order
 
     private fun profile(type: Int) = InputProfile.from(type, 0, false, 0)
 
@@ -136,7 +136,7 @@ class UtilityPanelsTest {
     @Test fun theToolsGridDrawsTheNewTilesWithLabelsAndIcons() {
         val grid = ToolsPanelView(ctx).apply {
             heightProvider = { (260 * d).toInt() }
-            tiles = { ToolSet.tiles(ToolContext(profile(T.TYPE_CLASS_TEXT))) }
+            sections = { ToolSet.sections(ToolContext(profile(T.TYPE_CLASS_TEXT))) }
             render()
         }
         grid.layoutAt(widthPx, (260 * d).toInt())
@@ -497,7 +497,7 @@ class UtilityPanelsTest {
     @Test fun theToolsGridScrollsToItsLastRowAboveTheBottomEdge() {
         val grid = ToolsPanelView(ctx).apply {
             heightProvider = { (PANEL_DP * d).toInt() }
-            tiles = { ToolSet.tiles(ToolContext(profile(T.TYPE_CLASS_TEXT))) }
+            sections = { ToolSet.sections(ToolContext(profile(T.TYPE_CLASS_TEXT))) }
             render()
         }
         grid.layoutAt(widthPx, (PANEL_DP * d).toInt())

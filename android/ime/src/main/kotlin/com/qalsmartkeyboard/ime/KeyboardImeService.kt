@@ -766,6 +766,14 @@ class KeyboardImeService : InputMethodService() {
             refreshViews()
         }
         override fun runAiTool(tool: AiTool) = tool.runOn(aiToolHost)
+        override fun openAskAi() {
+            aiOpenedFromGrid = false // opened from the hub: Back returns to the keys, not to the AI tools grid
+            aiToolHost.openChat()
+        }
+        override fun openEmail() {
+            aiOpenedFromGrid = false
+            aiToolHost.openEmail()
+        }
         override fun openEmoji() {
             voice.cancel()
             parkAi()
@@ -1722,7 +1730,8 @@ class KeyboardImeService : InputMethodService() {
         val toolsView = ToolsPanelView(ui).also {
             it.visibility = View.GONE
             it.heightProvider = { k.preferredHeightPx() }
-            it.tiles = { tools.tiles() }
+            it.sections = { tools.sections() }
+            it.pinned = { widthDp -> tools.pinned(widthDp) }
             it.onTool = { t -> tools.activate(t) }
             it.haptics = { controller.prefs.hapticsEnabled }
             toolsPanel = it

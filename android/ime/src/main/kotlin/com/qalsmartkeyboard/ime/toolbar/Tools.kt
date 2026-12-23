@@ -7,7 +7,7 @@ import com.qalsmartkeyboard.ime.ai.AiTool
 import com.qalsmartkeyboard.ime.ai.AiToolEntry
 
 /**
- * The keyboard's tools (ADR 0035). Each is a tile of the tools panel; the first few that fit are also pinned to the
+ * The keyboard's tools (ADR 0035). Each is a tile of the tools panel (U1.3: four named groups, [ToolGroup]); the first few that fit are also pinned to the
  * idle bar as shortcuts ([ToolSet.shortcuts]). [AI] is the one AI entry (ADR 0041): the "AI" mark opens the AI tools grid
  * ([ToolPanel.AI]) in place of the keys, where AI Assist, Write Email and the quick actions are tiles.
  *
@@ -20,6 +20,12 @@ enum class Tool(val icon: ToolIcon) {
     CLIPBOARD(ToolIcon.CLIPBOARD),
     EMOJI(ToolIcon.EMOJI),
     VOICE(ToolIcon.MIC),
+
+    /** U1.3: the Ask AI chat (T8.5) as a hub tile; the same task as the AI tools grid's [AiTool.CHAT]. */
+    ASK_AI(ToolIcon.CHAT),
+
+    /** U1.3: Write Email as a hub tile; the same task as the AI tools grid's [AiTool.EMAIL]. */
+    EMAIL(ToolIcon.EMAIL),
     WORD_ART(ToolIcon.WORD_ART),
 
     /** The language & typing sheet (U1.2, [ToolPanel.LANGUAGE]): the same sheet the globe's long press opens. */
@@ -53,8 +59,27 @@ enum class Tool(val icon: ToolIcon) {
     SETTINGS(ToolIcon.SETTINGS),
 }
 
-/** One tile or shortcut: [locked] = the cached plan state says it needs sign-in, an update or a plan (ADR 0031). */
-data class ToolEntry(val tool: Tool, val locked: Boolean = false)
+/**
+ * One tile or shortcut: [locked] = the cached plan state says it needs sign-in, an update or a plan (ADR 0031). [pro] = the
+ * cached plan state says the plan does not include it (a subset of [locked]: the hub shows the gold crown for it, and the
+ * lock only for a tool that is locked for another reason).
+ */
+data class ToolEntry(val tool: Tool, val locked: Boolean = false, val pro: Boolean = false)
+
+/**
+ * The four groups of the Tools hub (U1.3, Figma "6 · Tools hub"), in display order. Every [Tool] belongs to exactly one
+ * ([group]): the `when` is exhaustive, so a new tool cannot be added without a place in the hub.
+ */
+enum class ToolGroup { WRITE, INSERT, UTILITIES, KEYBOARD }
+
+/** The hub group of this tool. No tool is hidden from the hub: a tool is absent only where the field does not offer it. */
+val Tool.group: ToolGroup
+    get() = when (this) {
+        Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL -> ToolGroup.WRITE
+        Tool.EMOJI, Tool.STICKERS, Tool.CLIPBOARD, Tool.WORD_ART, Tool.DRAW -> ToolGroup.INSERT
+        Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR -> ToolGroup.UTILITIES
+        Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.LAYOUT, Tool.THEME, Tool.SETTINGS -> ToolGroup.KEYBOARD
+    }
 
 /**
  * What decides which tools a field offers. Read from state the keyboard already holds (the field's `EditorInfo`
@@ -70,6 +95,9 @@ data class ToolContext(
     /** The cached plan excludes translation / every AI tool (unknown never locks). */
     val translateLocked: Boolean = false,
     val aiLocked: Boolean = false,
+    /** The cached plan excludes the Ask AI chat / Write Email (unknown never locks). */
+    val chatLocked: Boolean = false,
+    val emailLocked: Boolean = false,
     /** The microphone is offered (setting on, a speech service installed, the field allows it). */
     val voiceOffered: Boolean = false,
     /**
@@ -99,31 +127,58 @@ data class ToolContext(
 }
 
 object ToolSet {
-    /** The tools panel in tile order (4 columns): the AI tools, then typing tools, then the keyboard's own settings. */
-    fun tiles(c: ToolContext): List<ToolEntry> = buildList {
-        if (c.aiReady) {
-            add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked))
-            add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked))
+    /**
+     * The Tools hub's sections (U1.3): WRITE, INSERT, UTILITIES, KEYBOARD & PRIVACY, each in tile order; a group with no tool
+     * in this field is left out (no header). Every tool of the enum has a place ([group]); one is missing only where the
+     * field does not offer it.
+     */
+    fun sections(c: ToolContext): List<Pair<ToolGroup, List<ToolEntry>>> {
+        val write = buildList {
+            if (c.aiReady) add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked, c.aiLocked))
+            if (c.aiReady) add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked, c.translateLocked))
+            if (c.aiReady) add(ToolEntry(Tool.ASK_AI, c.aiBlocked || c.chatLocked, c.chatLocked))
+            if (c.voiceOffered) add(ToolEntry(Tool.VOICE))
+            if (c.aiReady) add(ToolEntry(Tool.EMAIL, c.aiBlocked || c.emailLocked, c.emailLocked))
         }
-        if (c.clipboardAllowed) add(ToolEntry(Tool.CLIPBOARD))
-        if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.EMOJI))
-        if (c.voiceOffered) add(ToolEntry(Tool.VOICE))
-        if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.WORD_ART))
-        if (c.writingModes) add(ToolEntry(Tool.WRITING_MODE))
-        if (c.layouts) add(ToolEntry(Tool.LAYOUT))
-        if (c.utilitiesAllowed) {
-            add(ToolEntry(Tool.CALCULATOR))
-            add(ToolEntry(Tool.UNIT_CONVERTER))
-            add(ToolEntry(Tool.CURRENCY))
-            add(ToolEntry(Tool.CALENDAR))
-            add(ToolEntry(Tool.QR))
-            add(ToolEntry(Tool.DRAW))
-            add(ToolEntry(Tool.STICKERS))
+        val insert = buildList {
+            if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.EMOJI))
+            if (c.utilitiesAllowed) add(ToolEntry(Tool.STICKERS))
+            if (c.clipboardAllowed) add(ToolEntry(Tool.CLIPBOARD))
+            if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.WORD_ART))
+            if (c.utilitiesAllowed) add(ToolEntry(Tool.DRAW))
         }
-        add(ToolEntry(Tool.LANGUAGES))
-        add(ToolEntry(Tool.THEME))
-        add(ToolEntry(Tool.PASSWORD_MANAGER))
-        add(ToolEntry(Tool.SETTINGS))
+        val utilities = buildList {
+            if (c.utilitiesAllowed) {
+                add(ToolEntry(Tool.CALCULATOR))
+                add(ToolEntry(Tool.UNIT_CONVERTER))
+                add(ToolEntry(Tool.CURRENCY))
+                add(ToolEntry(Tool.CALENDAR))
+                add(ToolEntry(Tool.QR))
+            }
+        }
+        val keyboard = buildList {
+            add(ToolEntry(Tool.PASSWORD_MANAGER))
+            add(ToolEntry(Tool.LANGUAGES))
+            if (c.writingModes) add(ToolEntry(Tool.WRITING_MODE))
+            if (c.layouts) add(ToolEntry(Tool.LAYOUT))
+            add(ToolEntry(Tool.THEME))
+            add(ToolEntry(Tool.SETTINGS))
+        }
+        return listOf(ToolGroup.WRITE to write, ToolGroup.INSERT to insert, ToolGroup.UTILITIES to utilities, ToolGroup.KEYBOARD to keyboard)
+            .filter { it.second.isNotEmpty() }
+    }
+
+    /** The tools panel's tiles in order: [sections] flattened. */
+    fun tiles(c: ToolContext): List<ToolEntry> = sections(c).flatMap { it.second }
+
+    /**
+     * The tools the idle bar pins in this field: its [shortcutCandidates] (minus Emoji on a bar narrower than
+     * [com.qalsmartkeyboard.ime.CandidateStripView.EMOJI_MIN_WIDTH_DP], where the bar drops it) and the microphone at its
+     * right end when voice is offered. The hub marks these tiles with the pin.
+     */
+    fun pinned(c: ToolContext, barWidthDp: Float = Float.MAX_VALUE): Set<Tool> = buildSet {
+        shortcutCandidates(c).forEach { if (it.tool != Tool.EMOJI || barWidthDp >= com.qalsmartkeyboard.ime.CandidateStripView.EMOJI_MIN_WIDTH_DP) add(it.tool) }
+        if (c.voiceOffered) add(Tool.VOICE)
     }
 
     /**
@@ -137,8 +192,8 @@ object ToolSet {
     fun shortcutCandidates(c: ToolContext): List<ToolEntry> = buildList {
         if ((c.profile.kind == FieldKind.PASSWORD && !c.profile.ambiguousPassword) || c.profile.looksLikeLogin) add(ToolEntry(Tool.PASSWORD_MANAGER))
         if (c.aiReady) {
-            add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked))
-            add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked))
+            add(ToolEntry(Tool.AI, c.aiBlocked || c.aiLocked, c.aiLocked))
+            add(ToolEntry(Tool.TRANSLATE, c.aiBlocked || c.translateLocked, c.translateLocked))
         }
         if (c.clipboardAllowed) add(ToolEntry(Tool.CLIPBOARD))
         if (c.profile.allowsEmoji && c.emojiReady) add(ToolEntry(Tool.EMOJI))
@@ -157,6 +212,12 @@ interface ToolHost {
     /** A tile of the AI tools grid was chosen (the grid has closed): run it ([AiTool.runOn]). */
     fun runAiTool(tool: AiTool)
     fun openEmoji()
+
+    /** U1.3: the hub's Ask AI tile: the chat in place of the keys (the tools panel has closed). */
+    fun openAskAi() {}
+
+    /** U1.3: the hub's Write Email tile: the e-mail writer in place of the keys (the tools panel has closed). */
+    fun openEmail() {}
     fun startVoice()
     fun openWordArt()
 
@@ -213,6 +274,12 @@ class ToolsController(
 
     /** The tiles for the focused field. */
     fun tiles(): List<ToolEntry> = ToolSet.tiles(context())
+
+    /** The hub's sections for the focused field (U1.3). */
+    fun sections(): List<Pair<ToolGroup, List<ToolEntry>>> = ToolSet.sections(context())
+
+    /** The tools the bar pins in the focused field, for the hub's pin marker; [barWidthDp] decides Emoji. */
+    fun pinned(barWidthDp: Float): Set<Tool> = ToolSet.pinned(context(), barWidthDp)
 
     /** The AI tools grid's tiles; none where the field does not offer AI (passwords, incognito, ...). */
     fun aiTools(): List<AiToolEntry> = if (context().aiReady) aiTiles() else emptyList()
@@ -316,6 +383,8 @@ class ToolsController(
             Tool.TRANSLATE -> host.openTranslate()
             Tool.EMOJI -> host.openEmoji()
             Tool.VOICE -> host.startVoice()
+            Tool.ASK_AI -> host.openAskAi()
+            Tool.EMAIL -> host.openEmail()
             Tool.WORD_ART -> host.openWordArt()
             Tool.LANGUAGES -> host.openLanguages()
             Tool.THEME -> host.openTheme()

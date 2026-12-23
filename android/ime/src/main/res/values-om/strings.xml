@@ -418,6 +418,8 @@
     <string name="kb_key_switch_to_abc">Gara furtuuwwan Laatinii ABC tti jijjiiraa</string>
     <string name="kb_key_numbers_symbols">Lakkoofsotaa fi mallattoolee</string>
     <string name="kb_key_more_symbols">Mallattoolee dabalataa</string>
+    <string name="kb_key_birr">Birrii</string>
+    <string name="kb_key_ethiopic_numerals_toggle">Lakkoofsota Gi\'iizii</string>
     <string name="kb_key_letters">Qubeelee</string>
     <string name="kb_key_switch_language">Afaan jijjiiraa</string>
     <string name="kb_key_shift">Shift</string>
@@ -616,6 +618,12 @@
     <string name="tool_password_manager">Jecha icciitii</string>
     <string name="tool_settings">Qindaa\'ina</string>
     <string name="tool_locked">%1$s, cufameera</string>
+    <string name="tool_group_write">Barreessi</string>
+    <string name="tool_group_insert">Galchi</string>
+    <string name="tool_group_utilities">Meeshaalee</string>
+    <string name="tool_group_keyboard">Kiiboordii fi iccitii</string>
+    <string name="tool_pro">%1$s, Pro</string>
+    <string name="tool_on_bar">%1$s, baarii irra jira</string>
     <string name="clip_clear_all">Hunda haqaa</string>
     <string name="clip_empty">Barreeffamni isin garagalchitan asitti mul\'ata</string>
     <string name="clip_history_off">Seenaan kuusaa garagalchaa cufameera</string>
