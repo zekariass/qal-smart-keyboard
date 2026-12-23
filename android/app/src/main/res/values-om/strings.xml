@@ -1224,7 +1224,6 @@
     </plurals>
     <!-- U3.4: Settings hub, Languages & layouts, language detail (DRAFT, N9) -->
     <string name="settings_search_title">Qindaa\'ina barbaadi</string>
-    <string name="settings_search_stub">Barbaaduun dhiyeenyatti ni dhufa. Yeroodhaaf garee tokko fuula Qindaa\'inaa irraa banaa.</string>
     <string name="settings_languages_layouts_title">Afaanonnii fi diriirsa</string>
     <string name="settings_typing_title">Barreessuu fi sirreessuu ofumaa</string>
     <string name="settings_typing_summary">Yaada, sirreessuu ofumaa, barachuu</string>

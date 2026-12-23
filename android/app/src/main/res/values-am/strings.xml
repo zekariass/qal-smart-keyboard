@@ -1222,7 +1222,6 @@
     </plurals>
     <!-- U3.4: Settings hub, Languages & layouts, language detail (DRAFT, N9) -->
     <string name="settings_search_title">ቅንብሮችን ይፈልጉ</string>
-    <string name="settings_search_stub">ፍለጋ በቅርቡ ይመጣል። ለአሁኑ ከቅንብሮች ገጽ አንዱን ቡድን ይክፈቱ።</string>
     <string name="settings_languages_layouts_title">ቋንቋዎችና አቀማመጦች</string>
     <string name="settings_typing_title">መተየብና ራስ-ማስተካከያ</string>
     <string name="settings_typing_summary">ጥቆማዎች፣ ራስ-ማስተካከያ፣ መማር</string>

@@ -211,10 +211,10 @@ class SettingsScreenTest {
         assertEquals(listOf(1, 1, 1), listOf(privacyOpens, passwordOpens, setupRuns))
     }
 
-    @Test fun theSearchFieldOpensTheStubPage() {
+    @Test fun theSearchFieldOpensTheSearchPage() { // the page itself is tested in SettingsSearchPageTest
         show()
         compose.onNodeWithTag(SETTINGS_SEARCH_TAG).performClick()
-        compose.onNodeWithText("Search is coming soon. For now, open a group from the Settings page.").assertExists()
+        compose.onNodeWithTag(SETTINGS_SEARCH_FIELD_TAG).assertExists()
         systemBack()
         home()
     }

@@ -1,6 +1,9 @@
 package com.qalsmartkeyboard.app
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -9,10 +12,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
 import com.qalsmartkeyboard.app.settings.KEYS_PREVIEW_TAG
+import com.qalsmartkeyboard.app.settings.SETTINGS_SEARCH_FIELD_TAG
+import com.qalsmartkeyboard.app.settings.SETTINGS_SEARCH_HINT_TAG
+import com.qalsmartkeyboard.app.settings.SETTINGS_SEARCH_NONE_TAG
+import com.qalsmartkeyboard.app.settings.SETTINGS_SEARCH_TAG
+import com.qalsmartkeyboard.app.settings.searchResultTag
 import com.qalsmartkeyboard.app.settings.PD_CLEAR_TAG
 import com.qalsmartkeyboard.app.settings.languageRowTag
 import com.qalsmartkeyboard.app.settings.suggestionsOnlyRowTag
@@ -37,7 +46,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * ADR 0032: the settings (hub, App language, Languages & layouts, a language page, Typing & autocorrect, Personal dictionary, Keys & layout, Advanced; ADR 0036, U3.4, U3.5, U3.6) render in Amharic, Tigrinya
+ * ADR 0032: the settings (hub, Settings search U3.7, App language, Languages & layouts, a language page, Typing & autocorrect, Personal dictionary, Keys & layout, Advanced; ADR 0036, U3.4, U3.5, U3.6) render in Amharic, Tigrinya
  * and Afaan Oromoo with no missing resource; App language names every option in its own language.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -77,6 +86,22 @@ class SettingsLocalisationTest {
         for (id in listOf(R.string.settings_typing_summary, R.string.settings_keys_summary, R.string.settings_voice_summary_spoken, R.string.settings_privacy_data_summary)) {
             compose.onNodeWithText(c.getString(id)).performScrollTo().assertExists()
         }
+        // Settings search (U3.7): the hint, a suggestion, a result with its count and path, and the empty state, all localised.
+        compose.onNodeWithTag(SETTINGS_SEARCH_TAG).performClick()
+        compose.onNodeWithTag(SETTINGS_SEARCH_HINT_TAG).assertExists()
+        compose.onNodeWithText(c.getString(R.string.settings_search_hint_body)).assertExists()
+        compose.onNodeWithText(c.getString(R.string.settings_search_try_header).uppercase()).assertExists()
+        compose.onNodeWithText(c.getString(R.string.keys_height_title)).performClick() // a suggestion
+        compose.onNodeWithTag(searchResultTag("keys.height")).assertExists()
+        val shown = compose.onAllNodes(SemanticsMatcher("a result") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("settings_search_result_") == true }).fetchSemanticsNodes().size
+        compose.onNodeWithText(c.resources.getQuantityString(R.plurals.settings_search_results, shown, shown).uppercase()).assertExists()
+        compose.onAllNodesWithText(c.getString(R.string.settings_group_keyboard) + " " + c.getString(R.string.settings_search_path_separator) + " " + c.getString(R.string.settings_keys_title)).onFirst().assertExists()
+        compose.onNodeWithTag(SETTINGS_SEARCH_FIELD_TAG).performTextReplacement("zzzqqq")
+        compose.onNodeWithTag(SETTINGS_SEARCH_NONE_TAG).assertExists()
+        for (id in listOf(R.string.settings_search_none_title, R.string.settings_search_none_body, R.string.settings_search_hint_body, R.string.settings_search_try_header)) {
+            assertNotEquals("Search string $id is untranslated", EN_SEARCH[id], c.getString(id))
+        }
+        compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
         // App language: every option in its own language.
         compose.onNodeWithText(c.getString(R.string.settings_app_language_title)).performScrollTo().performClick()
         compose.onNodeWithText(c.getString(R.string.settings_app_language_system)).assertExists()
@@ -167,6 +192,12 @@ class SettingsLocalisationTest {
             R.string.keys_height_medium to "Medium",
             R.string.keys_mode_title to "Keyboard mode",
             R.string.keys_preview_header to "Live preview",
+        )
+        val EN_SEARCH = mapOf(
+            R.string.settings_search_none_title to "No settings found",
+            R.string.settings_search_none_body to "Try another word, for example keys, voice or language.",
+            R.string.settings_search_hint_body to "Find a setting by its name or by what it does.",
+            R.string.settings_search_try_header to "Try",
         )
         val EN_HUB = mapOf(
             R.string.nav_settings to "Settings",

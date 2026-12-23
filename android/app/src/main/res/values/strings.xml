@@ -1230,7 +1230,6 @@
     </plurals>
     <!-- U3.4: Settings hub, Languages & layouts, language detail -->
     <string name="settings_search_title">Search settings</string>
-    <string name="settings_search_stub">Search is coming soon. For now, open a group from the Settings page.</string>
     <string name="settings_languages_layouts_title">Languages &amp; layouts</string>
     <string name="settings_typing_title">Typing &amp; autocorrect</string>
     <string name="settings_typing_summary">Suggestions, autocorrect, learning</string>

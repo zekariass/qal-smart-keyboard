@@ -26,8 +26,10 @@ import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.api.ApiError
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.auth.AccountStatus
+import com.qalsmartkeyboard.app.settings.SettingsKeys
 import com.qalsmartkeyboard.app.settings.SettingsNote
 import com.qalsmartkeyboard.app.settings.SettingsSwitchRow
+import com.qalsmartkeyboard.app.settings.settingsRow
 import com.qalsmartkeyboard.sync.DictionaryConsent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -111,6 +113,7 @@ fun DictionarySyncRow(status: AccountStatus, modifier: Modifier = Modifier) {
             checked = sync.checked,
             enabled = sync.usable,
             onCheckedChange = { on -> sync.set(on, scope, requestNow) },
+            modifier = Modifier.settingsRow(SettingsKeys.DICTIONARY_SYNC),
         )
         if (!sync.registered) SettingsNote(stringResource(R.string.sync_dict_needs_account))
         if (sync.failed) SettingsNote(stringResource(R.string.sync_dict_error))

@@ -32,6 +32,8 @@ class ZekeyAppBarAction(
     val icon: Painter,
     val contentDescription: String,
     val enabled: Boolean = true,
+    /** Extra semantics for the button (a test tag, the settings search row id). */
+    val modifier: Modifier = Modifier,
     val onClick: () -> Unit,
 )
 
@@ -88,7 +90,7 @@ fun ZekeyAppBar(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s2)) {
                 actions.forEach { action ->
-                    IconButton(onClick = action.onClick, enabled = action.enabled, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = action.onClick, enabled = action.enabled, modifier = Modifier.size(48.dp).then(action.modifier)) {
                         Icon(action.icon, contentDescription = action.contentDescription, tint = colors.iconDefault)
                     }
                 }

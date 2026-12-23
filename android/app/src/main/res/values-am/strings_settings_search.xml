@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U3.7: Settings search. DRAFT (rule N9): Amharic, not yet reviewed by the native-speaker panel. -->
+<resources>
+    <plurals name="settings_search_results">
+        <item quantity="one">%1$d ውጤት</item>
+        <item quantity="other">%1$d ውጤቶች</item>
+    </plurals>
+    <string name="settings_search_none_title">ምንም ቅንብር አልተገኘም</string>
+    <string name="settings_search_none_body">ሌላ ቃል ይሞክሩ፣ ለምሳሌ ቁልፎች፣ ድምፅ ወይም ቋንቋ።</string>
+    <string name="settings_search_hint_body">ቅንብርን በስሙ ወይም በሚሠራው ሥራ ያግኙ።</string>
+    <string name="settings_search_try_header">ይሞክሩ</string>
+    <string name="settings_search_open_label">ይህን ቅንብር ክፈት</string>
+
+    <string name="sk_hub_languages">ቋንቋዎች፣ ቋንቋ ጨምር፣ ቋንቋ አስወግድ፣ ቅደም ተከተል፣ ነባሪ ቋንቋ፣ ቋንቋ ቀይር፣ አቀማመጥ፣ ኪቦርድ</string>
+    <string name="sk_hub_typing">መተየብ፣ ጥቆማዎች፣ ራስ-ማስተካከያ፣ ፊደል ማረም፣ ትንበያ፣ መማር፣ autocorrect</string>
+    <string name="sk_hub_keys">ቁልፎች፣ አቀማመጥ፣ የቁልፍ ቁመት፣ መጠን፣ የቁጥር ረድፍ፣ ንዝረት፣ የቁልፍ ቅድመ እይታ</string>
+    <string name="sk_hub_voice">ድምፅ፣ መናገር፣ ማይክሮፎን፣ በድምፅ መተየብ፣ ንግግር</string>
+    <string name="sk_hub_dictionary">መዝገበ ቃላት፣ ቃላት፣ የተማሩ ቃላት፣ የኔ ቃላት፣ የግል ቃላት</string>
+    <string name="sk_hub_translate">ትርጉም፣ መተርጎም፣ የመድረሻ ቋንቋ፣ ቋንቋ፣ ራስ-ሰር</string>
+    <string name="sk_hub_clipboard">ቅንጥብ ሰሌዳ፣ መቅዳት፣ መለጠፍ፣ ታሪክ፣ የተቀዱ ጽሑፎች</string>
+    <string name="sk_hub_account">መለያ፣ መግቢያ፣ መውጫ፣ መገለጫ፣ ጥቅል፣ የእንግዳ</string>
+    <string name="sk_hub_privacy">ግላዊነት፣ ውሂብ፣ ፈቃድ፣ ወደ ውጭ መላክ፣ መለያ መሰረዝ፣ ታሪክ</string>
+    <string name="sk_hub_passwords">የይለፍ ቃል፣ የይለፍ ቃላት፣ ማከማቻ፣ መግቢያዎች፣ ራስ-ሙላ፣ የጣት አሻራ</string>
+    <string name="sk_hub_app_language">የመተግበሪያ ቋንቋ፣ የስልክ ቋንቋ፣ የሚታይ ቋንቋ፣ አማርኛ፣ ትግርኛ፣ ኦሮምኛ፣ English</string>
+    <string name="sk_hub_setup">ማዋቀር፣ ኪቦርድ ማብራት፣ ኪቦርድ መምረጥ፣ የግብዓት ዘዴ</string>
+    <string name="sk_hub_advanced">የላቀ፣ ዳግም ማስጀመር፣ የቋንቋ ጥቅሎች፣ የሞባይል ዳታ፣ ነባሪ</string>
+    <string name="sk_hub_about">ስለ መተግበሪያው፣ ስሪት፣ መረጃ፣ የግላዊነት ማስታወቂያ</string>
+    <string name="sk_languages_add">ጨምር፣ አብራ፣ ተጨማሪ ቋንቋዎች፣ አዲስ ቋንቋ፣ አስወግድ</string>
+    <string name="sk_languages_switch">የሉል ቁልፍ፣ ቋንቋ ቀይር፣ የቋንቋ ዝርዝር፣ ተጭነው ይያዙ፣ ዘዴ</string>
+    <string name="sk_packs_mobile_data">የቋንቋ ጥቅሎች፣ ማዘመን፣ የሞባይል ዳታ፣ ዋይፋይ፣ ማውረድ</string>
+    <string name="sk_language_row">ቋንቋ፣ የቁልፍ ሰሌዳ ቋንቋ፣ ቅደም ተከተል፣ ጎትት፣ ነባሪ፣ አቀማመጥ</string>
+    <string name="sk_lang_mode">የአጻጻፍ ዘዴ፣ ፎነቲክ፣ ሁለት ቁልፍ፣ ተጭኖ መያዝ፣ ፊደል፣ ሰሌዳ፣ abc፣ ላቲን፣ አቀማመጥ</string>
+    <string name="sk_lang_numerals">ቁጥሮች፣ አኃዞች፣ ምዕራባዊ፣ የግዕዝ ቁጥሮች፣ 123</string>
+    <string name="sk_lang_suggestions">ጥቆማዎች፣ የቃል ምርጫዎች፣ ትንበያ፣ ፎነቲክ ጥቆማ</string>
+    <string name="sk_lang_autocorrect">ራስ-ማስተካከያ፣ ፊደል ማረም፣ ስህተት ማስተካከል፣ autocorrect</string>
+    <string name="sk_lang_key_layout">የቁልፍ አቀማመጥ፣ qwerty፣ qwertz፣ azerty፣ dvorak፣ ላቲን ቁልፎች</string>
+    <string name="sk_lang_remove">አስወግድ፣ ሰርዝ፣ አጥፋ፣ ቋንቋ</string>
+    <string name="sk_voice_enable">በድምፅ መተየብ፣ ንግግር፣ ማይክሮፎን፣ ድምፅ አጥፋ</string>
+    <string name="sk_voice_follow_ups">ቀጣይ አማራጮች፣ ሰዋስው አስተካክል፣ ከንግግር በኋላ መተርጎም</string>
+    <string name="sk_voice_insert_in">የንግግር ቋንቋ፣ የሚገባበት ቋንቋ፣ ንግግር መተርጎም፣ እንደተነገረ</string>
+    <string name="sk_account_sign_in">ግባ፣ መግቢያ፣ ስልክ ቁጥር፣ የጉግል መለያ፣ መመዝገብ</string>
+    <string name="sk_account_sign_out">ውጣ፣ መውጫ፣ ከመለያ መውጣት</string>
+    <string name="sk_account_plans">ጥቅሎች፣ Premium፣ ደንበኝነት፣ ማሻሻል፣ ዋጋ፣ ግዢ</string>
+    <string name="sk_dict_add">ቃል ጨምር፣ አዲስ ቃል፣ የግል ቃል፣ የኔ ቃላት፣ መዝገበ ቃላት</string>
+    <string name="sk_dict_clear">የተማሩ ቃላትን አጽዳ፣ ቃላትን እርሳ፣ ሰርዝ፣ መማርን ዳግም አስጀምር</string>
+    <string name="sk_dict_sync">መዝገበ ቃላት ማመሳሰል፣ ምትኬ፣ ደመና፣ መሣሪያዎች፣ መለያ</string>
+    <string name="sk_keys_height">የቁልፍ ቁመት፣ የቁልፍ ሰሌዳ ቁመት፣ መጠን፣ ረጅም፣ አጭር፣ ትላልቅ ቁልፎች</string>
+    <string name="sk_keys_number_row">የቁጥር ረድፍ፣ አኃዞች፣ ከፊደላት በላይ ያሉ ቁጥሮች፣ ላይኛ ረድፍ</string>
+    <string name="sk_keys_preview">የቁልፍ ቅድመ እይታ፣ ብቅ ያለ ቁልፍ፣ ማጉላት</string>
+    <string name="sk_keys_mode">የቁልፍ ሰሌዳ ዘዴ፣ በአንድ እጅ፣ ተንሳፋፊ፣ ሙሉ ስፋት፣ ታብሌት</string>
+    <string name="sk_keys_haptics">ንዝረት፣ ማንዘር፣ የንክኪ ምላሽ፣ haptic</string>
+    <string name="sk_typing_next_word">ቀጣይ ቃል፣ ትንበያ፣ ከባዶ ቦታ በኋላ መጠቆም</string>
+    <string name="sk_typing_learn">ቃላት መማር፣ መማር፣ ቃላትን ማስታወስ፣ የግል ቃላት</string>
+    <string name="sk_advanced_reset">ዳግም አስጀምር፣ ነባሪ፣ መመለስ፣ ቅንብር አጽዳ</string>
+    <string name="sk_about_version">ስሪት፣ የመተግበሪያ ስሪት፣ ግንባታ</string>
+    <string name="sk_about_core">ዋና ሞተር፣ የሞተር ስሪት፣ ቤተ መጻሕፍት</string>
+    <string name="sk_about_privacy">የግላዊነት ማስታወቂያ፣ የግላዊነት ፖሊሲ፣ ሕጋዊ</string>
+</resources>

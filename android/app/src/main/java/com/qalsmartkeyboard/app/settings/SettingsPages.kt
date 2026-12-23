@@ -45,20 +45,26 @@ fun VoiceTypingPage(
 ) {
     SettingsScaffold(stringResource(R.string.settings_voice_typing), onBack, modifier) {
         val on = settings.voiceTypingEnabled
-        SettingsSwitchRow(stringResource(R.string.settings_voice_typing_switch), on, { v -> onUpdate { it.copy(voiceTypingEnabled = v) } })
+        SettingsSwitchRow(
+            stringResource(R.string.settings_voice_typing_switch),
+            on,
+            { v -> onUpdate { it.copy(voiceTypingEnabled = v) } },
+            modifier = Modifier.settingsRow(SettingsKeys.VOICE_ENABLE),
+        )
         SettingsNote(stringResource(R.string.settings_voice_typing_body))
         Column(Modifier.alpha(if (on) 1f else DIMMED)) {
             SettingsSwitchRow(
                 stringResource(R.string.settings_voice_follow_ups),
                 settings.voiceFollowUps,
                 { v -> onUpdate { it.copy(voiceFollowUps = v) } },
+                modifier = Modifier.settingsRow(SettingsKeys.VOICE_FOLLOW_UPS),
                 enabled = on,
             )
             SettingsRow(
                 stringResource(R.string.settings_voice_insert_in),
                 onClick = { if (on) onOpenInsertLanguage() },
                 summary = voiceInsertSummary(settings),
-                modifier = if (on) Modifier else Modifier.semantics { disabled() },
+                modifier = (if (on) Modifier else Modifier.semantics { disabled() }).settingsRow(SettingsKeys.VOICE_INSERT_IN),
             )
         }
     }
@@ -188,8 +194,9 @@ fun AdvancedPage(settings: KeyboardSettings, onBack: () -> Unit, onUpdate: Setti
             stringResource(R.string.settings_pack_mobile_data),
             settings.packUpdatesOnMobileData,
             { on -> onUpdate { it.copy(packUpdatesOnMobileData = on) } },
+            modifier = Modifier.settingsRow(SettingsKeys.PACKS_MOBILE_DATA),
         )
-        SettingsRow(stringResource(R.string.settings_reset), onClick = { confirmReset = true })
+        SettingsRow(stringResource(R.string.settings_reset), onClick = { confirmReset = true }, modifier = Modifier.settingsRow(SettingsKeys.ADVANCED_RESET))
     }
     if (confirmReset) {
         AlertDialog(
@@ -214,8 +221,12 @@ fun AboutPage(appVersion: String, coreVersion: String?, onBack: () -> Unit, modi
     val uri = LocalUriHandler.current
     val privacyUrl = stringResource(R.string.privacy_notice_url)
     SettingsScaffold(stringResource(R.string.settings_about), onBack, modifier) {
-        SettingsValueRow(stringResource(R.string.settings_about_version), appVersion)
-        if (coreVersion != null) SettingsValueRow(stringResource(R.string.settings_about_core), coreVersion)
-        SettingsRow(stringResource(R.string.settings_about_privacy_notice), onClick = { uri.openUri(privacyUrl) })
+        SettingsValueRow(stringResource(R.string.settings_about_version), appVersion, Modifier.settingsRow(SettingsKeys.ABOUT_VERSION))
+        if (coreVersion != null) SettingsValueRow(stringResource(R.string.settings_about_core), coreVersion, Modifier.settingsRow(SettingsKeys.ABOUT_CORE))
+        SettingsRow(
+            stringResource(R.string.settings_about_privacy_notice),
+            onClick = { uri.openUri(privacyUrl) },
+            modifier = Modifier.settingsRow(SettingsKeys.ABOUT_PRIVACY_NOTICE),
+        )
     }
 }

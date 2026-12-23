@@ -122,7 +122,7 @@ fun TypingPage(
         GroupedCard(header = stringResource(R.string.typing_suggestions_header)) {
             suggest.forEach { code ->
                 ListRow(
-                    modifier = Modifier.testTag(suggestionsRowTag(code)),
+                    modifier = Modifier.testTag(suggestionsRowTag(code)).settingsRow(SettingsKeys.language(SettingsKeys.LANG_SUGGESTIONS, code)),
                     title = nativeLanguageName(code),
                     subtitle = stringResource(R.string.typing_suggestions_row_summary),
                     trailing = ListRowTrailing.Toggle(
@@ -133,12 +133,14 @@ fun TypingPage(
                 )
             }
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.TYPING_NEXT_WORD),
                 title = stringResource(R.string.settings_next_word),
                 subtitle = stringResource(R.string.settings_next_word_summary),
                 trailing = ListRowTrailing.Toggle(settings.nextWordPredictions, { on -> onUpdate { it.copy(nextWordPredictions = on) } }),
                 showDivider = true,
             )
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.TYPING_LEARN_WORDS),
                 title = stringResource(R.string.settings_learn_words),
                 subtitle = stringResource(R.string.settings_learn_words_summary),
                 trailing = ListRowTrailing.Toggle(settings.learnWords, { on -> onUpdate { it.copy(learnWords = on) } }),
@@ -149,7 +151,7 @@ fun TypingPage(
         GroupedCard(header = stringResource(R.string.typing_autocorrect_header)) {
             TypingSettings.AUTOCORRECT_LANGUAGES.forEachIndexed { i, code ->
                 ListRow(
-                    modifier = Modifier.testTag(autocorrectRowTag(code)),
+                    modifier = Modifier.testTag(autocorrectRowTag(code)).settingsRow(SettingsKeys.language(SettingsKeys.LANG_AUTOCORRECT, code)),
                     title = nativeLanguageName(code),
                     subtitle = stringResource(if (code == "om") R.string.typing_autocorrect_om_summary else R.string.typing_autocorrect_row_summary),
                     trailing = ListRowTrailing.Toggle(
@@ -161,7 +163,7 @@ fun TypingPage(
             }
             notes.forEachIndexed { i, code ->
                 ListRow(
-                    modifier = Modifier.testTag(suggestionsOnlyRowTag(code)),
+                    modifier = Modifier.testTag(suggestionsOnlyRowTag(code)).settingsRow(SettingsKeys.language(SettingsKeys.LANG_AUTOCORRECT_NOTE, code)),
                     title = nativeLanguageName(code),
                     subtitle = stringResource(R.string.typing_uses_suggestions),
                     showDivider = i < notes.lastIndex,
@@ -175,7 +177,7 @@ fun TypingPage(
             onClick = onOpenDictionary,
             variant = ZekeyButtonVariant.Secondary,
             leadingIcon = painterResource(ImeR.drawable.zk_ic_book),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().settingsRow(SettingsKeys.HUB_DICTIONARY),
         )
     }
 }
@@ -224,6 +226,7 @@ fun KeysLayoutPage(
         bottom = { KeyboardPreview(percent, spaceLabel = nativeLanguageName(settings.enabledLanguages.firstOrNull() ?: "en")) },
     ) {
         SliderCard(
+            modifier = Modifier.settingsRow(SettingsKeys.KEYS_HEIGHT),
             title = stringResource(R.string.keys_height_title),
             valueLabel = stringResource(R.string.keys_height_value, band, percent),
             value = height,
@@ -238,6 +241,7 @@ fun KeysLayoutPage(
         )
         GroupedCard {
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.KEYS_NUMBER_ROW),
                 title = stringResource(R.string.settings_number_row),
                 subtitle = stringResource(R.string.settings_number_row_summary),
                 leadingIcon = painterResource(ImeR.drawable.zk_ic_layout),
@@ -245,6 +249,7 @@ fun KeysLayoutPage(
                 showDivider = true,
             )
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.KEYS_KEY_PREVIEW),
                 title = stringResource(R.string.settings_key_preview),
                 subtitle = stringResource(R.string.keys_key_preview_summary),
                 leadingIcon = painterResource(ImeR.drawable.zk_ic_keyboard),
@@ -258,11 +263,12 @@ fun KeysLayoutPage(
                 trailing = ListRowTrailing.Value(stringResource(R.string.keys_mode_full)),
                 onClick = onOpenKeyboardMode ?: {},
                 enabled = onOpenKeyboardMode != null,
-                modifier = Modifier.testTag(KEYS_MODE_ROW_TAG),
+                modifier = Modifier.testTag(KEYS_MODE_ROW_TAG).settingsRow(SettingsKeys.KEYS_MODE),
             )
         }
         GroupedCard {
             ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.KEYS_HAPTICS),
                 title = stringResource(R.string.settings_haptics),
                 leadingIcon = painterResource(ImeR.drawable.zk_ic_hand),
                 trailing = ListRowTrailing.Toggle(settings.hapticsEnabled, { on -> onUpdate { it.copy(hapticsEnabled = on) } }),

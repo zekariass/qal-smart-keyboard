@@ -61,7 +61,9 @@ import com.qalsmartkeyboard.app.privacy.PrivacyHost
 import com.qalsmartkeyboard.app.privacy.PrivacyRoute
 import com.qalsmartkeyboard.app.privacy.PrivacyViewModel
 import com.qalsmartkeyboard.app.settings.SettingsDestination
+import com.qalsmartkeyboard.app.settings.SettingsKeys
 import com.qalsmartkeyboard.app.settings.SettingsRow
+import com.qalsmartkeyboard.app.settings.settingsRow
 import com.qalsmartkeyboard.app.sync.DictionarySyncRow
 import com.qalsmartkeyboard.app.sync.DictionarySyncSection
 import com.qalsmartkeyboard.app.sync.SyncGraph
@@ -407,6 +409,7 @@ class MainActivity : FragmentActivity() {
                         stringResource(R.string.plans_title),
                         onClick = { nav.open(AppDestination.Plans()) },
                         summary = stringResource(R.string.plans_account_summary),
+                        modifier = Modifier.settingsRow(SettingsKeys.ACCOUNT_PLANS),
                     )
                 },
                 coreVersion = coreVersion,

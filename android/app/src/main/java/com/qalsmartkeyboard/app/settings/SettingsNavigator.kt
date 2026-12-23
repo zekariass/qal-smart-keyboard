@@ -26,7 +26,7 @@ enum class SettingsPage {
     ADVANCED,
     ABOUT,
 
-    /** The settings search (U3.7 builds it; until then a stub page). */
+    /** The settings search (U3.7). */
     SEARCH,
 }
 
@@ -55,6 +55,12 @@ interface SettingsNavigation {
 
     /** Pops one page; false when already on the home page. */
     fun back(): Boolean
+
+    /** Opens [page] in place of the page shown (the search): Back from it returns to what was below. */
+    fun replace(page: SettingsPage, arg: String? = null) {
+        back()
+        open(page, arg)
+    }
 }
 
 /**
