@@ -44,6 +44,7 @@ import com.qalsmartkeyboard.aigateway.spi.DetectRequest;
 import com.qalsmartkeyboard.aigateway.spi.DetectResult;
 import com.qalsmartkeyboard.aigateway.spi.MeteredUnit;
 import com.qalsmartkeyboard.aigateway.spi.ProviderCallMetadata;
+import com.qalsmartkeyboard.aigateway.spi.ProviderException;
 import com.qalsmartkeyboard.aigateway.spi.ProviderUsage;
 import com.qalsmartkeyboard.aigateway.spi.QualityTier;
 import com.qalsmartkeyboard.aigateway.spi.ResolvedProvider;
@@ -421,26 +422,55 @@ public class AiPipeline {
 	}
 
 	/**
-	 * AI-01: requests of this instance that are inside their provider calls, by reservation id, so {@link #cancel} can
-	 * interrupt the worker. The release is what makes a cancellation hold on any instance: a request whose reservation
-	 * was released is never settled ({@link #succeed} sees the reservation closed with reason CANCELLED).
+	 * AI-01: requests of this instance that are routing, by reservation id, so {@link #cancel} can stop the worker
+	 * (interrupt its provider call, or keep it from making the next one). The release is what makes a cancellation
+	 * hold on any instance: a request whose reservation was released is never settled ({@link #succeed} sees the
+	 * reservation closed with reason CANCELLED).
 	 */
 	private final Map<UUID, InFlight> inFlight = new ConcurrentHashMap<>();
 
-	/** The worker of one reserved request while it routes; interrupted at most while {@link #finish} was not called. */
+	/**
+	 * The worker of one reserved request while it routes (prompts, router, guardrail retry and fallback). It is
+	 * interrupted only inside a provider call ({@link #beginCall} to {@link #endCall}): the template, routing-policy and
+	 * cost-store reads and writes around the calls are JDBC, and a JDBC call (or a wait for a pooled connection) fails on
+	 * an interrupted thread. A cancel outside a call only marks the ticket, and the next call is never made.
+	 */
 	private static final class InFlight {
 		private final Thread worker = Thread.currentThread();
+		private boolean inCall;
 		private boolean done;
 		private boolean cancelled;
 
-		synchronized void cancel() {
+		/** @return true when the worker had not finished routing yet */
+		synchronized boolean cancel() {
+			if (done) {
+				return false;
+			}
 			cancelled = true;
-			if (!done) {
+			if (inCall) {
 				worker.interrupt();
+			}
+			return true;
+		}
+
+		/** @return false when the request was cancelled already: the provider must not be called */
+		synchronized boolean beginCall() {
+			if (cancelled) {
+				return false;
+			}
+			inCall = true;
+			return true;
+		}
+
+		/** Ends a provider call (worker thread): clears the interrupt {@link #cancel} sent, so the JDBC work after it runs. */
+		synchronized void endCall() {
+			inCall = false;
+			if (cancelled) {
+				Thread.interrupted();
 			}
 		}
 
-		/** @return whether {@link #cancel} was called (its interrupt must then be cleared by the worker) */
+		/** @return whether {@link #cancel} took effect before the worker finished routing */
 		synchronized boolean finish() {
 			done = true;
 			return cancelled;
@@ -481,15 +511,38 @@ public class AiPipeline {
 		return ticket;
 	}
 
-	/** Ends the interruptible part; clears an interrupt {@link #cancel} sent, so the database work that follows runs. */
-	private void leave(Reservation reservation, InFlight ticket) {
+	/**
+	 * Ends the routing part. The interrupt of a cancel was already cleared when its provider call ended.
+	 *
+	 * @return whether the request was cancelled while it routed
+	 */
+	private boolean leave(Reservation reservation, InFlight ticket) {
 		if (ticket == null) {
-			return;
+			return false;
 		}
 		inFlight.remove(reservation.id(), ticket);
-		if (ticket.finish()) {
-			Thread.interrupted();
+		return ticket.finish();
+	}
+
+	/**
+	 * The route with its provider call inside the ticket's interruptible window; the call is not made (a cancellation
+	 * that was never sent, so nothing is booked) when the request was cancelled before it.
+	 */
+	private static <T> RouteRequest<T> interruptible(RouteRequest<T> request, InFlight ticket) {
+		if (ticket == null) {
+			return request;
 		}
+		RouteRequest.ProviderCall<T> call = request.call();
+		return request.withCall((adapter, timeout) -> {
+			if (!ticket.beginCall()) {
+				throw new ProviderException.Cancelled(adapter.code(), false);
+			}
+			try {
+				return call.execute(adapter, timeout);
+			} finally {
+				ticket.endCall();
+			}
+		});
 	}
 
 	/** The reservation was closed under a finished request: by {@link #cancel} (true), or by the expiry sweep. */
@@ -1026,17 +1079,20 @@ public class AiPipeline {
 	private AiResult run(Prepared p, Reservation reservation, MeteringUnit unit, Instant started) {
 		Routed<?> routed;
 		try {
-			InFlight ticket = enter(reservation); // AI-01: cancel may interrupt only while the providers work
+			InFlight ticket = enter(reservation); // AI-01: cancel interrupts only the provider calls (ADR 0017 5.)
 			try {
 				routed = switch (p.command()) {
 					case AiCommand.Translate t -> routeWithGuardrails(p, translateRoute(p),
-							r -> r.translatedText().value());
-					case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
+							r -> r.translatedText().value(), ticket);
+					case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value(),
+							ticket);
 					case AiCommand.Reply r -> routeWithGuardrails(p, transformRoute(p),
-							res -> String.join("\n\n", replies(p, res)));
-					case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res));
-					case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
-					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null);
+							res -> String.join("\n\n", replies(p, res)), ticket);
+					case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res),
+							ticket);
+					case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value(),
+							ticket);
+					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null, ticket);
 				};
 			} finally {
 				leave(reservation, ticket);
@@ -1159,9 +1215,11 @@ public class AiPipeline {
 	 * Route, then guardrails; on a failed check one retry on the same provider, then one fallback route over the
 	 * providers not yet tried, all inside {@link Settings#deadline()}.
 	 *
-	 * @param text the output text to check; null = no output checks (language detection)
+	 * @param text   the output text to check; null = no output checks (language detection)
+	 * @param ticket the request's cancel ticket (null = not cancellable): only the provider calls are interruptible
 	 */
-	private <T> Routed<T> routeWithGuardrails(Prepared p, FeatureRoute<T> route, Function<T, String> text) {
+	private <T> Routed<T> routeWithGuardrails(Prepared p, FeatureRoute<T> route, Function<T, String> text,
+			InFlight ticket) {
 		long start = System.nanoTime();
 		Duration budget = settings.deadlineFor(p.feature());
 		Duration attempt = settings.attemptTimeoutFor(p.feature()); // null = the router's default
@@ -1169,7 +1227,7 @@ public class AiPipeline {
 		Set<Flag> flags = EnumSet.noneOf(Flag.class);
 		Set<String> tried = new LinkedHashSet<>();
 		long[] providerNanos = { 0 };
-		RouteRequest<T> base = route.request().withLimits(budget, attempt, 0);
+		RouteRequest<T> base = interruptible(route.request(), ticket).withLimits(budget, attempt, 0);
 
 		RouteResult<T> first = router.route(base);
 		account(first, tried, providerNanos);
