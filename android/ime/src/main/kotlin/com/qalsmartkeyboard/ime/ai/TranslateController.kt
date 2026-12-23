@@ -197,8 +197,11 @@ class TranslateController(
         if (!allowed || isOpen) return
         if (parked) {
             // ADR 0052: back from the keys or another task: the box, the direction and the output are as they were.
+            // The word being typed in the host field is finished there first, as on a first open: otherwise it stays
+            // composing, so Insert would replace it and the next key in the box would carry it in.
             parked = false
             refresh()
+            editor.commitComposition()
             clip = clipboard.availability()
             isOpen = true
             onChanged()
@@ -618,6 +621,7 @@ class TranslateController(
      */
     fun replace(): AiApplied {
         val r = step as? TranslateStep.Result ?: return AiApplied.FAILED
+        editor.commitComposition() // an open composition in the host field stays as typed, it is not overwritten
         val text = r.shownText
         val replaced = when (val src = captured?.takeIf { replacesFieldText }) {
             is AiSource.Selection -> editor.replaceSelection(src.text, text)
@@ -634,6 +638,7 @@ class TranslateController(
      */
     fun insert(): AiApplied {
         val r = step as? TranslateStep.Result ?: return AiApplied.FAILED
+        editor.commitComposition() // an open composition in the host field stays as typed, it is not overwritten
         return finishApply(if (editor.insertAtCursor(r.shownText)) AiApplied.INSERTED else AiApplied.FAILED)
     }
 
