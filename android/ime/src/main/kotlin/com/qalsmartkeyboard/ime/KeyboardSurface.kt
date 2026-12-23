@@ -55,8 +55,8 @@ class KeyboardSurface(context: Context) : View(context) {
     private val d = resources.displayMetrics.density
 
     /** Space between keys in a row, and between rows (mainstream proportions: rows breathe more). */
-    private val gap = 4f * d
-    private val rowGap = 7f * d
+    private val gap = KeyboardMetrics.KEY_GAP_DP * d
+    private val rowGap = KeyboardMetrics.ROW_GAP_DP * d
 
     /** Outer margin of the key area. */
     private val edge = 3f * d
@@ -142,7 +142,7 @@ class KeyboardSurface(context: Context) : View(context) {
             val layout = c?.layout
             val cfg = resources.configuration
             return KeyboardMetrics.rowHeightDp(
-                layout?.rowHeightDp ?: 50f, c?.prefs?.keyHeightScale ?: 1f, layout?.rows?.size ?: 5,
+                layout?.rowHeightDp ?: KeyboardMetrics.ROW_DP, c?.prefs?.keyHeightScale ?: 1f, layout?.rows?.size ?: 5,
                 cfg.screenWidthDp, cfg.screenHeightDp,
             ) * d
         }

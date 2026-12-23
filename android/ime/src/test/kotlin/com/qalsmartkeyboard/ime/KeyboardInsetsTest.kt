@@ -96,6 +96,19 @@ class KeyboardInsetsTest {
         assertEquals(42f, KeyboardMetrics.rowHeightDp(42f, 1f, 7, 411, 914), 0.01f)
     }
 
+    /** U0.4 (Dimensions): 48 dp keys, 8 dp between rows, 6 dp between keys, a 48 dp bar; the key-height setting scales from it. */
+    @Test fun defaultGeometryFollowsTheDesignTokens() {
+        assertEquals(48f, KeyboardMetrics.KEY_HEIGHT_DP, 0f)
+        assertEquals(8f, KeyboardMetrics.ROW_GAP_DP, 0f)
+        assertEquals(6f, KeyboardMetrics.KEY_GAP_DP, 0f)
+        assertEquals(56f, KeyboardMetrics.ROW_DP, 0f)
+        assertEquals(48f, CandidateStripView.HEIGHT_DP, 0f)
+        assertEquals(KeyboardMetrics.ROW_DP, KeyboardLayout(Page.LETTERS, emptyList()).rowHeightDp, 0f)
+        // On a roomy portrait phone the row height is the default, and the user's scale multiplies it.
+        assertEquals(56f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 411, 914), 0.01f)
+        assertEquals(56f * 1.3f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP * 1.3f, 1.3f, 5, 411, 914), 0.01f)
+    }
+
     @Test fun landscapeRowsAreShorterAndFitTheScreen() {
         val h = KeyboardMetrics.rowHeightDp(50f, 1f, 5, screenWidthDp = 914, screenHeightDp = 411)
         assertTrue("landscape row $h", h < 50f * KeyboardMetrics.LANDSCAPE_FACTOR + 0.01f)
