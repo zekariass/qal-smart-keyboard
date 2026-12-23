@@ -282,6 +282,9 @@ interface ModePreferences {
     /** ADR 0043: the digit row above the letters (off: digits on long-press of the top letter row, and on `?123`). */
     val numberRow: Boolean get() = true
 
+    /** The Layout & size panel's number-row switch (U2.8): saved through the settings store, the same value Keys & layout writes. */
+    fun setNumberRow(on: Boolean) {}
+
     val hapticsEnabled: Boolean get() = true
 
     /** Key press preview bubbles (never in password fields, see [KeyboardController.keyPreviewsActive]). */
@@ -289,6 +292,9 @@ interface ModePreferences {
 
     /** Key height multiplier (1.0 = default). */
     val keyHeightScale: Float get() = 1f
+
+    /** The Layout & size panel's key-height slider (U2.8), in percent ([KeyboardSettings.KEY_HEIGHT_MIN]..MAX): saved like the app's slider. */
+    fun setKeyHeightPercent(percent: Int) {}
 }
 
 /** In-memory preferences: used by tests and before settings load. */

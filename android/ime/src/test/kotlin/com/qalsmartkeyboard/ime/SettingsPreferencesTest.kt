@@ -46,6 +46,42 @@ class SettingsPreferencesTest {
         assertEquals(1.2f, p.keyHeightScale, 0.001f)
     }
 
+    /** U2.8: the Layout & size panel writes the number row and key height through the adapter, as the app's Keys & layout page does. */
+    @Test fun numberRowAndKeyHeightAreSavedThroughTheStoreAndSeenAtOnce() {
+        var stored = KeyboardSettings.DEFAULT
+        val saves = ArrayList<(KeyboardSettings) -> KeyboardSettings>()
+        val p = SettingsPreferences({ stored }, saveSettings = { saves += it })
+        fun flush() { saves.forEach { stored = it(stored) }; saves.clear() }
+        assertTrue(p.numberRow)
+        assertEquals(1f, p.keyHeightScale, 0f)
+        p.setNumberRow(true) // unchanged: nothing is saved
+        p.setKeyHeightPercent(100)
+        assertTrue(saves.isEmpty())
+        p.setNumberRow(false)
+        p.setKeyHeightPercent(115)
+        assertEquals(2, saves.size)
+        assertFalse(p.numberRow) // the keys use it before the store answers
+        assertEquals(1.15f, p.keyHeightScale, 0.001f)
+        assertTrue(stored.numberRow)
+        flush()
+        assertFalse(stored.numberRow)
+        assertEquals(115, stored.keyHeightPercent)
+        assertFalse(p.numberRow)
+        assertEquals(1.15f, p.keyHeightScale, 0.001f)
+        // The app changes the value meanwhile: what the store says wins again.
+        stored = stored.copy(numberRow = true, keyHeightPercent = 90)
+        assertTrue(p.numberRow)
+        assertEquals(0.9f, p.keyHeightScale, 0.001f)
+        // Out-of-range heights are clamped to the app's range.
+        p.setKeyHeightPercent(10)
+        flush()
+        assertEquals(KeyboardSettings.KEY_HEIGHT_MIN, stored.keyHeightPercent)
+        p.setKeyHeightPercent(999)
+        flush()
+        assertEquals(KeyboardSettings.KEY_HEIGHT_MAX, stored.keyHeightPercent)
+        assertEquals(KeyboardSettings.KEY_HEIGHT_MAX / 100f, p.keyHeightScale, 0.001f)
+    }
+
     @Test fun lastModeIsSavedOnlyWhenItChanges() {
         val saved = ArrayList<Pair<String, String>>()
         val p = prefs(KeyboardSettings.DEFAULT.copy(lastModes = mapOf("am" to "FIDEL")), saved)

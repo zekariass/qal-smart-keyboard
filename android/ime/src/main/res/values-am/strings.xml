@@ -1054,4 +1054,19 @@
     <string name="emoji_search_active">ፍለጋ፣ አሁን ያለው ጽሑፍ፦ %1$s</string>
     <string name="sticker_search">ተለጣፊዎችን ይፈልጉ</string>
     <string name="sticker_no_results">ምንም ተለጣፊ አልተገኘም</string>
+    <!-- U2.8 Layout & size panel (non-English: DRAFT until the G0 panel; full width, key height, number row and the soon note mirror the app's Keys & layout draft) -->
+    <string name="layout_section_mode">ሁነታ</string>
+    <string name="layout_section_arrangement">አቀማመጥ</string>
+    <string name="layout_mode_full">ሙሉ ስፋት</string>
+    <string name="layout_mode_one_handed">ባለ አንድ እጅ</string>
+    <string name="layout_mode_floating">ተንሳፋፊ</string>
+    <string name="layout_mode_split">የተከፈለ</string>
+    <string name="layout_badge_new">አዲስ</string>
+    <string name="layout_badge_soon">በቅርቡ</string>
+    <string name="layout_mode_soon_desc">%1$s፣ በቅርቡ ይመጣል</string>
+    <string name="layout_modes_soon">ባለ አንድ እጅና ተንሳፋፊ ሁነታዎች በቅርቡ ይመጣሉ</string>
+    <string name="layout_modes_soon_split">ባለ አንድ እጅ፣ ተንሳፋፊና የተከፈለ ሁነታዎች በቅርቡ ይመጣሉ</string>
+    <string name="layout_key_height">የቁልፍ ቁመት</string>
+    <string name="layout_key_height_value">%1$d%%</string>
+    <string name="layout_number_row">የቁጥር ረድፍ</string>
 </resources>

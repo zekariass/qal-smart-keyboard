@@ -1067,4 +1067,19 @@
     <string name="emoji_search_active">Search, current text: %1$s</string>
     <string name="sticker_search">Search stickers</string>
     <string name="sticker_no_results">No stickers found</string>
+    <!-- U2.8 Layout & size panel -->
+    <string name="layout_section_mode">Mode</string>
+    <string name="layout_section_arrangement">Arrangement</string>
+    <string name="layout_mode_full">Full width</string>
+    <string name="layout_mode_one_handed">One-handed</string>
+    <string name="layout_mode_floating">Floating</string>
+    <string name="layout_mode_split">Split</string>
+    <string name="layout_badge_new">New</string>
+    <string name="layout_badge_soon">Soon</string>
+    <string name="layout_mode_soon_desc">%1$s, coming soon</string>
+    <string name="layout_modes_soon">One-handed and floating are coming soon</string>
+    <string name="layout_modes_soon_split">One-handed, floating and split are coming soon</string>
+    <string name="layout_key_height">Key height</string>
+    <string name="layout_key_height_value">%1$d%%</string>
+    <string name="layout_number_row">Number row</string>
 </resources>

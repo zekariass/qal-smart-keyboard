@@ -761,6 +761,26 @@ class KeyboardController(
         onChanged()
     }
 
+    /**
+     * The Layout & size panel's number-row switch (U2.8): saved through the settings store (the value Keys & layout writes),
+     * the keys are rebuilt at once. An open composition is left as it is: only the key rows change.
+     */
+    fun setNumberRow(on: Boolean) {
+        if (prefs.numberRow == on) return
+        prefs.setNumberRow(on)
+        cachedLayout = null
+        onChanged()
+    }
+
+    /** The Layout & size panel's key-height slider (U2.8), in percent: saved like the app's slider, the keys resize at once. */
+    fun setKeyHeightPercent(percent: Int) {
+        val before = prefs.keyHeightScale
+        prefs.setKeyHeightPercent(percent)
+        if (prefs.keyHeightScale == before) return
+        cachedLayout = null
+        onChanged()
+    }
+
     /** A long-press action key was held: the globe opens the language & typing sheet (U1.2), the comma the emoji panel. */
     fun onLongPress(key: Key) {
         when (key.longAction) {
