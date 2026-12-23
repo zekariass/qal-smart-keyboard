@@ -156,7 +156,15 @@ class DictationModel(
         sync()
     }
 
-    fun retry() = voice.retry()
+    fun retry() {
+        if (!hasPermission()) {
+            // The permission went away since the session started: ask again the way the app always has.
+            voice.cancel()
+            permissionNeeded = true
+            return
+        }
+        voice.retry()
+    }
     fun openLanguages() = voice.openPicker()
     fun closeLanguages() {
         voice.closePicker()

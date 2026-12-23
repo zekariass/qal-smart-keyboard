@@ -182,7 +182,7 @@ fun PlansScreen(state: PlansState, actions: PlansActions, modifier: Modifier = M
                     icon = painterResource(ImeR.drawable.zk_ic_refresh),
                     title = stringResource(R.string.empty_plans_offline_title),
                     body = stringResource(R.string.empty_plans_offline_body),
-                    primaryAction = ZekeyAction(stringResource(R.string.empty_plans_try_again), actions.retry, variant = ZekeyButtonVariant.Secondary),
+                    primaryAction = ZekeyAction(stringResource(R.string.empty_plans_try_again), variant = ZekeyButtonVariant.Secondary, onClick = actions.retry),
                     modifier = Modifier.testTag(PLANS_OFFLINE_TAG).semantics { liveRegion = LiveRegionMode.Polite },
                 )
                 PlansPhase.ERROR -> Notice(

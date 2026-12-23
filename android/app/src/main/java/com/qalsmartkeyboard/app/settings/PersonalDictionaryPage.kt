@@ -184,9 +184,9 @@ fun PersonalDictionaryPage(
                 title = stringResource(R.string.empty_dict_title),
                 body = stringResource(R.string.empty_dict_body),
                 primaryAction = ZekeyAction(
-                    stringResource(R.string.pd_add_action), { showAdd = true },
+                    stringResource(R.string.pd_add_action),
                     icon = painterResource(ImeR.drawable.zk_ic_plus), variant = ZekeyButtonVariant.Tonal,
-                ),
+                ) { showAdd = true },
                 modifier = Modifier.testTag(PD_EMPTY_TAG),
             )
         } else if (tabWords.isEmpty()) {

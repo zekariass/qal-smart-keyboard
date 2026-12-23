@@ -28,9 +28,9 @@ import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
  */
 class ZekeyAction(
     val label: String,
-    val onClick: () -> Unit,
     val icon: Painter? = null,
     val variant: ZekeyButtonVariant? = null,
+    val onClick: () -> Unit,
 )
 
 /**

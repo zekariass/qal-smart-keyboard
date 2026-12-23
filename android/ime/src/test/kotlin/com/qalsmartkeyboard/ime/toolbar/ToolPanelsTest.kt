@@ -255,7 +255,7 @@ class ToolPanelsTest {
 
     @Test fun anEmptyHistoryShowsOneShortLine() {
         val (p, _) = clipPanel(ClipboardHistory())
-        assertTrue("Text you copy will appear here" in texts(p))
+        assertTrue("Nothing copied yet" in texts(p))
     }
 
     @Test fun withTheHistoryOffOnlyTheCurrentClipIsOfferedWithoutDelete() {
