@@ -226,7 +226,8 @@ data class KeyboardSettings(
     val fidelLayouts: Map<String, String> = emptyMap(),
     /**
      * U2.9: the keyboard's shape in portrait and in landscape, each remembered on its own, as the IME's `KeyboardMode` name
-     * ([KEYBOARD_MODES]: `FULL`, `ONE_HANDED`, and the modes still to come). Full width by default. Device-local, not synced.
+     * ([KEYBOARD_MODES]: `FULL`, `ONE_HANDED`, `FLOATING`, `SPLIT`) or `AUTO` (U5.5, the default): no choice made, so the
+     * keyboard uses the device's default (split on a tablet held sideways, full width everywhere else). Device-local, not synced.
      */
     val keyboardModePortrait: String = KEYBOARD_MODE_DEFAULT,
     val keyboardModeLandscape: String = KEYBOARD_MODE_DEFAULT,
@@ -368,9 +369,12 @@ data class KeyboardSettings(
         const val EMOJI_TAB_DEFAULT = "EMOJI"
         const val EMOJI_TONES_MAX = 400
 
-        /** U2.9: the keyboard shapes a saved [KeyboardSettings.keyboardModePortrait] / landscape may name; anything else is full width. */
-        val KEYBOARD_MODES = setOf("FULL", "ONE_HANDED", "FLOATING", "SPLIT")
-        const val KEYBOARD_MODE_DEFAULT = "FULL"
+        /**
+         * U2.9: the keyboard shapes a saved [KeyboardSettings.keyboardModePortrait] / landscape may name; anything else is
+         * [KEYBOARD_MODE_DEFAULT], `AUTO` (U5.5): no choice made, the device's default applies.
+         */
+        val KEYBOARD_MODES = setOf("AUTO", "FULL", "ONE_HANDED", "FLOATING", "SPLIT")
+        const val KEYBOARD_MODE_DEFAULT = "AUTO"
 
         /** U2.9: the sides a one-handed keyboard docks to; right by default (most people are right-handed). */
         val ONE_HANDED_SIDES = setOf("LEFT", "RIGHT")
