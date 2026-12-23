@@ -123,16 +123,15 @@ class LanguageSheetTest {
         assertEquals(listOf("አ", "አማርኛ", "Amharic", "Phonetic · selam → ሰላም", "Phonetic"), am)
         assertEquals(listOf("ት", "ትግርኛ", "Tigrinya", "Phonetic · selam → ሰላም", "Phonetic"), texts(r.sheet.rowFor("ti")!!))
         // Latin languages: their key arrangement and the real autocorrect setting (English on, Afaan Oromoo off by default).
-        assertEquals(listOf("O", "Afaan Oromoo", "Oromo", "QWERTY · autocorrect off"), texts(r.sheet.rowFor("om")!!))
-        assertEquals(listOf("A", "English", "English (US)", "QWERTY · autocorrect on"), texts(r.sheet.rowFor("en")!!))
-        // The chip only on am/ti; am offers every mode the core and its pack support.
-        assertNotNull(r.sheet.chipFor("am"))
-        assertNotNull(r.sheet.chipFor("ti"))
-        assertNull(r.sheet.chipFor("om"))
-        assertNull(r.sheet.chipFor("en"))
+        assertEquals(listOf("O", "Afaan Oromoo", "Oromo", "QWERTY · autocorrect off", "Qubee"), texts(r.sheet.rowFor("om")!!))
+        assertEquals(listOf("A", "English", "English (US)", "QWERTY · autocorrect on", "QWERTY"), texts(r.sheet.rowFor("en")!!))
+        // Every row with more than one input mode has a chip: am offers every mode the core and its pack support; om and en
+        // their native layout and the temporary ABC (what the globe's long press cycled before U1.2).
+        for (l in listOf("am", "ti", "om", "en")) assertNotNull(l, r.sheet.chipFor(l))
         assertEquals(listOf(phonetic, twoKey, longPress, abc), r.s.c.inputModes("am"))
         assertEquals(phonetic, r.s.c.inputModes("ti").first())
-        assertTrue(r.s.c.inputModes("om").isEmpty() && r.s.c.inputModes("en").isEmpty())
+        assertEquals(listOf(InputModeChoice(LayoutKind.QUBEE), abc), r.s.c.inputModes("om"))
+        assertEquals(listOf(InputModeChoice(LayoutKind.ENGLISH), abc), r.s.c.inputModes("en"))
     }
 
     @Test fun theDescriptionFollowsTheSettings() {
@@ -141,8 +140,9 @@ class LanguageSheetTest {
             ctx, keysPx,
         )
         r.longPressGlobe()
-        assertEquals("Dvorak · autocorrect off", texts(r.sheet.rowFor("en")!!).last())
-        assertEquals("QWERTY · autocorrect on", texts(r.sheet.rowFor("om")!!).last())
+        assertEquals("Dvorak · autocorrect off", texts(r.sheet.rowFor("en")!!)[3])
+        assertEquals("Dvorak", r.sheet.chipFor("en")!!.text.toString()) // English's chip names its key arrangement
+        assertEquals("QWERTY · autocorrect on", texts(r.sheet.rowFor("om")!!)[3])
     }
 
     @Test fun talkBackHearsNameHowItTypesAndTheSelectedStateAndTheChipNamesTheMode() {
@@ -299,6 +299,77 @@ class LanguageSheetTest {
         assertTrue(text.isNotEmpty())
         assertFalse(text, text.any { it in 'a'..'z' }) // committed as Ge'ez, never as the Latin keys or twice
         assertTrue(r.hasVowelRow())
+    }
+
+    // ---------------------------------------------------------------- Oromo and English: native layout ⇄ ABC
+
+    @Test fun oromoReachesAbcAndComesBackThroughItsChip() {
+        val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
+        r.longPressGlobe()
+        r.sheet.rowFor("om")!!.performClick()
+        assertEquals(TypingMode("om", LayoutKind.QUBEE), r.s.c.effectiveMode)
+        r.longPressGlobe()
+        val chip = r.sheet.chipFor("om")!!
+        assertEquals("Qubee", chip.text.toString())
+        assertEquals("Writing mode: Qubee", chip.contentDescription.toString())
+        assertEquals("Change writing mode", chip.createAccessibilityNodeInfo().actionList.first { it.id == AccessibilityNodeInfo.ACTION_CLICK }.label.toString())
+        chip.performClick()
+        assertEquals(ToolPanel.LANGUAGE, r.tools.panel) // the sheet stays open
+        assertEquals(TypingMode.abc("om"), r.s.c.effectiveMode)
+        assertEquals("ABC", r.sheet.chipFor("om")!!.text.toString())
+        assertEquals("Writing mode: ABC Latin", r.sheet.chipFor("om")!!.contentDescription.toString())
+        assertEquals("ABC · Latin letters as typed", texts(r.sheet.rowFor("om")!!)[3])
+        assertEquals("Afaan Oromoo · ABC", r.space())
+        assertTrue(r.s.c.layout.rows.flatten().none { it.text == "'" }) // ABC: no hudhaa key on the letters
+        r.sheet.chipFor("om")!!.performClick()
+        assertEquals(TypingMode("om", LayoutKind.QUBEE), r.s.c.effectiveMode)
+        assertEquals("Afaan Oromoo", r.space())
+        // As before U1.2, Oromo's ABC is temporary: nothing is saved, a restart lands on Qubee.
+        r.sheet.chipFor("om")!!.performClick()
+        assertTrue(r.settings.writingModes.isEmpty())
+        val again = Rig(r.settings, ctx, keysPx)
+        again.s.c.switchLanguage("om")
+        assertEquals(TypingMode("om", LayoutKind.QUBEE), again.s.c.effectiveMode)
+    }
+
+    @Test fun theOromoChipOnAnotherLanguageSwitchesToOromoInAbc() {
+        val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
+        r.longPressGlobe()
+        r.sheet.chipFor("om")!!.performClick()
+        assertEquals(TypingMode.abc("om"), r.s.c.effectiveMode)
+        assertEquals("om", r.sheet.shown.single { it.current }.language)
+        // English too: QWERTY ⇄ ABC.
+        r.sheet.chipFor("en")!!.performClick()
+        assertEquals(TypingMode.abc("en"), r.s.c.effectiveMode)
+        r.sheet.chipFor("en")!!.performClick()
+        assertEquals(TypingMode("en", LayoutKind.ENGLISH), r.s.c.effectiveMode)
+    }
+
+    @Test fun anOromoLayoutSwitchCommitsTheOpenWordAndStartsAfresh() {
+        val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
+        r.s.c.switchLanguage("om")
+        r.s.type("akk")
+        r.s.c.selectInputMode("om", abc)
+        r.s.ed.deliver(r.s.adapter)
+        assertEquals(TypingMode.abc("om"), r.s.c.effectiveMode)
+        assertFalse(r.s.c.composing)
+        assertEquals("", r.s.ed.composing)
+        assertEquals("akk", r.s.ed.text.toString().lowercase()) // committed once, as typed
+        assertTrue(r.s.c.candidates.isEmpty()) // ABC offers no suggestions
+        r.s.type("a")
+        r.s.c.cycleInputMode("om") // back to Qubee through the layout cycle
+        r.s.ed.deliver(r.s.adapter)
+        assertEquals(TypingMode("om", LayoutKind.QUBEE), r.s.c.effectiveMode)
+        assertEquals("akka", r.s.ed.text.toString().lowercase())
+        assertFalse(r.s.c.composing)
+    }
+
+    @Test fun arabicHasNoChip() {
+        val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
+        val ar = CoreTestEnv.Session(languages = com.qalsmartkeyboard.ime.EnabledLanguages { listOf("ar", "en") }, prefs = r.prefs)
+        assertEquals("ar", ar.c.language)
+        assertTrue(ar.c.inputModes("ar").isEmpty())
+        assertEquals(2, ar.c.inputModes("en").size)
     }
 
     @Test fun noSheetWhereLanguagesCannotBeSwitched() {

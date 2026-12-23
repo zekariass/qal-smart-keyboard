@@ -789,12 +789,18 @@ class KeyboardController(
     }
 
     /**
-     * The input modes the chip of [lang]'s row offers (am/ti): Phonetic, the Fidel grid (once per way of typing it the
-     * layout pack allows: two-key and long-press) and English (ABC), only those whose data is loaded. Empty (no chip) for
-     * the other languages, in fields that stay Latin, and when fewer than two are available.
+     * The input modes the chip of [lang]'s row offers. am/ti: Phonetic, the Fidel grid (once per way of typing it the
+     * layout pack allows: two-key and long-press) and English (ABC). Other languages: the layouts [cycleLayout] goes
+     * through, i.e. the native layout and the temporary ABC (om: Qubee and ABC; en: QWERTY and ABC; Arabic has none).
+     * Only those whose data is loaded. Empty (no chip) in fields that stay Latin and when fewer than two are available.
      */
     fun inputModes(lang: String): List<InputModeChoice> {
-        if (!profile.allowsTransliteration || !LanguageCatalog.isEthiopic(lang)) return emptyList()
+        if (!profile.allowsTransliteration) return emptyList()
+        if (!LanguageCatalog.isEthiopic(lang)) {
+            val abc = if (LanguageCatalog.hasAbcLayout(lang)) listOf(InputModeChoice(LayoutKind.ABC)) else emptyList()
+            val list = LanguageCatalog.nativeKinds(lang).filter { composer.supports(TypingMode(lang, it)) }.map { InputModeChoice(it) } + abc
+            return if (list.size >= 2) list else emptyList()
+        }
         val list = ArrayList<InputModeChoice>(4)
         for (k in LanguageCatalog.writingModes(lang)) {
             if (k != LayoutKind.ABC && !composer.supports(TypingMode(lang, k))) continue
@@ -818,11 +824,17 @@ class KeyboardController(
      * The sheet's chip picked [choice] for [lang]. For the current language this is a writing-mode switch: the open
      * composition is committed as it stands (a pending Fidel consonant becomes its default form, a phonetic word its
      * transliteration), then the mode and the Fidel way of typing are saved and the composer starts afresh in the new
-     * mode ([afterSwitch]), exactly like [selectWritingMode] and [selectLayout]. For another language only its saved
-     * choice changes; a switch to it lands there. A choice the chip does not offer, or the one in force, is ignored.
+     * mode ([afterSwitch]), exactly like [selectWritingMode] and [selectLayout]. For another am/ti language only its saved
+     * choice changes; a switch to it lands there. The other languages' ABC is temporary (never saved, as with
+     * [cycleLayout]), so their chip first switches to the language ([switchLanguage]) and then applies the layout there.
+     * A choice the chip does not offer, or the one in force, is ignored.
      */
     fun selectInputMode(lang: String, choice: InputModeChoice) {
         if (choice !in inputModes(lang) || choice == inputMode(lang)) return
+        if (lang != language && !LanguageCatalog.isEthiopic(lang)) {
+            switchLanguage(lang)
+            if (lang != language || choice == inputMode(lang)) return
+        }
         if (lang != language) {
             choice.variant?.let { prefs.setFidelVariant(lang, it) }
             if (choice.kind != LayoutKind.ABC) prefs.setLastNative(lang, choice.kind)
@@ -838,10 +850,19 @@ class KeyboardController(
         onChanged()
     }
 
-    /** A tap on [lang]'s mode chip: the next of its [inputModes], in order (after English comes Phonetic again). */
+    /**
+     * A tap on [lang]'s mode chip: the next of its [inputModes], in order (am/ti: after English comes Phonetic again).
+     * The other languages go through [cycleLayout] itself (native layout ⇄ ABC), after a switch to the language when it is
+     * not the current one.
+     */
     fun cycleInputMode(lang: String) {
         val modes = inputModes(lang)
         if (modes.isEmpty()) return
+        if (!LanguageCatalog.isEthiopic(lang)) {
+            if (lang != language) switchLanguage(lang)
+            if (lang == language) cycleLayout()
+            return
+        }
         selectInputMode(lang, modes[(modes.indexOf(inputMode(lang)) + 1) % modes.size])
     }
 

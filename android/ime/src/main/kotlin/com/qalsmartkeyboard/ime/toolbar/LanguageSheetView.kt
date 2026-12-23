@@ -32,22 +32,27 @@ import com.qalsmartkeyboard.ime.InputModeChoice
 import com.qalsmartkeyboard.ime.KeyLayoutChoice
 import com.qalsmartkeyboard.ime.LanguageCatalog
 import com.qalsmartkeyboard.ime.LanguageRow
+import com.qalsmartkeyboard.ime.LatinLayout
 import com.qalsmartkeyboard.ime.LayoutKind
 import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 
-/** The chip's name of an input mode (U1.2): Phonetic, the Fidel grid's way of typing, or ABC (a proper name). */
-fun inputModeName(c: Context, m: InputModeChoice): String = when (m.kind) {
+/**
+ * The chip's name of an input mode (U1.2): Phonetic, the Fidel grid's way of typing, Qubee, English's key arrangement
+ * ([latin]: QWERTY, Dvorak, ...), or ABC. Layout names are proper names and stay untranslated.
+ */
+fun inputModeName(c: Context, m: InputModeChoice, latin: LatinLayout = LatinLayout.DEFAULT): String = when (m.kind) {
     LayoutKind.PHONETIC -> c.getString(R.string.lang_mode_phonetic)
     LayoutKind.FIDEL -> m.variant?.let { layoutName(c, KeyLayoutChoice.Fidel(it)) } ?: c.getString(R.string.kb_spoken_fidel)
+    LayoutKind.ENGLISH -> latin.label
     LayoutKind.ABC -> "ABC"
     else -> LanguageCatalog.kindLabel(m.kind)
 }
 
 /** The spoken name of an input mode: as [inputModeName], ABC said as "ABC Latin". */
-fun spokenInputMode(c: Context, m: InputModeChoice): String =
-    if (m.kind == LayoutKind.ABC) c.getString(R.string.kb_spoken_abc_latin) else inputModeName(c, m)
+fun spokenInputMode(c: Context, m: InputModeChoice, latin: LatinLayout = LatinLayout.DEFAULT): String =
+    if (m.kind == LayoutKind.ABC) c.getString(R.string.kb_spoken_abc_latin) else inputModeName(c, m, latin)
 
 /** A short example of how an input mode types (the same in every UI language: it shows the scripts themselves). */
 fun inputModeExample(m: InputModeChoice): String = when (m.kind) {
@@ -58,13 +63,13 @@ fun inputModeExample(m: InputModeChoice): String = when (m.kind) {
 
 /**
  * The line under a language's name saying how it types (Figma page 04, frame 5): am/ti "Phonetic · selam → ሰላም", the Fidel
- * grid's way with its example, ABC "ABC · Latin letters as typed"; Latin languages their key arrangement and whether
+ * grid's way with its example, ABC (any language) "ABC · Latin letters as typed"; Latin languages their key arrangement and whether
  * autocorrection is on ("QWERTY · autocorrect on", the user's setting); Arabic its letters.
  */
 fun languageDescription(c: Context, row: LanguageRow): String {
     val m = row.mode
     return when {
-        m.kind == LayoutKind.ABC && LanguageCatalog.isEthiopic(row.language) -> "ABC · " + c.getString(R.string.lang_desc_abc)
+        m.kind == LayoutKind.ABC -> "ABC · " + c.getString(R.string.lang_desc_abc)
         m.kind == LayoutKind.PHONETIC || m.kind == LayoutKind.FIDEL -> inputModeName(c, m) + " · " + inputModeExample(m)
         m.kind == LayoutKind.ARABIC -> c.getString(R.string.kb_spoken_arabic_keys)
         else -> c.getString(if (row.autocorrect) R.string.lang_desc_autocorrect_on else R.string.lang_desc_autocorrect_off, row.latin.label)
@@ -78,8 +83,9 @@ fun languageDescription(c: Context, row: LanguageRow): String {
  *
  * One row per active language: a round badge with its first letter in its own script, the native name with the English
  * name beside it, and a line saying how it types ([languageDescription]). The current language is selected (an accent
- * outline and a check). A tap on a row switches to that language and closes the sheet ([onChoose]). am/ti rows carry a
- * mode chip naming the input mode; a tap on it moves to the next one ([onCycleMode]), the sheet stays open and shows it.
+ * outline and a check). A tap on a row switches to that language and closes the sheet ([onChoose]). Rows with more than
+ * one input mode carry a mode chip naming it (am/ti: Phonetic, Fidel, ABC; om: Qubee ⇄ ABC; en: QWERTY ⇄ ABC); a tap on
+ * it moves to the next one ([onCycleMode]), the sheet stays open and shows it.
  *
  * Plain Views. TalkBack: each row is one radio-button node ("አማርኛ, Amharic, Phonetic · selam → ሰላም", checked when it is
  * the current language); the chip is its own button ("Writing mode: Phonetic", action "Change writing mode"). Text is in
@@ -245,7 +251,7 @@ class LanguageSheetView(context: Context) : FrameLayout(context) {
      * TalkBack: "Writing mode: Phonetic", action "Change writing mode".
      */
     private fun chip(r: LanguageRow): TextView = TextView(context).apply {
-        val name = inputModeName(context, r.mode)
+        val name = inputModeName(context, r.mode, r.latin)
         text = name
         tag = CHIP_TAG + r.language
         gravity = Gravity.CENTER
@@ -265,7 +271,7 @@ class LanguageSheetView(context: Context) : FrameLayout(context) {
         compoundDrawablePadding = dp(2f)
         isClickable = true
         isFocusable = true
-        contentDescription = context.getString(R.string.top_bar_mode, spokenInputMode(context, r.mode))
+        contentDescription = context.getString(R.string.top_bar_mode, spokenInputMode(context, r.mode, r.latin))
         setOnClickListener {
             if (haptics()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             onCycleMode(r.language)
