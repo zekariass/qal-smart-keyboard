@@ -2,13 +2,7 @@ package com.qalsmartkeyboard.app.billing
 
 import android.app.Activity
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.res.pluralStringResource
 import com.qalsmartkeyboard.api.billing.CreditTransaction
 import java.text.NumberFormat
 import androidx.compose.foundation.layout.Column
@@ -20,9 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -30,7 +21,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,7 +34,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -52,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.qalsmartkeyboard.api.billing.PaymentMethod
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.settings.SettingsHeader
 import com.qalsmartkeyboard.app.settings.SettingsNote
@@ -148,11 +136,15 @@ fun PlansRoute(
     )
 }
 
+/** The checkout steps whose page is the paywall itself (a checkout that is starting, or whose page is opening). */
+private val PAYWALL_STEPS = setOf(CheckoutStep.IDLE, CheckoutStep.STARTING, CheckoutStep.CHECKOUT)
+
 /**
- * The paywall (ADR 0047), in the settings' visual language (ADR 0036): the current plan, the server's products and
- * prices, the payment options in the server's order (the default first), the terms, one primary button. Every state
- * has its own page: loading, signed out, offline, error, not available, and the checkout's confirming, still
- * confirming, not completed, paid (receipt) and failed.
+ * The plans flow (ADR 0047). While the user chooses, both the store and the gateway flow show the paywall
+ * ([PaywallScreen]: the server's products and prices, the payment options in the server's order, the terms, one primary
+ * button). Every other state has its own page in the settings' visual language (ADR 0036): loading, signed out,
+ * offline, error, not available, the credit history, and the checkout's confirming, still confirming, not completed,
+ * paid (receipt) and failed.
  */
 @Composable
 fun PlansScreen(state: PlansState, actions: PlansActions, modifier: Modifier = Modifier, focusCredits: Boolean = false) {
@@ -160,9 +152,8 @@ fun PlansScreen(state: PlansState, actions: PlansActions, modifier: Modifier = M
         CreditHistoryScreen(state.history, actions, modifier)
         return
     }
-    if (state.storeFlow && state.phase == PlansPhase.READY && !state.history.open
-        && (state.checkout.step == CheckoutStep.IDLE || state.checkout.step == CheckoutStep.STARTING)
-    ) {
+    if (state.phase == PlansPhase.READY && state.checkout.step in PAYWALL_STEPS) {
+        // Both ways of buying (store and gateway) choose on the paywall; the checkout's own pages stay below.
         PaywallScreen(state, actions, onClose = actions.back, focusCredits = focusCredits, modifier = modifier)
         return
     }
@@ -199,7 +190,8 @@ fun PlansScreen(state: PlansState, actions: PlansActions, modifier: Modifier = M
                     // The server's own notice says the same as the localised "no store in this build" page.
                     if (!noStore) state.notice?.let { SettingsNote(it) }
                 }
-                PlansPhase.READY -> Ready(state, actions, focusCredits)
+                // Routed to the paywall above; kept for the exhaustive when.
+                PlansPhase.READY -> Unit
             }
         }
     }
@@ -234,7 +226,8 @@ private fun Notice(title: String, body: String, action: String?, onAction: (() -
 private fun CurrentPlan(state: PlansState) {
     val current = state.current ?: return
     SettingsHeader(stringResource(R.string.pay_current_header))
-    val name = current.name ?: if (current.isFree) stringResource(R.string.pay_plan_free) else current.planCode
+    // Never the internal plan code: the server's name, or the app's own word for the plan.
+    val name = current.name ?: stringResource(if (current.isFree) R.string.pay_plan_free else R.string.pw_tab_pro)
     val until = current.untilMs?.takeIf { !current.isFree }?.let { stringResource(R.string.pay_plan_until, MoneyFormat.date(it)) }
     ListItem(
         headlineContent = { Text(name, fontWeight = FontWeight.Medium) },
@@ -247,83 +240,6 @@ private fun CurrentPlan(state: PlansState) {
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.semantics(mergeDescendants = true) {},
     )
-}
-
-@Composable
-private fun ColumnScope.Ready(state: PlansState, actions: PlansActions, focusCredits: Boolean) {
-    val creditsOnly = state.creditsOnly
-    if (!creditsOnly || state.current?.isFree == false) CurrentPlan(state)
-    state.notice?.let { SettingsNote(it) }
-    if (state.storeFlow) {
-        // unreachable: the store flow's ready state is the paywall (PaywallScreen), routed before the scaffold
-    } else {
-        if (state.offers.isNotEmpty()) SettingsHeader(stringResource(R.string.pay_choose_header))
-        state.offers.groupBy { it.productCode }.values.forEach { group ->
-            val product = group.first()
-            if (state.offers.map { it.productCode }.distinct().size > 1) {
-                Text(
-                    product.productName,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).semantics { heading() },
-                )
-            }
-            product.description?.let { SettingsNote(it) }
-            Column(Modifier.selectableGroup()) {
-                group.forEach { o ->
-                    ChoiceRow(
-                        title = periodName(o.period) ?: o.period,
-                        summary = periodTerm(o.period),
-                        trailing = o.displayPrice ?: MoneyFormat.format(o.price),
-                        selected = o.key == state.selectedOffer,
-                        onSelect = { actions.selectOffer(o.key) },
-                    )
-                }
-            }
-        }
-        SettingsHeader(stringResource(R.string.pay_with_header))
-        Column(Modifier.selectableGroup()) {
-            state.methods.forEach { m ->
-                ChoiceRow(
-                    title = m.displayName,
-                    summary = methodSummary(m),
-                    trailing = null,
-                    selected = m.methodCode == state.selectedMethod,
-                    onSelect = { actions.selectMethod(m.methodCode) },
-                )
-            }
-        }
-        if (state.offers.isNotEmpty()) SettingsNote(stringResource(R.string.pay_terms))
-    }
-    state.message?.let { Message(it, actions) }
-    if (creditsOnly) {
-        // Credits only: no plan to pay for; the packs below carry their own buttons.
-        CreditsSection(state, actions, focusCredits)
-        return
-    }
-    Spacer(Modifier.height(8.dp))
-    val starting = state.checkout.step == CheckoutStep.STARTING
-    val label = when {
-        state.buyer != BuyerKind.REGISTERED -> stringResource(R.string.pay_sign_in_to_buy)
-        state.storeFlow -> stringResource(R.string.pay_buy_store)
-        else -> state.selected?.let { stringResource(R.string.pay_buy, it.displayPrice ?: MoneyFormat.format(it.price)) } ?: stringResource(R.string.pay_buy_store)
-    }
-    if (state.buyer != BuyerKind.REGISTERED) SettingsNote(stringResource(R.string.pay_guest_note))
-    Button(
-        onClick = when {
-            state.buyer != BuyerKind.REGISTERED -> actions.signIn
-            state.storeFlow -> actions.buyFromStore
-            else -> actions.buy
-        },
-        enabled = !starting && (state.buyer != BuyerKind.REGISTERED || state.selectedOffer != null),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("pay_button"),
-    ) {
-        if (starting) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(12.dp))
-        }
-        Text(label)
-    }
-    if (state.packs.isNotEmpty()) CreditsSection(state, actions, focusCredits)
 }
 
 // ---------------------------------------------------------------- AI credits (T8.10)
@@ -342,60 +258,6 @@ private fun CreditBalance(c: CreditsInfo) {
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
         modifier = Modifier.testTag("credits_balance").semantics(mergeDescendants = true) {},
     )
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ColumnScope.CreditsSection(state: PlansState, actions: PlansActions, focus: Boolean) {
-    val requester = remember { BringIntoViewRequester() }
-    if (focus) {
-        LaunchedEffect(Unit) {
-            requester.bringIntoView()
-            actions.creditsFocused()
-        }
-    }
-    SettingsHeader(stringResource(R.string.pay_credits_header), Modifier.bringIntoViewRequester(requester).testTag("credits_header"))
-    state.credits?.let { CreditBalance(it) }
-    val starting = state.checkout.step == CheckoutStep.STARTING
-    state.packs.forEach { p ->
-        // A store market never shows the server's placeholder price: the store's own, or none (a guest has not met the store).
-        val price = p.displayPrice ?: if (state.storeFlow) null else MoneyFormat.format(p.price)
-        val buying = starting && state.buyingPack == p.productCode
-        val terms = p.validityDays?.let {
-            stringResource(R.string.pay_pack_terms, pluralStringResource(R.plurals.pay_valid_days, it, it))
-        } ?: stringResource(R.string.pay_pack_terms_short)
-        ListItem(
-            headlineContent = { Text(p.name, fontWeight = FontWeight.Medium) },
-            supportingContent = {
-                Column {
-                    Text(pluralStringResource(R.plurals.pay_credits_count, p.credits.toInt(), p.credits.toInt()))
-                    p.description?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    Text(terms, style = MaterialTheme.typography.bodySmall)
-                    Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = if (state.buyer == BuyerKind.REGISTERED) ({ actions.buyPack(p.productCode) }) else actions.signIn,
-                        enabled = !starting,
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("pack_buy_${p.productCode}"),
-                    ) {
-                        if (buying) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(12.dp))
-                        }
-                        Text(if (state.buyer == BuyerKind.REGISTERED && price != null) stringResource(R.string.pay_pack_buy, price) else stringResource(R.string.pay_sign_in_to_buy))
-                    }
-                }
-            },
-            trailingContent = price?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-            modifier = Modifier.testTag("pack_${p.productCode}"),
-        )
-    }
-    if (state.buyer != BuyerKind.REGISTERED) SettingsNote(stringResource(R.string.pay_credits_guest_note))
-    SettingsNote(stringResource(if (state.storeFlow) R.string.pay_credits_terms_store else R.string.pay_credits_terms))
-    TextButton(
-        onClick = actions.openHistory,
-        modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp).testTag("credit_history_open"),
-    ) { Text(stringResource(R.string.pay_credits_history)) }
 }
 
 private val TYPE_LABEL = mapOf(
@@ -463,19 +325,7 @@ private fun LedgerRow(t: CreditTransaction) {
 }
 
 @Composable
-private fun ChoiceRow(title: String, summary: String?, trailing: String?, selected: Boolean, onSelect: () -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = summary?.let { { Text(it) } },
-        leadingContent = { RadioButton(selected = selected, onClick = null) },
-        trailingContent = trailing?.let { { Text(it, style = MaterialTheme.typography.titleMedium) } },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        modifier = Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
-    )
-}
-
-@Composable
-private fun periodName(period: String): String? = when (period) {
+internal fun periodName(period: String): String? = when (period) {
     "MONTHLY" -> stringResource(R.string.pay_period_monthly)
     "SEMIANNUAL" -> stringResource(R.string.pay_period_semiannual)
     "ANNUAL" -> stringResource(R.string.pay_period_annual)
@@ -483,20 +333,11 @@ private fun periodName(period: String): String? = when (period) {
 }
 
 @Composable
-private fun periodTerm(period: String): String? = when (period) {
+internal fun periodTerm(period: String): String? = when (period) {
     "MONTHLY" -> stringResource(R.string.pay_term_monthly)
     "SEMIANNUAL" -> stringResource(R.string.pay_term_semiannual)
     "ANNUAL" -> stringResource(R.string.pay_term_annual)
     else -> null
-}
-
-@Composable
-private fun methodSummary(m: PaymentMethod): String? {
-    val parts = listOfNotNull(
-        if (m.isDefault) stringResource(R.string.pay_method_recommended) else null,
-        if (m.methodType == "HOSTED_CHECKOUT") stringResource(R.string.pay_method_hosted) else null,
-    )
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
 @Composable
