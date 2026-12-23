@@ -62,6 +62,12 @@ class AppNavigator(
      */
     fun selectTab(tab: AppTab) {
         if (current?.tab == tab) return
+        // Two-pane Settings (U5.6) keeps the rail beside a settings page: its own tab goes back to the list.
+        if (tab == AppTab.SETTINGS && current is AppDestination.SettingsPageRoute &&
+            controller.popBackStack(AppRoutes.rootPattern(tab), inclusive = false)
+        ) {
+            return
+        }
         controller.navigate(tab.route) {
             popUpTo(controller.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -97,6 +103,16 @@ class AppNavigator(
         override fun back(): Boolean {
             this@AppNavigator.leave()
             return true
+        }
+
+        // The page opened from the Settings root is the first of the detail pane; pages opened from it are nested.
+        override val isFirstPage: Boolean get() = controller.previousBackStackEntry?.appDestination() is AppDestination.Settings
+
+        override fun select(page: SettingsPage, arg: String?) {
+            if (current == SettingsDestination(page, arg)) return
+            // Back to the Settings root (dropping the page and whatever it opened), then the chosen page on it.
+            if (current != null) controller.popBackStack(AppRoutes.rootPattern(AppTab.SETTINGS), inclusive = false)
+            open(page, arg)
         }
     }
 }
