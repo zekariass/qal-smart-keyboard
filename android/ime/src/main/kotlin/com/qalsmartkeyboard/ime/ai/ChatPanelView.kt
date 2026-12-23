@@ -160,6 +160,36 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
         renderInput(ui, c)
     }
 
+    /**
+     * The chat ended for good (a discard): the views showing its messages go too, so nothing of them stays in the hidden
+     * panel until its next render. A new input view of the same field (rotation) keeps the chat: not called.
+     */
+    fun clear() {
+        header.removeAllViews()
+        options.removeAllViews()
+        transcript.removeAllViews()
+        banner.removeAllViews()
+        inputRow.removeAllViews()
+        assistantBubbles.clear()
+        userBubbles.clear()
+        copyButtons.clear()
+        insertButtons.clear()
+        starterChips.clear()
+        bannerLinks.clear()
+        languageChip = null
+        fieldChip = null
+        newChatButton = null
+        continueButton = null
+        retryButton = null
+        cancelButton = null
+        indicator = null
+        bannerText = null
+        sendButton = null
+        lastEntryCount = -1
+        lastSending = false
+        announcedId = 0
+    }
+
     // ------------------------------------------------------------------ header and options
 
     private fun renderHeader(ui: AiUi, c: ChatController) {

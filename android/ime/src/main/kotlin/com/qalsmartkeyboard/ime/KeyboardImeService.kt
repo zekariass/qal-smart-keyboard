@@ -1282,7 +1282,9 @@ class KeyboardImeService : InputMethodService() {
         if (ws != null) {
             if (ws.typing) controller.onCompositionAbandoned()
             ws.discard()
-            aiPanelView?.reset()
+            // The texts are gone for good: the hidden panels drop the views that showed them (not just their scroll).
+            aiPanelView?.clear()
+            chatPanelView?.clear()
         }
         translate?.let {
             if (it.typing || it.searching) controller.onCompositionAbandoned()
@@ -1426,7 +1428,8 @@ class KeyboardImeService : InputMethodService() {
         if (!ws.isOpen) return
         if (ws.typing) controller.onCompositionAbandoned()
         ws.close()
-        aiPanelView?.reset()
+        aiPanelView?.clear() // hidden now: the views of the dropped texts go too; a later open renders anew
+        chatPanelView?.clear()
         refreshViews()
     }
 
@@ -2108,6 +2111,9 @@ class KeyboardImeService : InputMethodService() {
             initialSelStart = info.initialSelStart,
             initialSelEnd = info.initialSelEnd,
         )
+        // The composer starts over: a box the keys type into (an AI box kept on a restart of the same field) keeps its
+        // open word as typed text, else the next key would replace that word.
+        (controller.emoji.redirect ?: fieldTyping()?.sink)?.finishComposing()
         controller.composer.reset()
         val profile = InputProfile.from(
             info.inputType,
