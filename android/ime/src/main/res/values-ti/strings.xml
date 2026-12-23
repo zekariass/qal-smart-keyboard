@@ -351,7 +351,6 @@
     <string name="voice_mic_stop">ብድምጺ ምጽሓፍ ኣቋሪጽኩም ጽሑፍ ኣእትዉ</string>
     <string name="voice_language_chip">ቋንቋ ብድምጺ ምጽሓፍ: %1$s። ቀይሩ</string>
     <string name="voice_back">ናብ ኪቦርድ ተመለሱ</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">ኣቋሪጽኩም ጽሑፍ ኣእትዉ</string>
     <string name="voice_start">ብድምጺ ምጽሓፍ ጀምሩ</string>
     <string name="voice_retry">ደጊምኩም ፈትኑ</string>

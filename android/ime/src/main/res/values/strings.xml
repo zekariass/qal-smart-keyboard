@@ -352,7 +352,6 @@
     <string name="voice_mic_stop">Stop voice typing and insert the text</string>
     <string name="voice_language_chip">Voice typing language: %1$s. Change</string>
     <string name="voice_back">Back to keyboard</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">Stop and insert the text</string>
     <string name="voice_start">Start voice typing</string>
     <string name="voice_retry">Try again</string>

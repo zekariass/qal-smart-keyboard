@@ -350,7 +350,6 @@
     <string name="voice_mic_stop">በድምፅ መተየብን አቁመው ጽሑፉን ያስገቡ</string>
     <string name="voice_language_chip">የድምፅ መተየቢያ ቋንቋ፦ %1$s። ይቀይሩ</string>
     <string name="voice_back">ወደ ቁልፍ ሰሌዳው ይመለሱ</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">አቁመው ጽሑፉን ያስገቡ</string>
     <string name="voice_start">በድምፅ መተየብ ይጀምሩ</string>
     <string name="voice_retry">እንደገና ይሞክሩ</string>
