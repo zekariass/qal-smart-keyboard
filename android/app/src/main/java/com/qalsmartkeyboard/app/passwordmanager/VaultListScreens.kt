@@ -345,7 +345,7 @@ private fun CredentialRow(entry: PasswordVaultRepository.EntryView, backedUp: Bo
 /**
  * One saved login (frame 33:582): monogram and name, the category and a favourite chip, then one card with a copy button
  * on every field and the password hidden above its strength bar, and a separate card for the notes. Every reveal of a stored
- * secret asks [revealGate] first (the seam for step U5.2); [VaultRevealGate.Always] is today's behaviour.
+ * secret asks [revealGate] first, and so does Edit while the form would show notes or a secure note still hidden here (U5.2).
  */
 @Composable
 internal fun CredentialDetailScreen(
@@ -376,6 +376,10 @@ internal fun CredentialDetailScreen(
     // Showing goes through the gate; hiding again never does.
     fun toggle(shown: Boolean, set: (Boolean) -> Unit) {
         if (shown) set(false) else revealGate.request { set(true) }
+    }
+    // The form shows the notes and the secure note as text (U5.2): while either is still hidden here, Edit asks the gate too.
+    fun edit() {
+        if (EditorReveal.showsHiddenSecret(entry.payload, notesShown = revealNotes, secureNoteShown = revealSecureNote)) revealGate.request(onEdit) else onEdit()
     }
 
     confirmUnlinkHost?.let { host ->
@@ -413,7 +417,7 @@ internal fun CredentialDetailScreen(
 
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(entry.payload.websiteName, onBack) {
-            IconButton(onClick = onEdit, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = { edit() }, modifier = Modifier.size(48.dp)) {
                 Icon(painterResource(ImeR.drawable.zk_ic_pencil), stringResource(R.string.pm_edit), tint = VaultColors.TextPrimary)
             }
         }

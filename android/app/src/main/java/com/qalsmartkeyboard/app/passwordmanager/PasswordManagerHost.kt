@@ -114,6 +114,9 @@ private fun initialScreen(repository: PasswordVaultRepository): String = when {
  * Password Manager flow: account gate, setup/recovery/unlock, dashboard, catalogue-backed add flow, details,
  * generator and security settings. UI layer only — all cryptography, storage and sync live in the repository.
  * Navigation and busy/error state live in [VaultViewModel], so a rotation does not end a flow; no secret does.
+ *
+ * @param revealPrompt asks for the fingerprint or screen lock before a stored secret is shown once the vault has been open
+ *   for more than five minutes (U5.2); null uses the system BiometricPrompt. Tests pass a fake.
  */
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -122,6 +125,7 @@ fun PasswordManagerHost(
     account: AccountStatus,
     onSignIn: () -> Unit,
     onBack: () -> Unit,
+    revealPrompt: RevealPrompt? = null,
 ) {
     val vm = activityViewModel { VaultViewModel() }
     val scope = vm.viewModelScope
@@ -176,6 +180,21 @@ fun PasswordManagerHost(
         { kind: CopyNotice ->
             val seconds = (VaultClipboard.CLEAR_AFTER_MS / 1000).toInt()
             notice(if (kind == CopyNotice.SENSITIVE) resources.getString(R.string.pm_copied_sensitive, seconds) else resources.getString(R.string.pm_copied))
+        }
+    }
+
+    // Showing a stored secret (U5.2): at once within five minutes of the unlock, else after the fingerprint or screen lock.
+    // A cancelled prompt says nothing; one that could not run or failed says the value stays hidden.
+    val revealGate = remember(context, repository, revealPrompt) {
+        val prompt = revealPrompt
+            ?: (context as? FragmentActivity)?.let(::biometricRevealPrompt)
+            ?: RevealPrompt { _, onFailure -> onFailure(RevealPromptFailure.UNAVAILABLE) }
+        FreshUnlockRevealGate(repository.unlockMoment, prompt) { failure ->
+            when (failure) {
+                RevealPromptFailure.CANCELLED -> Unit
+                RevealPromptFailure.UNAVAILABLE -> notice(resources.getString(R.string.pm_reveal_unavailable))
+                RevealPromptFailure.ERROR -> notice(resources.getString(R.string.pm_reveal_failed))
+            }
         }
     }
 
@@ -361,10 +380,17 @@ fun PasswordManagerHost(
             repository.clearDraft(ENTRY_DRAFT_NAME)
             return
         }
-        vm.editor = restored
-        vm.editingId = restored.initial?.id
-        vm.go("add")
-        notice(resources.getString(R.string.pm_draft_restored))
+        fun openRestored() {
+            // A grant that arrives after the person moved on (or the vault locked) does not pull them into the form.
+            if (vm.screen != "dashboard" || vm.editor != null || !repository.isUnlocked()) return
+            vm.editor = restored
+            vm.editingId = restored.initial?.id
+            vm.go("add")
+            notice(resources.getString(R.string.pm_draft_restored))
+        }
+        // The form shows notes and a secure note as text: a draft of a saved entry with either goes through the reveal gate
+        // (U5.2). Refused, the sealed draft stays and the next unlock offers it again.
+        if (EditorReveal.draftShowsSecret(restored)) revealGate.request(::openRestored) else openRestored()
     }
     LaunchedEffect(screen, unlocked, entriesState) {
         if (screen == "dashboard" && unlocked && entriesState == LoadState.LOADED && !vm.draftChecked && vm.editor == null) {
@@ -912,6 +938,7 @@ fun PasswordManagerHost(
                             }
                         },
                         saveBlockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
+                        revealGate = revealGate,
                     )
                 }
                 screen == "quickaccess" -> {
@@ -1135,6 +1162,7 @@ fun PasswordManagerHost(
                             reloadEntries()
                         }
                     },
+                    revealGate = revealGate,
                 )
                 screen == "detail" -> Unit
                 else -> VaultDashboard(

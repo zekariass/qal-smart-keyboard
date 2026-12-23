@@ -83,9 +83,13 @@ internal fun AddCredentialScreen(
     onCancel: () -> Unit,
     onSave: (VaultEntryPayload, UUID) -> Unit,
     saveBlockedReason: String? = null,
+    /** Showing the saved password of an entry being edited asks this first (U5.2); a typed or generated one does not. */
+    revealGate: VaultRevealGate = VaultRevealGate.Always,
 ) {
     var websiteQuery by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    // Set once the password field was emptied or filled by the generator: what it holds after that is not the saved password.
+    var passwordReplaced by remember { mutableStateOf(false) }
     var generatorOpen by remember { mutableStateOf(false) }
     var categoryPickerOpen by remember { mutableStateOf(false) }
     var nameTouched by remember { mutableStateOf(false) }
@@ -145,7 +149,7 @@ internal fun AddCredentialScreen(
 
     // The generator takes the whole screen (frame 33:698); the form's fields live in [state], so nothing typed is lost.
     if (generatorOpen) {
-        PasswordGeneratorScreen(onGenerate, generatorOptions, onGeneratorOptions, onUse = { state.password = it; generatorOpen = false }, onClose = { generatorOpen = false })
+        PasswordGeneratorScreen(onGenerate, generatorOptions, onGeneratorOptions, onUse = { state.password = it; passwordReplaced = true; generatorOpen = false }, onClose = { generatorOpen = false })
         return
     }
 
@@ -207,7 +211,17 @@ internal fun AddCredentialScreen(
                 }
                 VaultInput(state.username, { state.username = it }, stringResource(R.string.pm_username), keyboardOptions = NoLearningKeyboardOptions)
                 VaultInput(state.email, { state.email = it }, stringResource(R.string.pm_email), keyboardOptions = EmailKeyboardOptions)
-                VaultPasswordInput(stringResource(R.string.pm_password), state.password, { state.password = it }, passwordVisible) { passwordVisible = !passwordVisible }
+                VaultPasswordInput(
+                    stringResource(R.string.pm_password), state.password,
+                    { state.password = it; if (it.isEmpty()) passwordReplaced = true }, passwordVisible,
+                ) {
+                    // Hiding never asks; showing the saved password goes through the gate.
+                    when {
+                        passwordVisible -> passwordVisible = false
+                        EditorReveal.holdsStoredPassword(state, passwordReplaced) -> revealGate.request { passwordVisible = true }
+                        else -> passwordVisible = true
+                    }
+                }
                 if (state.password.isNotEmpty()) VaultStrengthMeter(state.password)
                 VaultSecondaryButton(stringResource(R.string.pm_generate_password)) { generatorOpen = true }
                 CategoryRow(state.category) { categoryPickerOpen = true }
