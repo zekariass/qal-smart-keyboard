@@ -137,6 +137,24 @@ class PersonalDictionaryPageTest {
         wordCount("en", "hello").assertCountEquals(1)
     }
 
+    @Test fun aDictionaryWithNoWordAtAllIsTheNoWordsYetStateWithAddAWord() {
+        val source = show(FakePersonalWords(emptyList()))
+        compose.onNodeWithTag(PD_EMPTY_TAG).assertExists()
+        compose.onNodeWithText("No words yet").assertExists()
+        compose.onNodeWithText("Words you add, and words Zekey learns while you type, appear here.").assertExists()
+        // The tabs and the search come with the first word.
+        compose.onAllNodesWithTag(PD_TAB_MINE_TAG).assertCountEquals(0)
+        compose.onAllNodesWithTag(PD_SEARCH_TAG).assertCountEquals(0)
+        // Add a word is the existing add flow: the sheet opens, a word is added, the list replaces the state.
+        compose.onNodeWithText("Add a word").performClick()
+        compose.onNodeWithTag(PD_ADD_FIELD_TAG).performTextInput("Zekey")
+        compose.onNodeWithText("Add").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("Zekey"), source.words.map { it.word })
+        compose.onAllNodesWithTag(PD_EMPTY_TAG).assertCountEquals(0)
+        word("am", "Zekey").assertExists()
+    }
+
     @Test fun anEmptyLearnedTabSaysSoAndHasNothingToClear() {
         show(FakePersonalWords(mineWords))
         compose.onNodeWithTag(PD_TAB_LEARNED_TAG).performClick()

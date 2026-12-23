@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.3, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="empty_dict_title">እስካሁን ምንም ቃል የለም</string>
+    <string name="empty_dict_body">የሚያክሏቸው ቃላት እና ዜኪ በሚተይቡበት ጊዜ የሚማራቸው ቃላት እዚህ ይታያሉ።</string>
+    <string name="empty_plans_offline_title">ከመስመር ውጭ ነዎት</string>
+    <string name="empty_plans_offline_body">ዕቅዶቹን ለማየት ከበይነመረብ ጋር ይገናኙ።</string>
+    <string name="empty_plans_try_again">እንደገና ይሞክሩ</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.3, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="empty_dict_title">ክሳብ ሕጂ ቃል የለን</string>
+    <string name="empty_dict_body">ትውስኽዎም ቃላትን ዜኪ ክትጽሕፉ ከለኹም ዝመሃሮም ቃላትን ኣብዚ ይርአዩ።</string>
+    <string name="empty_plans_offline_title">ካብ መስመር ወጻኢ ኢኹም</string>
+    <string name="empty_plans_offline_body">ነቲ መደባት ንምርኣይ ምስ ኢንተርኔት ተራኸቡ።</string>
+    <string name="empty_plans_try_again">ደጊምኩም ፈትኑ</string>
+</resources>

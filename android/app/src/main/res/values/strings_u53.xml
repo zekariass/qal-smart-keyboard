@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U5.3 empty and error states of the app (Figma 35:605): the personal dictionary and the offline plans page. -->
+<resources>
+    <string name="empty_dict_title">No words yet</string>
+    <string name="empty_dict_body">Words you add, and words Zekey learns while you type, appear here.</string>
+    <string name="empty_plans_offline_title">You\'re offline</string>
+    <string name="empty_plans_offline_body">Connect to the internet to see the plans.</string>
+    <string name="empty_plans_try_again">Try again</string>
+</resources>
