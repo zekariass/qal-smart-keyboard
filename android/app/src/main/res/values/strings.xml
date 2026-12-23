@@ -1274,9 +1274,13 @@
     <string name="keys_key_preview_summary">Show a bigger key while pressing</string>
     <string name="keys_mode_title">Keyboard mode</string>
     <string name="keys_mode_full">Full width</string>
-    <string name="keys_mode_soon">One-handed and floating are coming soon</string>
+    <string name="keys_mode_one_handed">One-handed</string>
+    <string name="keys_mode_note_portrait">Used in portrait. Landscape remembers its own.</string>
+    <string name="keys_mode_note_landscape">Used in landscape. Portrait remembers its own.</string>
+    <string name="keys_mode_soon">Floating is coming soon</string>
     <string name="keys_preview_header">Live preview</string>
     <string name="keys_preview_description">Keyboard preview at key height %1$d%%</string>
+    <string name="keys_preview_description_one_handed">Keyboard preview at key height %1$d%%, one-handed</string>
     <!-- U3.6: Personal dictionary -->
     <string name="pd_tab_mine">My words · %1$d</string>
     <string name="pd_tab_learned">Learned · %1$d</string>

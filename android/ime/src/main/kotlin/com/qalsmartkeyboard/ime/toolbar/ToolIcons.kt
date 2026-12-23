@@ -77,6 +77,9 @@ enum class ToolIcon {
 
     /** The clipboard and passwords panels (U2.4, U2.7): the kept-for-an-hour clock, a link clip, the verified-app shield, the Fill key. */
     CLOCK, LINK, SHIELD, KEY,
+
+    /** The one-handed rail (U2.9): switch side and back to full width. */
+    MOVE_X, MAXIMIZE,
 }
 
 object ToolIcons {
@@ -146,6 +149,8 @@ object ToolIcons {
         put(ToolIcon.LINK, R.drawable.zk_ic_link)
         put(ToolIcon.SHIELD, R.drawable.zk_ic_shield)
         put(ToolIcon.KEY, R.drawable.zk_ic_key)
+        put(ToolIcon.MOVE_X, R.drawable.zk_ic_move_x)
+        put(ToolIcon.MAXIMIZE, R.drawable.zk_ic_maximize)
     }
 
     /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */

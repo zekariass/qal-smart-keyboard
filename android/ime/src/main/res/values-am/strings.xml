@@ -1064,9 +1064,15 @@
     <string name="layout_badge_new">አዲስ</string>
     <string name="layout_badge_soon">በቅርቡ</string>
     <string name="layout_mode_soon_desc">%1$s፣ በቅርቡ ይመጣል</string>
-    <string name="layout_modes_soon">ባለ አንድ እጅና ተንሳፋፊ ሁነታዎች በቅርቡ ይመጣሉ</string>
-    <string name="layout_modes_soon_split">ባለ አንድ እጅ፣ ተንሳፋፊና የተከፈለ ሁነታዎች በቅርቡ ይመጣሉ</string>
+    <string name="layout_modes_soon">ተንሳፋፊ ሁነታ በቅርቡ ይመጣል</string>
+    <string name="layout_modes_soon_split">ተንሳፋፊና የተከፈለ ሁነታዎች በቅርቡ ይመጣሉ</string>
     <string name="layout_key_height">የቁልፍ ቁመት</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">የቁጥር ረድፍ</string>
+    <!-- U2.9 one-handed rail -->
+    <string name="one_handed_move_left">የቁልፍ ሰሌዳውን ወደ ግራ ጎን አንቀሳቅስ</string>
+    <string name="one_handed_move_right">የቁልፍ ሰሌዳውን ወደ ቀኝ ጎን አንቀሳቅስ</string>
+    <string name="one_handed_full_width">ሙሉ ስፋት የቁልፍ ሰሌዳ</string>
+    <string name="one_handed_on_left">የቁልፍ ሰሌዳው በግራ ጎን ነው</string>
+    <string name="one_handed_on_right">የቁልፍ ሰሌዳው በቀኝ ጎን ነው</string>
 </resources>

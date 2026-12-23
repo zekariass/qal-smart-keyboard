@@ -163,6 +163,9 @@ import uniffi.qal_keyboard_core.KeyboardEngine
  */
 class KeyboardImeService : InputMethodService() {
     private var surface: KeyboardSurface? = null
+
+    /** U2.9: the keys and, in one-handed mode, the rail beside them; what the column holds in the keys' place. */
+    private var keyArea: KeyAreaView? = null
     private var strip: CandidateStripView? = null
     private var bar: KeyboardBar? = null
     private var monetisationBanner: MonetisationBannerView? = null
@@ -259,6 +262,7 @@ class KeyboardImeService : InputMethodService() {
         resolvedTheme = resolved
         val t = resolved.theme
         surface?.theme = t
+        keyArea?.theme = t
         strip?.theme = t
         monetisationBanner?.theme = t
         overlayView?.theme = t
@@ -330,6 +334,11 @@ class KeyboardImeService : InputMethodService() {
         )
     }
     private val userDictionary by lazy { UserDictionary.get(applicationContext) }
+
+    /** U2.9: the keyboard's shape (full width or one-handed and its side), remembered per orientation in the settings. */
+    private val shapes by lazy {
+        KeyboardShapes(settingsPrefs) { resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE }
+    }
     private val controller by lazy {
         KeyboardController(
             adapter, settingsPrefs, settingsPrefs, userDictionary,
@@ -1138,7 +1147,7 @@ class KeyboardImeService : InputMethodService() {
     private fun ensureTranslateFieldBar() {
         if (translateFieldBar != null) return
         val col = column ?: return
-        val keys = surface ?: return
+        val keys = keyArea ?: return
         val tr = translate ?: return
         val strip = TranslateFieldBar(ui).also {
             it.controller = tr
@@ -1166,6 +1175,7 @@ class KeyboardImeService : InputMethodService() {
         if (aiPanelView != null) return
         val col = column ?: return
         val keys = surface ?: return
+        val area = keyArea ?: return
         val strip = AiFieldBar(ui).also {
             it.workspace = ws
             it.visibility = View.GONE
@@ -1179,7 +1189,7 @@ class KeyboardImeService : InputMethodService() {
             it.field.clipboard = SystemAiClipboard(ui).forEditor()
             it.theme = resolvedTheme.theme
         }
-        col.addView(strip, col.indexOfChild(keys), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        col.addView(strip, col.indexOfChild(area), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val panel = AiPanelView(ui).also {
             it.workspace = ws
             it.visibility = View.GONE
@@ -1329,7 +1339,7 @@ class KeyboardImeService : InputMethodService() {
     private fun ensureStickerFieldBar() {
         if (stickerFieldBar != null) return
         val col = column ?: return
-        val keys = surface ?: return
+        val keys = keyArea ?: return
         val c = stickers
         val strip = StickerFieldBar(ui).also {
             it.controller = c
@@ -1352,7 +1362,7 @@ class KeyboardImeService : InputMethodService() {
     private fun ensureQrFieldBar() {
         if (qrFieldBar != null) return
         val col = column ?: return
-        val keys = surface ?: return
+        val keys = keyArea ?: return
         val strip = QrFieldBar(ui).also {
             it.controller = qrCode
             it.visibility = View.GONE
@@ -1377,7 +1387,7 @@ class KeyboardImeService : InputMethodService() {
     private fun ensureVaultFieldBar() {
         if (vaultFieldBar != null) return
         val col = column ?: return
-        val keys = surface ?: return
+        val keys = keyArea ?: return
         val strip = VaultFieldBar(ui).also {
             it.controller = vault
             it.visibility = View.GONE
@@ -1397,7 +1407,7 @@ class KeyboardImeService : InputMethodService() {
     private fun ensureDrawFieldBar() {
         if (drawFieldBar != null) return
         val col = column ?: return
-        val keys = surface ?: return
+        val keys = keyArea ?: return
         val strip = DrawFieldBar(ui).also {
             it.controller = draw
             it.visibility = View.GONE
@@ -1707,6 +1717,20 @@ class KeyboardImeService : InputMethodService() {
             it.overlay = overlay
             surface = it
         }
+        // U2.9: the keys sit in the key area, with the one-handed rail beside them when that mode is on.
+        val area = KeyAreaView(ui, k).also {
+            it.shape = shapes.current
+            it.haptics = { controller.prefs.hapticsEnabled }
+            it.onSwitchSide = {
+                shapes.switchSide()
+                refreshViews()
+            }
+            it.onExpand = {
+                shapes.expand()
+                refreshViews()
+            }
+            keyArea = it
+        }
         val panel = EmojiPanelView(ui).also {
             it.controller = controller
             it.overlay = overlay
@@ -1759,6 +1783,14 @@ class KeyboardImeService : InputMethodService() {
             it.onNumberRow = { on -> controller.setNumberRow(on) }
             it.keyHeightPercent = { Math.round(controller.prefs.keyHeightScale * 100f) }
             it.onKeyHeight = { percent -> controller.setKeyHeightPercent(percent) }
+            // U2.9: Full width and One-handed (free for everyone, plan Q3); a new mode closes the panel to show it on the keys.
+            it.modeInForce = { shapes.current.mode }
+            it.onMode = { m ->
+                if (shapes.choose(m)) {
+                    tools.close()
+                    refreshViews()
+                }
+            }
             layoutPanel = it
         }
         // U1.2: the language & typing sheet (globe long-press, the Writing mode tile). A chip tap changes the mode at once
@@ -1944,7 +1976,7 @@ class KeyboardImeService : InputMethodService() {
             followUpStrip?.let { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
             // The vault panel sits above the keys: a strip over them while it has no login to list, the key area's replacement otherwise.
             addView(vaultView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            addView(k, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(area, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(ai, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(hub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(voiceView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -2476,6 +2508,11 @@ class KeyboardImeService : InputMethodService() {
         syncActiveTools()
         bar?.sync() // the field's shortcuts (clipboard, emoji, voice) follow the field and the settings
         surface?.visibility = if ((inTabs && !stickerTyping) || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE
+        // U2.9: a panel takes the whole key area, keys and one-handed rail, at full width; the keys come back in their shape.
+        keyArea?.let {
+            it.visibility = surface?.visibility ?: View.GONE
+            it.shape = shapes.current
+        }
         // T8.12: the follow-up strip sits above the keys and gives way to whatever panel hides them.
         syncFollowUpTimer()
         followUpStrip?.let {

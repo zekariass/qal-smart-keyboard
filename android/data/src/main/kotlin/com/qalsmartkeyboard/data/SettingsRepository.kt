@@ -210,6 +210,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         private val NUMBER_ROW = booleanPreferencesKey("number_row")
         private val LATIN_LAYOUTS = stringPreferencesKey("latin_layouts")
         private val FIDEL_LAYOUTS = stringPreferencesKey("fidel_layouts")
+        private val KEYBOARD_MODE_PORTRAIT = stringPreferencesKey("keyboard_mode_portrait")
+        private val KEYBOARD_MODE_LANDSCAPE = stringPreferencesKey("keyboard_mode_landscape")
+        private val ONE_HANDED_SIDE_PORTRAIT = stringPreferencesKey("one_handed_side_portrait")
+        private val ONE_HANDED_SIDE_LANDSCAPE = stringPreferencesKey("one_handed_side_landscape")
 
         private const val FIELD = "|"
         private const val LINE = "\n"
@@ -254,6 +258,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[NUMBER_ROW] = s.numberRow
             p[LATIN_LAYOUTS] = encodeMap(s.latinLayouts)
             p[FIDEL_LAYOUTS] = encodeMap(s.fidelLayouts)
+            p[KEYBOARD_MODE_PORTRAIT] = s.keyboardModePortrait
+            p[KEYBOARD_MODE_LANDSCAPE] = s.keyboardModeLandscape
+            p[ONE_HANDED_SIDE_PORTRAIT] = s.oneHandedSidePortrait
+            p[ONE_HANDED_SIDE_LANDSCAPE] = s.oneHandedSideLandscape
         }
 
         /** Lenient decode: anything missing or unrecognised takes its default; the result is sanitised. */
@@ -322,6 +330,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 numberRow = p[NUMBER_ROW] ?: d.numberRow,
                 latinLayouts = decodeMap(p[LATIN_LAYOUTS]),
                 fidelLayouts = decodeMap(p[FIDEL_LAYOUTS]),
+                // Additive keys (schema stays 1, U2.9): absent before them = full width, one-handed on the right.
+                keyboardModePortrait = p[KEYBOARD_MODE_PORTRAIT] ?: d.keyboardModePortrait,
+                keyboardModeLandscape = p[KEYBOARD_MODE_LANDSCAPE] ?: d.keyboardModeLandscape,
+                oneHandedSidePortrait = p[ONE_HANDED_SIDE_PORTRAIT] ?: d.oneHandedSidePortrait,
+                oneHandedSideLandscape = p[ONE_HANDED_SIDE_LANDSCAPE] ?: d.oneHandedSideLandscape,
             ).sanitized()
         }
 

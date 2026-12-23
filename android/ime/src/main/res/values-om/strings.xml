@@ -1065,9 +1065,15 @@
     <string name="layout_badge_new">Haaraa</string>
     <string name="layout_badge_soon">Dhiyeenyatti</string>
     <string name="layout_mode_soon_desc">%1$s, dhiyeenyatti dhufa</string>
-    <string name="layout_modes_soon">Haala harka tokkoo fi kan sochoo\'u dhiyeenyatti dhufa</string>
-    <string name="layout_modes_soon_split">Haala harka tokkoo, kan sochoo\'u fi kan hiramee dhiyeenyatti dhufa</string>
+    <string name="layout_modes_soon">Haalli sochoo\'u dhiyeenyatti dhufa</string>
+    <string name="layout_modes_soon_split">Haala sochoo\'u fi kan hiramee dhiyeenyatti dhufa</string>
     <string name="layout_key_height">Dheerina furtuu</string>
     <string name="layout_key_height_value">%1$d%%</string>
     <string name="layout_number_row">Sarara lakkoofsaa</string>
+    <!-- U2.9 one-handed rail -->
+    <string name="one_handed_move_left">Kiiboordii gara cinaacha bitaatti siqsi</string>
+    <string name="one_handed_move_right">Kiiboordii gara cinaacha mirgaatti siqsi</string>
+    <string name="one_handed_full_width">Kiiboordii bal\'ina guutuu</string>
+    <string name="one_handed_on_left">Kiiboordiin cinaacha bitaa irra jira</string>
+    <string name="one_handed_on_right">Kiiboordiin cinaacha mirgaa irra jira</string>
 </resources>
