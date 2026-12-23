@@ -73,15 +73,14 @@ class CustomThemeEditorTest {
         compose.onAllNodesWithText("Save and apply · ▶ 1 ad").assertCountEquals(0)
     }
 
-    @Test fun theButtonAsksTheHostAboutTheCurrentDraft() {
-        val asked = ArrayList<CustomThemeSpec>()
-        show(costsAd = { asked += it; true })
+    @Test fun theButtonIsPricedForTheDraftOnScreen() {
+        // The host's rule decides per draft: here only a gradient costs, so switching to a solid color drops the cost.
+        show(costsAd = { it.bgTop != it.bgBottom })
+        compose.onNodeWithText("Save and apply · ▶ 1 ad").assertExists()
         compose.onNodeWithText("Color").performClick()
-        assertTrue(asked.first().isGradientLike()) // the default design is a gradient
-        assertTrue("priced for the solid draft after the switch", asked.any { !it.isGradientLike() })
+        compose.onNodeWithText("Save and apply").assertExists()
+        compose.onAllNodesWithText("Save and apply · ▶ 1 ad").assertCountEquals(0)
     }
-
-    private fun CustomThemeSpec.isGradientLike() = bgTop != bgBottom
 
     @Test fun saveHandsTheCurrentDraftToTheHost() {
         show()
