@@ -86,6 +86,65 @@ class ClipboardHistoryTest {
         assertTrue(ClipboardHistory::class.java.declaredFields.none { java.io.File::class.java.isAssignableFrom(it.type) || it.type.name.contains("SharedPreferences") || it.type.name.contains("DataStore") })
     }
 
+    // ---------------------------------------------------------------- pin (U2.4)
+
+    @Test fun aPinnedClipOutlivesTheHourAndAnUnpinnedOneDoesNot() {
+        h.add("pinned"); h.add("plain")
+        assertTrue(h.pin(h.items().first { it.text == "pinned" }.id))
+        now += ClipboardHistory.TTL_MS + 1
+        assertEquals(listOf("pinned"), h.items().map { it.text })
+        now += 10 * ClipboardHistory.TTL_MS
+        assertEquals("still there days later, in memory", listOf("pinned"), h.items().map { it.text })
+    }
+
+    @Test fun atMostThreeClipsCanBePinned() {
+        repeat(4) { h.add("c$it") }
+        val ids = h.items().map { it.id }
+        assertTrue(ids.take(3).all { h.pin(it) })
+        assertFalse("the fourth pin is refused", h.pin(ids[3]))
+        assertFalse(h.isPinned(ids[3]))
+        assertFalse(h.togglePin(ids[3]))
+        h.unpin(ids[0])
+        assertTrue("room again after an unpin", h.pin(ids[3]))
+        assertFalse("a clip that does not exist cannot be pinned", h.pin(999))
+    }
+
+    @Test fun newCopiesNeverEvictAPinnedClip() {
+        h.add("keep")
+        h.pin(h.items().single().id)
+        repeat(30) { h.add("clip $it") }
+        val texts = h.items().map { it.text }
+        assertEquals(ClipboardHistory.MAX_ITEMS, texts.size)
+        assertTrue("keep" in texts)
+        assertEquals("clip 29", texts.first())
+    }
+
+    @Test fun copyingAPinnedTextAgainKeepsItPinnedInPlace() {
+        h.add("pinned text")
+        val id = h.items().single().id
+        h.pin(id)
+        now += 5_000
+        h.add("other")
+        assertTrue(h.add("pinned text"))
+        assertEquals(listOf("other", "pinned text"), h.items().map { it.text })
+        assertTrue(h.isPinned(h.items().last().id))
+        assertEquals(id, h.items().last().id)
+    }
+
+    @Test fun deleteUnpinsAndClearAllDropsPinnedClipsToo() {
+        h.add("a"); h.add("b")
+        val ids = h.items().map { it.id }
+        ids.forEach { h.pin(it) }
+        h.remove(ids[0])
+        assertFalse(h.isPinned(ids[0]))
+        assertTrue(h.isPinned(ids[1]))
+        h.clear()
+        assertTrue(h.isEmpty)
+        assertFalse(h.isPinned(ids[1]))
+        h.add("c")
+        assertTrue("pins do not carry over to a later clip", h.items().none { h.isPinned(it.id) })
+    }
+
     // ---------------------------------------------------------------- what may be kept
 
     private fun profile(type: Int, options: Int = 0) = InputProfile.from(type, options, false, 0)

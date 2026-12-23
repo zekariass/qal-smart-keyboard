@@ -1037,4 +1037,14 @@
     <string name="ai_replace_text">ጽሑፉን ይተኩ</string>
     <string name="ai_insert_at_cursor">ጠቋሚው ላይ ያስገቡ</string>
     <string name="ai_show_changes">ለውጦቹን አሳይ</string>
+    <!-- U2.4 Clipboard panel (non-English: DRAFT until the G0 panel) -->
+    <string name="clip_note">ለ1 ሰዓት ይቆያሉ፣ እስከ %1$d ንጥሎች። የይለፍ ቃሎች በጭራሽ አይቀመጡም።</string>
+    <string name="clip_empty_note">የተቀዳ ጽሑፍ ለ1 ሰዓት ይቆያል፣ እስከ %1$d ንጥሎች። የይለፍ ቃሎች በጭራሽ አይቀመጡም። ለመሰካት ቅንጥቡን ተጭነው ይያዙ።</string>
+    <string name="clip_age_now">አሁን</string>
+    <string name="clip_age_minutes">ከ%1$d ደቂቃ በፊት</string>
+    <string name="clip_pinned_meta">ተሰክቷል · ለመለጠፍ ይንኩ</string>
+    <string name="clip_paste_pinned_item">ይለጥፉ፦ %1$s፣ ተሰክቷል</string>
+    <string name="clip_pin_item">ይሰኩ</string>
+    <string name="clip_unpin_item">ሰካውን ያንሱ</string>
+    <string name="clip_pin_limit">እስከ %1$d ቅንጥቦች መሰካት ይችላሉ። መጀመሪያ አንዱን ያንሱ።</string>
 </resources>

@@ -1875,6 +1875,8 @@ class KeyboardImeService : InputMethodService() {
             it.onPaste = ::pasteClip
             it.onDelete = { c -> clipHistory.remove(c.id); clipPanel?.render() }
             it.onClearAll = { clipHistory.clear(); clipPanel?.render() }
+            it.isPinned = { c -> clipHistory.isPinned(c.id) }
+            it.onTogglePin = { c -> clipHistory.togglePin(c.id) }
             it.haptics = { controller.prefs.hapticsEnabled }
             clipPanel = it
         }

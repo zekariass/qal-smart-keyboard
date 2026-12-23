@@ -1039,4 +1039,14 @@
     <string name="ai_replace_text">ጽሑፍ ተክኡ</string>
     <string name="ai_insert_at_cursor">ኣብ ምልክት ኣእትዉ</string>
     <string name="ai_show_changes">ለውጥታት ኣርኢ</string>
+    <!-- U2.4 Clipboard panel (non-English: DRAFT until the G0 panel) -->
+    <string name="clip_note">ን1 ሰዓት ይጸንሑ፣ ክሳብ %1$d ኣቕሑ። ይለፍ ቃላት ፈጺሙ ኣይዕቀቡን።</string>
+    <string name="clip_empty_note">ዝተቐድሐ ጽሑፍ ን1 ሰዓት ይጸንሕ፣ ክሳብ %1$d ኣቕሑ። ይለፍ ቃላት ፈጺሙ ኣይዕቀቡን። ንምስካል ቅንጥብ ሰኪልካ ሓዝ።</string>
+    <string name="clip_age_now">ሕጂ</string>
+    <string name="clip_age_minutes">ቅድሚ %1$d ደቒቕ</string>
+    <string name="clip_pinned_meta">ተሰኪሉ · ንምልጣፍ ጥዓዮ</string>
+    <string name="clip_paste_pinned_item">ለጥፉ: %1$s፣ ተሰኪሉ</string>
+    <string name="clip_pin_item">ሰኪል</string>
+    <string name="clip_unpin_item">ሰኪል ኣልግስ</string>
+    <string name="clip_pin_limit">ክሳብ %1$d ቅንጥባት ክትሰክሉ ትኽእሉ። ቐዳማይ ሓደ ኣልግሱ።</string>
 </resources>

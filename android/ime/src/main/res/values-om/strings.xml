@@ -1038,4 +1038,14 @@
     <string name="ai_replace_text">Barreeffama bakka buusaa</string>
     <string name="ai_insert_at_cursor">Bakka kursariitti galchaa</string>
     <string name="ai_show_changes">Jijjiiramoota agarsiisi</string>
+    <!-- U2.4 Clipboard panel (non-English: DRAFT until the G0 panel) -->
+    <string name="clip_note">Sa\'a 1f ni turu, hanga wantoota %1$d. Jechoonni darbaa gonkumaa hin kuufaman.</string>
+    <string name="clip_empty_note">Barreeffamni garagalfame sa\'a 1f ni tura, hanga wantoota %1$d. Jechoonni darbaa gonkumaa hin kuufaman. Qabachuuf kuusaa tokko dheeraa tuqi.</string>
+    <string name="clip_age_now">Amma</string>
+    <string name="clip_age_minutes">daqiiqaa %1$d dura</string>
+    <string name="clip_pinned_meta">Qabameera · maxxansuuf tuqi</string>
+    <string name="clip_paste_pinned_item">Maxxansaa: %1$s, qabameera</string>
+    <string name="clip_pin_item">Qabi</string>
+    <string name="clip_unpin_item">Hin qabin</string>
+    <string name="clip_pin_limit">Hanga kuusaa %1$d qabuu dandeessa. Duraan tokko hin qabin.</string>
 </resources>
