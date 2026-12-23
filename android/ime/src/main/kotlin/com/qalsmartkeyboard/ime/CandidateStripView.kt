@@ -376,7 +376,7 @@ class CandidateStripView(context: Context) : View(context) {
             val end = w - edge
             val pitch = min((FORM_W_DP + FORM_GAP_DP) * d, (end - start) / fidelForms.size)
             val gap = FORM_GAP_DP * d
-            val cellH = min(FORM_H_DP * d, h)
+            val cellH = min(FORM_H_DP * d, h - 4f * d) // 2 dp of bar above and below, also at the 40 dp landscape height
             fidelForms.forEachIndexed { i, f ->
                 val left = start + i * pitch
                 val hit = RectF(left, 0f, left + pitch, h)
@@ -408,7 +408,7 @@ class CandidateStripView(context: Context) : View(context) {
             val corrected = autocorrect in items.indices && primary != 0
             val pad = SLOT_PAD_DP * d
             val slotW = room / 3
-            val cellH = min(SLOT_H_DP * d, h)
+            val cellH = min(SLOT_H_DP * d, h - 4f * d)
             val widths = FloatArray(order.size) { k ->
                 val idx = order[k]
                 if (idx < 0) slotW else max(slotW, (if (idx == primary) bold else text).measureText(slotLabel(idx, corrected)) + pad * 2)
@@ -603,7 +603,7 @@ class CandidateStripView(context: Context) : View(context) {
         // The icon is centred in its (unclipped) cell: a scrolled-off shortcut keeps the icon at the slot's centre.
         val cx = s.shape.centerX()
         val cy = s.shape.centerY()
-        val r = CIRCLE_DP * d / 2
+        val r = min(CIRCLE_DP * d, barHeight - 4f * d) / 2
         shape.style = Paint.Style.FILL
         if (active) {
             shape.color = theme.accent

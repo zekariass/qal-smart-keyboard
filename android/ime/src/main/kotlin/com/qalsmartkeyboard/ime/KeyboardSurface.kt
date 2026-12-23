@@ -149,6 +149,19 @@ class KeyboardSurface(context: Context) : View(context) {
             invalidate()
         }
 
+    /** A phone held sideways ([KeyboardMetrics.isShortLandscape]), read from the current configuration (never cached: the view survives a rotation). */
+    private val phoneLandscape: Boolean
+        get() = with(resources.configuration) { KeyboardMetrics.isShortLandscape(screenWidthDp, screenHeightDp) }
+
+    /** The keyboard's width in portrait on this phone, px. */
+    private fun portraitWidthPx(): Float = with(resources.configuration) {
+        KeyRowWidths.portraitWidthDp(smallestScreenWidthDp, screenWidthDp, screenHeightDp) * d
+    }
+
+    /** Label and hint sizes on 38 dp keys: a little smaller, so a Ge'ez glyph and its corner hint keep clear of the key's edges. */
+    private val labelScale: Float
+        get() = if (phoneLandscape) LANDSCAPE_LABEL_SCALE else 1f
+
     /** Row height in px: the layout's (key-height setting included), fitted to orientation and screen, times [heightFactor]. */
     private val rowHeight: Float
         get() {
@@ -238,13 +251,15 @@ class KeyboardSurface(context: Context) : View(context) {
         val layout = controller?.layout ?: return
         val out = ArrayList<Placed>()
         val rh = (height - edge * 2) / layout.rows.size
+        val rowWidth = width - edge * 2
+        // U5.4: a phone held sideways keeps the function keys at their portrait width; the letters take the rest.
+        val portraitRowWidth = if (phoneLandscape) portraitWidthPx() - edge * 2 else 0f
         layout.rows.forEachIndexed { r, row ->
-            val total = row.sumOf { it.weight.toDouble() }.toFloat()
-            val unit = (width - edge * 2) / total
+            val widths = KeyRowWidths.widths(row, rowWidth, portraitRowWidth)
             var x = edge
             val top = edge + r * rh
-            for (k in row) {
-                val w = unit * k.weight
+            row.forEachIndexed { i, k ->
+                val w = widths[i]
                 out += Placed(k, RectF(x + gap / 2, top + rowGap / 2, x + w - gap / 2, top + rh - rowGap / 2))
                 x += w
             }
@@ -360,7 +375,7 @@ class KeyboardSurface(context: Context) : View(context) {
                 key.kind == KeyKind.SPACE -> 13f
                 label.length > 2 -> 15f
                 else -> 21f
-            } * d
+            } * d * labelScale
             fitText(label, p.rect.width() - 4f * d, base)
             canvas.drawText(label, p.rect.centerX(), p.rect.centerY() - (text.descent() + text.ascent()) / 2, text)
             // Secondary label: the first alternative, or (phonetic letters) the native character
@@ -368,8 +383,8 @@ class KeyboardSurface(context: Context) : View(context) {
             val hint = if (key.shiftHint != null && c.shift != ShiftState.OFF) key.shiftHint else key.hint
             if (hint.isNotEmpty()) {
                 hintPaint.color = dimColor
-                hintPaint.textSize = 11f * d
-                canvas.drawText(hint, p.rect.right - 4f * d, p.rect.top + 12f * d, hintPaint)
+                hintPaint.textSize = 11f * d * labelScale
+                canvas.drawText(hint, p.rect.right - 4f * d, p.rect.top + 12f * d * labelScale, hintPaint)
             }
         }
     }
@@ -393,6 +408,12 @@ class KeyboardSurface(context: Context) : View(context) {
     internal fun keyBounds(which: (Key) -> Boolean): RectF? {
         if (placed.isEmpty()) place()
         return placed.firstOrNull { which(it.key) }?.rect?.let(::RectF)
+    }
+
+    /** Every placed key with its rectangle (surface coordinates), for geometry tests. */
+    internal fun placedKeys(): List<Pair<Key, RectF>> {
+        if (placed.isEmpty()) place()
+        return placed.map { it.key to RectF(it.rect) }
     }
 
     // ------------------------------------------------------------------ long-press popup
@@ -618,6 +639,9 @@ class KeyboardSurface(context: Context) : View(context) {
 
         /** How much of the accent goes into the Fidel vowel-order row's tint on top of the key colour. */
         const val VOWEL_TINT = 0.25f
+
+        /** U5.4: key labels and corner hints on a phone held sideways (38 dp keys) are drawn at this share of their portrait size. */
+        const val LANDSCAPE_LABEL_SCALE = 0.9f
 
         /** Key press preview bubble: smallest width, height, and the gap above the key. */
         const val PREVIEW_MIN_W_DP = KeyPreview.WIDTH_DP
