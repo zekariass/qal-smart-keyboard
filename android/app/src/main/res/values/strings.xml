@@ -4,71 +4,47 @@
     <!-- Onboarding (A1.7). English now; keep every user-visible string here so am/ti/om can be added as values-xx. -->
     <string name="privacy_notice_url" translatable="false">https://zekeysmartkeyboard.example/privacy</string>
 
+    <string name="onb_skip_short">Skip</string>
+    <string name="onb_get_started">Get started</string>
+    <string name="onb_hero_title">Type in your language, faster</string>
+    <string name="onb_hero_body">A keyboard for አማርኛ, ትግርኛ, Afaan Oromoo and English, with phonetic typing, smart suggestions and AI help when you want it.</string>
+    <string name="onb_promise_offline">Works offline</string>
+    <string name="onb_promise_private">Stays on your phone</string>
+    <string name="onb_promise_no_account">No account needed</string>
+    <string name="onb_turn_on_body">Two quick switches in Android settings. We\'ll bring you straight back here.</string>
+    <string name="onb_check_enable_title">Enable Zekey</string>
+    <string name="onb_check_enable_subtitle">In the list of keyboards</string>
+    <string name="onb_check_switch_title">Switch to Zekey</string>
+    <string name="onb_check_switch_subtitle">Make it the keyboard you type with</string>
+    <string name="onb_system_warning_note">Android shows the same warning for every keyboard. Zekey keeps what you type on your phone.</string>
+    <string name="onb_step_done">Done</string>
+    <string name="onb_lang_default_badge">Default</string>
+    <string name="onb_lang_footer">Change languages, order and typing mode anytime in Settings.</string>
+    <string name="onb_try_body">Type the sound in Latin letters. Zekey writes it in Ge\'ez.</string>
+    <string name="onb_try_prompt">Try typing \"selam\".</string>
+    <string name="onb_try_salam">Nice! You typed ሰላም. Now try \"ameseginalehu\".</string>
+    <string name="onb_try_thanks">Wonderful! You typed አመሰግናለሁ. Zekey is ready.</string>
+    <string name="onb_chip_longpress">Long-press for ሱ ሲ ሳ</string>
+    <string name="onb_chip_globe">🌐 switches language</string>
+    <string name="onb_chip_space">Hold space to move cursor</string>
     <string name="onb_step_progress">Step %1$d of %2$d</string>
     <string name="onb_progress_description">Setup progress: step %1$d of %2$d</string>
-    <string name="onb_skip">Skip setup</string>
     <string name="onb_skip_description">Skip setup. You can run it again from Settings.</string>
     <string name="onb_back">Back</string>
     <string name="onb_continue">Continue</string>
 
-    <string name="onb_welcome_title">Welcome to Zekey Smart Keyboard</string>
-    <string name="onb_welcome_intro">A smarter keyboard for Amharic, Tigrinya, Afaan Oromoo and English. Setup takes about a minute.</string>
-    <string name="onb_privacy_title">Your privacy</string>
-    <string name="onb_privacy_offline">Works offline for supported typing features.</string>
-    <string name="onb_privacy_no_account">No account required to use the keyboard.</string>
-    <string name="onb_privacy_keystrokes">Typed text stays on your device unless you choose an online feature.</string>
-    <string name="onb_privacy_ai">AI actions are optional and run only when you ask for them.</string>
-    <string name="onb_privacy_settings">Your keyboard settings are stored on this device.</string>
     <string name="onb_privacy_link">Read privacy notice</string>
     <string name="onb_privacy_link_description">Read the privacy notice in your browser</string>
 
-    <string name="onb_feature_language_title">Type every language your way</string>
-    <string name="onb_feature_language_body">Write phonetically, use Fidel layouts, translate text, and switch languages without leaving the keyboard.</string>
-    <string name="onb_feature_language_point_phonetic">Phonetic writing for supported languages</string>
-    <string name="onb_feature_language_point_translate">Translation while you type</string>
-    <string name="onb_feature_language_point_switch">Fast language and layout switching</string>
-
-    <string name="onb_feature_passwords_title">Passwords at your fingertips</string>
-    <string name="onb_feature_passwords_body">Zekey Password Manager can keep sign-in details ready for supported autofill and copying flows.</string>
-    <string name="onb_feature_passwords_point_manager">Password manager and secure vault</string>
-    <string name="onb_feature_passwords_point_private">Protected access with device authentication</string>
-
-    <string name="onb_feature_creative_title">Create inside the keyboard</string>
-    <string name="onb_feature_creative_body">Draw and send images, create QR codes, and make expressive text designs without opening another app first.</string>
-    <string name="onb_feature_creative_point_draw">Draw and send handwritten images</string>
-    <string name="onb_feature_creative_point_qr">Create QR codes for text, links and Wi-Fi</string>
-    <string name="onb_feature_creative_point_art">Word art and creative text designs</string>
-
-    <string name="onb_feature_tools_title">Everyday tools, one tap away</string>
-    <string name="onb_feature_tools_body">Use practical keyboard tools such as the calculator and unit converter while you type.</string>
-    <string name="onb_feature_tools_point_calculator">Calculate without leaving your conversation</string>
-    <string name="onb_feature_tools_point_units">Convert units directly from the keyboard</string>
-
     <string name="onb_enable_title">Turn on the keyboard</string>
-    <string name="onb_enable_body">Enable Zekey in Android\'s keyboard settings, then return here.</string>
     <string name="onb_enable_button">Open keyboard settings</string>
-    <string name="onb_enable_status_on">Enabled.</string>
-    <string name="onb_enable_status_off">Not turned on yet.</string>
-    <string name="onb_enable_warning">Android may show a keyboard access warning. This is normal for third-party keyboards.</string>
 
-    <string name="onb_select_title">Choose the keyboard</string>
-    <string name="onb_select_body">Choose Zekey as the active keyboard. This screen will detect your choice automatically when you return.</string>
     <string name="onb_select_button">Choose keyboard</string>
-    <string name="onb_select_status_on">Zekey is selected.</string>
-    <string name="onb_select_status_off">Another keyboard is selected.</string>
 
     <string name="onb_lang_title">Your languages</string>
-    <string name="onb_lang_body">Choose the languages you want and set their order. You can change this later.</string>
-    <string name="onb_lang_first_badge">First</string>
-    <string name="onb_lang_make_first">Make first</string>
-    <string name="onb_lang_make_first_description">Make %1$s the first language</string>
-    <string name="onb_lang_enabled_description">Use %1$s</string>
-    <string name="onb_lang_reorder_description">Reorder %1$s. Drag, or use the move actions.</string>
-    <string name="onb_lang_up">Up</string>
+    <string name="onb_lang_body">Pick the ones you type in. 🌐 switches between them; the first is the default.</string>
     <string name="onb_lang_up_description">Move %1$s up</string>
-    <string name="onb_lang_down">Down</string>
     <string name="onb_lang_down_description">Move %1$s down</string>
-    <string name="onb_lang_mode_title">How do you want to type %1$s?</string>
     <string name="onb_mode_phonetic">Phonetic QWERTY (recommended)</string>
     <string name="onb_mode_phonetic_hint">Type with Latin letters, for example selam, and get ሰላም.</string>
     <string name="onb_mode_fidel">Fidel grid</string>
@@ -83,21 +59,13 @@
     <string name="lang_ti_short">Tigrinya</string>
 
     <string name="onb_tutorial_title">Try it out</string>
-    <string name="onb_tutorial_body">Your keyboard is ready. Type something below to test it.</string>
     <string name="onb_tutorial_field_label">Type here to try Zekey…</string>
-    <string name="onb_tutorial_not_selected">Zekey is not your current keyboard, so the box below will use another one.</string>
     <string name="onb_tutorial_missing_enabled">Zekey is not turned on. Go back and turn it on before finishing setup.</string>
     <string name="onb_tutorial_missing_selected">Another keyboard is active. Go back and choose Zekey before finishing setup.</string>
     <string name="onb_return_to_keyboard_setup">Back to keyboard setup</string>
-    <string name="onb_tips_title">Tips</string>
     <string name="onb_tip_phonetic">Type in Latin letters, for example selam, to compose supported Ge\'ez characters.</string>
-    <string name="onb_tip_fidel">Long-press keys for additional letters and forms.</string>
-    <string name="onb_tip_globe_tap">Tap the language switch key to change languages.</string>
     <string name="onb_tip_globe_long">Long-press the language switch key to change layouts.</string>
-    <string name="onb_tip_abc">Tap ABC for English typing.</string>
     <string name="onb_tip_space">Long-press the space bar to pick a language from a list.</string>
-    <string name="onb_tip_punctuation">Long-press punctuation for additional options.</string>
-    <string name="onb_tip_draft">Words marked DRAFT come from language data that is still being reviewed.</string>
     <string name="onb_finish">Finish setup</string>
 
     <!-- Settings entry point -->
@@ -165,14 +133,6 @@
     <string name="pd_clear_message">All added and learned words and word pairs, in every language, are deleted from this device. This cannot be undone.</string>
     <string name="pd_clear_confirm">Clear all</string>
     <string name="pd_cancel">Cancel</string>
-
-    <!-- Onboarding account step and sign-in (A2.2) -->
-    <string name="onb_account_title">Account (optional)</string>
-    <string name="onb_account_body">You don\'t need an account to use Zekey. Sign in to access account-related features.</string>
-    <string name="onb_account_skip_hint">You can continue without signing in.</string>
-    <string name="onb_auth_email">Continue with Email</string>
-    <string name="onb_auth_phone">Continue with Phone</string>
-    <string name="onb_auth_another_method">Use another sign-in method</string>
 
     <string name="sync_dict_title">Sync personal dictionary</string>
     <string name="sync_dict_body">Keep the words you added or the keyboard learned on all your devices. Words are encrypted on our servers and decrypted only to deliver them to your devices over a secure connection. You can turn this off at any time.</string>

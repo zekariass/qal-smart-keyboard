@@ -134,6 +134,11 @@ fun HomeRoute(
 
 /** Performs a Fix button's action: an activity, Android's keyboard picker, or a page of the app. */
 internal fun runFix(context: Context, action: HomeFixAction, navigator: AppNavigator) {
+    if (action is HomeFixAction.Open) navigator.open(action.destination) else runSystemFix(context, action)
+}
+
+/** The system part of a fix (an activity or Android's keyboard picker); the setup's single button uses it too. */
+internal fun runSystemFix(context: Context, action: HomeFixAction) {
     when (action) {
         is HomeFixAction.StartActivity -> try {
             context.startActivity(action.intent)
@@ -142,7 +147,7 @@ internal fun runFix(context: Context, action: HomeFixAction, navigator: AppNavig
         }
         HomeFixAction.ShowKeyboardPicker ->
             runCatching { context.getSystemService(InputMethodManager::class.java)?.showInputMethodPicker() }
-        is HomeFixAction.Open -> navigator.open(action.destination)
+        is HomeFixAction.Open -> Unit
     }
 }
 

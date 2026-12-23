@@ -32,7 +32,7 @@ object OnboardingSaver {
     /** The saved state, or null if nothing was saved (a fresh start). */
     fun restore(handle: SavedStateHandle): OnboardingState? {
         val stepName = handle.get<String>(KEY_STEP) ?: return null
-        val step = OnboardingStep.entries.firstOrNull { it.name == stepName } ?: OnboardingStep.PRIVACY
+        val step = OnboardingStep.parse(stepName)
         val default = LanguageDraft.from(KeyboardSettings.DEFAULT)
         val known = default.order
         val savedOrder = handle.get<ArrayList<String>>(KEY_ORDER).orEmpty().filter { it in known }.distinct()
