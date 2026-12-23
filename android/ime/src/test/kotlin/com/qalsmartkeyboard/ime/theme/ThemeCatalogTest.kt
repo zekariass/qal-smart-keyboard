@@ -83,16 +83,64 @@ class ThemeCatalogTest {
         assertNotNull(ThemeCatalog.find("amoled_black"))
     }
 
-    @Test fun classicThemesKeepTheKeyboardsOriginalColours() {
+    /** U0.4: the two classics take the design-token palette (docs/specs/design-tokens-2026-12.md) and the violet accent. */
+    @Test fun classicThemesTakeTheRedesignPaletteAndVioletAccent() {
         val l = ThemeCatalog.classicLight
-        assertEquals(0xFFE4E5EA.toInt(), l.bgTop)
+        assertEquals(0xFFECEDF2.toInt(), l.bgTop)
+        assertEquals(l.bgTop, l.bgBottom)
         assertEquals(0xFFFFFFFF.toInt(), l.key)
-        assertEquals(0xFFC9CBD3.toInt(), l.special)
-        assertEquals(0xFF2E7D32.toInt(), l.accent)
+        assertEquals(0xFFD3D5DF.toInt(), l.special)
+        assertEquals(0xFF6B3FE6.toInt(), l.accent)
+        assertEquals(0xFFFFFFFF.toInt(), l.onAccent)
+        assertEquals(0xFF6B3FE6.toInt(), l.accentText)
+        assertEquals(0xFF1A1A20.toInt(), l.keyText)
+        assertEquals(8f, l.cornerRadiusDp, 0f)
         val d = ThemeCatalog.classicDark
-        assertEquals(0xFF1B1B1F.toInt(), d.bgTop)
-        assertEquals(0xFF3A3B40.toInt(), d.key)
-        assertEquals(0xFF5A5C66.toInt(), d.pressed)
+        assertEquals(0xFF121216.toInt(), d.bgTop)
+        assertEquals(d.bgTop, d.bgBottom)
+        assertEquals(0xFF2C2D37.toInt(), d.key)
+        assertEquals(0xFF3E3F4B.toInt(), d.special)
+        assertEquals(0xFF5B5D6D.toInt(), d.pressed)
+        assertEquals(0xFF7F56F5.toInt(), d.accent)
+        assertEquals(0xFFFFFFFF.toInt(), d.onAccent)
+        assertEquals(0xFFF4F4F8.toInt(), d.keyText)
+        assertEquals(8f, d.cornerRadiusDp, 0f)
+        for (t in listOf(l, d)) {
+            assertEquals(t.id, t.bgTop, t.stripBg)
+            assertEquals(t.id, t.keyText, t.stripText)
+            assertTrue(t.id, t.hasShadow && (t.shadow ushr 24) == 0xFF)
+            assertEquals(t.id, ThemeTier.FREE, t.tier)
+        }
+        // The old green accents are gone from the classics.
+        assertTrue(listOf(l, d).none { it.accent == 0xFF2E7D32.toInt() || it.accentText == 0xFF66BB6A.toInt() })
+        // The dark accent label reads on the board too (WCAG 4.5:1), not only on keys.
+        assertTrue(Wcag.contrast(d.accentText, d.bgTop) >= 4.5)
+        assertTrue(Wcag.contrast(l.accentText, l.bgTop) >= 4.5)
+    }
+
+    /** U0.4: only the two classics changed. Every other theme keeps its own palette and the shared builder rules. */
+    @Test fun otherThemesKeepTheirOwnPalettesAndBuilderRules() {
+        val others = ThemeCatalog.all.filter { it.id != "classic_light" && it.id != "classic_dark" }
+        for (t in others) {
+            assertEquals(t.id, t.special, t.stripDivider)
+            assertEquals(t.id, t.key, t.popupBg)
+            assertEquals(t.id, t.keyText, t.popupText)
+            assertEquals(t.id, t.pressed, t.popupBorder)
+            if (t.hasShadow) assertEquals(t.id, 0x55, t.shadow ushr 24)
+        }
+        fun theme(id: String) = ThemeCatalog.find(id)!!
+        assertEquals(0xFFFFFFFF.toInt(), theme("minimal_white").bgTop)
+        assertEquals(0xFF202124.toInt(), theme("minimal_white").accent)
+        assertEquals(8f, theme("minimal_white").cornerRadiusDp, 0f)
+        assertEquals(0xFF0F1626.toInt(), theme("midnight").bgTop)
+        assertEquals(0xFF5B8DEF.toInt(), theme("midnight").accent)
+        assertEquals(7f, theme("midnight").cornerRadiusDp, 0f)
+        assertEquals(0xFF15251B.toInt(), theme("forest_green").bgTop)
+        assertEquals(0xFF43A047.toInt(), theme("forest_green").accent)
+        assertEquals(0xFF5E35B1.toInt(), theme("lavender").accent)
+        assertEquals(0xFF1565C0.toInt(), theme("ocean_blue").accent)
+        assertEquals(0xFFE4F2D8.toInt(), theme("meadow").bgTop)
+        assertEquals(0xFF3E6B1E.toInt(), theme("meadow").accent)
     }
 
     @Test fun shapesAreSane() {

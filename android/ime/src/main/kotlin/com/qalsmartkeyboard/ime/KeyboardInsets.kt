@@ -70,6 +70,16 @@ object KeyboardInsets {
 
 /** Key-row height rules: responsive to orientation and screen size, honouring the key-height setting. */
 object KeyboardMetrics {
+    /** Default height (dp) of a key (Dimensions: kb/key-height 48). The user's key-height scale multiplies the row height built from it. */
+    const val KEY_HEIGHT_DP = 48f
+
+    /** Gap (dp) between two keys in a row (kb/key-gap 6) and between two rows (kb/row-gap 8). */
+    const val KEY_GAP_DP = 6f
+    const val ROW_GAP_DP = 8f
+
+    /** Default row height (dp): a key plus the row gap, the pitch the surface divides the key area by. */
+    const val ROW_DP = KEY_HEIGHT_DP + ROW_GAP_DP
+
     /** Smallest row height (dp) a key may shrink to: still a usable touch target. */
     const val MIN_ROW_DP = 30f
 

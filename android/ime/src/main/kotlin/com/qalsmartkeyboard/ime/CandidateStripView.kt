@@ -744,8 +744,8 @@ class CandidateStripView(context: Context) : View(context) {
     }
 
     companion object {
-        /** The bar's height (ADR 0035: 44 dp, up from 40, so 22 dp icons sit in Gboard-like room). */
-        const val HEIGHT_DP = 44f
+        /** The bar's height (ADR 0053 / Dimensions kb/bar-height: 48 dp; it was 44 under ADR 0035). */
+        const val HEIGHT_DP = 48f
 
         /** The bar's height on a phone held sideways ([KeyboardMetrics.isShortLandscape]). */
         const val COMPACT_HEIGHT_DP = 40f

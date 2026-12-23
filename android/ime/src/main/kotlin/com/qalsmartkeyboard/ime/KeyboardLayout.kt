@@ -67,7 +67,7 @@ data class Key(
 
 enum class Page { LETTERS, SYMBOLS, SYMBOLS_2, NUMBER }
 
-class KeyboardLayout(val page: Page, val rows: List<List<Key>>, val rowHeightDp: Float = 50f)
+class KeyboardLayout(val page: Page, val rows: List<List<Key>>, val rowHeightDp: Float = KeyboardMetrics.ROW_DP)
 
 /** What the layout builder needs to know about the current typing state. */
 data class LayoutContext(
@@ -506,8 +506,8 @@ object Layouts {
         }
         val vowelRow = grid.twoKey && grid.vowelKeys.isNotEmpty()
         rows += listOf(bottom)
-        // Without the vowel-order row the keys take its height (7 x 42 = 6 x 49: the keyboard keeps its size).
-        return KeyboardLayout(Page.LETTERS, rows, rowHeightDp = if (vowelRow) 42f else 49f)
+        // Without the vowel-order row the keys take its height (7 x 48 = 6 x 56: the keyboard keeps its size).
+        return KeyboardLayout(Page.LETTERS, rows, rowHeightDp = if (vowelRow) KeyboardMetrics.KEY_HEIGHT_DP else KeyboardMetrics.ROW_DP)
     }
 
     /**
@@ -542,7 +542,7 @@ object Layouts {
             add(listOf(Key(KeyKind.TO_SYMBOLS_2, "=\\<", weight = 1.5f, description = L.keyMoreSymbols)) + symbolKeys(",._", ctx) + listOf(backspace()))
             add(bottomSymbols(profile, ctx))
         }
-        return KeyboardLayout(Page.SYMBOLS, rows, if (rows.size > 5) 44f else 50f)
+        return KeyboardLayout(Page.SYMBOLS, rows, if (rows.size > 5) 49f else KeyboardMetrics.ROW_DP)
     }
 
     private fun symbols2(profile: InputProfile, ctx: LayoutContext) = KeyboardLayout(
