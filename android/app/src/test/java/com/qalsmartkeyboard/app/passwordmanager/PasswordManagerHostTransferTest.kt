@@ -11,6 +11,8 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -142,7 +144,7 @@ class PasswordManagerHostTransferTest {
         // The list lays out over a few frames (the search field above the card gets its height after the first one); a tap during that
         // would land on the card's old place.
         repeat(30) { ShadowLooper.idleMainLooper(); compose.mainClock.advanceTimeByFrame() }
-        compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performClick()
+        compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performSemanticsAction(SemanticsActions.OnClick) // its click action: a touch can miss while the list settles
         waitText(str(R.string.pm_import_title))
     }
 
