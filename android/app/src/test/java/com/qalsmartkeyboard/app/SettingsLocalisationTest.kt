@@ -13,6 +13,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
 import com.qalsmartkeyboard.app.settings.KEYS_PREVIEW_TAG
+import com.qalsmartkeyboard.app.settings.PD_CLEAR_TAG
 import com.qalsmartkeyboard.app.settings.languageRowTag
 import com.qalsmartkeyboard.app.settings.suggestionsOnlyRowTag
 import com.qalsmartkeyboard.data.KeyboardSettings
@@ -36,7 +37,7 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * ADR 0032: the settings (hub, App language, Languages & layouts, a language page, Typing & autocorrect, Keys & layout, Advanced; ADR 0036, U3.4, U3.5) render in Amharic, Tigrinya
+ * ADR 0032: the settings (hub, App language, Languages & layouts, a language page, Typing & autocorrect, Personal dictionary, Keys & layout, Advanced; ADR 0036, U3.4, U3.5, U3.6) render in Amharic, Tigrinya
  * and Afaan Oromoo with no missing resource; App language names every option in its own language.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -63,7 +64,7 @@ class SettingsLocalisationTest {
         val c = RuntimeEnvironment.getApplication()
         val hubLanguages = c.getString(R.string.settings_languages_layouts_title)
         assertNotEquals("Languages & layouts", hubLanguages)
-        compose.setContent { SettingsScreen(KeyboardSettings.DEFAULT, repository, dictionaryContent = {}) } // no native core on the JVM
+        compose.setContent { SettingsScreen(KeyboardSettings.DEFAULT, repository, personalWords = FakePersonalWords(PD_WORDS)) } // no native core on the JVM
         // Hub: the large title, the search field, the group headers and the new rows, all localised (no English left over).
         for (id in listOf(R.string.nav_settings, R.string.settings_search_title, R.string.settings_languages_layouts_title, R.string.settings_typing_title, R.string.settings_keys_title, R.string.settings_privacy_data_title)) {
             val text = c.getString(id)
@@ -106,6 +107,30 @@ class SettingsLocalisationTest {
         }
         for (code in listOf("am", "ti")) compose.onNodeWithTag(suggestionsOnlyRowTag(code)).performScrollTo().assertExists()
         assertNotEquals("Uses suggestions. Autocorrect is not available.", c.getString(R.string.typing_uses_suggestions))
+        // Personal dictionary (U3.6): title, tabs with counts, search, filter, rows, the clear card, the add sheet and the confirmation.
+        compose.onNodeWithText(c.getString(R.string.typing_open_dictionary)).performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.pd_title)).assertExists()
+        for (id in listOf(R.string.pd_search_hint, R.string.pd_filter_all, R.string.pd_clear_learned_title, R.string.pd_body)) {
+            compose.onNodeWithText(c.getString(id)).performScrollTo().assertExists()
+        }
+        for (id in listOf(R.string.pd_tab_mine, R.string.pd_tab_learned)) compose.onNodeWithText(c.getString(id, 1)).assertExists()
+        val summary = c.resources.getQuantityString(R.plurals.pd_clear_learned_summary, 1, 1)
+        compose.onNodeWithText(summary).performScrollTo().assertExists()
+        compose.onNodeWithText(c.getString(R.string.sync_dict_title).uppercase()).performScrollTo().assertExists()
+        compose.onNodeWithContentDescription(c.getString(R.string.pd_add_action)).performClick()
+        for (id in listOf(R.string.pd_add_title, R.string.pd_add_confirm, R.string.pd_cancel)) compose.onAllNodesWithText(c.getString(id)).onFirst().assertExists()
+        compose.onAllNodesWithText(c.getString(R.string.pd_add_word_label)).onFirst().assertExists()
+        compose.onNodeWithText(c.getString(R.string.pd_cancel)).performClick()
+        compose.onNodeWithTag(PD_CLEAR_TAG).performScrollTo().performClick()
+        compose.onNodeWithText(c.getString(R.string.pd_clear_learned_question)).assertExists()
+        compose.onNodeWithText(c.resources.getQuantityString(R.plurals.pd_clear_learned_message, 1, 1)).assertExists()
+        compose.onNodeWithText(c.getString(R.string.pd_clear_learned_confirm)).assertExists()
+        compose.onNodeWithText(c.getString(R.string.pd_cancel)).performClick()
+        for (id in listOf(R.string.pd_tab_mine, R.string.pd_search_hint, R.string.pd_clear_learned_title, R.string.pd_add_title, R.string.pd_clear_learned_question, R.string.pd_mine_empty_title, R.string.pd_learned_empty_title, R.string.pd_no_match)) {
+            assertNotEquals("Dictionary string $id is untranslated", EN_PD[id], c.getString(id))
+        }
+        assertNotEquals("Removes 1 word learned from typing", summary)
+        compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
         compose.onNodeWithContentDescription(c.getString(R.string.zk_back)).performClick()
         // Keys & layout (U3.5): the slider with its value, the rows, the disabled mode row and the live preview.
         compose.onNodeWithText(c.getString(R.string.settings_keys_title)).performScrollTo().performClick()
@@ -124,6 +149,18 @@ class SettingsLocalisationTest {
     }
 
     private companion object {
+        val PD_WORDS = listOf(PersonalWord("en", "zekey", added = true), PersonalWord("en", "hello", added = false))
+        val EN_PD = mapOf(
+            R.string.pd_tab_mine to "My words · %1\$d",
+            R.string.pd_search_hint to "Search words",
+            R.string.pd_clear_learned_title to "Clear learned words",
+            R.string.pd_add_title to "Add a word",
+            R.string.pd_clear_learned_question to "Clear learned words?",
+            R.string.pd_mine_empty_title to "No words of your own yet",
+            R.string.pd_learned_empty_title to "Nothing learned yet",
+            R.string.pd_no_match to "No words match.",
+        )
+
         /** The English texts of the strings U3.4 added, to prove each locale replaced them. */
         val EN_KEYS = mapOf(
             R.string.keys_height_title to "Key height",

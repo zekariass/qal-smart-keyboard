@@ -15,7 +15,7 @@ import com.qalsmartkeyboard.app.settings.AccountPage
 import com.qalsmartkeyboard.app.settings.AdvancedPage
 import com.qalsmartkeyboard.app.settings.AllLanguagesPage
 import com.qalsmartkeyboard.app.settings.AppLanguagePage
-import com.qalsmartkeyboard.app.settings.DictionaryPage
+import com.qalsmartkeyboard.app.settings.PersonalDictionaryPage
 import com.qalsmartkeyboard.app.settings.LanguagePage
 import com.qalsmartkeyboard.app.settings.LanguagesPage
 import com.qalsmartkeyboard.app.settings.KeysLayoutPage
@@ -94,8 +94,8 @@ fun SettingsScreen(
     accountContent: @Composable () -> Unit = {},
     /** The dictionary-sync switch (A2.4), supplied by the host that owns the account state. */
     syncContent: @Composable () -> Unit = {},
-    /** The personal dictionary (A1.8); a slot so JVM tests can render the screen without the native core. */
-    dictionaryContent: @Composable () -> Unit = { PersonalDictionarySection() },
+    /** The personal dictionary's words (A1.8, U3.6); null is the keyboard's own dictionary, a fake lets JVM tests render the page without the native core. */
+    personalWords: PersonalWordsSource? = null,
     /** The cached plan state (the account row's "email · plan"); null until known or unknown (JVM tests). */
     loadAvailability: suspend () -> AiAvailability? = { null },
     /** The personal dictionary's total word count for its hub row, read off the main thread; null = unknown. */
@@ -209,7 +209,13 @@ fun SettingsScreen(
             val catalog by produceState(TranslationCatalog.BUNDLED, translationCatalog) { value = translationCatalog() }
             TranslationPage(settings, back, update, modifier, catalog)
         }
-        SettingsPage.DICTIONARY -> DictionaryPage(back, syncContent, dictionaryContent, modifier)
+        SettingsPage.DICTIONARY -> PersonalDictionaryPage(
+            source = personalWords ?: rememberUserDictionaryWords(),
+            enabledLanguages = settings.enabledLanguages,
+            onBack = back,
+            syncContent = syncContent,
+            modifier = modifier,
+        )
         SettingsPage.ACCOUNT -> AccountPage(back, accountContent, modifier)
         SettingsPage.APP_LANGUAGE -> AppLanguagePage(back, modifier)
         SettingsPage.ADVANCED -> AdvancedPage(settings, back, update, modifier)
