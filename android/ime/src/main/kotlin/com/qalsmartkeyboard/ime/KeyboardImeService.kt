@@ -1845,6 +1845,15 @@ class KeyboardImeService : InputMethodService() {
             it.tiles = { tools.aiTools() }
             it.availability = { aiToolbar?.availability }
             it.onTool = { t -> tools.activateAi(t) }
+            // U2.1: the prompt line opened Ask AI; the keys come up under its message (nothing is sent until Send).
+            it.onPrompt = {
+                aiWorkspace?.let { ws -> if (ws.screen == AiScreen.CHAT && ws.chat.blocker == null) ws.chat.startTyping() }
+            }
+            // The offline state's Retry: a throttled plan refresh (no text), then the panel again.
+            it.onRetry = {
+                aiToolbar?.onToolbarOpened()
+                aiToolsPanel?.render()
+            }
             it.onLink = ::openCompanion
             it.haptics = { controller.prefs.hapticsEnabled }
             it.autoGuestPending = { autoGuestPending }
@@ -2442,7 +2451,7 @@ class KeyboardImeService : InputMethodService() {
         strip?.panelTitle = when {
             toolPanel == ToolPanel.TOOLS -> ui.getString(R.string.tools_title)
             toolPanel == ToolPanel.CLIPBOARD -> ui.getString(R.string.tool_clipboard)
-            toolPanel == ToolPanel.AI -> ui.getString(R.string.top_bar_ai_open)
+            toolPanel == ToolPanel.AI -> ui.getString(R.string.top_bar_write_with_ai)
             toolPanel == ToolPanel.LAYOUT -> ui.getString(R.string.layout_panel_title, LanguageCatalog.displayName(controller.language))
             toolPanel == ToolPanel.LANGUAGE -> ui.getString(R.string.lang_sheet_title)
             toolPanel == ToolPanel.CALCULATOR -> ui.getString(R.string.tool_calculator)

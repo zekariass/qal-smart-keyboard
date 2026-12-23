@@ -293,6 +293,12 @@ enum class AiLink {
 
     /** The Zekey password manager, opened by the tools panel's Passwords tile. */
     PASSWORD_MANAGER,
+
+    /**
+     * The companion app's rewarded-ad credits (the plans screen's watch-ads tab), from the daily-limit state's "Watch a short
+     * ad" (U2.1); offered only while the app reports the placement on ([AiRewardedCredits]).
+     */
+    EARN_CREDITS,
 }
 
 /**

@@ -283,6 +283,96 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         )
     }
 
+    /**
+     * An action chip of the Write with AI panel (U2.1 A): the label, a gold crown after it when the plan does not include
+     * the action ([pro], the tools hub's Pro marker) and an accent dot before it when its task holds a kept session
+     * ([live], ADR 0052). TalkBack hears "…, Pro" and "…, in progress".
+     */
+    fun actionChip(text: CharSequence, description: CharSequence, pro: Boolean, live: Boolean, click: () -> Unit): TextView =
+        chip(text, description = description, click = click).apply {
+            val dot = if (live) DotDrawable(theme.accent, dp(8f)).also { it.setBounds(0, 0, dp(8f), dp(8f)) } else null
+            val crown = if (pro) ProCrownDrawable(context, theme.key, dp(18f)).also { it.setBounds(0, 0, dp(18f), dp(18f)) } else null
+            setCompoundDrawables(dot, null, crown, null)
+            var name = description.toString()
+            if (live) name = context.getString(com.qalsmartkeyboard.ime.R.string.ai_tile_in_progress, name)
+            if (pro) name = context.getString(com.qalsmartkeyboard.ime.R.string.tool_pro, name)
+            contentDescription = name
+        }
+
+    /** The usage pill ("18 left today"): accent text on the key fill, a rounded capsule; read as plain text. */
+    fun pill(text: CharSequence, warn: Boolean = false): TextView = TextView(context).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (warn) theme.keyText else theme.accentText)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        background = GradientDrawable().apply {
+            cornerRadius = 12f * d
+            setColor(theme.key)
+            if (warn) setStroke(dp(1f), theme.keyText) else if (theme.hasBorder) setStroke(dp(1f), theme.border)
+        }
+        ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
+    }
+
+    /** The header's AI mark: the gradient disc with sparkles (decorative). */
+    fun sparkle(sizeDp: Float = 28f): View = View(context).apply {
+        background = SparkleBadgeDrawable(context, dp(sizeDp))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply { marginEnd = dp(8f) }
+    }
+
+    /** A row label above a chip row ("FIX TEXT"): small caps in the hint colour, a heading for TalkBack. */
+    fun rowLabel(text: CharSequence): TextView = TextView(context).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextColor(theme.hintText)
+        typeface = Typeface.DEFAULT_BOLD
+        isAllCaps = true
+        letterSpacing = 0.06f
+        setPadding(dp(4f), dp(6f), dp(4f), 0)
+        ViewCompat.setAccessibilityHeading(this, true)
+    }
+
+    /** The original, quoted (U2.1 B): a thin bar at the start and the text in the hint colour, at most [lines] lines. */
+    fun quote(text: CharSequence, lines: Int = 2): LinearLayout = row(Gravity.TOP).apply {
+        addView(View(context).apply { setBackgroundColor(theme.hintText) }, LinearLayout.LayoutParams(dp(2f), ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(
+            label(text, 13f, secondary = true).apply {
+                maxLines = lines
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(10f), 0, 0, 0)
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+    }
+
+    /**
+     * A two-way switch (Result | Show changes, U2.1 C): two chips side by side, the chosen one selected; each says its
+     * state to TalkBack (checkable). [onSelect] gets the index tapped.
+     */
+    fun segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit): LinearLayout = row().apply {
+        labels.forEachIndexed { i, l -> addView(chip(l, selected = i == selected) { if (i != selected) onSelect(i) }) }
+    }
+
+    /**
+     * A full-panel state's message (U2.1 E): the AI mark, [title] in bold and [body] under it, centred. The buttons go in
+     * the panel's fixed footer.
+     */
+    fun stateMessage(title: CharSequence, body: CharSequence?, compact: Boolean = false): LinearLayout = column(8f, if (compact) 4f else 10f).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        if (!compact) addView(sparkle(36f).apply { (layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0; bottomMargin = dp(8f) } })
+        addView(
+            label(title, 16f, bold = true).apply {
+                gravity = Gravity.CENTER
+                ViewCompat.setAccessibilityHeading(this, true)
+                ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
+            },
+        )
+        if (body != null) addView(label(body, 13f, secondary = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4f), 0, 0) })
+    }
+
     /** A vertical scroll view whose content fills the width. */
     fun scroll(content: View): ScrollView = ScrollView(context).apply {
         isVerticalScrollBarEnabled = true
