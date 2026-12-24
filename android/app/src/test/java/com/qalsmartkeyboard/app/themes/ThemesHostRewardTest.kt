@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -181,5 +182,18 @@ class ThemesHostRewardTest {
         compose.onNodeWithTag(THEMES_CUSTOM_ENTRY_TAG).assertExists()
         assertEquals(CustomTheme.ID, applied)
         assertEquals(1, custom.saved.size)
+    }
+
+    @Test fun aCustomDesignWhosePhotoIsGoneKeepsTheRewardAndSaysSo() {
+        customSpec = CustomTheme.DEFAULT_SPEC.copy(photoId = 4242).encode()
+        showTabs()
+        compose.onNodeWithTag(THEMES_CUSTOM_ENTRY_TAG).performClick()
+        compose.onNodeWithTag(CUSTOM_SAVE_TAG).performClick()
+        verify(CustomTheme.ID)
+        assertTrue(custom.saved.isEmpty())
+        compose.onNodeWithText("Your photo could not be saved. Choose it again: your ad still counts, so saving needs no new ad.").assertExists()
+        // The kept reward pays for the next save: the button no longer asks for an ad.
+        compose.onAllNodesWithText("Save and apply · ▶ 1 ad").assertCountEquals(0)
+        compose.onNodeWithText("Save and apply").assertExists()
     }
 }

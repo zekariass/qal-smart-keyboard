@@ -11,6 +11,7 @@ import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** What a verified reward applies when it arrives: the theme it was paid for and how to store it. */
 sealed class ThemeRewardTarget {
@@ -23,6 +24,8 @@ sealed class ThemeRewardTarget {
     class Custom(val encodedSpec: String, val saver: CustomThemeSaver) : ThemeRewardTarget() {
         override val themeId: String get() = CustomTheme.ID
 
+        /** The draft picture this design needs (0: none); it must survive until the design is installed. */
+        val photoId: Int get() = CustomTheme.parse(encodedSpec)?.photoId ?: 0
     }
 }
 
@@ -32,7 +35,7 @@ sealed class ThemeRewardOutcome {
 
     data class Applied(override val themeId: String) : ThemeRewardOutcome()
 
-    /** Storing failed (a custom design's photo was gone): nothing was applied. */
+    /** Storing failed (a custom design's photo was gone): the reward stays for one change of [themeId] without a new ad. */
     data class NotApplied(override val themeId: String) : ThemeRewardOutcome()
 }
 
@@ -43,7 +46,8 @@ sealed class ThemeRewardOutcome {
  * if the process dies during verification that reward is lost, and nothing applies later without a fresh verification.
  *
  * The rule stays the flow's: only its verified signal ([onVerified], after its state says the backend confirmed the reward
- * for that theme) applies anything, and only the target started for that same theme.
+ * for that theme) applies anything, and only the target started for that same theme. A reward that could not be stored is
+ * kept for one later change of the same theme ([hasUnusedReward]); it never pays for another theme.
  */
 class ThemeRewardHolder(private val scope: CoroutineScope) {
     /** The ad flow, once built (the app builds it off the main thread; tests attach a fake). */
@@ -57,12 +61,19 @@ class ThemeRewardHolder(private val scope: CoroutineScope) {
     var outcome: ThemeRewardOutcome? by mutableStateOf(null)
         private set
 
+    private var unusedReward: String? by mutableStateOf(null)
     private var applying by mutableStateOf(false)
 
     val state: RewardedThemeState? get() = flow?.state
 
     /** An ad is loading, playing or verifying, or a verified reward is being stored: nothing else starts meanwhile. */
     val busy: Boolean get() = applying || flow?.state?.busy == true
+
+    /** The draft picture of the custom design being paid for (0: none), which draft pruning must keep. */
+    val pendingPhotoId: Int get() = (pending as? ThemeRewardTarget.Custom)?.photoId ?: 0
+
+    /** A verified reward for [themeId] is waiting: the next change of that theme needs no new ad. */
+    fun hasUnusedReward(themeId: String): Boolean = unusedReward == themeId
 
     /** Uses [flow] unless one is already attached. */
     fun attach(flow: RewardedThemeFlow) {
@@ -76,12 +87,19 @@ class ThemeRewardHolder(private val scope: CoroutineScope) {
     }
 
     /**
-     * Pays for [target]: the ad plays and the target waits for the verified signal. Ignored while [busy] (a running ad
-     * keeps paying for what it was started for).
+     * Pays for [target]: with a waiting reward for the same theme it is stored at once, otherwise the ad plays and the
+     * target waits for the verified signal. Ignored while [busy] (a running ad keeps paying for what it was started for).
      */
     fun start(activity: Activity?, target: ThemeRewardTarget) {
         if (busy) return
         outcome = null
+        if (unusedReward == target.themeId) {
+            unusedReward = null
+            pending = null
+            applying = true
+            scope.launch { store(target) }
+            return
+        }
         val f = flow ?: return
         activity ?: return
         pending = target
@@ -121,6 +139,7 @@ class ThemeRewardHolder(private val scope: CoroutineScope) {
         } catch (_: Exception) {
             false
         }
+        unusedReward = if (stored) null else target.themeId
         outcome = if (stored) ThemeRewardOutcome.Applied(target.themeId) else ThemeRewardOutcome.NotApplied(target.themeId)
         applying = false
         flow?.reset()

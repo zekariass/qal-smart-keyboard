@@ -126,12 +126,13 @@ class CustomThemePhotoFiles(private val draftDir: File, private val storedDir: F
     /**
      * Stores the processed [bitmap] as a draft and returns its new id. The id is never one a stored picture already has
      * (two pictures saved within the same millisecond would otherwise share the clock's id, and the keyboard, which keys
-     * its decoded picture by id, would keep drawing the old one).
+     * its decoded picture by id, would keep drawing the old one). Earlier drafts are deleted, except [keep]: the picture of
+     * a design whose rewarded ad is still being verified, which [install] needs once the reward arrives.
      */
-    fun saveDraft(bitmap: Bitmap): Int {
+    fun saveDraft(bitmap: Bitmap, keep: Int = 0): Int {
         var id = ThemePhotos.newId()
         while (id == 0 || find(id) != null) id++
-        ThemeBackgrounds.prune(draftDir, keep = 0)
+        ThemeBackgrounds.prune(draftDir, keep = keep)
         ThemePhotos.writeJpeg(draftDir, id, bitmap)
         return id
     }
@@ -164,8 +165,8 @@ class CustomThemePhotoFiles(private val draftDir: File, private val storedDir: F
         return true
     }
 
-    /** Drops the unapplied drafts (the editor was left without applying). */
-    fun discardDrafts() = ThemeBackgrounds.prune(draftDir, keep = 0)
+    /** Drops the unapplied drafts (the editor was left without applying), except [keep] (a design still being paid for). */
+    fun discardDrafts(keep: Int = 0) = ThemeBackgrounds.prune(draftDir, keep = keep)
 
     companion object {
         fun of(context: Context) = CustomThemePhotoFiles(File(context.cacheDir, "custom_theme_draft"), ThemeBackgrounds.dir(context))

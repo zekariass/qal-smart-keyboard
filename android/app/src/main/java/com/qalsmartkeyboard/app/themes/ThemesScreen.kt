@@ -197,7 +197,7 @@ fun ThemesHost(
                     model.closePreview()
                 }
             }
-            is ThemeRewardOutcome.NotApplied -> if (outcome.themeId == CustomTheme.ID) customError = R.string.custom_photo_missing
+            is ThemeRewardOutcome.NotApplied -> if (outcome.themeId == CustomTheme.ID) customError = R.string.rr_custom_photo_missing_reward_kept
         }
         rewards.consumeOutcome()
     }
@@ -210,8 +210,11 @@ fun ThemesHost(
     if (editingCustom) {
         BackHandler { editingCustom = false }
         // Saving costs an ad when it changes what the keyboard draws: a new design, or custom was not the applied theme.
-        // Re-applying the identical design changes nothing, so it stays free; Premium never watches ads.
-        val costsAd = { spec: CustomThemeSpec -> CustomThemeSaver.costsAd(access, appliedId, customSpec, spec) }
+        // Re-applying the identical design changes nothing, so it stays free; Premium never watches ads. A verified reward
+        // whose design could not be stored pays for the next one.
+        val costsAd = { spec: CustomThemeSpec ->
+            CustomThemeSaver.costsAd(access, appliedId, customSpec, spec) && !rewards.hasUnusedReward(CustomTheme.ID)
+        }
         CustomThemeEditor(
             initialSpec = CustomTheme.parse(customSpec) ?: CustomTheme.DEFAULT_SPEC,
             onApply = { spec ->
@@ -225,13 +228,15 @@ fun ThemesHost(
             },
             onBack = {
                 editingCustom = false
-                if (!rewardBusy) photoFiles.discardDrafts()
+                // The picture being paid for stays until its reward is verified (or the next ad replaces it).
+                if (!rewardBusy) photoFiles.discardDrafts(keep = rewards.pendingPhotoId)
             },
             modifier = modifier,
             applyBusy = rewardBusy,
             status = customError?.let { SheetStatus(it, isError = true) } ?: sheetStatus(rewardState),
             costsAd = costsAd,
             photos = photoFiles,
+            keepPhotoId = rewards.pendingPhotoId,
         )
         return
     }

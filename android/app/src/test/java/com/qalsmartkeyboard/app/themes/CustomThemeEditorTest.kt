@@ -183,6 +183,38 @@ class CustomThemeEditorTest {
         assertTrue(applied.isEmpty())
     }
 
+    // ---------------------------------------------------------------- while the apply is busy (review fix 2)
+
+    @Test fun whileTheApplyIsBusyThePhotoButtonAndTheBackgroundChoicesWait() {
+        val photos = files()
+        val id = photos.saveDraft(Bitmap.createBitmap(30, 20, Bitmap.Config.ARGB_8888))
+        val spec = CustomTheme.DEFAULT_SPEC.copy(photoId = id)
+        show(initialSpec = spec, applyBusy = true, photos = photos)
+        compose.onNodeWithTag(CUSTOM_PHOTO_BUTTON_TAG).assertIsNotEnabled()
+        // The background tabs do not switch either: the photo being paid for stays on screen.
+        compose.onNodeWithText("Gradient").performClick()
+        compose.onNodeWithTag(CUSTOM_PHOTO_BUTTON_TAG).assertExists()
+        compose.onNodeWithContentDescription("Key color 5").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Key color").performScrollTo().assertIsNotEnabled().performClick()
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0) // no colour picker opened
+    }
+
+    @Test fun whileTheApplyIsBusyTheColorsAndTheKeyStyleDoNotChange() {
+        show(applyBusy = true)
+        compose.onNodeWithContentDescription("Gradient 2").assertIsNotEnabled().performClick()
+        compose.onNodeWithContentDescription("Top color").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Key color 5").performScrollTo().performClick()
+        compose.onNodeWithText("Outline").performScrollTo().performClick()
+        compose.onNodeWithText("Color").performClick()
+        compose.onNodeWithContentDescription("Bottom color").assertExists() // still the gradient tab
+    }
+
+    @Test fun onceTheApplyEndsTheControlsWorkAgain() {
+        show(applyBusy = false)
+        compose.onNodeWithContentDescription("Gradient 2").assertIsEnabled()
+        compose.onNodeWithContentDescription("Key color 5").performScrollTo().assertIsEnabled()
+    }
+
     @Test fun theFooterNoteIsThere() {
         show()
         compose.onNodeWithText("Your custom theme stays in the gallery.").assertExists()
