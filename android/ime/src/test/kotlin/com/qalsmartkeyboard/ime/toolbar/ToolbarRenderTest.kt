@@ -187,15 +187,21 @@ class ToolbarRenderTest {
         )
         // Wide (landscape, tablets): the row and the card share one line above the keys.
         shoot(listOf(translate(theme, setup = result)), File(out, "translate-wide-${theme.id}.png"), (720 * d).toInt())
-        val list = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keys.preferredHeightPx() } }
-        translate(theme) { c, _, _ -> list.controller = c; c.openPicker(TranslatePicker.SOURCE) }
+        // U2.3 (`19:722`): the picker takes the bar's place and the key area: back, search, RECENT, ALL LANGUAGES.
+        val list = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keys.preferredHeightPx() + (48 * d).toInt() } }
+        translate(theme) { c, _, _ -> list.controller = c; c.openPicker(TranslatePicker.DESTINATION) }
         list.render()
-        shoot(listOf(bar(theme) { s, _ -> s.panelTitle = "Translate from" }, list), File(out, "translate-list-${theme.id}.png"))
-        // The language search: the keys type into it under a one-line strip at the bar's height.
+        shoot(listOf(list), File(out, "translate-list-${theme.id}.png"))
+        // The language search: the keys type into it under a one-line strip at the bar's height, the matches above.
         val fieldBar = TranslateFieldBar(ctx).also { it.theme = theme }
-        translate(theme) { c, _, _ -> c.openPicker(TranslatePicker.DESTINATION); c.startSearch(); fieldBar.controller = c }
+        val matches = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE }
+        translate(theme) { c, _, _ ->
+            c.openPicker(TranslatePicker.DESTINATION); c.startSearch(); fieldBar.controller = c; matches.controller = c
+            c.search.sink.apply(com.qalsmartkeyboard.ime.ComposerUpdate(commit = "a"))
+        }
         fieldBar.render()
-        shoot(listOf(fieldBar, keys), File(out, "translate-search-${theme.id}.png"))
+        matches.render()
+        shoot(listOf(matches, fieldBar, keys), File(out, "translate-search-${theme.id}.png"))
     }
 
     private fun localized(lang: String): android.content.Context =

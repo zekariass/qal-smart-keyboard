@@ -396,6 +396,18 @@ class TranslateController(
     /** The destination list for the current search. */
     fun destinationChoices(): List<AiDestination> = sync().destinationChoices(search.text)
 
+    /** The source picker's RECENT chips (U2.3): the current choice (null: Detect) first, then the recent ones. */
+    fun recentSourceChoices(): List<String?> = sync().recentSources()
+
+    /** The destination picker's RECENT chips: the current destination first, then the recent languages. */
+    fun recentDestinationChoices(): List<AiDestination> = sync().recentDestinations()
+
+    /** The source picker's ALL LANGUAGES list for the current search (Detect first without a query). */
+    fun allSourceChoices(): List<String?> = sync().allSources(search.text)
+
+    /** The destination picker's ALL LANGUAGES list for the current search (profiles last). */
+    fun allDestinationChoices(): List<AiDestination> = sync().allDestinations(search.text)
+
     /** The list's search field was tapped: the keys type into it (the service shows them under a compact strip). */
     fun startSearch() {
         if (picker == TranslatePicker.NONE || searching) return

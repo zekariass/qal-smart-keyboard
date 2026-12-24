@@ -322,15 +322,16 @@ class TranslatePanelViewTest {
         assertTrue("a long result scrolls in the card: $long px", long <= (200 * d).toInt())
     }
 
-    @Test fun theSourceListHasDetectAndSelfNamesWithTheCurrentChecked() {
+    @Test fun theSourceListHasDetectAndTheLanguagesByNameWithTheCurrentChecked() {
         val h = H(keyboard = "am").open()
         h.view.sourceChipView.performClick()
         assertEquals(TranslatePicker.SOURCE, h.c.picker)
         assertEquals(
-            listOf("Detect language" to true, "አማርኛ" to false, "ትግርኛ" to false, "Afaan Oromoo" to false, "English" to false, "العربية" to false),
+            listOf("Detect language" to true, "Afaan Oromoo" to false, "Amharic" to false, "Arabic" to false, "English" to false, "Tigrinya" to false),
             h.list.rows,
         )
-        h.list.rowView("ትግርኛ")!!.performClick()
+        assertEquals("ትግርኛ", h.list.nameView("Tigrinya")!!.text.toString())
+        h.list.rowView("Tigrinya")!!.performClick()
         assertEquals(TranslatePicker.NONE, h.c.picker)
         assertEquals("ti", h.c.direction.manualSource)
     }

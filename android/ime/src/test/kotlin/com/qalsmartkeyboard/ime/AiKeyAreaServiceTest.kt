@@ -50,11 +50,13 @@ class AiKeyAreaServiceTest {
         assertTrue(keyArea > 0)
         val heights = linkedMapOf<String, Int>()
         s.field<AiToolbarView>("aiView")?.let { heights["quick actions"] = it.heightProvider() }
-        s.field<TranslateLanguagesView>("translateLanguages")?.let { heights["translate languages"] = it.heightProvider() }
         s.field<AiToolsPanelView>("aiToolsPanel")?.let { heights["tools grid"] = it.heightProvider() }
         s.field<AiPanelView>("aiPanelView")?.let { heights["assist / email"] = it.heightProvider() }
         s.field<ChatPanelView>("chatPanelView")?.let { heights["chat"] = it.heightProvider() }
-        assertTrue("the views exist: $heights", heights.size >= 3)
+        assertTrue("the views exist: $heights", heights.size >= 2)
         for ((name, h) in heights) assertEquals(name, keyArea, h)
+        // U2.3: the language picker brings its own header, so it takes the bar's place too.
+        val bar = with(s.resources.configuration) { Math.round(KeyboardMetrics.barHeightDp(screenWidthDp, screenHeightDp) * s.resources.displayMetrics.density) }
+        assertEquals("translate languages", keyArea + bar, s.field<TranslateLanguagesView>("translateLanguages")!!.heightProvider())
     }
 }

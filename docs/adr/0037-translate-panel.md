@@ -172,7 +172,7 @@ person's typing to the server while they type (against "stays on your phone") an
 Translate mode is now **tap to translate**:
 - **Layout.** The bar stays (suggestions, the active Translate shortcut). Under it, above the keys: the language row
   `[✕] [Detect(ed) · አማርኛ ▾] ⇄ [English ▾]` (chips name the languages in their own script) and a result card with an
-  accent outline. From 600 dp wide the row and the card share one line. The language lists still take the key area.
+  accent outline. From 600 dp wide the row and the card share one line. The language lists: see the U2.3 amendment.
   `TranslateFieldBar` now only carries the language search; the in-keyboard box, "Use last sentence", Insert, the ⚙
   "Translation settings" link and the back arrow are gone (the app's settings keep the "Translate into" page).
 - **Typing.** The keys type into the app's field as normal (`fieldTyping()` is only the language search); Enter is the
@@ -195,3 +195,18 @@ Translate mode is now **tap to translate**:
 - **Privacy.** What was read and the result live in memory only (parked with ADR 0052's rules); ✕ drops them. Password,
   hidden-password, incognito and other no-AI fields never open translate mode (`InputProfile.allowsAi`, unchanged).
 
+## Amendment: language picker (U2.3, 2026-12-24)
+Figma `19:722`. The picker takes the bar's place and the key area (the keyboard keeps its height):
+- **Header:** ← back (nothing changes) and the search field "Translate to… search N languages" ("Translate from…" for
+  the source); N is the catalogue's count of destinations (or sources), never a fixed number.
+- **RECENT:** chips, the current choice first and checked, then the languages picked in the lists since the keyboard
+  started (in memory), then the device-local recent pairs (ADR 0040), most recent first; at most six. The source
+  picker keeps a Detect chip.
+- **ALL LANGUAGES:** every language of the catalogue by its name in the UI language (collator order), its own name in
+  grey beside it (right to left for RTL languages); the current one checked. The source list starts with "Detect
+  language"; the destination list leaves the source language out and ends with the destination profiles.
+- **Search** matches the UI name, the English name, the own name (any word's start) and the code, case and accents
+  ignored; names that start with the query come first. No match: "No language found" and a hint. A tap on the field
+  lets the keys type into it (ADR 0052): the keys come back under the compact strip in the bar's place, with one row of
+  matching languages above it; Enter or Done shows the filtered list again.
+- A pick sets the source or destination, records it among the recent ones and returns to translate mode.

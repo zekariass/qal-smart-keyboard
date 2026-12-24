@@ -1914,7 +1914,11 @@ class KeyboardImeService : InputMethodService() {
         }
         val languagesView = TranslateLanguagesView(ui).also {
             it.controller = translate
-            it.heightProvider = { k.preferredHeightPx() }
+            // U2.3: the picker brings its own header (back, search), so it takes the bar's place as well as the key area's.
+            it.heightProvider = {
+                val cfg = ui.resources.configuration
+                k.preferredHeightPx() + Math.round(KeyboardMetrics.barHeightDp(cfg.screenWidthDp, cfg.screenHeightDp) * ui.resources.displayMetrics.density)
+            }
             it.haptics = { controller.prefs.hapticsEnabled }
             translateLanguages = it
         }
@@ -2517,10 +2521,10 @@ class KeyboardImeService : InputMethodService() {
                 ToolPanel.NONE -> Unit
             }
         }
-        // Translate's language lists (ADR 0037, 0052) take the key area; typing into a list's search brings the keys back
-        // under a compact strip in the bar's place, with the list hidden, so the keyboard keeps the typing keyboard's height.
+        // Translate's language picker (ADR 0037, 0052; U2.3) takes the bar's place and the key area; typing into its search
+        // brings the keys back under a compact strip in the bar's place, with one row of matching languages above it.
         translateLanguages?.let {
-            val show = picking && !searchingLanguages
+            val show = picking
             val was = it.visibility == View.VISIBLE
             it.visibility = if (show) View.VISIBLE else View.GONE
             if (show && (picker != seenTranslatePicker || translateDirty || !was)) it.render()
@@ -2586,7 +2590,7 @@ class KeyboardImeService : InputMethodService() {
             it.visibility = if (inTabs && !stickerTyping) View.VISIBLE else View.GONE
             if (it.visibility == View.VISIBLE) it.sync()
         }
-        val barShown = !(inSearch || inWordArtTyping || aiTyping || translateStrip || stickerTyping || drawTyping || qrTyping || vaultTyping)
+        val barShown = !(inSearch || inWordArtTyping || aiTyping || translateStrip || (picking && !searchingLanguages) || stickerTyping || drawTyping || qrTyping || vaultTyping)
         bar?.visibility = if (barShown) View.VISIBLE else View.GONE
         // Inline autofill chips (ADR 0051): in the bar's middle while it shows the keys' bar, not while a word is composed
         // (its candidates take the middle) or while a panel holds the key area or the bar.
