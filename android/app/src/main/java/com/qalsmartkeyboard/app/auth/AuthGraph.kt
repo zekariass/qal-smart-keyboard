@@ -49,7 +49,7 @@ class AuthGraph private constructor(context: Context) {
     val repository = AuthRepository(
         clients = clients,
         kinds = AccountKindStore(files),
-        installationId = InstallationIdStore(files)::get,
+        installations = InstallationIdStore(files),
         attestation = AttestationProviders.create(context),
         device = DeviceInfo(appVersion = BuildConfig.VERSION_NAME, osVersion = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"),
         labels = AccountLabelStore(files),
