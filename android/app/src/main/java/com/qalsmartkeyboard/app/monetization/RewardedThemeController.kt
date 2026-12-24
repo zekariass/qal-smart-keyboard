@@ -41,24 +41,42 @@ private const val UNEARNED_CHECKS = 3
 internal fun RewardedThemeState.afterAdDismissed(earned: Boolean): RewardedThemeState? =
     if (earned) null else copy(busy = false, error = "AD_CLOSED_EARLY", message = null, unlockedThemeId = null)
 
-/** Starts a backend theme session, attaches its token to AdMob SSV, polls verification and updates the encrypted cache. */
+/**
+ * One rewarded-ad theme unlock as the themes screens drive it: [RewardedThemeController] in the app, a fake in tests. Only
+ * the flow's verified-reward signal (the backend confirmed the session) may apply a theme; [state] is what the screen shows.
+ */
+interface RewardedThemeFlow {
+    val state: RewardedThemeState
+
+    /** Plays the ad for [themeId]; ignored while an attempt is in progress. */
+    fun show(activity: Activity, themeId: String)
+
+    /** Clears a finished attempt's message or error; an attempt in progress is left alone. */
+    fun reset()
+}
+
+/**
+ * Starts a backend theme session, attaches its token to AdMob SSV, polls verification and updates the encrypted cache.
+ * [onVerified] is called once per session the backend verified, with its theme id, after [state] says so; it runs on
+ * [scope], so a scope that outlives the screen (the app's) still applies the theme after the person left it.
+ */
 class RewardedThemeController(
     private val context: Context,
     private val scope: CoroutineScope,
     private val api: MonetizationApi,
     private val rewardedThemes: RewardedThemeStore,
-) {
-    var state by mutableStateOf(RewardedThemeState())
+    private val onVerified: suspend (themeId: String) -> Unit = {},
+) : RewardedThemeFlow {
+    override var state by mutableStateOf(RewardedThemeState())
         private set
 
     private var owner: String? = null
 
-    /** Clears a finished attempt's message or error (a sheet closing or opening); an attempt in progress is left alone. */
-    fun reset() {
+    override fun reset() {
         if (!state.busy) state = RewardedThemeState()
     }
 
-    fun show(activity: Activity, themeId: String) {
+    override fun show(activity: Activity, themeId: String) {
         if (state.busy) return
         state = RewardedThemeState(busy = true)
         prepareConsent(activity) { consentReady ->
@@ -128,6 +146,7 @@ class RewardedThemeController(
                             cacheVerifiedEntitlement(themeId, session)
                             refreshEntitlements(themeId)
                             state = state.copy(busy = false, message = "REWARDED", error = null, unlockedThemeId = themeId)
+                            onVerified(themeId)
                             return@launch
                         }
                         "FAILED", "EXPIRED" -> {
