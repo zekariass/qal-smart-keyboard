@@ -210,24 +210,6 @@ class KeyboardController(
     fun orderFace(key: Key): OrderFace =
         orderRow()?.face(pendingSeries, key.order) ?: OrderFace(key.order, key.label, active = false)
 
-    /**
-     * The forms of the pending consonant's family for the bar's Fidel row (U1.1); empty while no consonant is pending.
-     * Derived from the same [FidelOrderRow] as the vowel-order keys.
-     */
-    fun fidelBarForms(): List<OrderFace> = pendingSeries?.let { orderRow()?.forms(it) } ?: emptyList()
-
-    /** The order of the form shown as the composition right now (highlighted in the bar's Fidel row), or -1. */
-    fun fidelBarCurrentOrder(): Int = if (pendingSeries != null) orderRow()?.defaultOrder ?: -1 else -1
-
-    /**
-     * A form of the bar's Fidel row was tapped: the same as the vowel-order key of that [order] (the core commits the
-     * pending consonant's form of that order). Ignored while no consonant is pending or the family has no such order.
-     */
-    fun chooseFidelOrder(order: Int) {
-        val series = pendingSeries ?: return
-        if (orderRow()?.face(series, order)?.active == true) send(ComposerKey.FidelVowel(order))
-    }
-
     /** [key] is the consonant key of the pending family (drawn highlighted, spoken as selected). */
     fun isSelectedConsonant(key: Key): Boolean = key.kind == KeyKind.FIDEL_CONSONANT && key.text == pendingSeries
 

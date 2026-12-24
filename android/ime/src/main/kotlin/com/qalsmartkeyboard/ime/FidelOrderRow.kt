@@ -34,15 +34,6 @@ class FidelOrderRow(private val grid: FidelGrid) {
     fun knows(seriesId: String): Boolean = seriesId in bySeries
 
     /**
-     * The forms of [seriesId] for the bar's Fidel row (U1.1), in order: only the orders the family has (the blank keys
-     * of the vowel row are left out). Empty for an unknown family.
-     */
-    fun forms(seriesId: String): List<OrderFace> = bySeries[seriesId]?.values?.filter { it.active }?.sortedBy { it.order } ?: emptyList()
-
-    /** The order whose form is the composition right after a consonant key (the layout's default, SD 7.2). */
-    val defaultOrder: Int get() = grid.defaultOrder
-
-    /**
      * The face of the key for [order] when [seriesId] is the pending consonant (null: none, the
      * neutral reference row). An order the family does not have is inactive and blank.
      */

@@ -36,29 +36,32 @@ import kotlin.math.min
 
 /**
  * The keyboard's one bar above the keys (SD 6.2 `KeyboardSurface`; custom View per ADR 0003), hosted by [KeyboardBar].
- * The smart bar of the Figma redesign (ADR 0053, step U1.1), [HEIGHT_DP] tall in the theme's board colour. Four states,
+ * The smart bar of the Figma redesign (ADR 0053, step U1.1), [HEIGHT_DP] tall in the theme's board colour. Three states,
  * in this order of priority:
  *
  * - **a tool panel is open** ([panelTitle]): a back arrow and the panel's title, and at the right end the panel's text
  *   action when it has one ([panelAction], the language sheet's "Manage");
- * - **Fidel row** (am/ti two-key layout, right after a consonant; [showFidelForms]): the Tools button at the left, then
- *   the consonant's forms as cells ([FORM_W_DP] x [FORM_H_DP]); the form the core shows as the composition is
- *   highlighted. A tap commits that form, like the vowel-order key of the same order;
  * - **suggestions** (composing a word; [show]): the Tools button stays at the left and the microphone at the right, so
- *   nothing jumps around; between them three slots with dividers. The **middle slot** is the candidate Space will
+ *   nothing jumps around; between them (after the am/ti **writing-mode pill** when there is one) three slots with dividers. The **middle slot** is the candidate Space will
  *   commit (the composition, or the correction Space will apply) in semibold; the slots at its sides are the other
  *   candidates in the core's order. An autocorrection (Latin) is tinted with the theme's accent and the left slot shows
  *   exactly what was typed, in quotes; a tap on it keeps it. More than three candidates (or a word wider than its slot)
  *   scroll sideways on a drag: nothing is dropped or cut. A tap reports the candidate's core index, a long press adds it
  *   to the personal dictionary;
- * - **tools** (idle): the Tools button (a grid, opens the tools hub), the
+ * - **tools** (idle): the Tools button (a grid, opens the tools hub), the **writing-mode pill** (am/ti only), the
  *   **Write pill** (the AI entry, the brand gradient in every theme), Translate, Clipboard, Emoji (not below
  *   [EMOJI_MIN_WIDTH_DP]), Settings and the microphone at the right end, spread evenly across the bar. When they do not
- *   all fit the middle scrolls sideways on a drag so nothing drops off the bar. Theme is a tile of the Tools hub. The
- *   am/ti writing mode is no longer on the bar (U1.2): the globe's long press opens the language & typing sheet.
+ *   all fit the middle scrolls sideways on a drag so nothing drops off the bar. Theme is a tile of the Tools hub.
+ *
+ * The **writing-mode pill** ([setModes], am/ti only, never in password fields: the controller offers no modes there)
+ * sits right after the Tools button in the tools state and while suggestions show, so the mode is always reachable. It
+ * is an outlined capsule (the accent, like the active tools) whose label names the mode by its script (A→አ for
+ * Phonetic, ሀለመ for Fidel, abc for English); a tap cycles Phonetic → Fidel → English ([cycleMode], [onModeSelected]).
+ * The language sheet's mode chip stays as the second way in. The Fidel letter forms are not on the bar: the keyboard's
+ * bottom variant row shows them, the bar keeps the word suggestions.
  *
  * The inline autofill chips (ADR 0051) cover the middle of the tools state ([inlineShown]); the Tools button and the
- * microphone stay.
+ * microphone stay (with the writing-mode pill, which they start after).
  *
  * Icons are one outline family ([ToolIcons]); an active tool (its panel is open, voice typing listens) is drawn on an
  * accent circle, a locked one carries a small lock. The bar is shown in every field and always [HEIGHT_DP] tall, so the
@@ -87,8 +90,8 @@ class CandidateStripView(context: Context) : View(context) {
     /** A pinned shortcut was tapped. */
     var onShortcut: (Tool) -> Unit = {}
 
-    /** A form of the Fidel row was tapped (its vowel order). */
-    var onFidelForm: (Int) -> Unit = {}
+    /** The writing-mode pill chose the next mode ([cycleMode]); the controller applies and remembers it. */
+    var onModeSelected: (LayoutKind) -> Unit = {}
 
     /** Whether a tap gives haptic feedback (the keys' setting; set by the service). */
     var haptics: () -> Boolean = { true }
@@ -159,8 +162,8 @@ class CandidateStripView(context: Context) : View(context) {
     var panelDetailDescription: String? = null
 
     /**
-     * Inline autofill chips take the middle ([InlineSuggestionRow] over this view, ADR 0051): no pill and no shortcuts are
-     * laid out under them (nor offered to accessibility). Word candidates, the Fidel row and a panel title still take
+     * Inline autofill chips take the middle ([InlineSuggestionRow] over this view, ADR 0051): no shortcuts are laid out
+     * under them (nor offered to accessibility); the writing-mode pill stays. Word candidates and a panel title still take
      * precedence (the service hides the chips then).
      */
     var inlineShown: Boolean = false
@@ -172,8 +175,8 @@ class CandidateStripView(context: Context) : View(context) {
 
     private var items: List<Suggestion> = emptyList()
     private var autocorrect = -1
-    private var fidelForms: List<OrderFace> = emptyList()
-    private var fidelCurrent = -1
+    private var modes: List<LayoutKind> = emptyList()
+    private var activeMode: LayoutKind = LayoutKind.ABC
     private var shortcuts: List<ToolEntry> = emptyList()
     private var activeTools: Set<Tool> = emptySet()
 
@@ -193,8 +196,8 @@ class CandidateStripView(context: Context) : View(context) {
         data object Title : Target
         data class Shortcut(val tool: Tool) : Target
 
-        /** A form of the Fidel row; [order] is the vowel order it commits. */
-        data class Form(val order: Int) : Target
+        /** The am/ti writing-mode pill right after the Tools button: a tap cycles the mode ([cycleMode]). */
+        data object Mode : Target
     }
 
     /** One placed element: [hit] is its touch target (full bar height), [shape] what is drawn. */
@@ -210,8 +213,6 @@ class CandidateStripView(context: Context) : View(context) {
         val autocorrect: Boolean = false,
         /** The word as typed, shown in quotes beside an autocorrection: a tap keeps it. */
         val typed: Boolean = false,
-        /** The Fidel row's current form (the one the core shows as the composition). */
-        val current: Boolean = false,
     )
 
     private class Geometry(val width: Int, val slots: List<Slot>, val middleStart: Float, val middleEnd: Float, val dividers: List<Float>)
@@ -240,7 +241,7 @@ class CandidateStripView(context: Context) : View(context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) Typeface.create(Typeface.DEFAULT, 600, false) else Typeface.DEFAULT_BOLD
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 17f * d; textAlign = Paint.Align.CENTER }
     private val bold = Paint(text).apply { typeface = semibold }
-    private val formText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 20f * d; textAlign = Paint.Align.CENTER }
+    private val modeText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 14f * d; textAlign = Paint.Align.CENTER; typeface = semibold }
     private val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 16f * d
         typeface = Typeface.DEFAULT_BOLD
@@ -267,14 +268,24 @@ class CandidateStripView(context: Context) : View(context) {
     }
 
     /**
-     * The Fidel row (U1.1): the forms of the consonant just typed, [current] the order the core shows as the composition
-     * (-1: none). An empty list leaves the row.
+     * The writing-mode pill: [options] in cycle order (am/ti: Phonetic, Fidel, English; empty = no pill), [active] the
+     * current one.
      */
-    fun showFidelForms(forms: List<OrderFace>, current: Int) {
-        if (forms == fidelForms && current == fidelCurrent) return
-        fidelForms = forms
-        fidelCurrent = current
+    fun setModes(options: List<LayoutKind>, active: LayoutKind) {
+        if (options == modes && active == activeMode) return
+        modes = options
+        activeMode = active
         changed()
+    }
+
+    /**
+     * The pill's tap: moves to the next mode of [options][setModes] and reports it through [onModeSelected]; the
+     * controller applies it and remembers it for the language.
+     */
+    fun cycleMode() {
+        if (modes.size < 2) return
+        val next = modes[(modes.indexOf(activeMode) + 1) % modes.size]
+        if (next != activeMode) onModeSelected(next)
     }
 
     /** The shortcuts this field offers, in priority order; all of them, the overflow a drag away. */
@@ -371,28 +382,24 @@ class CandidateStripView(context: Context) : View(context) {
             return Geometry(w, out, x, w.toFloat(), dividers)
         }
         val toolsLabel = context.getString(R.string.tools_title)
-        // The Fidel row: the grid, then the consonant's forms (no microphone: the cells take the room).
-        if (fidelForms.isNotEmpty()) {
-            out += Slot(Target.Tools, gridHit, gridShape, toolsLabel)
-            val start = lead
-            val end = w - edge
-            val pitch = min((FORM_W_DP + FORM_GAP_DP) * d, (end - start) / fidelForms.size)
-            val gap = FORM_GAP_DP * d
-            val cellH = min(FORM_H_DP * d, h - 4f * d) // 2 dp of bar above and below, also at the 40 dp landscape height
-            fidelForms.forEachIndexed { i, f ->
-                val left = start + i * pitch
-                val hit = RectF(left, 0f, left + pitch, h)
-                val cell = RectF(left + gap / 2, cy - cellH / 2, left + pitch - gap / 2, cy + cellH / 2)
-                out += Slot(Target.Form(f.order), hit, cell, f.label, current = f.order == fidelCurrent)
-            }
-            return Geometry(w, out, start, end, dividers)
+        // The writing-mode pill (am/ti): a capsule sized by its label, at least [MODE_MIN_W_DP] wide (a 48 dp target).
+        val modeLabel = if (modes.isNotEmpty()) LanguageCatalog.writingModeLabel(activeMode) else ""
+        val modeW = max(MODE_MIN_W_DP * d, modeText.measureText(modeLabel) + 2 * MODE_PAD_DP * d)
+        val modeH = min(MODE_H_DP * d, h - 4f * d)
+        fun modeSlotAt(x: Float): Slot {
+            val shapeRect = RectF(x + 2f * d, cy - modeH / 2, x + 2f * d + modeW, cy + modeH / 2)
+            return Slot(Target.Mode, RectF(x, 0f, shapeRect.right + 4f * d, h), shapeRect, modeLabel)
         }
         val micHit = RectF(w - lead, 0f, w.toFloat(), h)
         val micShape = RectF(w - lead, 0f, w - edge, h)
         // Suggestions: the grid and the microphone stay where they are, three slots between them.
         if (items.isNotEmpty()) {
             out += Slot(Target.Tools, gridHit, gridShape, toolsLabel)
-            val start = lead
+            var start = lead
+            if (modes.isNotEmpty()) {
+                // The pill keeps its place after the grid; the candidates (scrolling sideways when crowded) take the rest.
+                out += modeSlotAt(lead).also { start = it.shape.right + 6f * d }
+            }
             val end = if (micShown) w - lead else w - edge
             val room = end - start
             // What Space commits is the middle slot: the correction it applies, else the composition (the core's first
@@ -453,13 +460,18 @@ class CandidateStripView(context: Context) : View(context) {
             else Item(Target.Shortcut(e.tool), button, h, if (e.tool == Tool.SETTINGS) context.getString(R.string.top_bar_settings) else toolLabel(context, e.tool), e.locked)
         val gridItem = Item(Target.Tools, button, h, toolsLabel)
         val micItem = if (micShown) Item(Target.Mic, button, h, context.getString(R.string.voice_mic)) else null
+        val modeItem = if (modes.isNotEmpty()) Item(Target.Mode, modeW, modeH, modeLabel) else null
         val row = buildList {
             add(gridItem)
-            if (!inlineShown) entries.forEach { add(shortcutItem(it)) }
+            if (!inlineShown) {
+                if (modeItem != null) add(modeItem)
+                entries.forEach { add(shortcutItem(it)) }
+            }
             if (micItem != null) add(micItem)
         }
         val gap = if (row.size < 2) 0f else (w - 2 * edge - row.sumOf { it.width.toDouble() }.toFloat()) / (row.size - 1)
-        if (gap >= 0f || row.size < 2) {
+        // Under the inline autofill chips the pill stays beside the grid (they start after it), so it is not spread out.
+        if ((gap >= 0f || row.size < 2) && !(inlineShown && modeItem != null)) {
             var x = edge
             // A touch target reaches half the gap to each neighbour (at most 12 dp), the end buttons the bar's edge.
             val reach = min(gap / 2, 12f * d)
@@ -475,16 +487,18 @@ class CandidateStripView(context: Context) : View(context) {
             }
             return Geometry(w, out, lead, if (micShown) out.last().hit.left else w - edge, dividers)
         }
-        // Too many for the width: the grid and the microphone keep their ends, the shortcuts scroll between them (nothing drops).
-        val start = lead
+        // Too many for the width (or inline chips): the grid, the mode pill and the microphone keep their places, the
+        // shortcuts scroll between them (nothing drops).
+        var start = lead
         val end = if (micShown) w - lead else w - edge
         val middle = row.filter { it.target is Target.Shortcut }
         val total = middle.sumOf { it.width.toDouble() }.toFloat()
+        recenter = false
+        out += Slot(Target.Tools, gridHit, gridShape, toolsLabel)
+        if (modeItem != null) out += modeSlotAt(lead).also { start = it.shape.right + 6f * d }
         scrollable = total > end - start
         maxScrollX = (total - (end - start)).coerceAtLeast(0f)
         scrollX = scrollX.coerceIn(0f, maxScrollX)
-        recenter = false
-        out += Slot(Target.Tools, gridHit, gridShape, toolsLabel)
         var sx = start - scrollX
         for (m in middle) {
             val shapeRect = RectF(sx, cy - min(m.height, h) / 2, sx + m.width, cy + min(m.height, h) / 2)
@@ -555,16 +569,7 @@ class CandidateStripView(context: Context) : View(context) {
                     canvas.drawText(s.label, s.shape.centerX(), cy - (p.descent() + p.ascent()) / 2, p)
                     if (save >= 0) canvas.restoreToCount(save)
                 }
-                is Target.Form -> {
-                    if (s.current || down) {
-                        shape.style = Paint.Style.FILL
-                        // The accent-soft fill: the accent at about 15% over the bar.
-                        shape.color = if (down && !s.current) divider else (theme.accent and 0x00FFFFFF) or SOFT_ALPHA
-                        canvas.drawRoundRect(s.shape, SLOT_RADIUS_DP * d, SLOT_RADIUS_DP * d, shape)
-                    }
-                    formText.color = if (s.current) theme.accentText else textColor
-                    canvas.drawText(s.label, s.shape.centerX(), cy - (formText.descent() + formText.ascent()) / 2, formText)
-                }
+                Target.Mode -> drawMode(canvas, s, down)
             }
         }
         for (x in g.dividers) if (x in g.middleStart..g.middleEnd) canvas.drawLine(x, cy - DIVIDER_DP * d / 2, x, cy + DIVIDER_DP * d / 2, line)
@@ -618,6 +623,28 @@ class CandidateStripView(context: Context) : View(context) {
         val size = ICON_DP * d
         ToolIcons.draw(context, canvas, icon, cx, cy, size, if (active) theme.onAccent else (tint ?: textColor), iconPaint)
         if (s.locked && !active) drawLock(canvas, cx + size / 2 - LOCK_DP * d / 4, cy + size / 2 - LOCK_DP * d / 4)
+    }
+
+    /**
+     * The writing-mode pill: an outlined capsule in the accent (the outline family of [ToolIcons]) with the mode's script
+     * label in the accent text colour; pressed = a subtle fill behind it.
+     */
+    private fun drawMode(canvas: Canvas, s: Slot, down: Boolean) {
+        val r = s.shape
+        val radius = r.height() / 2
+        if (down) {
+            shape.style = Paint.Style.FILL
+            shape.color = divider
+            canvas.drawRoundRect(r, radius, radius, shape)
+        }
+        shape.style = Paint.Style.STROKE
+        shape.strokeWidth = MODE_STROKE_DP * d
+        shape.color = theme.accent
+        val half = shape.strokeWidth / 2
+        canvas.drawRoundRect(r.left + half, r.top + half, r.right - half, r.bottom - half, radius - half, radius - half, shape)
+        shape.style = Paint.Style.FILL
+        modeText.color = theme.accentText
+        canvas.drawText(s.label, r.centerX(), r.centerY() - (modeText.descent() + modeText.ascent()) / 2, modeText)
     }
 
     private fun drawLock(canvas: Canvas, bx: Float, by: Float) {
@@ -710,7 +737,7 @@ class CandidateStripView(context: Context) : View(context) {
             Target.Mic -> onMic()
             Target.Action -> onPanelAction()
             is Target.Shortcut -> onShortcut(t.tool)
-            is Target.Form -> onFidelForm(t.order)
+            Target.Mode -> cycleMode()
             Target.Title -> Unit
         }
     }
@@ -807,7 +834,7 @@ class CandidateStripView(context: Context) : View(context) {
         Target.Mic -> 5
         Target.Action -> 6
         is Target.Candidate -> 100 + t.index
-        is Target.Form -> 200 + t.order
+        Target.Mode -> 7
         is Target.Shortcut -> 300 + t.tool.ordinal
     }
 
@@ -883,11 +910,10 @@ class CandidateStripView(context: Context) : View(context) {
                     node.isLongClickable = true
                     node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, context.getString(R.string.top_bar_candidate_add)))
                 }
-                is Target.Form -> {
+                Target.Mode -> {
                     node.className = Button::class.java.name
-                    node.contentDescription = s.label
-                    node.isSelected = s.current
-                    node.addAction(click)
+                    node.contentDescription = context.getString(R.string.top_bar_mode, LanguageCatalog.spokenWritingMode(activeMode))
+                    node.addAction(AccessibilityActionCompat(AccessibilityNodeInfoCompat.ACTION_CLICK, context.getString(R.string.top_bar_mode_change)))
                 }
             }
             if (s.target != Target.Title) node.isClickable = true
@@ -933,10 +959,11 @@ class CandidateStripView(context: Context) : View(context) {
         /** The icon size (dp) of the bar's buttons. */
         const val ICON_DP = 22f
 
-        /** The Fidel row's cells: 42 x 40 dp. */
-        const val FORM_W_DP = 42f
-        const val FORM_H_DP = 40f
-        private const val FORM_GAP_DP = 2f
+        /** The writing-mode pill: 30 dp tall, 6 dp padding at each side, at least 48 dp wide (the touch target), 1.5 dp outline. */
+        const val MODE_H_DP = 30f
+        private const val MODE_PAD_DP = 6f
+        const val MODE_MIN_W_DP = 48f
+        private const val MODE_STROKE_DP = 1.5f
 
         private const val SLOT_H_DP = 40f
         private const val SLOT_RADIUS_DP = 10f
@@ -962,6 +989,5 @@ class CandidateStripView(context: Context) : View(context) {
         const val WRITE_END: Int = 0xFFE255C4.toInt()
         private const val WRITE_TEXT: Int = 0xFFFFFFFF.toInt()
         private const val PRESS_SHADE: Int = 0x26000000
-        private const val SOFT_ALPHA: Int = 0x26000000
     }
 }

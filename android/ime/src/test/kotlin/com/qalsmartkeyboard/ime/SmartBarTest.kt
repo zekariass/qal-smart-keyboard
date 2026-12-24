@@ -21,10 +21,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * U1.1, the smart bar: each of its three states (tools, suggestions, Fidel row) at 360, 412 and 600 dp, checking which
- * buttons are present and in which order, the middle slot's emphasis, the autocorrection's accent tint, the Fidel row's
- * highlight and the TalkBack labels. The Figma frames: page 04, "1 · Typing — idle", "2 · Typing — suggestions",
- * "3 · Long-press — fidel family", "8 · English — autocorrect".
+ * U1.1, the smart bar: each of its states (tools, suggestions) at 360, 412 and 600 dp, checking which buttons are
+ * present and in which order, the middle slot's emphasis, the autocorrection's accent tint, the am/ti writing-mode pill
+ * and the TalkBack labels. The Figma frames: page 04, "1 · Typing — idle", "2 · Typing — suggestions",
+ * "8 · English — autocorrect". (The Fidel letter forms are the keyboard's bottom variant row, not on the bar.)
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -95,14 +95,111 @@ class SmartBarTest {
         for (w in widths) assertFalse(Target.Shortcut(Tool.THEME) in strip(w).targets())
     }
 
-    @Test fun noWritingModePillAtAnyWidthTheWritePillFollowsTheGrid() {
-        // U1.2: the writing-mode pill is gone (the globe's long press opens the language & typing sheet).
+    private val modes = listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC)
+
+    @Test fun withoutModesThereIsNoWritingModePillAndTheWritePillFollowsTheGrid() {
+        // om, en, ar and password fields offer no writing modes: no pill.
         for (w in widths) {
             val s = strip(w)
-            val shortcutSlots = s.slots().filter { it.target is Target.Shortcut }
-            for (sl in shortcutSlots) assertTrue("$w dp ${sl.target}", sl.hit.width() >= sl.shape.width() - 0.5f)
+            assertFalse("$w dp", Target.Mode in s.targets())
             assertEquals("$w dp", listOf(Target.Tools, Target.Shortcut(Tool.AI)), s.targets().take(2))
+            s.show(words("a", "b", "c"))
+            assertFalse("$w dp", Target.Mode in s.targets())
         }
+    }
+
+    @Test fun theWritingModePillSitsRightAfterTheGridInTheToolsState() {
+        for (w in widths) {
+            val s = strip(w)
+            s.setModes(modes, LayoutKind.PHONETIC)
+            assertEquals("$w dp", listOf(Target.Tools, Target.Mode, Target.Shortcut(Tool.AI)), s.targets().take(3))
+            val slots = s.slots()
+            assertEquals("$w dp", slots.sortedBy { it.shape.left }, slots)
+            val pill = slots[1]
+            assertTrue("$w dp touch ${pill.hit.width() / d}", pill.hit.width() >= 48f * d - 0.5f)
+            assertTrue("$w dp shape", pill.shape.width() >= 48f * d - 0.5f && pill.shape.height() <= 32f * d)
+            // From 412 dp every button is whole on the bar. On narrower bars the shortcuts no longer all fit beside the pill, so the
+            // middle scrolls sideways (grid, pill and microphone keep their places; the gear is a drag away, not dropped).
+            if (w >= 412) {
+                val gaps = slots.zipWithNext { a, b -> b.shape.left - a.shape.right }
+                assertTrue("$w dp: $gaps", gaps.min() >= 0f)
+            } else {
+                assertTrue("$w dp: the middle starts after the pill", s.middleRange().first >= pill.shape.right)
+            }
+            assertEquals("$w dp", Target.Shortcut(Tool.SETTINGS), s.targets().let { t -> t[t.indexOf(Target.Mic) - 1] }) // the gear stays
+            s.bitmap()
+        }
+    }
+
+    @Test fun theWritingModePillStaysBesideTheGridWhileComposingAndKeepsEveryCandidate() {
+        for (w in widths) {
+            val s = strip(w)
+            s.setModes(modes, LayoutKind.FIDEL)
+            s.show(words("ሰላም", "ሰላማ", "ሰለ", "ሰላሳ", "ሰማይ"))
+            val slots = s.slots()
+            assertEquals("$w dp", listOf(Target.Tools, Target.Mode), s.targets().take(2))
+            assertEquals("$w dp", Target.Mic, slots.last().target)
+            val pill = slots[1]
+            assertTrue("$w dp touch", pill.hit.width() >= 48f * d - 0.5f)
+            assertTrue("$w dp: the middle starts after the pill", s.middleRange().first >= pill.shape.right)
+            assertEquals("$w dp: nothing dropped", 5, s.targets().count { it is Target.Candidate })
+            assertEquals("ሀለመ", pill.label)
+            s.bitmap()
+        }
+    }
+
+    @Test fun theWritingModePillNamesTheModeByScriptAndATapCyclesPhoneticFidelEnglish() {
+        val s = strip(412)
+        var chosen: LayoutKind? = null
+        s.onModeSelected = { chosen = it }
+        s.setModes(modes, LayoutKind.PHONETIC)
+        assertEquals(LanguageCatalog.writingModeLabel(LayoutKind.PHONETIC), s.slots()[1].label)
+        s.activate(Target.Mode)
+        assertEquals(LayoutKind.FIDEL, chosen)
+        s.setModes(modes, LayoutKind.FIDEL)
+        assertEquals("ሀለመ", s.slots()[1].label)
+        s.activate(Target.Mode)
+        assertEquals(LayoutKind.ABC, chosen)
+        s.setModes(modes, LayoutKind.ABC)
+        assertEquals(LanguageCatalog.writingModeLabel(LayoutKind.ABC), s.slots()[1].label)
+        s.cycleMode()
+        assertEquals(LayoutKind.PHONETIC, chosen)
+        // A real touch on the pill does the same.
+        chosen = null
+        val c = s.slots()[1].hit
+        val t0 = android.os.SystemClock.uptimeMillis()
+        for (a in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
+            s.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, a, c.centerX(), c.centerY(), 0))
+        }
+        assertEquals(LayoutKind.PHONETIC, chosen)
+    }
+
+    @Test fun theWritingModePillIsAnnouncedAndOffersChangeWritingMode() {
+        val s = strip(412)
+        s.setModes(modes, LayoutKind.PHONETIC)
+        val n = s.accessibilityNodeProvider!!.createAccessibilityNodeInfo(s.idOf(Target.Mode))!!
+        assertEquals("Writing mode: ${LanguageCatalog.spokenWritingMode(LayoutKind.PHONETIC)}", n.contentDescription.toString())
+        assertTrue(n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK && it.label?.toString() == "Change writing mode" })
+        assertEquals("android.widget.Button", n.className.toString())
+    }
+
+    @Test fun inlineChipsStartAfterTheWritingModePill() {
+        for (w in widths) {
+            val s = strip(w)
+            s.setModes(modes, LayoutKind.PHONETIC)
+            s.inlineShown = true
+            assertEquals("$w dp", listOf(Target.Tools, Target.Mode, Target.Mic), s.targets())
+            assertTrue("$w dp", s.middleRange().first >= s.slots()[1].shape.right)
+        }
+    }
+
+    @Test fun theBarNeverShowsTheFidelFormsEvenWhileAConsonantIsPending() {
+        // The forms are the keyboard's bottom variant row; the bar keeps word suggestions (here Fidel words).
+        val s = strip(412)
+        s.setModes(modes, LayoutKind.FIDEL)
+        s.show(words("ሰላም", "ሰላማ", "ሰለ"))
+        assertEquals(3, s.targets().count { it is Target.Candidate })
+        assertEquals(setOf("ሰላም", "ሰላማ", "ሰለ"), s.slots().filter { it.target is Target.Candidate }.map { it.label }.toSet())
     }
 
     @Test fun theWritePillIsTheBrandGradientInEveryTheme() {
@@ -229,54 +326,6 @@ class SmartBarTest {
         assertEquals("Suggestion 1 of 2, Keep what you typed: teh", s.name(Target.Candidate(0)))
     }
 
-    // ---------------------------------------------------------------- Fidel row
-
-    private fun forms(): List<OrderFace> = listOf("ሀ", "ሁ", "ሂ", "ሃ", "ሄ", "ህ", "ሆ").mapIndexed { i, l -> OrderFace(i + 1, l, active = true) }
-
-    @Test fun theFidelRowIsGridThenTheConsonantsFormsWithTheCurrentOneHighlighted() {
-        for (w in widths) {
-            val s = strip(w)
-            s.showFidelForms(forms(), current = 6)
-            val slots = s.slots()
-            assertEquals("$w dp", listOf<Target>(Target.Tools) + (1..7).map { Target.Form(it) }, slots.map { it.target })
-            val cells = slots.drop(1)
-            assertEquals("$w dp", listOf("ሀ", "ሁ", "ሂ", "ሃ", "ሄ", "ህ", "ሆ"), cells.map { it.label })
-            assertEquals("$w dp", listOf(false, false, false, false, false, true, false), cells.map { it.current })
-            // 42 x 40 dp cells (a little narrower only when the bar is), right after the grid.
-            for (c in cells) {
-                assertEquals("$w dp", 40f * d, c.shape.height(), 0.5f)
-                assertTrue("$w dp ${c.shape.width() / d}", c.shape.width() <= 42f * d + 0.5f && c.shape.width() >= 36f * d)
-                assertTrue("$w dp touch", c.hit.width() >= 36f * d)
-            }
-            if (w >= 412) cells.forEach { assertEquals(42f * d, it.shape.width(), 0.5f) }
-            assertTrue("$w dp: after the grid", cells.first().shape.left >= slots.first().hit.right)
-            // The highlight is drawn: accent-soft fill in the current cell only.
-            val bmp = s.bitmap()
-            fun fill(c: CandidateStripView.Slot) = bmp.getPixel((c.shape.left + 3f * d).toInt(), c.shape.centerY().toInt())
-            assertNotEquals("$w dp", s.theme.stripBg, fill(cells[5]))
-            assertEquals("$w dp", s.theme.stripBg, fill(cells[0]))
-        }
-    }
-
-    @Test fun theFidelRowYieldsToNothingButAPanelAndTapsCommitTheForm() {
-        val s = strip(412)
-        var tapped = -1
-        s.onFidelForm = { tapped = it }
-        s.show(words("a", "b", "c"))
-        s.showFidelForms(forms(), current = 6)
-        assertEquals(Target.Form(1), s.slots()[1].target) // the Fidel row beats a stale candidate list
-        s.activate(Target.Form(4))
-        assertEquals(4, tapped)
-        assertEquals("ሃ", s.name(Target.Form(4)))
-        val node = s.accessibilityNodeProvider!!.createAccessibilityNodeInfo(s.idOf(Target.Form(6)))!!
-        assertTrue("the current form is announced as selected", node.isSelected)
-        assertFalse(s.accessibilityNodeProvider!!.createAccessibilityNodeInfo(s.idOf(Target.Form(2)))!!.isSelected)
-        s.showFidelForms(emptyList(), -1)
-        assertTrue(s.slots().any { it.target is Target.Candidate })
-        s.panelTitle = "Tools"
-        assertEquals(listOf(Target.Tools, Target.Title), s.targets())
-    }
-
     @Test fun everyBarElementHasAContentDescriptionForTalkBack() {
         val s = strip(412)
         s.show(words("ሰላም", "ሰላማ"))
@@ -284,11 +333,11 @@ class SmartBarTest {
             val n: AccessibilityNodeInfo = s.accessibilityNodeProvider!!.createAccessibilityNodeInfo(s.idOf(t))!!
             return (n.contentDescription ?: n.text ?: "").toString()
         }
-        for (state in 0..3) {
+        s.setModes(modes, LayoutKind.PHONETIC)
+        for (state in 0..2) {
             when (state) {
                 1 -> s.show(emptyList())
-                2 -> s.showFidelForms(forms(), 6)
-                3 -> { s.showFidelForms(emptyList(), -1); s.panelTitle = "Language & typing"; s.panelAction = "Manage" } // U1.2
+                2 -> { s.panelTitle = "Language & typing"; s.panelAction = "Manage" } // U1.2
             }
             for (sl in s.slots()) assertTrue("state $state ${sl.target}", describe(sl.target).isNotBlank())
         }
