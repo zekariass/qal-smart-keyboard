@@ -1,8 +1,11 @@
 package com.qalsmartkeyboard.ime
 
+import android.text.InputType
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import com.qalsmartkeyboard.ime.ai.AiActionsHolder
 import com.qalsmartkeyboard.ime.ai.AiPanelView
+import com.qalsmartkeyboard.ime.ai.AiToolHost
 import com.qalsmartkeyboard.ime.ai.AiToolbarView
 import com.qalsmartkeyboard.ime.ai.AiToolsPanelView
 import com.qalsmartkeyboard.ime.ai.ChatPanelView
@@ -29,9 +32,14 @@ import org.robolectric.annotation.Config
 class AiKeyAreaServiceTest {
     @After fun reset() = AiActionsHolder.resetForTest()
 
+    /** The service's field [name], or null when it is unset or (a view the service no longer has) does not exist. */
     @Suppress("UNCHECKED_CAST")
     private fun <T> KeyboardImeService.field(name: String): T? {
-        val f = KeyboardImeService::class.java.getDeclaredField(name)
+        val f = try {
+            KeyboardImeService::class.java.getDeclaredField(name)
+        } catch (e: NoSuchFieldException) {
+            return null
+        }
         f.isAccessible = true
         return f.get(this) as T?
     }
@@ -46,17 +54,43 @@ class AiKeyAreaServiceTest {
             Thread.sleep(50)
         }
         assertNotNull("the AI client attached", s.field<Any>("aiToolbar"))
+        s.onStartInput(EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            packageName = "com.example.notes"
+            fieldId = 0x7f0a0042
+        }, false)
+        // The Assist / Email and Chat views are built on the first open of a task: open one so they exist.
+        s.field<AiToolHost>("aiToolHost")!!.openEmail()
+        shadowOf(s.mainLooper).idle()
         val keys = s.field<KeyboardSurface>("surface")!!
         val keyArea = keys.preferredHeightPx()
         assertTrue(keyArea > 0)
-        val heights = linkedMapOf<String, Int>()
-        s.field<AiToolbarView>("aiView")?.let { heights["quick actions"] = it.heightProvider() }
-        s.field<TranslatePanelView>("translatePanel")?.let { heights["translate"] = it.heightProvider() }
-        s.field<TranslateLanguagesView>("translateLanguages")?.let { heights["translate languages"] = it.heightProvider() }
-        s.field<AiToolsPanelView>("aiToolsPanel")?.let { heights["tools grid"] = it.heightProvider() }
-        s.field<AiPanelView>("aiPanelView")?.let { heights["assist / email"] = it.heightProvider() }
-        s.field<ChatPanelView>("chatPanelView")?.let { heights["chat"] = it.heightProvider() }
-        assertTrue("the views exist: $heights", heights.size >= 3)
-        for ((name, h) in heights) assertEquals(name, keyArea, h)
+        val views = linkedMapOf<String, View?>(
+            "quick actions" to s.field<AiToolbarView>("aiView"),
+            "tools grid" to s.field<AiToolsPanelView>("aiToolsPanel"),
+            "assist / email" to s.field<AiPanelView>("aiPanelView"),
+            "chat" to s.field<ChatPanelView>("chatPanelView"),
+        )
+        for ((name, v) in views) assertNotNull("the $name view exists", v)
+        // Translate's views (being reworked separately) are checked when the service has them.
+        s.field<TranslatePanelView>("translatePanel")?.let { views["translate"] = it }
+        s.field<TranslateLanguagesView>("translateLanguages")?.let { views["translate languages"] = it }
+        val width = keys.resources.displayMetrics.widthPixels
+        for ((name, v) in views) {
+            val provided = when (v) {
+                is AiToolbarView -> v.heightProvider()
+                is AiToolsPanelView -> v.heightProvider()
+                is AiPanelView -> v.heightProvider()
+                is ChatPanelView -> v.heightProvider()
+                is TranslatePanelView -> v.heightProvider()
+                is TranslateLanguagesView -> v.heightProvider()
+                else -> error("unexpected view $name")
+            }
+            assertEquals("$name: its height comes from the key area", keyArea, provided)
+            // And the view really measures to it, whatever it holds.
+            v!!.visibility = View.VISIBLE
+            v.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            assertEquals("$name measures to the key area", keyArea, v.measuredHeight)
+        }
     }
 }
