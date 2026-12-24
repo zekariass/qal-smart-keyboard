@@ -43,10 +43,12 @@ class HomeScreenTest {
         firstName: String? = null,
         signedIn: Boolean = false,
         vaultLogins: Int? = 12,
+        planLabel: String? = null,
     ) = HomeUiState(
         firstName = firstName,
         signedIn = signedIn,
         plan = plan,
+        planLabel = planLabel,
         status = status,
         activeLanguageNames = listOf("አማርኛ", "English", "Afaan Oromoo"),
         missingPackNames = listOf("English"),
@@ -71,6 +73,31 @@ class HomeScreenTest {
         compose.onNodeWithTag(HOME_TIP_TAG).performScrollTo().assertIsDisplayed()
         compose.onNode(hasText(string(R.string.home_tip_format, string(R.string.home_tip_fidel)))).assertExists()
         compose.onAllNodesWithTag(HOME_STATUS_TAG).assertCountEquals(1)
+    }
+
+    // ---------------------------------------------------------------- the plan's name (U-R3: the server names it)
+
+    @Test fun aFreePlanShowsTheServersLabel() {
+        compose.showThemed { HomeScreen(state(plan = HomePlan.FREE, planLabel = "Basic"), HomeActions()) }
+        compose.onNode(hasText("Basic")).assertIsDisplayed()
+        compose.onAllNodes(hasText("Free plan")).assertCountEquals(0)
+    }
+
+    @Test fun aPaidPlanShowsTheServersLabel() {
+        compose.showThemed { HomeScreen(state(plan = HomePlan.PREMIUM, planLabel = "Zekey Plus"), HomeActions()) }
+        compose.onNode(hasText("Zekey Plus")).assertIsDisplayed()
+        compose.onAllNodes(hasText("Premium")).assertCountEquals(0)
+    }
+
+    @Test fun withoutAServerLabelTheGenericWordsShow() {
+        compose.showThemed { HomeScreen(state(plan = HomePlan.FREE, planLabel = "  "), HomeActions()) }
+        compose.onNode(hasText("Free plan")).assertIsDisplayed()
+    }
+
+    @Test fun anUnknownPlanWithoutALabelShowsNoPlanLine() {
+        compose.showThemed { HomeScreen(state(plan = HomePlan.UNKNOWN), HomeActions()) }
+        compose.onAllNodes(hasText("Free plan")).assertCountEquals(0)
+        compose.onAllNodes(hasText("Premium")).assertCountEquals(0)
     }
 
     @Test fun theGreetingCarriesTheFirstNameAndTheAvatarItsInitial() {

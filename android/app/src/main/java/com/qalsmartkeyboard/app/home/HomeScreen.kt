@@ -74,7 +74,7 @@ data class HomeUiState(
     /** A registered account is signed in: the avatar opens the account page, otherwise sign-in. */
     val signedIn: Boolean = false,
     val plan: HomePlan = HomePlan.FREE,
-    /** The server's name of a paid plan, when it sent one. */
+    /** The server's name of the plan (free or paid), when it sent one. */
     val planLabel: String? = null,
     val status: HomeStatus,
     /** The languages in use, named in themselves (the success card's second line). */
@@ -142,16 +142,25 @@ fun HomeScreen(
     }
 }
 
+/**
+ * The plan's name as people see it (U-R3): the server's label first, for every tier, and the generic "Free plan" or
+ * "Premium" words only when the server sent none; null while the plan is unknown and unnamed. Home, the account page and
+ * the settings hub all name the plan through this, so they never disagree.
+ */
+@Composable
+internal fun planDisplayName(plan: HomePlan, serverLabel: String?): String? =
+    serverLabel?.trim()?.takeIf { it.isNotEmpty() } ?: when (plan) {
+        HomePlan.FREE -> stringResource(R.string.home_plan_free)
+        HomePlan.PREMIUM -> stringResource(R.string.home_plan_premium)
+        HomePlan.UNKNOWN -> null
+    }
+
 @Composable
 private fun HomeHeader(state: HomeUiState, onAvatar: () -> Unit) {
     val colors = ZekeyTheme.colors
     val greeting = state.firstName?.trim()?.takeIf { it.isNotEmpty() }
         ?.let { stringResource(R.string.home_greeting_name, it) } ?: stringResource(R.string.home_greeting)
-    val plan = when (state.plan) {
-        HomePlan.FREE -> stringResource(R.string.home_plan_free)
-        HomePlan.PREMIUM -> state.planLabel ?: stringResource(R.string.home_plan_premium)
-        HomePlan.UNKNOWN -> null
-    }
+    val plan = planDisplayName(state.plan, state.planLabel)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s12)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
