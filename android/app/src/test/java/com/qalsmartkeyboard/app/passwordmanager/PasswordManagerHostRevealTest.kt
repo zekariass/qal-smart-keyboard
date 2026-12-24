@@ -2,11 +2,15 @@ package com.qalsmartkeyboard.app.passwordmanager
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import com.qalsmartkeyboard.api.generated.apis.PasswordVaultApi
 import com.qalsmartkeyboard.api.generated.apis.PasswordWebsiteCatalogApi
 import com.qalsmartkeyboard.app.R
@@ -18,6 +22,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -79,7 +84,10 @@ class PasswordManagerHostRevealTest {
 
     private fun host(repo: PasswordVaultRepository, withPrompt: Boolean = true) {
         compose.setContent {
-            PasswordManagerHost(repo, AccountStatus.Registered, onSignIn = {}, onBack = {}, revealPrompt = if (withPrompt) prompt else null)
+            // The master-password step in a popup: Robolectric never idles with a text field in a dialog window.
+            CompositionLocalProvider(LocalRevealDialogAsPopup provides true) {
+                PasswordManagerHost(repo, AccountStatus.Registered, onSignIn = {}, onBack = {}, revealPrompt = if (withPrompt) prompt else null)
+            }
         }
     }
 
@@ -142,16 +150,80 @@ class PasswordManagerHostRevealTest {
         waitFor { compose.secretInSemantics("alice-2") }
     }
 
-    @Test fun withoutAnyWayToConfirmTheValueStaysHiddenAndTheScreenSaysWhy() {
-        val repo = vault()
-        // No fake prompt: the test activity is no FragmentActivity, so no system prompt can be shown.
+    // ------------------------------------------------------------------ U5.2b: no screen lock, no biometric
+
+    private val master = "correct horse battery"
+
+    /** No fake prompt: the test activity is no FragmentActivity, so no system prompt can be shown (like a phone without a screen lock). */
+    private fun openDetailWithoutScreenLock(repo: PasswordVaultRepository) {
         host(repo, withPrompt = false)
         waitFor { shown("Bank") }
         compose.onNodeWithText("Bank").performClick()
         waitFor { shown(str(R.string.pm_delete)) }
         elapsed += 10 * 60_000L
         compose.onNodeWithContentDescription(str(R.string.pm_reveal_password)).performClick()
-        waitFor { shown(str(R.string.pm_reveal_unavailable)) }
+        waitFor { shown(str(R.string.pm_reveal_pw_title)) }
+    }
+
+    private fun typeMasterPassword(text: String) {
+        compose.onNode(hasSetTextAction()).performTextReplacement(text)
+        compose.onNodeWithText(str(R.string.pm_reveal_pw_confirm)).performClick()
+    }
+
+    @Test fun withoutAScreenLockTheMasterPasswordShowsItAndAWrongOneDoesNot() {
+        val repo = vault()
+        openDetailWithoutScreenLock(repo)
         assertFalse(compose.secretInSemantics(secret))
+        assertFalse("the old snackbar is gone", shown("lock the vault and unlock it again"))
+
+        typeMasterPassword("not the password")
+        waitFor { shown(str(R.string.pm_err_wrong_password)) }
+        assertFalse(compose.secretInSemantics(secret))
+        assertTrue("the dialog stays open for another try", shown(str(R.string.pm_reveal_pw_title)))
+        assertTrue(repo.isUnlocked())
+        assertFalse("a wrong password does not restart the window", repo.unlockMoment.isFresh())
+
+        typeMasterPassword(master)
+        waitFor { compose.secretInSemantics(secret) }
+        assertFalse(shown(str(R.string.pm_reveal_pw_title)))
+        assertTrue("the right password restarts the five minutes", repo.unlockMoment.isFresh())
+        assertTrue(repo.isUnlocked())
+    }
+
+    @Test fun cancellingThePasswordKeepsItHiddenAndForgetsWhatWasTyped() {
+        val repo = vault()
+        openDetailWithoutScreenLock(repo)
+        compose.onNode(hasSetTextAction()).performTextReplacement("half-typed")
+        compose.onNodeWithText(str(R.string.pm_cancel)).performClick()
+        waitFor { !shown(str(R.string.pm_reveal_pw_title)) }
+        assertFalse(compose.secretInSemantics(secret))
+
+        compose.onNodeWithContentDescription(str(R.string.pm_reveal_password)).performClick()
+        waitFor { shown(str(R.string.pm_reveal_pw_title)) }
+        compose.onNodeWithText(str(R.string.pm_reveal_pw_confirm)).assertIsNotEnabled()
+        assertFalse("the field starts empty again", compose.secretInSemantics("half-typed"))
+    }
+
+    @Test fun aLockWhileTheDialogIsOpenClosesItAndShowsNothing() {
+        val repo = vault()
+        openDetailWithoutScreenLock(repo)
+        compose.runOnUiThread { repo.lock() }
+        waitFor { !shown(str(R.string.pm_reveal_pw_title)) }
+        assertFalse(compose.secretInSemantics(secret))
+        assertFalse(repo.isUnlocked())
+    }
+
+    @Test fun checkingTheMasterPasswordChangesNeitherTheLockNorTheUnlockMoment() {
+        val repo = vault()
+        elapsed += 6 * 60_000L
+        runBlocking {
+            assertFalse(repo.verifyMasterPassword("not the password".toCharArray()))
+            assertTrue(repo.isUnlocked())
+            assertFalse(repo.unlockMoment.isFresh())
+            assertTrue(repo.verifyMasterPassword(master.toCharArray()))
+        }
+        assertTrue(repo.isUnlocked())
+        assertFalse("only the gate restarts the window, after a right password", repo.unlockMoment.isFresh())
+        assertTrue(repo.unlockMoment.isSet)
     }
 }

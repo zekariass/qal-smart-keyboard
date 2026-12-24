@@ -178,6 +178,13 @@ class PasswordVaultRepository(
      */
     internal val unlockMoment = VaultUnlockMoment(elapsedClock)
 
+    /**
+     * Wrong master passwords typed to show a secret on a phone without a screen lock (U5.2b), on [elapsedClock]. Memory
+     * only; kept here rather than in the screen, so closing and reopening the dialog or the password manager does not
+     * reset it.
+     */
+    internal val revealPasswordThrottle = RevealPasswordThrottle(elapsedClock)
+
     private val syncStateFlow = MutableStateFlow(VaultSyncState(lastSyncedAt = prefs.getLong(KEY_LAST_SYNC, 0L).takeIf { it > 0 },
         recoveryKeyReplaced = prefs.contains(KEY_RECOVERY_REPLACED)))
 

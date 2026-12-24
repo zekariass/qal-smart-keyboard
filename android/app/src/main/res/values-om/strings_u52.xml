@@ -3,6 +3,5 @@
 <resources>
     <string name="pm_reveal_auth_title">Ati ta\'uu kee mirkaneessi</string>
     <string name="pm_reveal_auth_subtitle">Vault-iin daqiiqaa 5 ol banamee tureera. Kana agarsiisuuf mirkaneessi.</string>
-    <string name="pm_reveal_unavailable">Kana agarsiisuuf, bilbila kana irratti cufaa iskiriinii qopheessi, ykn vault-ii cufiitii irra deebi\'ii bani.</string>
     <string name="pm_reveal_failed">Ati ta\'uu kee mirkaneessuun hin danda\'amne. Dhokatee tura.</string>
 </resources>

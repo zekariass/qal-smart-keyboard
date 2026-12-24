@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.2b, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_reveal_pw_title">Jecha icitii guddaa kee galchi</string>
+    <string name="pm_reveal_pw_body">Bilbilli kee cufaa iskiriinii hin qabu, kanaaf Zekey kana agarsiisuuf jecha icitii guddaa kee si gaafata.</string>
+    <string name="pm_reveal_pw_confirm">Mirkaneessi</string>
+    <string name="pm_reveal_pw_checking">Mirkaneessaa jira…</string>
+    <plurals name="pm_reveal_pw_wait">
+        <item quantity="one">Yaaliin dogoggoraa baay\'ee ta\'eera. Sekondii %1$d booda irra deebi\'ii yaali.</item>
+        <item quantity="other">Yaaliin dogoggoraa baay\'ee ta\'eera. Sekondii %1$d booda irra deebi\'ii yaali.</item>
+    </plurals>
+</resources>

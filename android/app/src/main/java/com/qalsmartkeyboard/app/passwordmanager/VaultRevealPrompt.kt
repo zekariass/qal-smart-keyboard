@@ -23,6 +23,17 @@ internal object RevealAuthenticators {
         else -> BIOMETRIC_WEAK or DEVICE_CREDENTIAL
     }
 
+    /**
+     * The authenticators the reveal prompt asks for on [sdk], or null when [canAuthenticate] (BiometricManager's) says
+     * none of them is set up: no screen lock and no enrolled biometric. Then no system prompt can be shown and the
+     * password manager asks for the master password instead (U5.2b).
+     */
+    fun available(sdk: Int, canAuthenticate: (Int) -> Int): Int? {
+        val strong = canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+        val authenticators = forSdk(sdk, strong)
+        return authenticators.takeIf { canAuthenticate(it) == BiometricManager.BIOMETRIC_SUCCESS }
+    }
+
     /** How a system prompt error ends the request: a cancel says nothing, everything else says it could not confirm. */
     fun failureFor(errorCode: Int): RevealPromptFailure = when (errorCode) {
         BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON, BiometricPrompt.ERROR_CANCELED -> RevealPromptFailure.CANCELLED
@@ -39,9 +50,8 @@ internal object RevealAuthenticators {
  */
 internal fun biometricRevealPrompt(host: FragmentActivity) = RevealPrompt { onSuccess, onFailure ->
     val manager = BiometricManager.from(host)
-    val strong = manager.canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
-    val authenticators = RevealAuthenticators.forSdk(Build.VERSION.SDK_INT, strong)
-    if (manager.canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+    val authenticators = RevealAuthenticators.available(Build.VERSION.SDK_INT, manager::canAuthenticate)
+    if (authenticators == null) {
         onFailure(RevealPromptFailure.UNAVAILABLE)
         return@RevealPrompt
     }
