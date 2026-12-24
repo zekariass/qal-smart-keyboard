@@ -50,10 +50,12 @@ final class TemplatedEmailCodeSender implements EmailCodeSender {
 			provider.send(message.to(), subject(message), body(message));
 		}
 		catch (RuntimeException e) {
+			boolean transientFailure = e instanceof EmailProviderException p && p.transientFailure();
 			count(provider.id(), message.kind(), "failed");
-			log.warn("E-mail provider {} rejected a {} message ({})", provider.id(), message.kind(),
-					e.getClass().getName());
-			throw new EmailDeliveryException("E-mail provider " + provider.id() + " did not accept the message");
+			log.warn("E-mail provider {} rejected a {} message ({}, {})", provider.id(), message.kind(),
+					e.getClass().getName(), transientFailure ? "transient" : "permanent");
+			throw new EmailDeliveryException("E-mail provider " + provider.id() + " did not accept the message",
+					transientFailure);
 		}
 		count(provider.id(), message.kind(), "accepted");
 	}

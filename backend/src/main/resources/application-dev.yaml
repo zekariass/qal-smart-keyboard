@@ -33,9 +33,12 @@ qal:
       capture:
         endpoint-enabled: true
     email:
-      provider: capture            # ADR 0033: in-memory capture, GET /dev/email/last?to=user%40example.com
+      # ADR 0033: in-memory capture, GET /dev/email/last?to=user%40example.com. Set QAL_EMAIL_PROVIDER=zeptomail (+
+      # QAL_ZEPTOMAIL_TOKEN, QAL_EMAIL_FROM_ADDRESS) to send real e-mail; run-backend-dev.sh then turns the capture
+      # endpoint off (QAL_EMAIL_CAPTURE_ENDPOINT=false), because it only works with the capture provider.
+      provider: ${QAL_EMAIL_PROVIDER:capture}
       capture:
-        endpoint-enabled: true
+        endpoint-enabled: ${QAL_EMAIL_CAPTURE_ENDPOINT:true}
   ai:
     mock:
       enabled: true
