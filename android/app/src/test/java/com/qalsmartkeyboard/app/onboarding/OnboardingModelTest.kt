@@ -145,7 +145,6 @@ class OnboardingModelTest {
         assertEquals("om", d.order.first())
         assertEquals(listOf("om", "ti", "en", "am", "ar"), d.moveTo("am", 3).order)
         // Latin-only languages cannot be given a Fidel mode.
-        assertEquals(d, d.withMode("om", InputMode.DIRECT_SCRIPT_LAYOUT))
     }
 
     // --- state machine over the real repository ---
@@ -175,15 +174,15 @@ class OnboardingModelTest {
         m.next()
         assertEquals(LANGUAGES, m.state.value.step)
 
-        m.edit { it.makePrimary("ti").withMode("ti", InputMode.DIRECT_SCRIPT_LAYOUT).toggle("om") }
+        m.edit { it.makePrimary("ti").toggle("om") }
         assertEquals(KeyboardSettings.DEFAULT, repo.current()) // nothing saved before Continue
         m.next()
         assertEquals(TRY_IT, m.state.value.step)
 
         val saved = repo.current()
         assertEquals(listOf("ti", "am", "om", "en", "ar"), saved.languages.map { it.languageCode })
-        assertEquals(listOf("ti", "am", "en"), saved.enabledLanguages)
-        assertEquals(InputMode.DIRECT_SCRIPT_LAYOUT, saved.language("ti")!!.inputMode)
+        assertEquals(listOf("ti", "am", "en", "ar"), saved.enabledLanguages)
+        assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, saved.language("ti")!!.inputMode)
         assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, saved.language("am")!!.inputMode) // ADR 0007 U3 default kept
         assertFalse(repo.onboardingCompleted.first())
 
@@ -259,58 +258,6 @@ class OnboardingModelTest {
         assertTrue(repo.onboardingCompleted.first())
     }
 
-    @Test fun changedModeForgetsRememberedLayoutButUnchangedKeepsIt() = runBlocking {
-        val repo = open()
-        repo.setLastMode("am", "PHONETIC")
-        repo.setLastMode("ti", "FIDEL")
-        repo.update { it.copy(writingModes = mapOf("am" to "ABC", "ti" to "FIDEL")) }
-        val m = OnboardingModel(repo)
-        m.start()
-        m.onSystemState(both)
-        m.edit { it.withMode("am", InputMode.DIRECT_SCRIPT_LAYOUT) }
-        m.edit { it } // no-op edit
-        advanceTo(m, LANGUAGES)
-        m.next()
-        val s = repo.current()
-        assertEquals(null, s.lastModes["am"])
-        assertEquals("FIDEL", s.lastModes["ti"])
-        assertEquals(null, s.writingModes["am"]) // the English writing mode chosen earlier is forgotten too
-        assertEquals("FIDEL", s.writingModes["ti"])
-    }
-
-    /** ADR 0044: Amharic starts in Phonetic; onboarding shows the mode the keyboard opens in and its pick wins. */
-    @Test fun amharicStartsPhoneticAndTheDraftShowsTheModeInForce() = runBlocking {
-        val phonetic = InputMode.PHONETIC_LATIN_TO_NATIVE
-        // Fresh install, the flow's own default and a state restored after process death: Phonetic.
-        assertEquals(phonetic, LanguageDraft.from(KeyboardSettings.DEFAULT).modes["am"])
-        assertEquals(phonetic, OnboardingState().draft.modes["am"])
-        assertEquals(phonetic, OnboardingState().draft.modes["ti"])
-        val fresh = open()
-        val first = OnboardingModel(fresh)
-        first.start()
-        first.onSystemState(both)
-        advanceTo(first, LANGUAGES)
-        first.next() // LANGUAGES -> TRY_IT, untouched
-        assertEquals(phonetic, fresh.current().modeInForce("am"))
-        restart()
-
-        // The keyboard was used before (Fidel picked there): a re-run shows Fidel, not the stale setting.
-        val repo = open()
-        repo.update { it.copy(writingModes = mapOf("am" to "FIDEL"), lastModes = mapOf("am" to "FIDEL")) }
-        val m = OnboardingModel(repo)
-        m.start(restoreProgress = false)
-        m.onSystemState(both)
-        assertEquals(InputMode.DIRECT_SCRIPT_LAYOUT, m.state.value.draft.modes["am"])
-        m.edit { it.withMode("am", phonetic) }
-        advanceTo(m, LANGUAGES)
-        m.next()
-        val s = repo.current()
-        assertEquals(phonetic, s.modeInForce("am")) // the keyboard opens in Phonetic now
-        assertEquals(phonetic, s.language("am")!!.inputMode)
-        assertEquals(null, s.writingModes["am"])
-        assertEquals(null, s.lastModes["am"])
-    }
-
     @Test fun interruptedFlowRestoresStepAndDraftAfterColdRestart() = runBlocking {
         var repo = open()
         var m = OnboardingModel(repo)
@@ -332,7 +279,7 @@ class OnboardingModelTest {
 
     @Test fun progressSavedByTheTenStepFlowResumesOnTheMatchingStep() = runBlocking {
         var repo = open()
-        repo.saveOnboardingProgress(OnboardingProgressSnapshot(step = "SELECT", languageOrder = listOf("ti"), enabledLanguages = setOf("ti"), languageModes = emptyMap()))
+        repo.saveOnboardingProgress(OnboardingProgressSnapshot(step = "SELECT", languageOrder = listOf("ti"), enabledLanguages = setOf("ti"), ))
         restart()
         repo = open()
         val m = OnboardingModel(repo)

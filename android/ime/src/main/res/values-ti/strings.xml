@@ -366,7 +366,6 @@
     <string name="voice_selected">ተመሪጹ</string>
     <string name="voice_err_language">ብድምጺ ምጽሓፍ ብ%1$s ኣብ ኣገልግሎት ዘረባ እዚ ስልኪ ኣይርከብን። እንግሊዝኛ ፈትኑ፣ ወይ ኣገልግሎታት ዘረባ Google ኣውርዱ ወይ ኣሐድሱ።</string>
     <string name="voice_err_language_other">ብድምጺ ምጽሓፍ ብ%1$s ኣብ ኣገልግሎት ዘረባ እዚ ስልኪ ኣይርከብን። ካልእ ቋንቋ ፈትኑ፣ ወይ ኣገልግሎታት ዘረባ Google ኣውርዱ ወይ ኣሐድሱ።</string>
-    <string name="voice_err_language_maybe">ብድምጺ ምጽሓፍ ብ%1$s ኣብ ኣገልግሎት ዘረባ እዚ ስልኪ ዘይርከብ ክኸውን ይኽእል። ደጊምኩም ፈትኑ፣ እንግሊዝኛ ፈትኑ፣ ወይ ኣገልግሎታት ዘረባ Google ኣውርዱ ወይ ኣሐድሱ።</string>
     <string name="voice_err_language_download">ብድምጺ ምጽሓፍ ብ%1$s ኣብዚ ስልኪ ምውራድ ቋንቋ ወይ ምትእስሳር ኢንተርነት የድልዮ። ምስ ኢንተርነት ተራኸቡ፣ ወይ ኣብ ቅጥዕታት ብድምጺ ምጽሓፍ ስልክኹም ነቲ ቋንቋ ኣውርድዎ።</string>
     <string name="voice_err_network">ብድምጺ ምጽሓፍ ሕጂ ምትእስሳር ኢንተርነት የድልዮ። ምትእስሳርኩም ተቖጻጺርኩም ደጊምኩም ፈትኑ።</string>
     <string name="voice_err_audio">ማይክሮፎን ኣይርከብን። ካልእ ኣፕ ይጥቀመሉ ክኸውን ይኽእል፣ ወይ ኣብ ቅጥዕታት ስልክኹም ፍቓድ ማይክሮፎን ዕጹው ክኸውን ይኽእል።</string>

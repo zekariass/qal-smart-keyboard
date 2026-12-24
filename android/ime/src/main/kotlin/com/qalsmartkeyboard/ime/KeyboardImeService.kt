@@ -335,8 +335,6 @@ class KeyboardImeService : InputMethodService() {
     private val settingsPrefs by lazy {
         SettingsPreferences(
             { snapshot.current },
-            saveLastMode = { lang, mode -> snapshot.launchUpdate { it.copy(lastModes = it.lastModes + (lang to mode)) } },
-            saveWritingMode = { lang, mode -> snapshot.launchUpdate { it.copy(writingModes = it.writingModes + (lang to mode)) } },
             saveSettings = { transform -> snapshot.launchUpdate(transform) },
         )
     }
@@ -2197,7 +2195,7 @@ class KeyboardImeService : InputMethodService() {
             // from a field that only turns suggestions off (V2 M1).
             fieldHints = listOfNotNull(info.hintText, info.label, info.fieldName).joinToString(" "),
         )
-        controller.startField(profile)
+        controller.startField(profile, sameField = restarting)
         voice.onFieldStarted(VoiceController.fieldAllowsVoice(profile, info.privateImeOptions), sameField = restarting)
         if (!restarting) voice.onEditorChanged() // T8.12: a new field; the follow-up strip goes away
         tools.close() // a new field: the tools, clipboard and AI tools panels start closed

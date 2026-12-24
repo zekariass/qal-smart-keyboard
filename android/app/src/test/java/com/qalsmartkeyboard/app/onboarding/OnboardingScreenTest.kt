@@ -205,6 +205,7 @@ class OnboardingScreenTest {
     }
 
     @Test fun onlyCheckedRowsHaveADragHandle() {
+        draft = draft.copy(enabled = draft.enabled - "ar")
         show(OnboardingStep.LANGUAGES, both)
         val enabled = draft.enabled
         assertTrue("ar" !in enabled)
@@ -214,6 +215,7 @@ class OnboardingScreenTest {
     }
 
     @Test fun tappingARowTogglesItAndTheDefaultFollowsTheFirstChecked() {
+        draft = draft.copy(enabled = draft.enabled - "ar")
         show(OnboardingStep.LANGUAGES, both)
         compose.onNodeWithTag(onbLanguageRowTag("ar")).performScrollTo().performClick()
         assertTrue("ar" in draft.enabled)

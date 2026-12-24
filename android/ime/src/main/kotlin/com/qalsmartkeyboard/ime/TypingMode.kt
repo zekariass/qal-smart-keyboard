@@ -18,8 +18,8 @@ enum class LayoutKind(val phonetic: Boolean, val latin: Boolean) {
     ARABIC(phonetic = false, latin = false),
 
     /**
-     * Latin passthrough in any language (core `Abc`). For am/ti this is the **English** writing mode
-     * (remembered like Fidel and Phonetic); for om it is the temporary ABC toggle.
+     * Latin passthrough in any language (core `Abc`). For om and en it is the temporary ABC layout. For am/ti it is only
+     * what fields that must stay Latin (password, e-mail) use: never a writing choice, English being its own language.
      */
     ABC(phonetic = false, latin = true),
 }
@@ -53,10 +53,10 @@ object LanguageCatalog {
 
     /**
      * Whether the language has the Latin ABC layout as a writing choice in text fields (the one-tap ABC key and the
-     * last stop of the globe long-press cycle). Arabic has none, like Gboard: Latin text is one globe tap away in
-     * English, and a Latin "Arabic" layout would only mislabel the text (ADR 0034).
+     * language sheet's chip). Arabic, Amharic and Tigrinya have none: Latin text is one globe tap away in English, and a
+     * Latin "Arabic" or "Amharic" layout would only mislabel the text (ADR 0034, ADR 0007).
      */
-    fun hasAbcLayout(language: String) = language != "ar"
+    fun hasAbcLayout(language: String) = language != "ar" && !isEthiopic(language)
 
     /**
      * Languages whose words the personal dictionary learns (A1.8): those with a core dictionary, and Arabic, whose
@@ -75,12 +75,10 @@ object LanguageCatalog {
     fun isEthiopic(language: String) = language == "am" || language == "ti"
 
     /**
-     * The writing modes of am/ti in the order the bar's mode toggle cycles them: Phonetic → Fidel →
-     * English (= [LayoutKind.ABC], Latin with no transliteration) → Phonetic. om and en have a single
-     * mode and no toggle. Language and writing mode are separate: the language stays am/ti in English mode.
+     * The writing modes of am/ti, which the bar's mode toggle switches between: Phonetic and Fidel. Phonetic is what
+     * the language opens in every time it becomes active. om and en have a single mode and no toggle.
      */
-    fun writingModes(language: String): List<LayoutKind> =
-        if (isEthiopic(language)) listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC) else emptyList()
+    fun writingModes(language: String): List<LayoutKind> = if (isEthiopic(language)) nativeKinds(language) else emptyList()
 
     /** The selector's name of a writing mode (am/ti): the script each mode types — ሀለመ, A→አ, abc. */
     fun writingModeLabel(kind: LayoutKind) = when (kind) {
@@ -244,22 +242,6 @@ object DefaultEnabledLanguages : EnabledLanguages {
  * cheap and non-blocking (a cached snapshot); writes are fire-and-forget.
  */
 interface ModePreferences {
-    /** The layout to start a language on when it has no remembered one (the language's input-mode setting). */
-    fun preferredKind(language: String): LayoutKind? = null
-
-    /** The last native layout used in [language]. */
-    fun lastNative(language: String): LayoutKind? = null
-
-    fun setLastNative(language: String, kind: LayoutKind) {}
-
-    /**
-     * The writing mode last selected in [language] (am/ti: Fidel, Phonetic or English = ABC), or null
-     * when none was saved yet (then [lastNative] and [preferredKind] decide).
-     */
-    fun writingMode(language: String): LayoutKind? = null
-
-    fun setWritingMode(language: String, kind: LayoutKind) {}
-
     /** Whether the candidate strip is shown for [language]'s phonetic mode. */
     fun showCandidates(language: String): Boolean = true
 
@@ -315,12 +297,6 @@ interface ModePreferences {
 
 /** In-memory preferences: used by tests and before settings load. */
 open class InMemoryModePreferences : ModePreferences {
-    private val last = HashMap<String, LayoutKind>()
-    private val writing = HashMap<String, LayoutKind>()
-    override fun lastNative(language: String) = last[language]
-    override fun setLastNative(language: String, kind: LayoutKind) { last[language] = kind }
-    override fun writingMode(language: String) = writing[language]
-    override fun setWritingMode(language: String, kind: LayoutKind) { writing[language] = kind }
     private val latin = HashMap<String, LatinLayout>()
     private val fidel = HashMap<String, FidelVariant>()
     override fun latinLayout(language: String) = latin[language] ?: LatinLayout.DEFAULT

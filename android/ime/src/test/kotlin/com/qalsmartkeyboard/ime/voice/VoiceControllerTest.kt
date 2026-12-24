@@ -175,18 +175,16 @@ class VoiceControllerTest {
         assertTrue(h.c.state is VoiceState.Failed)
     }
 
-    @Test fun aGenericErrorOnAnUntriedLanguageSaysItMayNotBeSupported() {
+    @Test fun aGenericErrorIsNeverBlamedOnTheLanguage() {
         val h = H(lang = "om", languages = emptyMap())
         h.c.onMicTapped()
         h.listener.onError(VoiceErrorKind.SERVER)
-        assertEquals(VoiceState.Failed(VoiceErrorKind.LANGUAGE_MAYBE_UNSUPPORTED, "om-ET"), h.c.state)
-        // Once the language produced a result, the same error is just a server error.
-        h.c.retry()
-        h.listener.onReady()
-        h.listener.onFinal("nagaa")
-        h.c.onMicTapped()
-        h.listener.onError(VoiceErrorKind.SERVER)
         assertEquals(VoiceState.Failed(VoiceErrorKind.SERVER, "om-ET"), h.c.state)
+    }
+
+    @Test fun amharicOromoAndTigrinyaAreNeverDoubtedBeforeATry() {
+        for (tag in listOf("am-ET", "om-ET", "ti-ET", "ti-ER", "am_et")) assertTrue(tag, VoiceLanguages.neverDoubted(tag))
+        for (tag in listOf("en-US", "ar-SA", "so-SO")) assertFalse(tag, VoiceLanguages.neverDoubted(tag))
     }
 
     @Test fun englishGenericErrorsAreNotBlamedOnTheLanguage() {

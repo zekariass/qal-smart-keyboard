@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.app.settings
 import com.qalsmartkeyboard.app.themes.stripThemeIds
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.LayoutKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,30 +61,25 @@ class SettingsLogicTest {
         assertFalse(languageMatches("tig", "am", "አማርኛ", "Amharic"))
     }
 
-    @Test fun modeCardsCoverAmharicAndTigrinyOnly() {
+    @Test fun gridCardsCoverAmharicAndTigrinyaOnly() {
         assertEquals(TypingModeCard.entries, LanguageTyping.cards("am"))
         assertEquals(TypingModeCard.entries, LanguageTyping.cards("ti"))
         for (code in listOf("om", "en", "ar")) assertTrue(LanguageTyping.cards(code).isEmpty())
         assertNull(LanguageTyping.selected(KeyboardSettings.DEFAULT.sanitized(), "om"))
     }
 
-    @Test fun pickingAModeCardSavesTheModeAndTheGridVariantAndReadsBack() {
+    @Test fun pickingAGridCardSavesOnlyTheGridVariant() {
         var s = KeyboardSettings.DEFAULT.sanitized()
-        assertEquals(TypingModeCard.PHONETIC, LanguageTyping.selected(s, "am"))
-        for (card in TypingModeCard.entries) {
+        assertEquals(TypingModeCard.TWO_KEY, LanguageTyping.selected(s, "am"))
+        for (card in listOf(TypingModeCard.LONG_PRESS, TypingModeCard.TWO_KEY)) {
+            val before = s
             s = LanguageTyping.apply(s, "am", card)
             assertEquals(card, LanguageTyping.selected(s, "am"))
-            assertEquals(card.inputMode, s.language("am")?.inputMode)
-            assertEquals(card.variant?.name ?: s.fidelLayouts["am"], s.fidelLayouts["am"]) // only the grid cards write a variant
+            assertEquals(card.variant.name, s.fidelLayouts["am"])
+            assertEquals(before.languages, s.languages) // the start mode is not a setting: Phonetic always
         }
-        // ABC is the keyboard's saved English writing mode; picking a card replaces what the keyboard remembered.
-        s = KeyboardSettings.DEFAULT.sanitized().copy(writingModes = mapOf("ti" to "FIDEL"), lastModes = mapOf("ti" to "FIDEL"))
-        assertEquals(TypingModeCard.TWO_KEY, LanguageTyping.selected(s, "ti"))
-        s = LanguageTyping.apply(s, "ti", TypingModeCard.PHONETIC)
-        assertEquals(TypingModeCard.PHONETIC, LanguageTyping.selected(s, "ti"))
-        assertNull(s.writingModes["ti"])
-        assertNull(s.lastModes["ti"])
-        // The other language is untouched.
-        assertEquals(TypingModeCard.PHONETIC, LanguageTyping.selected(s, "am"))
+        assertEquals(TypingModeCard.TWO_KEY, LanguageTyping.selected(s, "ti")) // the other language is untouched
+        assertEquals(s, LanguageTyping.apply(s, "om", TypingModeCard.LONG_PRESS))
+        assertEquals(LayoutKind.PHONETIC, LanguageTyping.row(s, "am").mode.kind)
     }
 }

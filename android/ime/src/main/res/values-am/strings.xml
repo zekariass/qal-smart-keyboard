@@ -365,7 +365,6 @@
     <string name="voice_selected">ተመርጧል</string>
     <string name="voice_err_language">በ%1$s በድምፅ መተየብ በዚህ ስልክ የንግግር አገልግሎት ላይ አይገኝም። እንግሊዝኛ ይሞክሩ፣ ወይም የGoogle የንግግር አገልግሎቶችን ይጫኑ ወይም ያዘምኑ።</string>
     <string name="voice_err_language_other">በ%1$s በድምፅ መተየብ በዚህ ስልክ የንግግር አገልግሎት ላይ አይገኝም። ሌላ ቋንቋ ይሞክሩ፣ ወይም የGoogle የንግግር አገልግሎቶችን ይጫኑ ወይም ያዘምኑ።</string>
-    <string name="voice_err_language_maybe">በ%1$s በድምፅ መተየብ በዚህ ስልክ የንግግር አገልግሎት ላይ ላይገኝ ይችላል። እንደገና ይሞክሩ፣ እንግሊዝኛ ይሞክሩ፣ ወይም የGoogle የንግግር አገልግሎቶችን ይጫኑ ወይም ያዘምኑ።</string>
     <string name="voice_err_language_download">በ%1$s በድምፅ መተየብ በዚህ ስልክ ላይ የቋንቋ ማውረድ ወይም የኢንተርኔት ግንኙነት ያስፈልገዋል። ከኢንተርኔት ጋር ይገናኙ፣ ወይም ቋንቋውን በስልክዎ የድምፅ መተየቢያ ቅንብሮች ውስጥ ያውርዱ።</string>
     <string name="voice_err_network">በድምፅ መተየብ አሁን የኢንተርኔት ግንኙነት ያስፈልገዋል። ግንኙነትዎን ይፈትሹና እንደገና ይሞክሩ።</string>
     <string name="voice_err_audio">ማይክሮፎኑ አይገኝም። ሌላ መተግበሪያ እየተጠቀመበት ሊሆን ይችላል፣ ወይም የማይክሮፎን ፈቃድ በስልክዎ ቅንብሮች ውስጥ ጠፍቶ ሊሆን ይችላል።</string>

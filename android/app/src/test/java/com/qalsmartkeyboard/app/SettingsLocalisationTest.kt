@@ -117,7 +117,7 @@ class SettingsLocalisationTest {
         // The Amharic page: the mode cards, numerals and Remove.
         compose.onNodeWithTag(languageRowTag("am")).performClick()
         compose.onNodeWithText(c.getString(R.string.lang_how_header).uppercase()).assertExists()
-        for (id in listOf(R.string.lang_card_phonetic, R.string.lang_card_two_key, R.string.lang_card_long_press, R.string.lang_numerals_western, R.string.lang_numerals_ethiopic)) {
+        for (id in listOf(R.string.lang_card_two_key, R.string.lang_card_long_press, R.string.lang_numerals_western, R.string.lang_numerals_ethiopic)) {
             compose.onNodeWithText(c.getString(id)).performScrollTo().assertExists()
         }
         compose.onNodeWithText(c.getString(R.string.lang_remove, c.getString(com.qalsmartkeyboard.ime.R.string.language_name_am))).performScrollTo().assertExists()

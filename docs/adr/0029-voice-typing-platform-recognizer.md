@@ -48,6 +48,10 @@ needed; a generic client/server error on a non-English language that never produ
 available" (not cached, so a transient failure does not hide the language). Results never assume the Ethiopian languages
 work.
 
+**Amended 2026-12-24 (owner).** The "may be unsupported" guess after a generic error is removed: it shows the plain retry
+error. Amharic, Afaan Oromoo and Tigrinya get no "may not be available" or "not available" note and no dimmed row in either
+language picker. A definite failure after a try still says why.
+
 **UI.** A microphone in the one bar (ADR 0007 D45), right side before the gear; hidden in password fields, fields without a
 text model, fields whose app asked for no mic (`privateImeOptions` `nm` / `...noMicrophoneKey`), when no recognition
 service is installed (`SpeechRecognizer.isRecognitionAvailable`, re-read off the main thread when the keyboard shows), and

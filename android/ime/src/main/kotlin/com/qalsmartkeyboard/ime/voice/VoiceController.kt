@@ -794,14 +794,7 @@ class VoiceController(
                     return
                 }
             }
-            val shown = if ((kind == VoiceErrorKind.CLIENT || kind == VoiceErrorKind.SERVER) && c.support == SupportLevel.UNKNOWN &&
-                !VoiceText.isEnglish(c.tag) && !support.cache.isConfirmed(c.recognizer, c.tag)
-            ) {
-                VoiceErrorKind.LANGUAGE_MAYBE_UNSUPPORTED
-            } else {
-                kind
-            }
-            fail(shown, c.tag)
+            fail(kind, c.tag)
         }
     }
 

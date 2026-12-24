@@ -12,8 +12,7 @@ import org.junit.Test
 
 /** A1.5 in the IME: the settings adapter, first-run defaults and the decisions of ADR 0007. */
 class SettingsPreferencesTest {
-    private fun prefs(s: KeyboardSettings, saved: MutableList<Pair<String, String>> = ArrayList()) =
-        SettingsPreferences({ s }) { l, m -> saved += l to m }
+    private fun prefs(s: KeyboardSettings) = SettingsPreferences({ s })
 
     private fun order(vararg codes: String, disabled: Set<String> = emptySet()) = KeyboardSettings(
         languages = codes.map { TypingLanguageSetting(it, enabled = it !in disabled) },
@@ -24,20 +23,11 @@ class SettingsPreferencesTest {
         assertEquals(listOf("en", "am", "ti"), prefs(s).enabled())
     }
 
-    @Test fun adapterMapsModesAndRememberedLayouts() {
-        val base = KeyboardSettings.DEFAULT
-        val s = base.copy(
-            languages = base.languages.map { if (it.languageCode == "ti") it.copy(inputMode = InputMode.DIRECT_SCRIPT_LAYOUT) else it },
-            lastModes = mapOf("am" to "FIDEL", "om" to "ABC", "ti" to "QUBEE"),
+    @Test fun adapterMapsSwitches() {
+        val s = KeyboardSettings.DEFAULT.copy(
             numeralStyle = NumeralStyle.ETHIOPIC, hapticsEnabled = false, keyPreviewEnabled = false, keyHeightPercent = 120,
         )
         val p = prefs(s)
-        assertEquals(LayoutKind.PHONETIC, p.preferredKind("am"))
-        assertEquals(LayoutKind.FIDEL, p.preferredKind("ti"))
-        assertNull(p.preferredKind("om")) // passthrough: native Latin layout
-        assertEquals(LayoutKind.FIDEL, p.lastNative("am"))
-        assertNull(p.lastNative("om")) // ABC is never a remembered native layout
-        assertNull(p.lastNative("ti")) // a layout the language does not have is ignored
         assertFalse(p.ethiopicNumerals) // ADR 0044: a stored ETHIOPIC that was never chosen is not in force
         assertTrue(prefs(s.copy(numeralStyleChosen = true)).ethiopicNumerals)
         assertFalse(p.hapticsEnabled)
@@ -82,28 +72,6 @@ class SettingsPreferencesTest {
         assertEquals(KeyboardSettings.KEY_HEIGHT_MAX / 100f, p.keyHeightScale, 0.001f)
     }
 
-    @Test fun lastModeIsSavedOnlyWhenItChanges() {
-        val saved = ArrayList<Pair<String, String>>()
-        val p = prefs(KeyboardSettings.DEFAULT.copy(lastModes = mapOf("am" to "FIDEL")), saved)
-        p.setLastNative("am", LayoutKind.FIDEL)
-        p.setLastNative("am", LayoutKind.PHONETIC)
-        assertEquals(listOf("am" to "PHONETIC"), saved)
-    }
-
-    @Test fun writingModesMapAndSaveOnlyForAmAndTi() {
-        val saved = ArrayList<Pair<String, String>>()
-        val s = KeyboardSettings.DEFAULT.copy(writingModes = mapOf("am" to "ABC", "ti" to "FIDEL", "om" to "ABC", "en" to "FIDEL"))
-        val p = SettingsPreferences({ s }, saveWritingMode = { l, m -> saved += l to m })
-        assertEquals(LayoutKind.ABC, p.writingMode("am")) // English
-        assertEquals(LayoutKind.FIDEL, p.writingMode("ti"))
-        assertNull(p.writingMode("om")) // single-mode languages have no writing mode
-        assertNull(p.writingMode("en"))
-        p.setWritingMode("am", LayoutKind.ABC) // unchanged: not saved again
-        p.setWritingMode("am", LayoutKind.PHONETIC)
-        p.setWritingMode("om", LayoutKind.ABC) // ignored
-        assertEquals(listOf("am" to "PHONETIC"), saved)
-    }
-
     @Test fun firstRunStartsOnAmharicPhoneticQwertyAndFidelIsOneChipTapAway() {
         val s = CoreTestEnv.Session(languages = prefs(KeyboardSettings.DEFAULT), prefs = prefs(KeyboardSettings.DEFAULT))
         assertEquals(TypingMode("am", LayoutKind.PHONETIC), s.c.effectiveMode)
@@ -121,13 +89,12 @@ class SettingsPreferencesTest {
         assertTrue(c.mode.isAbc)
     }
 
-    @Test fun startsOnTheFirstEnabledLanguageAndRemembersLayout() {
-        var s = order("om", "am", "ti", "en")
-        s = s.copy(lastModes = mapOf("am" to "FIDEL"))
+    @Test fun startsOnTheFirstEnabledLanguageAndAmharicOpensPhonetic() {
+        val s = order("om", "am", "ti", "en")
         val sess = CoreTestEnv.Session(languages = prefs(s), prefs = prefs(s))
         assertEquals("om", sess.c.language)
         sess.pick(sess.key(KeyKind.SPACE).popup.first { it.language == "am" })
-        assertEquals(TypingMode("am", LayoutKind.FIDEL), sess.c.effectiveMode) // remembered layout wins over the setting
+        assertEquals(TypingMode("am", LayoutKind.PHONETIC), sess.c.effectiveMode)
     }
 
     @Test fun disablingTheCurrentLanguageMovesAway() {
@@ -220,8 +187,7 @@ class SettingsPreferencesTest {
         }
         s.mode(TypingMode("am", LayoutKind.PHONETIC))
         assertTrue(s.c.layout.rows.last().any { it.kind == KeyKind.CHAR && it.text == "።" })
-        s.c.selectWritingMode(LayoutKind.ABC) // the pill's English (ADR 0035: no ABC key)
-        s.ed.deliver(s.adapter)
+        s.mode(TypingMode("en", LayoutKind.ENGLISH))
         assertTrue(s.c.layout.rows.last().any { it.kind == KeyKind.CHAR && it.text == "." })
     }
 

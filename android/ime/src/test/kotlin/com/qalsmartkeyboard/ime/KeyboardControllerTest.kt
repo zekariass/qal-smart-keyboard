@@ -8,11 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class KeyboardControllerTest {
-    /** These tests start am on the Fidel grid (not loaded in the fake: ABC fallback), as before ADR 0007. */
-    private class FidelFirst : InMemoryModePreferences() {
-        override fun preferredKind(language: String) = if (LanguageCatalog.isEthiopic(language)) LayoutKind.FIDEL else null
-    }
-
     /** Applies updates to a plain string (one char per deleted cluster: tests use BMP text). */
     private class Fake : TextSink {
         val out = StringBuilder()
@@ -37,7 +32,9 @@ class KeyboardControllerTest {
         private val draft: Boolean = true,
         private val supported: Set<TypingMode> = setOf(
             TypingMode("am", LayoutKind.PHONETIC),
+            TypingMode("am", LayoutKind.FIDEL),
             TypingMode("ti", LayoutKind.PHONETIC),
+            TypingMode("ti", LayoutKind.FIDEL),
             TypingMode("om", LayoutKind.QUBEE),
             TypingMode("en", LayoutKind.ENGLISH),
         ),
@@ -85,7 +82,7 @@ class KeyboardControllerTest {
     }
 
     private fun setup(type: Int = T.TYPE_CLASS_TEXT, opts: Int = 0, f: Fake = Fake()): Pair<KeyboardController, Fake> {
-        val c = KeyboardController(f, prefs = FidelFirst()) {}
+        val c = KeyboardController(f) {}
         c.startField(InputProfile.from(type, opts, false, 0))
         return c to f
     }
@@ -215,24 +212,52 @@ class KeyboardControllerTest {
 
     private val amAbc = TypingMode.abc("am")
     private val amPhonetic = TypingMode("am", LayoutKind.PHONETIC)
+    private val amFidel = TypingMode("am", LayoutKind.FIDEL)
 
-    @Test fun abcToggleSwitchesToNativeAndBackCommittingFirst() {
+    @Test fun theModeToggleSwitchesBetweenPhoneticAndFidelCommittingFirst() {
         val (c, f, fc) = phonetic()
-        assertEquals(amAbc, c.effectiveMode) // fidel is not loaded: falls back to ABC, language kept
-        c.tapKind(KeyKind.ABC_TOGGLE)
         assertEquals(amPhonetic, c.effectiveMode)
         c.tap("s"); c.tap("e")
         assertEquals("SE", f.composing)
-        c.tapKind(KeyKind.ABC_TOGGLE) // back to ABC: the composition is committed, not lost
-        assertEquals(amAbc, c.effectiveMode)
+        c.selectWritingMode(LayoutKind.FIDEL) // the composition is committed, not lost
+        assertEquals(amFidel, c.effectiveMode)
         assertEquals("SE", f.out.toString())
         assertEquals("", f.composing)
-        assertEquals("setMode $amAbc", fc.calls.last())
+        assertEquals("setMode $amFidel", fc.calls.last())
+        c.selectWritingMode(LayoutKind.PHONETIC)
+        assertEquals(amPhonetic, c.effectiveMode)
+    }
+
+    @Test fun amharicAndTigrinyaHaveNoAbcLayout() {
+        val (c, _, _) = phonetic()
+        for (lang in listOf("am", "ti")) {
+            c.switchLanguage(lang)
+            c.tapKind(KeyKind.ABC_TOGGLE)
+            assertEquals(TypingMode(lang, LayoutKind.PHONETIC), c.effectiveMode)
+            c.selectWritingMode(LayoutKind.ABC) // not offered
+            assertEquals(TypingMode(lang, LayoutKind.PHONETIC), c.effectiveMode)
+        }
+    }
+
+    @Test fun aFidelPickLastsInTheSameFieldAndPhoneticComesBackInAnotherOrOnALanguageSwitch() {
+        val (c, _, _) = phonetic()
+        val text = InputProfile.from(T.TYPE_CLASS_TEXT, 0, false, 0)
+        c.selectWritingMode(LayoutKind.FIDEL)
+        c.startField(text, sameField = true) // the app restarted its input in the same field
+        assertEquals(amFidel, c.effectiveMode)
+        c.startField(text)
+        assertEquals(amPhonetic, c.effectiveMode)
+        c.selectWritingMode(LayoutKind.FIDEL)
+        c.switchLanguage("ti")
+        c.selectWritingMode(LayoutKind.FIDEL)
+        c.switchLanguage("am")
+        assertEquals(amPhonetic, c.effectiveMode)
+        c.switchLanguage("ti")
+        assertEquals(TypingMode("ti", LayoutKind.PHONETIC), c.effectiveMode)
     }
 
     @Test fun phoneticCompositionCommitsOnSpaceAndShowsCandidates() {
         val (c, f, _) = phonetic()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         c.tap("a"); c.tap("b")
         assertTrue(c.showCandidateStrip)
         assertTrue(c.candidatesAreDraft)
@@ -244,7 +269,6 @@ class KeyboardControllerTest {
 
     @Test fun candidateTapCommitsIt() {
         val (c, f, _) = phonetic()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         c.tap("a")
         c.selectCandidate(1)
         assertEquals("A!", f.out.toString())
@@ -256,15 +280,14 @@ class KeyboardControllerTest {
     @Test fun noAutoCapitalInPhoneticMode() {
         val f = Fake().also { it.autoCaps = true }
         val (c, _) = setup(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_CAP_SENTENCES, f = f)
+        assertEquals(ShiftState.ONCE, c.shift) // Latin passthrough while the core loads
         c.composer = FakeComposer()
-        assertEquals(ShiftState.ONCE, c.shift)
-        c.tapKind(KeyKind.ABC_TOGGLE)
+        c.refreshAutoCapital()
         assertEquals(ShiftState.OFF, c.shift)
     }
 
     @Test fun nonTextFieldsStayAbcAndKeepTheChoiceForTextFields() {
         val (c, _, fc) = phonetic()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         for (type in listOf(
             T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD,
             T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
@@ -285,7 +308,6 @@ class KeyboardControllerTest {
 
     @Test fun passwordFieldHidesTheStripAndTypesLatin() {
         val (c, f, _) = phonetic()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         c.startField(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD, 0, false, 0))
         c.tap("a")
         assertEquals("a", f.out.toString())
@@ -295,7 +317,6 @@ class KeyboardControllerTest {
 
     @Test fun abandonedCompositionResetsTheComposer() {
         val (c, f, fc) = phonetic()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         c.tap("a")
         c.onCompositionAbandoned()
         assertEquals("reset", fc.calls.last())
@@ -307,25 +328,17 @@ class KeyboardControllerTest {
     @Test fun editorActionCommitsTheCompositionFirst() {
         val (c, f) = setup(T.TYPE_CLASS_TEXT, E.IME_ACTION_SEND)
         c.composer = FakeComposer()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         c.tap("h"); c.tap("i")
         c.tapKind(KeyKind.ENTER)
         assertEquals("HI", f.out.toString())
         assertEquals(listOf("ACTION${E.IME_ACTION_SEND}"), f.events)
     }
 
-    @Test fun modeKeyDoesNothingUntilPhoneticModesAreLoaded() {
-        val (c, _) = setup()
-        c.tapKind(KeyKind.ABC_TOGGLE)
-        assertEquals(amAbc, c.effectiveMode)
-        assertFalse(c.showCandidateStrip)
-    }
-
     // ------------------------------------------------------------------ A1.4 switching (fake composer)
 
     @Test fun enabledLanguagesComeFromTheInterface() {
         val f = Fake()
-        val c = KeyboardController(f, EnabledLanguages { listOf("om", "en") }, FidelFirst()) {}
+        val c = KeyboardController(f, EnabledLanguages { listOf("om", "en") }) {}
         c.startField(InputProfile.from(T.TYPE_CLASS_TEXT, 0, false, 0))
         c.composer = FakeComposer()
         assertEquals("om", c.language)
@@ -356,7 +369,6 @@ class KeyboardControllerTest {
 
     @Test fun switchingFinishesTheCompositionBeforeTheModeChanges() {
         val (c, f, fc) = phonetic()
-        c.tapKind(KeyKind.ABC_TOGGLE)
         c.tap("a"); c.tap("b")
         c.tapKind(KeyKind.GLOBE) // -> ti
         assertEquals("AB", f.out.toString())
@@ -366,7 +378,7 @@ class KeyboardControllerTest {
 
     @Test fun autoCapitalAppliesToQubeeAndEnglishButNotPhonetic() {
         val f = Fake().also { it.autoCaps = true }
-        val c = KeyboardController(f, prefs = FidelFirst()) {}
+        val c = KeyboardController(f) {}
         c.startField(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_FLAG_CAP_SENTENCES, 0, false, 0))
         c.composer = FakeComposer()
         c.switchLanguage("om")

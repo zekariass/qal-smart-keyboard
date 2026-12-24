@@ -129,12 +129,9 @@ class EthiopicNumeralsTest {
         }
     }
 
-    @Test fun englishWritingModeOtherLanguagesAndNumberFieldsStayPlainWestern() {
+    @Test fun otherLanguagesAndNumberFieldsStayPlainWestern() {
         for (st in listOf(KeyboardSettings.DEFAULT, ethiopicFirst)) {
             val sess = session(st, languages = EnabledLanguages { listOf("am", "om", "en", "ar") })
-            sess.mode(TypingMode.abc("am")) // the English writing mode of Amharic
-            assertEquals(western, sess.c.digitRow().map { it.text })
-            assertTrue(sess.c.digitRow().all { it.popup.isEmpty() && it.hint.isEmpty() })
             sess.mode(TypingMode("om", LayoutKind.QUBEE))
             assertEquals(western, sess.c.digitRow().map { it.text })
             assertTrue(sess.c.digitRow().all { it.popup.isEmpty() })

@@ -20,7 +20,7 @@
     <string name="onb_system_warning_note">Android kiiboordii hundaaf akeekkachiisa tokkicha agarsiisa. Zekey wanta barreessitan bilbila keessan irratti eega.</string>
     <string name="onb_step_done">Xumurameera</string>
     <string name="onb_lang_default_badge">Durtii</string>
-    <string name="onb_lang_footer">Afaanota, tartiiba fi haala barreessuu yeroo kamiyyuu Qindaa\'ina keessaa jijjiiraa.</string>
+    <string name="onb_lang_footer">Afaanotaa fi tartiiba isaanii yeroo kamiyyuu Qindaa\'ina keessaa jijjiiraa.</string>
     <string name="onb_try_body">Sagalee qubee Laatiniitiin barreessaa. Zekey Ge\'eziin isiniif barreessa.</string>
     <string name="onb_try_prompt">\"selam\" jedhanii yaalaa.</string>
     <string name="onb_try_salam">Gaarii dha! ሰላም barreessiteetta. Amma \"ameseginalehu\" yaalaa.</string>
@@ -452,7 +452,6 @@
     <!-- Settings screen -->
     <string name="settings_languages_title">Afaanota</string>
     <string name="settings_mode_phonetic">QWERTY foonetikii</string>
-    <string name="settings_mode_latin">Laatinii</string>
     <string name="settings_layout_arabic">Arabaa</string>
     <string name="settings_translit_profile">Piroofaayilii jijjiira qubee: isa haaraa hojii irra jiru (ofumaan)</string>
     <string name="settings_show_candidates">Yaadota agarsiisi</string>
@@ -530,7 +529,7 @@
     <string name="settings_translate_offline_note">Appiin yeroo tokko toora irra erga ta\'ee booda afaanonni dabalataa asitti mul\'atu.</string>
     <!-- Key layouts and the number row (ADR 0043). DRAFT (N9). -->
     <string name="settings_key_layout_title">Tartiiba furtuulee</string>
-    <string name="settings_key_layout_note">Furtuulee Laatinii afaan kanaa hundaaf, Phonetic fi Ingiliffaa dabalatee.</string>
+    <string name="settings_key_layout_note">Furtuulee Laatinii afaan kanaa hundaaf, Phonetic dabalatee.</string>
     <string name="settings_fidel_layout_title">Furtuulee Fidel</string>
     <string name="settings_number_row">Sarara lakkoofsaa</string>
     <string name="settings_number_row_summary">Lakkoofsota qubee olii. Yoo dhaame, akkasumas bilbilli gama cinaachaan yoo qabame, lakkoofsaaf furtuu sarara olii qabadhaa.</string>
@@ -1242,7 +1241,6 @@
     <string name="lang_packs_header">Ba\'a afaanii</string>
     <string name="lang_packs_helper">Ba\'aan duubatti haaromfama; daataa mobaayilaa yoo hin eeyyamne Wi-Fi qofa.</string>
     <string name="lang_how_header">Akkaataa itti barreessitu</string>
-    <string name="lang_card_phonetic">Sagalee qubee Laatiniin barreessi.</string>
     <string name="lang_card_two_key">Dubbifamaa tuqi, itti aansee furtuu dubbachiistuu.</string>
     <string name="lang_card_long_press">Bifa filachuuf qubee dheeressii tuqi.</string>
     <string name="lang_numerals_western">123 Dhihaa</string>

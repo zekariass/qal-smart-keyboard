@@ -291,7 +291,7 @@ class SettingsSearchPageTest {
             Case("key height", "keys.height") { compose.onNodeWithTag(KEYS_PREVIEW_TAG).assertExists() },
             Case("number row", "keys.number_row") { compose.onNodeWithText("Haptic feedback").assertExists() },
             Case("next-word", "typing.next_word") { compose.onNodeWithText("Next-word suggestions").assertIsOn() },
-            Case("tigrinya", "language:ti") { compose.onNodeWithTag(modeCardTag(TypingModeCard.PHONETIC)).assertExists() },
+            Case("tigrinya", "language:ti") { compose.onNodeWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertExists() },
             Case("remove tigrinya", "lang.remove:ti") { compose.onNodeWithTag(LANGUAGE_REMOVE_TAG).assertExists() },
             Case("grammar", "voice.follow_ups") { compose.onNodeWithText("Use voice typing").assertExists() },
             Case("insert dictation", "voice.insert_in") { compose.onNodeWithText("Type exactly what you said, with no translation").assertExists() },
@@ -337,6 +337,7 @@ class SettingsSearchPageTest {
     }
 
     @Test fun aLanguageThatIsOffLeadsToWhereItIsTurnedOn() {
+        runBlocking { repository.setLanguageEnabled("ar", false) }
         show()
         openSearch()
         type("arabic")

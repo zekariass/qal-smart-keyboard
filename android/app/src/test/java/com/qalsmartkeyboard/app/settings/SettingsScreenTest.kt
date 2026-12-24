@@ -44,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.junit.After
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -148,7 +149,7 @@ class SettingsScreenTest {
 
     @Test fun hubRowsSummariseTheirRealValues() {
         show(dictionaryWords = 128)
-        compose.onNodeWithText("አማርኛ, ትግርኛ, Afaan Oromoo, English").assertExists()
+        compose.onNodeWithText("አማርኛ, ትግርኛ, Afaan Oromoo, English, العربية").assertExists()
         compose.onNodeWithText("Suggestions, autocorrect, learning").assertExists()
         compose.onNodeWithText("Height, number row, haptics").assertExists()
         compose.onNodeWithText("On · insert as spoken").assertExists()
@@ -361,7 +362,7 @@ class SettingsScreenTest {
         compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("Phonetic · selam → ሰላም"))
         compose.onNodeWithTag(languageRowTag("en")).assert(hasTextOrChild("QWERTY · autocorrect on"))
         compose.onNodeWithTag(languageRowTag("om")).assert(hasTextOrChild("QWERTY · autocorrect off"))
-        compose.onAllNodesWithTag(languageRowTag("ar")).assertCountEquals(0) // not enabled
+        compose.onNodeWithTag(languageRowTag("ar")).assertExists() // on by default, last
         compose.onAllNodesWithTag(languageHandleTag("am"), useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithText("Add a language").assertExists()
         compose.onNodeWithText("Long-press 🌐 for language & mode").assertExists()
@@ -383,13 +384,13 @@ class SettingsScreenTest {
         show()
         openLanguages()
         assertFalse("Move Amharic up" in customActionLabels(languageRowTag("am")))
-        assertFalse("Move English down" in customActionLabels(languageRowTag("en")))
+        assertFalse("Move Arabic down" in customActionLabels(languageRowTag("ar")))
         customAction(languageRowTag("ti"), "Move Tigrinya up")
-        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en") }
+        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en", "ar") }
         compose.waitForIdle()
         assertFalse("Move Tigrinya up" in customActionLabels(languageRowTag("ti")))
         customAction(languageRowTag("am"), "Move Amharic down")
-        waitFor { it.enabledLanguages == listOf("ti", "om", "am", "en") }
+        waitFor { it.enabledLanguages == listOf("ti", "om", "am", "en", "ar") }
     }
 
     @Test fun reorderSkipsADisabledLanguage() {
@@ -398,7 +399,7 @@ class SettingsScreenTest {
         openLanguages()
         compose.onAllNodesWithTag(languageRowTag("ti")).assertCountEquals(0)
         customAction(languageRowTag("om"), "Move Afaan Oromoo up")
-        waitFor { it.enabledLanguages == listOf("om", "am", "en") }
+        waitFor { it.enabledLanguages == listOf("om", "am", "en", "ar") }
     }
 
     @Test fun draggingTheHandleReordersAndPersists() {
@@ -412,7 +413,7 @@ class SettingsScreenTest {
         }
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(500) // the row settles for 180 ms, then the order is saved
-        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en") }
+        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en", "ar") }
         assertEquals("am", stored().languages.first { it.languageCode == "am" }.languageCode)
     }
 
@@ -424,6 +425,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("አማርኛ").assertIsOn().performClick()
         compose.onNodeWithText("ትግርኛ").performClick()
         compose.onNodeWithText("Afaan Oromoo").performClick()
+        compose.onNodeWithText("العربية").performScrollTo().performClick()
         waitFor { it.enabledLanguages == listOf("en") }
         compose.waitForIdle()
         compose.onNodeWithText("At least one language stays on").assertExists()
@@ -462,60 +464,33 @@ class SettingsScreenTest {
 
     // ---------------------------------------------------------------- language detail
 
-    @Test fun aLanguagePageChoosesTheModeCard() {
+    @Test fun aLanguagePageShowsPhoneticAndChoosesTheGrid() {
         show()
         openLanguage("am")
         compose.onNodeWithText("HOW YOU TYPE").assertExists()
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.PHONETIC)).assertIsSelected()
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.PHONETIC)).assert(hasTextOrChild("Recommended"))
-        compose.onNodeWithText("selam → ሰላም").assertExists() // each card shows a real example
-        compose.onNodeWithText("ሰ + ሁ → ሱ").assertExists()
+        compose.onNodeWithText("Phonetic · selam → ሰላም").assertExists() // always what Amharic opens in: no card for it
+        compose.onNodeWithText("ABC").assertDoesNotExist()
+        compose.onNodeWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertIsSelected()
+        compose.onNodeWithText("ሰ + ሁ → ሱ").assertExists() // each card shows a real example
         compose.onNodeWithText("Show suggestions").assertIsOn().performClick()
         waitFor { it.language("am")?.showTransliterationCandidates == false }
-
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.TWO_KEY)).performClick()
-        waitFor { it.language("am")?.inputMode == InputMode.DIRECT_SCRIPT_LAYOUT && it.fidelLayouts["am"] == FidelVariant.TWO_KEY.name }
-        compose.waitForIdle()
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertIsSelected()
-        compose.onAllNodesWithText("Show suggestions").assertCountEquals(0) // phonetic only
 
         compose.onNodeWithTag(modeCardTag(TypingModeCard.LONG_PRESS)).performClick()
         waitFor { it.fidelLayouts["am"] == FidelVariant.LONG_PRESS.name }
         compose.waitForIdle()
         compose.onNodeWithTag(modeCardTag(TypingModeCard.LONG_PRESS)).assertIsSelected()
-
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.ABC)).performClick()
-        waitFor { it.modeInForce("am") == InputMode.LATIN_PASSTHROUGH }
-        compose.waitForIdle()
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.ABC)).assertIsSelected()
+        assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, stored().language("am")?.inputMode)
         systemBack()
-        compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("ABC · Latin letters as typed"))
+        compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("Phonetic · selam → ሰላም"))
     }
 
-    /**
-     * ADR 0044: the page shows the layout the keyboard opens in (a layout picked on the keyboard is remembered and wins
-     * over the setting), and picking Phonetic there replaces that memory, so Amharic opens in Phonetic again.
-     */
-    @Test fun aLanguagePageShowsTheKeyboardsLayoutAndItsPickWins() {
-        runBlocking { repository.update { it.copy(writingModes = mapOf("am" to "FIDEL"), lastModes = mapOf("am" to "FIDEL")) } }
-        show()
-        openLanguages()
-        compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("Two-key grid · ሰ + ሁ → ሱ"))
-        compose.onNodeWithTag(languageRowTag("am")).performClick()
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertIsSelected() // was: Phonetic, the stale setting
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.PHONETIC)).performClick()
-        waitFor { it.modeInForce("am") == InputMode.PHONETIC_LATIN_TO_NATIVE && it.writingModes["am"] == null && it.lastModes["am"] == null }
-        compose.waitForIdle()
-        compose.onNodeWithTag(modeCardTag(TypingModeCard.PHONETIC)).assertIsSelected()
-    }
-
-    @Test fun tigrinyaHasTheSameModeCards() {
+    @Test fun tigrinyaHasTheSameGridCards() {
         show()
         openLanguage("ti")
         for (card in TypingModeCard.entries) compose.onNodeWithTag(modeCardTag(card)).assertExists()
         compose.onNodeWithTag(modeCardTag(TypingModeCard.LONG_PRESS)).performClick()
-        waitFor { it.fidelLayouts["ti"] == FidelVariant.LONG_PRESS.name && it.language("ti")?.inputMode == InputMode.DIRECT_SCRIPT_LAYOUT }
-        assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, stored().language("am")?.inputMode) // only Tigrinya changed
+        waitFor { it.fidelLayouts["ti"] == FidelVariant.LONG_PRESS.name }
+        assertNull(stored().fidelLayouts["am"]) // only Tigrinya changed
     }
 
     @Test fun numeralsAreASegmentedControlOnTheLanguagePage() {
@@ -535,7 +510,7 @@ class SettingsScreenTest {
         openLanguages()
         compose.onNodeWithText("Afaan Oromoo · Oromo").performClick()
         compose.onNodeWithText("Qubee").assertExists()
-        compose.onAllNodesWithTag(modeCardTag(TypingModeCard.PHONETIC)).assertCountEquals(0)
+        compose.onAllNodesWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertCountEquals(0)
         compose.onAllNodesWithText("Latin").assertCountEquals(0)
         compose.onAllNodesWithText("Numerals").assertCountEquals(0) // am/ti only
     }
@@ -548,9 +523,8 @@ class SettingsScreenTest {
         waitFor { it.latinLayouts["en"] == "DVORAK" }
     }
 
-    @Test fun arabicIsOptInAndShownWithItsOwnLayout() {
-        assertTrue(stored().languages.any { it.languageCode == "ar" && !it.enabled })
-        runBlocking { repository.setLanguageEnabled("ar", true) }
+    @Test fun arabicIsOnByDefaultAndShownWithItsOwnLayout() {
+        assertEquals("ar", stored().enabledLanguages.last())
         show()
         openLanguages()
         compose.onNodeWithText("العربية · Arabic").assertExists()
@@ -572,7 +546,7 @@ class SettingsScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("Add a language").assertExists() // back on the Languages page
         compose.onAllNodesWithTag(languageRowTag("ti")).assertCountEquals(0)
-        assertEquals(listOf("am", "om", "en"), stored().enabledLanguages)
+        assertEquals(listOf("am", "om", "en", "ar"), stored().enabledLanguages)
     }
 
     @Test fun theLastLanguageCannotBeRemoved() {

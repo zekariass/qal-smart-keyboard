@@ -38,11 +38,10 @@ object CoreTestEnv {
         packDir.listFiles { f -> f.name.endsWith(".pack") }!!.sortedBy { it.name }
             .map { f -> PackFile(f.name, PackOrigin.BUNDLED, { f.readBytes() }) }
     /**
-     * The pre-ADR-0007 starting point (Fidel grid first, Ethiopic numerals offered) that the A1.4
-     * layout tests were written against; the first-run defaults are tested in SettingsPreferencesTest.
+     * The pre-ADR-0007 starting point (Fidel grid picked in Amharic, Ethiopic numerals offered) that the A1.4 layout tests
+     * were written against; the first-run defaults are tested in SettingsPreferencesTest.
      */
     class FidelFirst : InMemoryModePreferences() {
-        override fun preferredKind(language: String) = if (LanguageCatalog.isEthiopic(language)) LayoutKind.FIDEL else null
         override val ethiopicNumerals get() = true
     }
 
@@ -64,6 +63,7 @@ object CoreTestEnv {
             adapter.startSession(type == InputType.TYPE_NULL, 0, 0)
             c.composer = CoreComposer(engine)
             c.startField(InputProfile.from(type, imeOptions, false, 0))
+            if (prefs is FidelFirst) c.selectWritingMode(LayoutKind.FIDEL)
         }
 
         fun key(kind: KeyKind) = c.layout.rows.flatten().first { it.kind == kind }

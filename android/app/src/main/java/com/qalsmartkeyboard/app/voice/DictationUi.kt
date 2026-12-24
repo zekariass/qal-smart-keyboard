@@ -254,7 +254,7 @@ fun DictationStatus(model: DictationModel) {
                             text = {
                                 Column {
                                     Text(o.label)
-                                    Text(supportText(o.support), style = MaterialTheme.typography.bodySmall)
+                                    supportNote(o.tag, o.support)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
                                 }
                             },
                             onClick = { model.chooseLanguage(o.tag) },
@@ -273,15 +273,13 @@ fun DictationStatus(model: DictationModel) {
     }
 }
 
-@Composable
-private fun supportText(s: SupportLevel): String = stringResource(
-    when (s) {
-        SupportLevel.ON_DEVICE -> ImeR.string.voice_support_offline
-        SupportLevel.ONLINE -> ImeR.string.voice_support_online
-        SupportLevel.UNKNOWN -> ImeR.string.voice_support_unknown
-        SupportLevel.UNSUPPORTED -> ImeR.string.voice_support_none
-    },
-)
+/** The note under a language of the picker, or null: am, om and ti get no "may not be / not available" note. */
+internal fun supportNote(tag: String, support: SupportLevel): Int? = when (support) {
+    SupportLevel.ON_DEVICE -> ImeR.string.voice_support_offline
+    SupportLevel.ONLINE -> ImeR.string.voice_support_online
+    SupportLevel.UNKNOWN -> ImeR.string.voice_support_unknown.takeUnless { VoiceLanguages.neverDoubted(tag) }
+    SupportLevel.UNSUPPORTED -> ImeR.string.voice_support_none.takeUnless { VoiceLanguages.neverDoubted(tag) }
+}
 
 /** Asks for the microphone when the model needs it (the system dialog), and hands the answer back. */
 @Composable

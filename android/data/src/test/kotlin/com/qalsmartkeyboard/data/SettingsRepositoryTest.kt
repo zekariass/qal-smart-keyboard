@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,7 +70,7 @@ class SettingsRepositoryTest {
 
     @Test fun defaultsOnFirstRun() = runBlocking {
         val s = open().current()
-        assertEquals(listOf("am", "ti", "om", "en"), s.enabledLanguages)
+        assertEquals(listOf("am", "ti", "om", "en", "ar"), s.enabledLanguages)
         assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, s.language("am")!!.inputMode)
         assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, s.language("ti")!!.inputMode)
         assertEquals("am", s.enabledLanguages.first())
@@ -255,11 +256,10 @@ class SettingsRepositoryTest {
                 unknownTokenBehavior = UnknownTokenBehavior.SUGGEST_ONLY,
             )
         }
-        first.setLastMode("om", "QUBEE")
         closeAll() // the "restart"
 
         val s = open().current()
-        assertEquals(listOf("en", "am", "om"), s.enabledLanguages)
+        assertEquals(listOf("en", "am", "om", "ar"), s.enabledLanguages)
         assertEquals(listOf("en", "am", "ti", "om", "ar"), s.languages.map { it.languageCode })
         assertEquals(NumeralStyle.ETHIOPIC, s.numeralStyle)
         assertEquals(ThemeIds.CLASSIC_DARK, s.theme)
@@ -272,12 +272,11 @@ class SettingsRepositoryTest {
         assertEquals(ConversionTrigger.WORD_BOUNDARY, am.conversionTrigger)
         assertFalse(am.showTransliterationCandidates)
         assertEquals(UnknownTokenBehavior.SUGGEST_ONLY, am.unknownTokenBehavior)
-        assertEquals("QUBEE", s.lastModes["om"])
     }
 
     @Test fun atLeastOneLanguageStaysEnabled() = runBlocking {
         val r = open()
-        for (c in listOf("am", "ti", "om", "en")) r.setLanguageEnabled(c, false)
+        for (c in listOf("am", "ti", "om", "en", "ar")) r.setLanguageEnabled(c, false)
         assertEquals(1, r.current().enabledLanguages.size)
     }
 
@@ -297,27 +296,25 @@ class SettingsRepositoryTest {
                 TypingLanguageSetting("om"), // duplicate
                 TypingLanguageSetting("am", inputMode = InputMode.PHONETIC_LATIN_TO_NATIVE, transliterationProfileCode = "bad code|\n"),
             ),
-            lastModes = mapOf("xx" to "FIDEL", "am" to "bad mode!", "ti" to "PHONETIC"),
         ).sanitized()
         assertEquals(listOf("om", "am", "ti", "en", "ar"), s(dirty))
         assertEquals(InputMode.LATIN_PASSTHROUGH, dirty.language("om")!!.inputMode)
         assertNull(dirty.language("om")!!.transliterationProfileCode)
         assertNull(dirty.language("am")!!.transliterationProfileCode)
-        assertEquals(mapOf("ti" to "PHONETIC"), dirty.lastModes)
         assertFalse(dirty.language("ti")!!.enabled) // appended, disabled
     }
 
     private fun s(x: KeyboardSettings) = x.languages.map { it.languageCode }
 
-    @Test fun arabicIsOptInOnFirstRun() = runBlocking {
+    @Test fun arabicIsOnByDefaultOnFirstRun() = runBlocking {
         val r = open()
         val s = r.current()
         assertEquals(listOf("am", "ti", "om", "en", "ar"), s.languages.map { it.languageCode })
-        assertFalse(s.language("ar")!!.enabled)
-        assertEquals(listOf("am", "ti", "om", "en"), s.enabledLanguages)
+        assertTrue(s.language("ar")!!.enabled)
+        assertEquals(listOf("am", "ti", "om", "en", "ar"), s.enabledLanguages)
         assertEquals(InputMode.LATIN_PASSTHROUGH, s.language("ar")!!.inputMode)
         assertEquals(listOf(InputMode.LATIN_PASSTHROUGH), LanguageRules.allowedModes("ar"))
-        assertTrue(LanguageRules.isKnown("ar") && "ar" in LanguageRules.OPT_IN)
+        assertTrue(LanguageRules.isKnown("ar"))
         // Arabic is never phonetic: a stale or tampered phonetic mode falls back to its one mode, with no profile code.
         r.updateLanguage("ar") { it.copy(inputMode = InputMode.PHONETIC_LATIN_TO_NATIVE, transliterationProfileCode = "AR_X") }
         assertEquals(InputMode.LATIN_PASSTHROUGH, r.current().language("ar")!!.inputMode)
@@ -330,41 +327,47 @@ class SettingsRepositoryTest {
         assertEquals(InputMode.LATIN_PASSTHROUGH, LanguageRules.defaultMode("om"))
         for (code in listOf("om", "en", "ar")) assertTrue(code, LanguageRules.hasWordSuggestions(code))
         for (code in listOf("am", "ti")) assertFalse(code, LanguageRules.hasWordSuggestions(code))
-        // Tigrinya has its own entry with the same writing modes as Amharic (phonetic first, Fidel, Latin).
+        // Tigrinya has its own entry with the same writing modes as Amharic (phonetic first, Fidel).
         assertEquals(LanguageRules.allowedModes("am"), LanguageRules.allowedModes("ti"))
-        assertTrue("om" !in LanguageRules.OPT_IN && "ti" !in LanguageRules.OPT_IN)
     }
 
-    @Test fun existingUsersGetArabicAppendedSwitchedOff() = runBlocking {
-        // Settings saved by a version that knew four languages: Oromo first, Tigrinya off.
-        val store = newStore(CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }, "old.preferences_pb")
-        store.edit {
-            it[stringPreferencesKey("languages")] = listOf(
-                "om|1|LATIN_PASSTHROUGH||LIVE_COMPOSING|1|PRESERVE_LATIN",
-                "am|1|PHONETIC_LATIN_TO_NATIVE||LIVE_COMPOSING|1|PRESERVE_LATIN",
-                "ti|0|DIRECT_SCRIPT_LAYOUT||LIVE_COMPOSING|1|PRESERVE_LATIN",
-                "en|1|LATIN_PASSTHROUGH||LIVE_COMPOSING|1|PRESERVE_LATIN",
-            ).joinToString("\n")
+    /** Schema 2 (owner, 2026-12-24): a schema-1 file gets Arabic switched on once; switching it off afterwards sticks. */
+    @Test fun schema1FilesGetArabicSwitchedOnOnce() = runBlocking {
+        val four = listOf(
+            "om|1|LATIN_PASSTHROUGH||LIVE_COMPOSING|1|PRESERVE_LATIN",
+            "am|1|LATIN_PASSTHROUGH||LIVE_COMPOSING|1|PRESERVE_LATIN",
+            "ti|0|DIRECT_SCRIPT_LAYOUT||LIVE_COMPOSING|1|PRESERVE_LATIN",
+            "en|1|LATIN_PASSTHROUGH||LIVE_COMPOSING|1|PRESERVE_LATIN",
+        )
+        // Without Arabic (before ADR 0034), and with Arabic switched off (the opt-in builds).
+        for ((name, lines) in listOf("four" to four, "off" to four + "ar|0|LATIN_PASSTHROUGH||LIVE_COMPOSING|1|PRESERVE_LATIN")) {
+            val store = newStore(CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }, "$name.preferences_pb")
+            store.edit {
+                it[intPreferencesKey("schema_version")] = 1
+                it[stringPreferencesKey("languages")] = lines.joinToString("\n")
+            }
+            val r = SettingsRepository(store)
+            val s = r.current()
+            assertEquals(name, listOf("om", "am", "ti", "en", "ar"), s.languages.map { it.languageCode })
+            assertEquals(name, listOf("om", "am", "en", "ar"), s.enabledLanguages) // the other choices are untouched
+            assertEquals(name, InputMode.PHONETIC_LATIN_TO_NATIVE, s.language("am")!!.inputMode) // no Latin mode in Amharic
+            assertEquals(name, InputMode.DIRECT_SCRIPT_LAYOUT, s.language("ti")!!.inputMode)
+            // Switching Arabic off afterwards is kept, through later writes too.
+            r.setLanguageEnabled("ar", false)
+            r.update { it.copy(hapticsEnabled = false) }
+            assertEquals(name, listOf("om", "am", "en"), r.current().enabledLanguages)
+            assertEquals(name, 2, store.data.first()[intPreferencesKey("schema_version")])
+            // Arabic can be the only language.
+            r.setLanguageEnabled("ar", true)
+            for (c in listOf("om", "am", "en")) r.setLanguageEnabled(c, false)
+            assertEquals(name, listOf("ar"), r.current().enabledLanguages)
         }
-        val r = SettingsRepository(store)
-        val s = r.current()
-        assertEquals(listOf("om", "am", "ti", "en", "ar"), s.languages.map { it.languageCode })
-        assertEquals(listOf("om", "am", "en"), s.enabledLanguages) // the user's choice is untouched
-        assertFalse(s.language("ar")!!.enabled)
-        assertEquals(InputMode.DIRECT_SCRIPT_LAYOUT, s.language("ti")!!.inputMode)
-        // Opting in is an ordinary edit, and it is kept.
-        r.setLanguageEnabled("ar", true)
-        assertEquals(listOf("om", "am", "en", "ar"), r.current().enabledLanguages)
-        // Arabic can be the only language.
-        for (c in listOf("om", "am", "en")) r.setLanguageEnabled(c, false)
-        assertEquals(listOf("ar"), r.current().enabledLanguages)
     }
 
     @Test fun arabicIsAValidTranslationTargetAndVoiceKey() {
-        val s = KeyboardSettings(aiPreferredTarget = "ar", voiceLanguages = mapOf("ar" to "ar-EG"), lastModes = mapOf("ar" to "ARABIC")).sanitized()
+        val s = KeyboardSettings(aiPreferredTarget = "ar", voiceLanguages = mapOf("ar" to "ar-EG")).sanitized()
         assertEquals("ar", s.aiPreferredTarget)
         assertEquals(mapOf("ar" to "ar-EG"), s.voiceLanguages)
-        assertEquals(mapOf("ar" to "ARABIC"), s.lastModes)
     }
 
     @Test fun corruptStoredValuesFallBackToDefaults() = runBlocking {
@@ -381,43 +384,6 @@ class SettingsRepositoryTest {
         assertEquals(listOf("am", "ti", "om", "en", "ar"), s.languages.map { it.languageCode })
         assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, s.language("am")!!.inputMode)
         assertTrue(s.enabledLanguages.isNotEmpty())
-    }
-
-    // ---------------------------------------------------------------- writing modes (am/ti)
-
-    @Test fun writingModesPersistPerLanguageAcrossRestart() = runBlocking {
-        val r = open()
-        r.update { it.copy(writingModes = it.writingModes + ("am" to "ABC")) }
-        r.update { it.copy(writingModes = it.writingModes + ("ti" to "FIDEL"), lastModes = it.lastModes + ("ti" to "FIDEL")) }
-        closeAll() // the "restart"
-        val s = open().current()
-        assertEquals(mapOf("am" to "ABC", "ti" to "FIDEL"), s.writingModes)
-        assertEquals(mapOf("ti" to "FIDEL"), s.lastModes)
-    }
-
-    @Test fun filesWrittenBeforeWritingModesKeepEverythingElse() = runBlocking {
-        // A store written by the previous version: no writing_modes key at all.
-        val store = newStore(CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scopes += it }, "old.preferences_pb")
-        store.edit {
-            it[intPreferencesKey("schema_version")] = 1
-            it[stringPreferencesKey("last_modes")] = "am|FIDEL\nom|QUBEE"
-            it[intPreferencesKey("key_height_percent")] = 110
-        }
-        val r = SettingsRepository(store)
-        val s = r.current()
-        assertEquals(emptyMap<String, String>(), s.writingModes)
-        assertEquals(mapOf("am" to "FIDEL", "om" to "QUBEE"), s.lastModes)
-        assertEquals(110, s.keyHeightPercent)
-        // the first write adds the new key without losing the old values
-        r.update { it.copy(writingModes = mapOf("am" to "PHONETIC")) }
-        val after = r.current()
-        assertEquals(mapOf("am" to "PHONETIC"), after.writingModes)
-        assertEquals(mapOf("am" to "FIDEL", "om" to "QUBEE"), after.lastModes)
-    }
-
-    @Test fun badWritingModesAreDropped() {
-        val dirty = KeyboardSettings(writingModes = mapOf("xx" to "FIDEL", "am" to "bad|mode", "ti" to "ABC")).sanitized()
-        assertEquals(mapOf("ti" to "ABC"), dirty.writingModes)
     }
 
     // ---------------------------------------------------------------- themes
@@ -519,7 +485,7 @@ class SettingsRepositoryTest {
         assertTrue(r.profileChanged)
         assertEquals(listOf(ProfileChange("am", "AM_PHONETIC_V0", "AM_PHONETIC_V2")), r.changes)
         assertEquals("AM_PHONETIC_V2", r.settings.language("am")!!.transliterationProfileCode)
-        assertEquals(listOf("am", "ti", "om", "en"), r.settings.enabledLanguages) // order untouched
+        assertEquals(listOf("am", "ti", "om", "en", "ar"), r.settings.enabledLanguages) // order untouched
     }
 
     @Test fun f14ActiveProfileUnchangedAndUnknownCatalogLeavesItAlone() {
@@ -544,7 +510,7 @@ class SettingsRepositoryTest {
         r.moveLanguage("en", 0)
         val s = r.current()
         assertEquals(listOf("en", "ti", "om", "am", "ar"), s.languages.map { it.languageCode })
-        assertEquals(listOf("en", "om", "am"), s.enabledLanguages)
+        assertEquals(listOf("en", "om", "am", "ar"), s.enabledLanguages)
         assertEquals("AM_PHONETIC_V0", s.language("am")!!.transliterationProfileCode) // kept until resolved
 
         val changes = r.applyProfileFallback(catalog(profile))

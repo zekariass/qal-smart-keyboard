@@ -48,7 +48,7 @@ class CoreWritingModesTest {
     }
 
     @Test fun hintsAppearOnlyInPhoneticMode() {
-        for (kind in listOf(LayoutKind.FIDEL, LayoutKind.ABC)) {
+        for (kind in listOf(LayoutKind.FIDEL)) {
             val s = session("am", kind)
             assertTrue("$kind", s.c.layout.rows.flatten().filter { it.isLetter }.none { it.shiftHint != null })
         }
@@ -56,14 +56,9 @@ class CoreWritingModesTest {
         assertTrue(en.c.layout.rows.flatten().filter { it.isLetter }.all { it.hint.isEmpty() })
     }
 
-    @Test fun englishWritingModeTypesLatinWithoutTransliteration() {
+    @Test fun theSelectorOffersPhoneticAndFidelOnly() {
         val s = session("am", LayoutKind.PHONETIC)
-        s.c.selectWritingMode(LayoutKind.ABC)
-        s.type("selam ")
-        assertEquals("selam ", s.ed.text.toString())
-        assertEquals("", s.ed.composing)
-        assertTrue(s.c.candidates.isEmpty())
-        assertTrue(s.c.writingModeOptions.containsAll(listOf(LayoutKind.FIDEL, LayoutKind.PHONETIC, LayoutKind.ABC)))
+        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL), s.c.writingModeOptions)
     }
 
     // ---------------------------------------------------------------- Ge'ez punctuation on ?123
@@ -108,12 +103,6 @@ class CoreWritingModesTest {
         val period = s.c.layout.rows.last().first { it.text == "።" }
         assertEquals(".", period.popup.first().text)
         assertTrue(Layouts.GEEZ_MARKS.filter { it != "።" }.all { m -> period.popup.any { it.text == m } })
-    }
-
-    @Test fun englishWritingModeHasNoGeezMarks() {
-        val s = session("am", LayoutKind.ABC)
-        s.tap(s.key(KeyKind.TO_SYMBOLS))
-        assertTrue(s.c.layout.rows.flatten().none { it.text in Layouts.GEEZ_MARKS })
     }
 
     @Test fun marksMissingFromThePackAreFilledIn() {

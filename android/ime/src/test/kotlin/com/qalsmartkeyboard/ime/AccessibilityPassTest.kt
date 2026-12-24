@@ -120,8 +120,8 @@ class AccessibilityPassTest {
         // The other languages and layouts say the plain letter.
         val en = Keys("en", LayoutKind.ENGLISH)
         assertTrue(en.nodes().any { it.second.contentDescription.toString() == "q" })
-        val tiFidel = Keys("am", LayoutKind.ABC)
-        assertTrue(tiFidel.nodes().none { it.second.contentDescription.toString().contains("starts") })
+        val om = Keys("om", LayoutKind.QUBEE)
+        assertTrue(om.nodes().none { it.second.contentDescription.toString().contains("starts") })
     }
 
     @Test fun everyLetterOfThePhoneticKeyboardThatBuildsAFidelSaysSo() {

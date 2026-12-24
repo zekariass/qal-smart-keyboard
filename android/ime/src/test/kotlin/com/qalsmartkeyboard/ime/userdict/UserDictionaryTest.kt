@@ -438,14 +438,6 @@ class UserDictionaryTest {
         assertEquals(listOf(newWord), r.learned)
     }
 
-    @Test fun latinTypedInAbcIsNotLearnedForAnEthiopicLanguage() {
-        val r = Recorder()
-        val s = CoreTestEnv.Session(dictionary = r)
-        s.mode(TypingMode.abc("am"))
-        s.type("hello world ")
-        assertTrue(r.learned.isEmpty())
-    }
-
     @Test fun explicitAddFromTheStrip() {
         val r = Recorder()
         val s = CoreTestEnv.Session(prefs = CoreTestEnv.FidelFirst(), dictionary = r)

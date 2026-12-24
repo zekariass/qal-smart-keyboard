@@ -30,7 +30,6 @@ data class OnboardingProgressSnapshot(
     val step: String,
     val languageOrder: List<String>,
     val enabledLanguages: Set<String>,
-    val languageModes: Map<String, String>,
 )
 
 /**
@@ -43,7 +42,7 @@ data class OnboardingProgressSnapshot(
  * every write is sanitised, so a bad or older/newer file can never produce an invalid state.
  *
  * Schema: key `schema_version` (see [KeyboardSettings.SCHEMA_VERSION]) plus one key per scalar and a
- * line-per-language string. To migrate, bump the version and branch in [decode] on the stored one.
+ * line-per-language string. To migrate, bump the version and branch in [decode] on the stored one (2: Arabic switched on).
  *
  * Nothing here logs values: settings can identify the user (rule N1/N2).
  */
@@ -84,7 +83,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             step = step,
             languageOrder = prefs[ONBOARDING_ORDER].orEmpty().split(LINE).filter { it.isNotEmpty() },
             enabledLanguages = prefs[ONBOARDING_ENABLED].orEmpty().split(LINE).filter { it.isNotEmpty() }.toSet(),
-            languageModes = decodeMap(prefs[ONBOARDING_MODES]),
         )
     }
 
@@ -93,7 +91,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it[ONBOARDING_STEP] = progress.step
             it[ONBOARDING_ORDER] = progress.languageOrder.joinToString(LINE)
             it[ONBOARDING_ENABLED] = progress.enabledLanguages.sorted().joinToString(LINE)
-            it[ONBOARDING_MODES] = encodeMap(progress.languageModes)
         }
     }
 
@@ -102,7 +99,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             it.remove(ONBOARDING_STEP)
             it.remove(ONBOARDING_ORDER)
             it.remove(ONBOARDING_ENABLED)
-            it.remove(ONBOARDING_MODES)
         }
     }
 
@@ -131,8 +127,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun updateLanguage(code: String, change: (TypingLanguageSetting) -> TypingLanguageSetting) = update { s ->
         s.copy(languages = s.languages.map { if (it.languageCode == code) change(it) else it })
     }
-
-    suspend fun setLastMode(language: String, mode: String) = update { it.copy(lastModes = it.lastModes + (language to mode)) }
 
     /**
      * Resolves retired/unavailable profiles against [catalog] (F14) and saves the fallbacks, leaving
@@ -182,15 +176,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         private val HAPTICS = booleanPreferencesKey("haptics_enabled")
         private val KEY_PREVIEW = booleanPreferencesKey("key_preview_enabled")
         private val KEY_HEIGHT = intPreferencesKey("key_height_percent")
-        private val LAST_MODES = stringPreferencesKey("last_modes")
-        private val WRITING_MODES = stringPreferencesKey("writing_modes")
         private val PACK_MOBILE_DATA = booleanPreferencesKey("pack_updates_mobile_data")
         private val PACK_CHANNEL = stringPreferencesKey("pack_channel")
         private val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         private val ONBOARDING_STEP = stringPreferencesKey("onboarding_step")
         private val ONBOARDING_ORDER = stringPreferencesKey("onboarding_language_order")
         private val ONBOARDING_ENABLED = stringPreferencesKey("onboarding_languages_enabled")
-        private val ONBOARDING_MODES = stringPreferencesKey("onboarding_language_modes")
         private val CRASH_REPORTS = booleanPreferencesKey("crash_reports")
         private val RECENT_EMOJI = stringPreferencesKey("recent_emoji")
         private val EMOJI_TONES = stringPreferencesKey("emoji_tones")
@@ -242,8 +233,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             p[PACK_MOBILE_DATA] = s.packUpdatesOnMobileData
             p[PACK_CHANNEL] = s.packChannel.name
             p[CRASH_REPORTS] = s.crashReports
-            p[LAST_MODES] = encodeMap(s.lastModes)
-            p[WRITING_MODES] = encodeMap(s.writingModes)
             p[RECENT_EMOJI] = s.recentEmoji.joinToString(LINE)
             p[EMOJI_TONES] = encodeMap(s.emojiTones)
             p[EMOJI_PANEL_TAB] = s.emojiPanelTab
@@ -290,10 +279,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                     unknownTokenBehavior = enumOrNull<UnknownTokenBehavior>(f.getOrNull(6)) ?: UnknownTokenBehavior.PRESERVE_LATIN,
                 )
             }
-            val lastModes = decodeMap(p[LAST_MODES])
             // ADR 0044: a file not written under the Western-first policy starts over at the default (once).
             val numeralPolicyCurrent = p[NUMERALS_POLICY] == NUMERAL_POLICY_WESTERN_FIRST
-            return KeyboardSettings(
+            val settings = KeyboardSettings(
                 languages = languages,
                 numeralStyle = if (numeralPolicyCurrent) enumOrNull<NumeralStyle>(p[NUMERALS]) ?: d.numeralStyle else d.numeralStyle,
                 // Additive key (schema stays 1, ADR 0043). ADR 0044: a file without it was never written by a build where
@@ -306,9 +294,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 hapticsEnabled = p[HAPTICS] ?: d.hapticsEnabled,
                 keyPreviewEnabled = p[KEY_PREVIEW] ?: d.keyPreviewEnabled,
                 keyHeightPercent = p[KEY_HEIGHT] ?: d.keyHeightPercent,
-                lastModes = lastModes,
-                // Additive key (schema stays 1): files written before it decode to an empty map.
-                writingModes = decodeMap(p[WRITING_MODES]),
                 packUpdatesOnMobileData = p[PACK_MOBILE_DATA] ?: d.packUpdatesOnMobileData,
                 packChannel = enumOrNull<PackChannel>(p[PACK_CHANNEL]) ?: d.packChannel,
                 // Additive key (schema stays 1): files written before it decode to the default (on).
@@ -350,7 +335,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 floatingXLandscape = p[FLOATING_X_LANDSCAPE] ?: d.floatingXLandscape,
                 floatingYLandscape = p[FLOATING_Y_LANDSCAPE] ?: d.floatingYLandscape,
             ).sanitized()
+            // Schema 2 (owner, 2026-12-24): Arabic is on by default. A list saved before that gets it switched on once; the
+            // next write records the new version, so switching it off afterwards sticks. Sanitised, the list has Arabic.
+            if (stored == null || (p[VERSION] ?: 1) >= ARABIC_ON_SCHEMA) return settings
+            return settings.copy(languages = settings.languages.map { if (it.languageCode == "ar") it.copy(enabled = true) else it })
         }
+
+        private const val ARABIC_ON_SCHEMA = 2
 
         private fun encodeMap(m: Map<String, String>) = m.entries.joinToString(LINE) { "${it.key}$FIELD${it.value}" }
 

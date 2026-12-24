@@ -136,8 +136,8 @@ class SymbolsGeezLayoutTest {
         assertEquals(listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"), rows[1].map { it.text })
         assertTrue(rows.flatten().none { it.kind == KeyKind.NUMERAL_TOGGLE })
         assertEquals(1.5f, rows.last().first().weight, 0f) // ABC as before
-        val abcAm = session("am", LayoutKind.ABC)
-        assertTrue(abcAm.symbols().rows.flatten().none { it.kind == KeyKind.NUMERAL_TOGGLE })
+        val om = session("om", LayoutKind.QUBEE)
+        assertTrue(om.symbols().rows.flatten().none { it.kind == KeyKind.NUMERAL_TOGGLE })
     }
 
     @Test fun theFlipResetsInTheNextField() {
