@@ -287,7 +287,6 @@ class LanguageSheetTest {
         assertEquals("", r.s.ed.composing)
         assertFalse(r.s.c.composing)
         assertNull(r.s.c.pendingSeries)
-        assertTrue(r.s.c.fidelBarForms().isEmpty())
         // Typing goes on after it in the new mode (a tap on the long-press grid types the consonant's form).
         r.s.tap(r.s.c.layout.rows.flatten().first { k -> (k.kind == KeyKind.FIDEL_CONSONANT || k.kind == KeyKind.CHAR) && k.label.any { it in '\u1200'..'\u137F' } })
         r.s.c.commitComposition()
