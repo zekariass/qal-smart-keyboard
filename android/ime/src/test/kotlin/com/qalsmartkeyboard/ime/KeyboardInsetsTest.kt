@@ -145,8 +145,10 @@ class KeyboardInsetsTest {
             assertFalse("$w x $h", KeyboardMetrics.isShortLandscape(w, h))
             assertEquals(CandidateStripView.HEIGHT_DP, KeyboardMetrics.barHeightDp(w, h), 0.01f)
         }
-        // U5.5: a tablet's landscape rows are 52 dp keys plus the row gap; a layout's own row height keeps its ratio.
-        assertEquals(60f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1280, 800), 0.01f)
+        // U5.5: a tablet's landscape rows are at most 52 dp keys plus the row gap; a layout's own row height keeps its ratio.
+        // U5.5b: with five rows the 1280 x 800 window fits them to 40 % with the bar: (320 - 48 - 8) / 5 = 52.8 dp pitch.
+        assertEquals(52.8f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1280, 800), 0.01f)
+        assertEquals(60f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 4, 1280, 800), 0.01f)
         assertEquals(50f * 60f / 56f, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 1280, 800), 0.01f)
     }
 

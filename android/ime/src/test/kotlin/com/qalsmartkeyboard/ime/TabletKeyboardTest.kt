@@ -111,8 +111,8 @@ class TabletKeyboardTest {
         assertFalse(KeyboardMetrics.isTablet(411, 891, 411))
         assertTrue(KeyboardMetrics.isTablet(0, 1280, 800))
         assertFalse(KeyboardMetrics.isTablet(0, 914, 411))
-        // That tablet's five landscape rows are held to their share of its height.
-        assertEquals(552 * KeyboardMetrics.LANDSCAPE_SHARE / 5, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 960, 552, 600), 0.01f)
+        // That tablet's five landscape rows would fit under 40 % only at 33 dp pitch: the floor (40 dp keys) holds them at 48 dp.
+        assertEquals(KeyboardMetrics.TABLET_LANDSCAPE_MIN_ROW_DP, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 960, 552, 600), 0.01f)
     }
 
     @Test fun oneHandedAndFloatingKeepTheNarrowEdge() {
@@ -129,9 +129,52 @@ class TabletKeyboardTest {
     }
 
     @Test @Config(qualifiers = "sw800dp-w1280dp-h800dp-land-xhdpi")
-    fun heldSidewaysAtFullWidthTheKeysAre52DpWith20DpMargins() {
+    fun heldSidewaysAtFullWidthTheNumberRowKeysAre44_8DpWith20DpMargins() {
+        // U5.5b: five rows fitted so the bar and keys stay within 40 % of 800 dp (pitch 52.8 dp, keys 44.8 dp).
         val k = Keys()
-        for (row in k.rows()) for ((key, r) in row) if (!key.isSpacer) assertEquals(52f, r.height() / d, 0.05f)
+        for (row in k.rows()) for ((key, r) in row) if (!key.isSpacer) assertEquals(44.8f, r.height() / d, 0.05f)
         checkMargins(k, 20f)
+        assertTrue("${k.keyboardDp()} dp", k.keyboardDp() <= 0.40f * 800)
+    }
+
+    @Test @Config(qualifiers = "sw800dp-w1280dp-h800dp-land-xhdpi")
+    fun heldSidewaysWithoutTheNumberRowTheKeysKeepTheirTop52Dp() {
+        val k = Keys(numberRow = false)
+        assertEquals(4, k.rows().size)
+        for (row in k.rows()) for ((key, r) in row) if (!key.isSpacer) assertEquals(52f, r.height() / d, 0.05f)
+        assertTrue("${k.keyboardDp()} dp", k.keyboardDp() <= 0.40f * 800)
+    }
+
+    @Test fun theLandscapeTabletBudgetIs40PercentWithAFloorAndTheOldCeiling() {
+        val bar = 48f
+        for ((w, h) in listOf(1280 to 800, 1440 to 900, 1366 to 1024, 1280 to 720, 960 to 600)) {
+            for (rows in 4..6) {
+                val pitch = KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, rows, w, h, minOf(w, h))
+                assertTrue("$w x $h x $rows rows: pitch $pitch above the 52 dp keys", pitch <= 60.001f)
+                assertTrue("$w x $h x $rows rows: pitch $pitch below the 40 dp keys", pitch >= 47.99f)
+                if (pitch > 48.01f) assertTrue("$w x $h x $rows rows: ${bar + rows * pitch} of $h", bar + rows * pitch + 6f <= 0.40f * h + 0.01f)
+            }
+        }
+        // 1440 x 900: 360 - 56 = 304 dp for 5 rows is 60.8 per row, so the ceiling of 52 dp keys holds.
+        assertEquals(60f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1440, 900, 900), 0.01f)
+        // Floor on a short window; six rows on 1280 x 800 (an Ethiopic layout with an extra row) keep 40 dp keys.
+        assertEquals(48f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1280, 600, 600), 0.01f)
+        assertEquals(48f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 6, 1280, 800, 800), 0.01f)
+        // The key-height setting scales the fitted pitch, as everywhere else.
+        assertEquals(52.8f * 1.3f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP * 1.3f, 1.3f, 5, 1280, 800, 800), 0.01f)
+        assertEquals(52.8f * 0.8f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP * 0.8f, 0.8f, 5, 1280, 800, 800), 0.01f)
+    }
+
+    @Test fun phoneLandscapeAndTabletPortraitNumbersAreUnchangedByU55b() {
+        // Phone landscape (U5.4): 46 dp pitch, held to 55 % for many rows.
+        assertEquals(46f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 4, 914, 411, 411), 0.001f)
+        assertEquals(411 * 0.55f / 5, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 914, 411, 411), 0.001f)
+        assertEquals(360 * 0.55f / 6, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 6, 640, 360, 360), 0.001f)
+        // Tablet portrait (U5.5): 68 dp pitch; 5 rows on 800 x 1280 fit, on 600 x 960 shrink to (384 - 48 - 8) / 5.
+        assertEquals(68f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 800, 1280, 800), 0.001f)
+        assertEquals((960 * 0.40f - 48f - 8f) / 5, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 600, 960, 600), 0.001f)
+        // A wide non-tablet screen (landscape factor and 42 % share) and phone portrait.
+        assertEquals(42f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 960, 540, 540), 0.001f)
+        assertEquals(56f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 411, 914, 411), 0.001f)
     }
 }

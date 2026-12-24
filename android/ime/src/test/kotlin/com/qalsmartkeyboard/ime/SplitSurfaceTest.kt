@@ -89,9 +89,10 @@ class SplitSurfaceTest {
         val left = k.half(SplitHalf.LEFT)
         val right = k.half(SplitHalf.RIGHT)
         assertEquals("every key is in a half", k.placed.size, left.size + right.size)
-        // Rows: the tablet's landscape pitch (52 dp keys + 8 dp gap), held to the landscape share of the height.
+        // Rows: the tablet's landscape pitch (52 dp keys + 8 dp gap at most), fitted so the bar and keys stay within 40 % of
+        // the height (U5.5b), never below the 40 dp-key pitch of 48 dp.
         val rows = 5
-        val pitch = minOf(60f, cfg.screenHeightDp * KeyboardMetrics.LANDSCAPE_SHARE / rows)
+        val pitch = minOf(60f, maxOf(48f, (cfg.screenHeightDp * 0.40f - 48f - 8f) / rows))
         assertEquals(rows * pitch + 6f, k.surface.measuredHeight / d, 0.1f)
         for ((_, r) in k.placed) assertEquals(pitch - 8f, r.height() / d, 0.05f)
         val margin = 20f * d
