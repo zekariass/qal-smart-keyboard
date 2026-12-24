@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -12,6 +15,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+
+import javax.sql.DataSource;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -149,6 +154,8 @@ class AiPipelineIT {
 	Metering metering;
 	@Autowired
 	JdbcTemplate jdbc;
+	@Autowired
+	DataSource dataSource;
 	@Autowired
 	CircuitBreakers breakers;
 	@Autowired
@@ -769,6 +776,132 @@ class AiPipelineIT {
 
 		assertThat(pipeline.cancel(user, key())).isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND);
 		assertThat(pipeline.cancel(user("ACTIVE"), k)).isEqualTo(AiPipeline.CancelOutcome.NOT_FOUND); // own keys only
+	}
+
+	// ------------------------------------------------------------------------ cancel racing the settle (AI-01)
+
+	/**
+	 * Holds the reservation row locked on a connection of its own ({@code FOR NO KEY UPDATE}: it blocks the
+	 * {@code FOR UPDATE} of settle and release, not the foreign-key checks of the request log), so a test can line up
+	 * the worker's settle and a cancel behind it in a chosen order and then let both go at once.
+	 */
+	final class RowLock implements AutoCloseable {
+		private final Connection connection;
+
+		RowLock(UUID reservationId) throws SQLException {
+			connection = dataSource.getConnection();
+			connection.setAutoCommit(false);
+			try (PreparedStatement s = connection
+					.prepareStatement("SELECT id FROM usage_reservations WHERE id = ? FOR NO KEY UPDATE")) {
+				s.setObject(1, reservationId);
+				s.executeQuery().close();
+			}
+		}
+
+		/** Ends the lock's transaction: the waiters take the row in the order they queued (PostgreSQL tuple lock). */
+		@Override
+		public void close() throws SQLException {
+			try {
+				connection.commit();
+			} finally {
+				connection.close();
+			}
+		}
+	}
+
+	/** Waits until {@code n} sessions of this database wait for a lock (here: queued behind the {@link RowLock}). */
+	void awaitLockWaiters(int n) throws InterruptedException {
+		for (int i = 0; i < 500; i++) {
+			Integer waiting = jdbc.queryForObject("SELECT count(*)::int FROM pg_stat_activity "
+					+ "WHERE datname = current_database() AND wait_event_type = 'Lock'", Integer.class);
+			if (waiting != null && waiting >= n) {
+				return;
+			}
+			Thread.sleep(10);
+		}
+		throw new AssertionError("expected " + n + " sessions waiting for the reservation row");
+	}
+
+	Thread cancelInBackground(UUID user, String k, AtomicReference<Object> outcome) {
+		Thread canceller = new Thread(() -> {
+			try {
+				outcome.set(pipeline.cancel(user, k));
+			} catch (Throwable t) {
+				outcome.set(t);
+			}
+		});
+		canceller.start();
+		return canceller;
+	}
+
+	/**
+	 * Finding 20 / AI-01: the worker has its answer and is settling when the cancel arrives; the settle holds the row
+	 * first. The request completes: charged once, delivered, replayable, and the cancel says COMPLETED, never CANCELLED.
+	 */
+	@Test
+	void aCancelQueuedBehindTheSettleReportsCompletedAndTheChargedResultStaysReplayable() throws Exception {
+		UUID user = user("ACTIVE");
+		mock.setBehavior(Behavior.slow(Duration.ofMillis(300)));
+		int before = mock.callCount();
+		String k = key();
+		AtomicReference<Object> outcome = new AtomicReference<>();
+		AtomicReference<Object> cancel = new AtomicReference<>();
+		Thread worker = translateInBackground(user, k, outcome);
+		awaitProviderCall(before);
+		Thread canceller;
+		try (RowLock lock = new RowLock((UUID) reservation(user, k).get("id"))) {
+			awaitLockWaiters(1); // the worker, past its provider call (its cancel ticket is done), in settle
+			canceller = cancelInBackground(user, k, cancel);
+			awaitLockWaiters(2); // the cancel's release, queued behind it
+		}
+		worker.join(10_000);
+		canceller.join(10_000);
+
+		assertThat(cancel.get()).isEqualTo(AiPipeline.CancelOutcome.COMPLETED);
+		assertThat(outcome.get()).isInstanceOfSatisfying(AiResult.TranslateResponse.class,
+				r -> assertThat(r.translatedText()).isEqualTo("[mock:om] " + SECRET));
+		AiResult.TranslateResponse first = (AiResult.TranslateResponse) outcome.get();
+		Map<String, Object> res = reservation(user, k);
+		assertThat(res.get("reservation_status")).isEqualTo("SETTLED");
+		assertThat(res.get("release_reason")).isNull();
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+		assertThat(request(first.requestId()).get("request_status")).isEqualTo("SUCCEEDED");
+		mock.setBehavior(Behavior.ok());
+		AiResult.TranslateResponse again = (AiResult.TranslateResponse) pipeline
+				.execute(AiCommand.Translate.of(Caller.of(user, k), SECRET, "en", "om"));
+		assertThat(again.replayed()).isTrue();
+		assertThat(again.requestId()).isEqualTo(first.requestId());
+		assertThat(counter(user, "TRANSLATE")).containsExactly(1, 0);
+	}
+
+	/**
+	 * Finding 20 / AI-01: the cancel holds the row first, the worker's settle (its provider already answered, its
+	 * cancel ticket done, so no interrupt reached it) is queued behind. The release wins: nothing charged, delivered or
+	 * cached, and the cancel says CANCELLED.
+	 */
+	@Test
+	void aSettleQueuedBehindTheCancelDropsTheResultAndChargesNothing() throws Exception {
+		UUID user = user("ACTIVE");
+		mock.setBehavior(Behavior.slow(Duration.ofMillis(700)));
+		int before = mock.callCount();
+		String k = key();
+		AtomicReference<Object> outcome = new AtomicReference<>();
+		AtomicReference<Object> cancel = new AtomicReference<>();
+		Thread worker = translateInBackground(user, k, outcome);
+		awaitProviderCall(before);
+		Thread canceller;
+		try (RowLock lock = new RowLock((UUID) reservation(user, k).get("id"))) {
+			canceller = cancelInBackground(user, k, cancel);
+			awaitLockWaiters(1); // the cancel's release, while the provider call still runs
+			awaitLockWaiters(2); // the worker's settle once the provider answered
+		}
+		worker.join(10_000);
+		canceller.join(10_000);
+
+		assertThat(cancel.get()).isEqualTo(AiPipeline.CancelOutcome.CANCELLED);
+		assertThat(outcome.get()).isInstanceOf(AiRequestCancelledException.class);
+		mock.setBehavior(Behavior.ok());
+		assertCancelledAndUncharged(user, k);
 	}
 
 	/** AI-14: the user's preference defaults are read once per request, not again by every validation step. */
