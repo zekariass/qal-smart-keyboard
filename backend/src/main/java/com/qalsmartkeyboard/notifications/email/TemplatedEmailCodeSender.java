@@ -62,9 +62,9 @@ final class TemplatedEmailCodeSender implements EmailCodeSender {
 
 	static String subject(EmailCodeMessage message) {
 		return switch (message.kind()) {
-			case SIGN_UP -> "Your Qal sign-up code: " + message.code();
-			case VERIFY_EMAIL -> "Your Qal verification code: " + message.code();
-			case PASSWORD_RESET -> "Your Qal password reset code: " + message.code();
+			case SIGN_UP -> "Your Zekey sign-up code: " + message.code();
+			case VERIFY_EMAIL -> "Your Zekey verification code: " + message.code();
+			case PASSWORD_RESET -> "Your Zekey password reset code: " + message.code();
 		};
 	}
 
@@ -72,12 +72,12 @@ final class TemplatedEmailCodeSender implements EmailCodeSender {
 		long minutes = Math.max(1, message.validity().toMinutes());
 		String validity = "It expires in " + minutes + (minutes == 1 ? " minute" : " minutes") + ".";
 		return switch (message.kind()) {
-			case SIGN_UP -> "Your code to finish creating your Qal account is " + message.code() + ".\n" + validity
-					+ "\n\nIf you did not try to create a Qal account, ignore this e-mail. Never share this code.\n";
-			case VERIFY_EMAIL -> "Your code to verify your e-mail address for Qal is " + message.code() + ".\n"
-					+ validity + "\n\nIf you did not try to sign in to Qal, ignore this e-mail and consider changing "
+			case SIGN_UP -> "Your code to finish creating your Zekey account is " + message.code() + ".\n" + validity
+					+ "\n\nIf you did not try to create a Zekey account, ignore this e-mail. Never share this code.\n";
+			case VERIFY_EMAIL -> "Your code to verify your e-mail address for Zekey is " + message.code() + ".\n"
+					+ validity + "\n\nIf you did not try to sign in to Zekey, ignore this e-mail and consider changing "
 					+ "your password. Never share this code.\n";
-			case PASSWORD_RESET -> "Your code to reset your Qal password is " + message.code() + ".\n" + validity
+			case PASSWORD_RESET -> "Your code to reset your Zekey password is " + message.code() + ".\n" + validity
 					+ "\n\nIf you did not ask to reset your password, ignore this e-mail; your password stays the same. "
 					+ "Never share this code.\n";
 		};

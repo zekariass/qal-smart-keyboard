@@ -79,7 +79,7 @@ class DevEmailCaptureTest {
 				.build();
 		mvc.perform(get("/dev/email/last").param("to", "abebe@EXAMPLE.com")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.code").value("482913"))
-				.andExpect(jsonPath("$.subject").value("Your Qal password reset code: 482913"));
+				.andExpect(jsonPath("$.subject").value("Your Zekey password reset code: 482913"));
 		mvc.perform(get("/dev/email/last").param("to", "other@example.com")).andExpect(status().isNotFound());
 		mvc.perform(get("/dev/email/last").param("to", "abebe@example.com").with(r -> {
 			r.setRemoteAddr("203.0.113.9");

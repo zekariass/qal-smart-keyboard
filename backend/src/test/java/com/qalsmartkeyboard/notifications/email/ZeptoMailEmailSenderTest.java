@@ -37,7 +37,7 @@ class ZeptoMailEmailSenderTest {
 
 	static final String TOKEN = "zepto-test-token-do-not-log-Q7x9";
 	static final String TO = "someone@example.com";
-	static final String SUBJECT = "Your Qal verification code: 482913";
+	static final String SUBJECT = "Your Zekey verification code: 482913";
 	static final String BODY = "Your code is 482913.\nIt expires in 15 minutes.\n";
 
 	static WireMockServer server;
@@ -98,7 +98,7 @@ class ZeptoMailEmailSenderTest {
 				.withRequestBody(equalToJson("""
 						{"from":{"address":"noreply@mail.example.org","name":"Zekey"},
 						 "to":[{"email_address":{"address":"someone@example.com"}}],
-						 "subject":"Your Qal verification code: 482913",
+						 "subject":"Your Zekey verification code: 482913",
 						 "textbody":"Your code is 482913.\\nIt expires in 15 minutes.\\n"}""")));
 		assertThat(count("accepted", "none")).isEqualTo(1.0);
 	}
