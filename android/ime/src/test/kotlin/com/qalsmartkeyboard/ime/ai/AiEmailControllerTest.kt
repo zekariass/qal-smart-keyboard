@@ -242,6 +242,29 @@ class AiEmailControllerTest {
         assertEquals(AiNotice.REPLACE_REFUSED, moved.c.notice)
     }
 
+    /**
+     * Review finding 7: the user fixed a typo in the field after the draft was read, so Replace is refused every time. The
+     * notice says to use Insert, and "Insert at cursor" (`insert(replace = false)`) really inserts, without a replace.
+     */
+    @Test fun afterARefusedReplaceInsertAtCursorInserts() {
+        val h = H(field = "i want leave on friday")
+        h.c.open()
+        assertEquals(AiEmailMode.IMPROVE, h.c.mode)
+        h.c.generate()
+        h.actions.answer(0, draftAnswer(null, "I would like to take Friday off."))
+        h.editor.fieldText = "i want leave on Friday" // edited in the field meanwhile
+        assertTrue("Replace and Insert at cursor are both offered", h.c.canReplace)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.insert(replace = true))
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.insert(replace = true))
+        assertEquals(AiNotice.REPLACE_REFUSED, h.c.notice)
+        assertTrue(h.editor.inserted.isEmpty())
+        assertTrue("both choices are still offered", h.c.canReplace)
+        assertEquals(AiApplied.INSERTED, h.c.insert(replace = false))
+        assertEquals(listOf("I would like to take Friday off."), h.editor.inserted)
+        assertTrue("nothing was replaced", h.editor.replaced.isEmpty())
+        assertEquals("the field's own text is untouched", "i want leave on Friday", h.editor.fieldText)
+    }
+
     @Test fun insertPutsOnlyTheBodyUnlessTheSubjectIsTurnedOn() {
         val h = H()
         h.c.open()
