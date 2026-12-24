@@ -52,7 +52,7 @@ final class SmsOtpSender implements OtpSender {
 
 	static String render(OtpMessage message) {
 		long minutes = Math.max(1, message.validity().toMinutes());
-		return "Qal: your sign-in code is " + message.code() + ". It expires in " + minutes
+		return "Zekey: your sign-in code is " + message.code() + ". It expires in " + minutes
 				+ (minutes == 1 ? " minute" : " minutes") + ". Never share this code.";
 	}
 

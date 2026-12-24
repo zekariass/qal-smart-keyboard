@@ -32,7 +32,7 @@ import com.qalsmartkeyboard.billing.spi.PaymentEnvironment;
 public record ChapaProperties(String secretKey, String webhookSecret,
 		@DefaultValue("SANDBOX") PaymentEnvironment environment, URI baseUrl,
 		@DefaultValue("3s") Duration connectTimeout, @DefaultValue("10s") Duration readTimeout,
-		@DefaultValue("Qal Keyboard") String title, @DefaultValue("true") boolean acceptSecretHashSignature) {
+		@DefaultValue("Zekey Keyboard") String title, @DefaultValue("true") boolean acceptSecretHashSignature) {
 
 	static final URI DEFAULT_BASE = URI.create("https://api.chapa.co");
 
@@ -42,7 +42,7 @@ public record ChapaProperties(String secretKey, String webhookSecret,
 		environment = environment == null ? PaymentEnvironment.SANDBOX : environment;
 		connectTimeout = positiveOr(connectTimeout, Duration.ofSeconds(3));
 		readTimeout = positiveOr(readTimeout, Duration.ofSeconds(10));
-		title = title == null || title.isBlank() ? "Qal Keyboard" : title.strip();
+		title = title == null || title.isBlank() ? "Zekey Keyboard" : title.strip();
 		if (baseUrl != null && baseUrl.toString().isBlank()) {
 			baseUrl = null;
 		}

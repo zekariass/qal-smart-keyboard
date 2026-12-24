@@ -43,7 +43,7 @@ class ChapaLiveSandboxIT {
 		String key = System.getenv("CHAPA_SECRET_KEY");
 		assertThat(key).as("a TEST key is required").startsWith("CHASECK_TEST");
 		ChapaProvider provider = new ChapaProvider(new ChapaProperties(key, null, PaymentEnvironment.SANDBOX, null,
-				Duration.ofSeconds(10), Duration.ofSeconds(30), "Qal Keyboard", true));
+				Duration.ofSeconds(10), Duration.ofSeconds(30), "Zekey Keyboard", true));
 		MerchantAccount account = new MerchantAccount("CHAPA", "chapa-et-sandbox", "ET", "ETB",
 				PaymentEnvironment.SANDBOX, null);
 		String txRef = UUID.randomUUID().toString();

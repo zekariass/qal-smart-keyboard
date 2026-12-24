@@ -89,7 +89,7 @@ class ChapaProviderTest {
 
 	static ChapaProvider provider(WireMockServer server, PaymentEnvironment env, boolean acceptSecretHash) {
 		return new ChapaProvider(new ChapaProperties(KEY, SECRET, env, URI.create(server.baseUrl() + "/chapa"),
-				Duration.ofSeconds(2), Duration.ofSeconds(2), "Qal Keyboard", acceptSecretHash));
+				Duration.ofSeconds(2), Duration.ofSeconds(2), "Zekey Keyboard", acceptSecretHash));
 	}
 
 	static ChapaProvider provider(WireMockServer server) {
@@ -131,7 +131,7 @@ class ChapaProviderTest {
 		assertThat(body).contains("\"amount\":\"299.00\"", "\"currency\":\"ETB\"", "\"tx_ref\":\"" + txRef + "\"",
 				"\"return_url\":\"https://api.example.test/api/v1/billing/return/" + txRef + "?result=success\"",
 				"\"callback_url\":\"https://api.example.test/api/v1/billing/return/" + txRef + "\"",
-				"\"customization\":{\"title\":\"Qal Keyboard\",\"description\":\"Premium 30 days QAL-ET-2611-ABCDEF\"}");
+				"\"customization\":{\"title\":\"Zekey Keyboard\",\"description\":\"Premium 30 days QAL-ET-2611-ABCDEF\"}");
 		// data minimisation: no payer data
 		assertThat(body).doesNotContain("email", "phone_number", "first_name", "last_name");
 	}

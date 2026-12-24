@@ -49,7 +49,7 @@ class SmsEthiopiaProviderTest {
 	static final String KEY = "sms-eth-test-key-do-not-log-7Qx9";
 	static final String PHONE = "+251911234567";
 	static final String MSISDN = "251911234567";
-	static final String TEXT = "Qal: your sign-in code is 482913. It expires in 5 minutes. Never share this code.";
+	static final String TEXT = "Zekey: your sign-in code is 482913. It expires in 5 minutes. Never share this code.";
 
 	static WireMockServer compose;
 	static WireMockServer bare;
