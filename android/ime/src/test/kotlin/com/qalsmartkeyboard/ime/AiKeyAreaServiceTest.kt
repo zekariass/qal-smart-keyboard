@@ -8,7 +8,6 @@ import com.qalsmartkeyboard.ime.ai.AiToolsPanelView
 import com.qalsmartkeyboard.ime.ai.ChatPanelView
 import com.qalsmartkeyboard.ime.ai.FakeAiActions
 import com.qalsmartkeyboard.ime.ai.TranslateLanguagesView
-import com.qalsmartkeyboard.ime.ai.TranslatePanelView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -51,7 +50,6 @@ class AiKeyAreaServiceTest {
         assertTrue(keyArea > 0)
         val heights = linkedMapOf<String, Int>()
         s.field<AiToolbarView>("aiView")?.let { heights["quick actions"] = it.heightProvider() }
-        s.field<TranslatePanelView>("translatePanel")?.let { heights["translate"] = it.heightProvider() }
         s.field<TranslateLanguagesView>("translateLanguages")?.let { heights["translate languages"] = it.heightProvider() }
         s.field<AiToolsPanelView>("aiToolsPanel")?.let { heights["tools grid"] = it.heightProvider() }
         s.field<AiPanelView>("aiPanelView")?.let { heights["assist / email"] = it.heightProvider() }

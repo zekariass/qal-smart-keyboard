@@ -488,7 +488,7 @@ class KeyboardImeService : InputMethodService() {
     private var followUpStrip: DictationFollowUpView? = null
     private var followUpRender: (() -> Unit)? = null
 
-    // ADR 0038: dictation into the keyboard's own fields (the translate box, an AI panel field, Word Art's text) uses the
+    // ADR 0038: dictation into the keyboard's own fields (an AI panel field, Word Art's text) uses the
     // same controller, recogniser and permission flow; only the target changes. Before listening, the composition is
     // finished into that field and its panel stays open.
     private val voiceHost = RoutedVoiceHost(fieldVoiceHost) {
@@ -527,22 +527,14 @@ class KeyboardImeService : InputMethodService() {
         refreshViews()
     }
 
-    /** The bar's microphone: in translate mode it dictates into the box (the keys type there too), else into the app's field. */
+    /** The bar's microphone: dictation into the app's field (also in translate mode, U2.2: the field is the message). */
     private fun onBarMic() {
-        val tr = translate
-        if (!voice.isOpen && tr != null && tr.isOpen && tr.picker == TranslatePicker.NONE) {
-            tr.startTyping() // the box is dictated into; the keys and the compact strip come up with it
-            startFieldVoice(tr.input.buffer)
-            return
-        }
         if (!voice.isOpen) voiceHost.target = null
         voice.onMicTapped()
     }
 
     /** [b] is still a field on screen that the keys type into (else dictation into it is cancelled). */
     private fun fieldOnScreen(b: EditorBuffer): Boolean {
-        val tr = translate
-        if (tr != null && tr.isOpen && tr.typing && tr.picker == TranslatePicker.NONE && tr.input.buffer === b) return true
         if (aiWorkspace?.typingField?.buffer === b) return true
         if (stickersOrNull?.typingField?.buffer === b) return true
         if (tools.panel == ToolPanel.QR && qrCode.typing && qrCode.sourceField.buffer === b) return true
@@ -1063,12 +1055,7 @@ class KeyboardImeService : InputMethodService() {
                             translateDirty = true
                             refreshViews()
                         },
-                        onInputChanged = {
-                            translatePanel?.renderInput()
-                            if (translateFieldBar?.visibility == View.VISIBLE) translateFieldBar?.render()
-                        },
                     )
-                    tr.onLeaveByKey = { toolHost.openEmoji() } // the emoji key leaves translate mode for the emoji panel
                     translate = tr
                     translatePanel?.controller = tr
                     translateLanguages?.controller = tr
@@ -1127,7 +1114,7 @@ class KeyboardImeService : InputMethodService() {
         return ws
     }
 
-    /** The panel field the keys type into: the translate box while translate mode is on, else an AI panel field. */
+    /** The panel field the keys type into: a translate language search, else an AI panel field (translate mode types into the app's field). */
     private fun fieldTyping(): FieldTyping? =
         translate?.fieldTyping() ?: aiWorkspace?.fieldTyping() ?: stickerFieldTyping() ?: when (tools.panel) {
             ToolPanel.DRAW -> if (drawCreated) draw.fieldTyping() else null
@@ -1139,25 +1126,18 @@ class KeyboardImeService : InputMethodService() {
     /** The sticker maker's text or caption field while the Stickers tab is up and the keys type into it (U2.5). */
     private fun stickerFieldTyping(): FieldTyping? = if (controller.emoji.mode == EmojiMode.STICKERS) stickersOrNull?.fieldTyping() else null
 
-    /** Leaves translate mode: a running call is cancelled, the box's text (and an open composition in it) dropped. */
+    /**
+     * ✕ in translate mode (U2.2): it closes; a running call is cancelled, what was read and the result are dropped. The word
+     * being typed in the app's field stays as it is (only a language search's own composition is given up).
+     */
     private fun closeTranslate() {
         val tr = translate ?: return
         if (!tr.isOpen) return
+        if (tr.searching) controller.onCompositionAbandoned()
         tr.close()
-        controller.onCompositionAbandoned()
     }
 
-    /**
-     * What Replace or Insert did. A failure stays in the panel (it says why). Success closes translate (ADR 0052: the panel
-     * takes the key area, so the user goes back to the keys to see the text and carry on; the box is already cleared).
-     */
-    private fun onTranslateApplied(applied: AiApplied) {
-        if (applied == AiApplied.FAILED || applied == AiApplied.ORIGINAL_CHANGED) return
-        closeTranslate()
-        refreshViews()
-    }
-
-    /** Creates the translate box's compact typing strip above the keys on first use (like the AI panels' strip). */
+    /** Creates the language search's compact typing strip above the keys on first use (like the AI panels' strip). */
     private fun ensureTranslateFieldBar() {
         if (translateFieldBar != null) return
         val col = column ?: return
@@ -1167,14 +1147,9 @@ class KeyboardImeService : InputMethodService() {
             it.controller = tr
             it.visibility = View.GONE
             it.onDone = {
-                controller.commitComposition() // still routed to the box (or the search): the open composition goes in at its cursor
-                when {
-                    tr.searching -> tr.stopSearchTyping()
-                    tr.input.isBlank -> tr.endTyping()
-                    else -> tr.translate()
-                }
+                controller.commitComposition() // still routed to the search: the open composition goes in at its cursor
+                tr.stopSearchTyping()
             }
-            it.onMic = { startFieldVoice(tr.input.buffer) }
             it.field.editor.beforeEdit = { controller.commitComposition() }
             it.field.editor.haptics = { controller.prefs.hapticsEnabled }
             it.field.clipboard = SystemAiClipboard(ui).forEditor()
@@ -1292,7 +1267,7 @@ class KeyboardImeService : InputMethodService() {
         }
         val tr = translate
         if (tr != null && tr.isOpen) {
-            if (tr.typing || tr.searching) controller.commitComposition()
+            if (tr.searching) controller.commitComposition()
             tr.park()
         }
         aiToolbar?.park()
@@ -1311,7 +1286,7 @@ class KeyboardImeService : InputMethodService() {
             chatPanelView?.clear()
         }
         translate?.let {
-            if (it.typing || it.searching) controller.onCompositionAbandoned()
+            if (it.searching) controller.onCompositionAbandoned()
             it.discard()
         }
         aiToolbar?.discardAll()
@@ -1329,10 +1304,10 @@ class KeyboardImeService : InputMethodService() {
         refreshViews()
     }
 
-    /** The translate panel's back arrow and system Back: a list or typing closes first, else the panel is left. */
+    /** System Back in translate mode: the language search or list closes first, else translate mode is parked. */
     private fun handleTranslateBack() {
         val tr = translate ?: return
-        if (tr.typing || tr.searching) controller.commitComposition()
+        if (tr.searching) controller.commitComposition()
         if (!tr.back()) leaveAiTask() else refreshViews()
     }
 
@@ -1702,14 +1677,11 @@ class KeyboardImeService : InputMethodService() {
         val translateView = TranslatePanelView(ui).also {
             it.controller = translate
             it.onLink = ::openCompanion
-            it.heightProvider = { surface?.preferredHeightPx() ?: 0 } // ADR 0052: exactly the key area
-            it.onBack = { handleTranslateBack() }
-            it.onClose = { parkAi() }
-            it.onApplied = ::onTranslateApplied
+            it.onClose = {
+                closeTranslate()
+                refreshViews()
+            }
             it.haptics = { controller.prefs.hapticsEnabled }
-            // ADR 0038: a tap or a selection in the box first finishes the composition into it, at the old cursor.
-            it.beforeEdit = { controller.commitComposition() }
-            it.clipboard = SystemAiClipboard(ui).forEditor()
             translatePanel = it
         }
         // The monetisation strip is a separate slim row directly above the tools bar; it is bound in refreshViews()
@@ -2005,6 +1977,8 @@ class KeyboardImeService : InputMethodService() {
             addView(wordArtStrip, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             // The translate language list sits where the keys are; while the keys type into its search it is hidden (ADR 0052).
             addView(languagesView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            // U2.2: translate mode's language row and result card sit directly above the keys, which keep typing into the field.
+            addView(translateView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             // T8.12 (the strip's place, directly above the keys; GONE unless there is a follow-up; see the merge point above):
             followUpStrip?.let { addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)) }
             // The vault panel sits above the keys: a strip over them while it has no login to list, the key area's replacement otherwise.
@@ -2020,8 +1994,6 @@ class KeyboardImeService : InputMethodService() {
                 addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
             addView(aiToolsView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            // Translate takes the key area like the AI tools (ADR 0052), not a strip above the keys.
-            addView(translateView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             addView(clipView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             // U2.10: last, under the keys or the panel in their place (TalkBack: bar, keys or panel, then the handle row).
             addView(handle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -2268,6 +2240,8 @@ class KeyboardImeService : InputMethodService() {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         adapter.onSelectionUpdate(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        // U2.2: a translation read from the field goes out of date when the field changes (read back only while one is shown).
+        translate?.onFieldChanged()
         // T8.12: a cursor or selection change that is not an echo of our own edit dismisses the follow-up strip.
         if ((newSelStart != oldSelStart || newSelEnd != oldSelEnd) && !editingOwn && !ownEdits.active()) voice.onEditorChanged()
     }
@@ -2427,9 +2401,7 @@ class KeyboardImeService : InputMethodService() {
         val picker = if (tr != null && translateOpen) tr.picker else TranslatePicker.NONE
         val picking = picker != TranslatePicker.NONE
         val searchingLanguages = picking && tr?.searching == true
-        val translateTyping = translateOpen && !picking && tr?.typing == true
-        val translateStrip = translateTyping || searchingLanguages
-        val translateShown = translateOpen && !picking && !translateTyping
+        val translateStrip = searchingLanguages
         // Emoji panel (ADR 0028, U2.5): one panel with three tabs. It takes the key area, or (search, Word Art's text, the
         // sticker maker's texts) the keys are back with a strip in the bar's place.
         val mode = controller.emoji.mode
@@ -2545,19 +2517,8 @@ class KeyboardImeService : InputMethodService() {
                 ToolPanel.NONE -> Unit
             }
         }
-        // Translate (ADR 0037, 0052): its panel takes the key area; a language list takes it too. Typing into the box or into
-        // a list's search brings the keys back under a compact strip in the bar's place, with the panel or list hidden, so
-        // the keyboard keeps the typing keyboard's height.
-        translatePanel?.let {
-            val was = it.visibility == View.VISIBLE
-            it.visibility = if (translateShown) View.VISIBLE else View.GONE
-            if (translateShown && (translateDirty || !was)) {
-                it.render()
-                if (!was && seenTranslatePicker == TranslatePicker.NONE) it.reveal()
-            } else if (!translateShown && translate?.let { tr -> tr.isOpen || tr.parked } != true) {
-                it.clear() // closed or discarded while hidden: the result views of the dropped texts go too
-            }
-        }
+        // Translate's language lists (ADR 0037, 0052) take the key area; typing into a list's search brings the keys back
+        // under a compact strip in the bar's place, with the list hidden, so the keyboard keeps the typing keyboard's height.
         translateLanguages?.let {
             val show = picking && !searchingLanguages
             val was = it.visibility == View.VISIBLE
@@ -2569,12 +2530,9 @@ class KeyboardImeService : InputMethodService() {
             it.visibility = if (translateStrip) View.VISIBLE else View.GONE
             if (translateStrip) {
                 it.render()
-                it.micShown = voice.micVisible && !searchingLanguages
-                it.micActive = !searchingLanguages && dictatingInto(tr?.input?.buffer)
+                it.micShown = false // the search is typed; the microphone dictates into the app's field
             }
         }
-        seenTranslatePicker = picker
-        translateDirty = false
         if (toolPanel != ToolPanel.CALCULATOR) strip?.panelDetail = null
         strip?.panelTitle = when {
             toolPanel == ToolPanel.TOOLS -> ui.getString(R.string.tools_title)
@@ -2595,7 +2553,22 @@ class KeyboardImeService : InputMethodService() {
         strip?.panelAction = if (toolPanel == ToolPanel.LANGUAGE) ui.getString(R.string.lang_sheet_manage) else null
         syncActiveTools()
         bar?.sync() // the field's shortcuts (clipboard, emoji, voice) follow the field and the settings
-        surface?.visibility = if ((inTabs && !stickerTyping) || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages) || translateShown) View.GONE else View.VISIBLE
+        surface?.visibility = if ((inTabs && !stickerTyping) || voiceOpen || aiPanelShown || aiQuickOpen || (toolPanel != ToolPanel.NONE && !drawTyping && !qrTyping && !vaultTyping && !vaultStrip) || (picking && !searchingLanguages)) View.GONE else View.VISIBLE
+        // U2.2 tap to translate: the language row and the result card sit above the keys whenever translate mode is on and
+        // the keys are on screen (another panel in the key area hides them; they come back with the keys).
+        val translateShown = translateOpen && !picking && surface?.visibility == View.VISIBLE
+        translatePanel?.let {
+            val was = it.visibility == View.VISIBLE
+            it.visibility = if (translateShown) View.VISIBLE else View.GONE
+            if (translateShown && (translateDirty || !was)) {
+                it.render()
+                if (!was && seenTranslatePicker == TranslatePicker.NONE) it.reveal()
+            } else if (!translateShown && translate?.let { tr -> tr.isOpen || tr.parked } != true) {
+                it.clear() // closed or discarded while hidden: the result views of the dropped texts go too
+            }
+        }
+        seenTranslatePicker = picker
+        translateDirty = false
         // U2.9: a panel takes the whole key area, keys and one-handed rail, at full width; the keys come back in their shape.
         keyArea?.let {
             it.visibility = surface?.visibility ?: View.GONE

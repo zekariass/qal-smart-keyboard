@@ -151,13 +151,8 @@
     <!-- Translate panel (ADR 0037). -->
     <string name="translate_detect">Detect</string>
     <string name="translate_detect_language">Detect language</string>
-    <string name="translate_hint">Type to translate</string>
-    <string name="translate_use_sentence">Use last sentence</string>
-    <string name="translate_source_sentence">Last sentence</string>
-    <string name="translate_settings">Translation settings</string>
     <string name="translate_from_title">Translate from</string>
     <string name="translate_into_title">Translate into</string>
-    <string name="translate_input_spoken">Text to translate: %1$s</string>
     <string name="translate_direction_spoken">%1$s to %2$s</string>
     <string name="ai_assist_title">AI Assist</string>
     <string name="ai_panel_back">Back</string>

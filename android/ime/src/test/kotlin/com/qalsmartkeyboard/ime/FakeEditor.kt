@@ -46,7 +46,16 @@ class FakeEditor(initial: String = "") : EditorOps {
 
     val composing: String get() = if (compStart >= 0) text.substring(compStart, compEnd) else ""
 
-    override fun beginBatchEdit() { batch++ }
+    /** Outermost batch edits begun (one per user-visible edit, e.g. one undo step). */
+    var batchEdits = 0
+
+    /** Text changes made while no batch edit was open (each would be its own step). */
+    var unbatchedChanges = 0
+
+    override fun beginBatchEdit() {
+        if (batch == 0) batchEdits++
+        batch++
+    }
 
     override fun endBatchEdit() {
         batch--
@@ -121,6 +130,7 @@ class FakeEditor(initial: String = "") : EditorOps {
     override fun commitText(text: String): Boolean {
         calls += "commitText"
         if (!acceptsEdits) return false
+        if (batch == 0) unbatchedChanges++
         if (compStart >= 0) replace(compStart, compEnd, text) else replace(selStart, selEnd, text)
         compStart = -1
         compEnd = -1

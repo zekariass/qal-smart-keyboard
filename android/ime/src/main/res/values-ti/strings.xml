@@ -150,13 +150,8 @@
     <string name="ai_direction_swap">ቋንቋታት ቀያይሩ</string>
     <string name="translate_detect">ፍለጥ</string>
     <string name="translate_detect_language">ቋንቋ ፍለጥ</string>
-    <string name="translate_hint">ንምትርጓም ጽሓፉ</string>
-    <string name="translate_use_sentence">ናይ መወዳእታ ሓረግ</string>
-    <string name="translate_source_sentence">ናይ መወዳእታ ሓረግ</string>
-    <string name="translate_settings">ቅጥዕታት ትርጉም</string>
     <string name="translate_from_title">መበገሲ ቋንቋ</string>
     <string name="translate_into_title">መዕለቢ ቋንቋ</string>
-    <string name="translate_input_spoken">ዝትርጎም ጽሑፍ፡ %1$s</string>
     <string name="translate_direction_spoken">ካብ %1$s ናብ %2$s</string>
     <string name="ai_assist_title">ሓገዝ AI</string>
     <string name="ai_panel_back">ተመለሱ</string>

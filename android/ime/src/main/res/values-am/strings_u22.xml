@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.2 tap to translate: DRAFT translations, to be reviewed. -->
+<resources>
+    <string name="translate_detected">ተለይቷል</string>
+    <string name="translate_close">ትርጉምን ዝጋ</string>
+    <string name="translate_idle_hint">መልእክትዎን ይጻፉ፣ ከዚያ ትርጉም ይንኩ።</string>
+    <string name="translate_out_of_date">ጊዜው ያለፈበት</string>
+    <string name="translate_out_of_date_spoken">ትርጉሙ ጊዜው ያለፈበት ነው። እንደገና ትርጉም ይንኩ።</string>
+    <string name="translate_again">እንደገና ተርጉም</string>
+    <string name="translate_capped">የመጀመሪያዎቹ %1$s ቁምፊዎች ብቻ ተተርጉመዋል።</string>
+    <string name="translate_err_empty">መጀመሪያ መልእክት ይጻፉ፣ ከዚያ ትርጉም ይንኩ።</string>
+    <string name="translate_label_copied_message">የተቀዳ መልእክት</string>
+    <string name="translate_dismiss">ትርጉሙን አስወግድ</string>
+    <string name="translate_result_spoken">የ%1$s ትርጉም፦ %2$s</string>
+</resources>
