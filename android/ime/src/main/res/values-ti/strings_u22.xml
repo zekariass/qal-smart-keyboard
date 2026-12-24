@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.2 tap to translate: DRAFT translations, to be reviewed. -->
+<resources>
+    <string name="translate_detected">ተለሊዩ</string>
+    <string name="translate_close">ትርጉም ዕጾ</string>
+    <string name="translate_idle_hint">መልእኽትኹም ጽሓፉ፣ ድሕሪኡ ትርጉም ጠውቑ።</string>
+    <string name="translate_out_of_date">ግዚኡ ዝሓለፎ</string>
+    <string name="translate_out_of_date_spoken">እቲ ትርጉም ግዚኡ ሓሊፉ እዩ። ደጊምኩም ትርጉም ጠውቑ።</string>
+    <string name="translate_again">ደጊምካ ተርጉም</string>
+    <string name="translate_capped">ቀዳሞት %1$s ፊደላት ጥራይ ተተርጒሞም።</string>
+    <string name="translate_err_empty">መጀመርታ መልእኽቲ ጽሓፉ፣ ድሕሪኡ ትርጉም ጠውቑ።</string>
+    <string name="translate_label_copied_message">ዝተቐድሐ መልእኽቲ</string>
+    <string name="translate_dismiss">ትርጉም ኣወግድ</string>
+    <string name="translate_result_spoken">ትርጉም %1$s፦ %2$s</string>
+</resources>

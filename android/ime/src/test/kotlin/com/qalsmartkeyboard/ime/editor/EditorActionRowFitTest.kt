@@ -5,7 +5,6 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.view.View
 import android.widget.TextView
-import com.qalsmartkeyboard.ime.ComposerUpdate
 import com.qalsmartkeyboard.ime.FakeEditor
 import com.qalsmartkeyboard.ime.InputConnectionAdapter
 import com.qalsmartkeyboard.ime.InputProfile
@@ -92,25 +91,35 @@ class EditorActionRowFitTest {
         }
     }
 
-    @Test fun theTranslateBoxRowFitsBesideTheClearButtonInEveryLanguage() {
+    /** U2.2: translate mode's card buttons (Translate, Replace, Translate again) are whole at phone width in every UI language. */
+    @Test fun theTranslateCardButtonsAreWholeInEveryLanguage() {
         for (lang in languages) {
             val ui = localized(lang)
-            val ed = FakeEditor("")
-            val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 0, 0) }
+            val ed = FakeEditor("ሰላም ነህ? ነገ እንገናኝ")
+            val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, ed.text.length, ed.text.length) }
             val view = TranslatePanelView(ui)
-            val c = TranslateController(FakeAiActions(), EditorAiAccess(adapter) {}, { it() }, {}, { "am" }, onChanged = { view.render() }, onInputChanged = { view.renderInput() })
+            val actions = FakeAiActions()
+            val c = TranslateController(actions, EditorAiAccess(adapter) {}, { it() }, {}, { "am" }, onChanged = { view.render() })
             view.controller = c
-            view.clipboard = FakeClipboard(ClipAvailability.TEXT, "x").forEditor()
+            view.haptics = { false }
             c.onFieldStarted(InputProfile.DEFAULT, "x")
             c.open()
-            c.input.sink.apply(ComposerUpdate(commit = "ሰላም ነህ? ነገ እንገናኝ"))
-            c.input.buffer.setSelection(4, 7)
             view.visibility = View.VISIBLE
-            view.render()
-            view.inputEditor.setActions(true)
-            view.measureAndLayout()
-            assertEquals(View.VISIBLE, view.clearButtonView.visibility)
-            assertFits(view.inputField0, lang, ui, listOf(view.clearButtonView, view.translateButtonView))
+            fun whole(v: TextView?, what: String) {
+                view.measureAndLayout()
+                assertTrue("$lang: $what shown", v != null && v.width > 0)
+                val t = v!!
+                assertTrue("$lang: $what '${t.text}' is whole", t.layout != null && t.layout.getEllipsisCount(0) == 0)
+                assertTrue("$lang: $what inside the view", onScreen(t).right <= widthPx)
+            }
+            whole(view.translateButtonView, "Translate")
+            c.translate()
+            actions.answer(0, com.qalsmartkeyboard.ime.ai.FakeAiActions.ok("Hi, how are you? See you tomorrow"))
+            whole(view.replaceButtonView, "Replace")
+            ed.commitText("!")
+            ed.deliver(adapter)
+            c.onFieldChanged()
+            whole(view.translateButtonView, "Translate again")
         }
     }
 

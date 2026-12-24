@@ -53,6 +53,18 @@ interface AiEditor {
 
     /** Replaces the whole field text with [replacement] if it still reads [expected]; false otherwise. */
     fun replaceAll(expected: String, replacement: String): Boolean = false
+
+    /** Up to [n] characters after the cursor (after the selection's end), or null when the editor does not answer. */
+    fun textAfterCursor(n: Int): String? = null
+
+    /** The selection's (or the cursor's) absolute start as the editor last reported it; -1 when unknown. */
+    val selectionStart: Int get() = -1
+
+    /**
+     * Replaces the field's text from [start] to [end] (absolute offsets) with [replacement] as one batch edit, only when
+     * that range still reads [expected]; false (the field unchanged, the cursor where it was) otherwise (U2.2 Replace).
+     */
+    fun replaceRange(start: Int, end: Int, expected: String, replacement: String): Boolean = false
 }
 
 /**
@@ -505,6 +517,33 @@ class EditorAiAccess(private val adapter: InputConnectionAdapter, private val co
         if (edit(e) { e.commitText(replacement) }) return true
         putBack()
         return false
+    }
+
+    override fun textAfterCursor(n: Int): String? = ed?.getTextAfterCursor(n)?.toString()
+
+    override val selectionStart: Int get() = minOf(adapter.selectionStart, adapter.selectionEnd)
+
+    override fun replaceRange(start: Int, end: Int, expected: String, replacement: String): Boolean {
+        val e = ed ?: return false
+        if (start < 0 || end < start) return false
+        val oldStart = adapter.selectionStart
+        val oldEnd = adapter.selectionEnd
+        // One batch edit: selecting the range, reading it back and committing over it are one change for the editor (and
+        // one step of its undo). A range that no longer reads as expected is never written: the cursor goes back.
+        e.beginBatchEdit()
+        val ok = try {
+            if (oldStart != start || oldEnd != end) e.setSelection(start, end)
+            if (e.getSelectedText()?.toString() == expected) {
+                e.commitText(replacement)
+            } else {
+                if (oldStart >= 0 && oldEnd >= 0) e.setSelection(oldStart, oldEnd)
+                false
+            }
+        } finally {
+            e.endBatchEdit()
+        }
+        adapter.editedExternally()
+        return ok
     }
 
     /**

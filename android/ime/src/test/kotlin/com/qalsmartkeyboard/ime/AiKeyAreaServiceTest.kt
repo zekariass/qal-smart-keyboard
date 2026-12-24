@@ -11,7 +11,6 @@ import com.qalsmartkeyboard.ime.ai.AiToolsPanelView
 import com.qalsmartkeyboard.ime.ai.ChatPanelView
 import com.qalsmartkeyboard.ime.ai.FakeAiActions
 import com.qalsmartkeyboard.ime.ai.TranslateLanguagesView
-import com.qalsmartkeyboard.ime.ai.TranslatePanelView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -72,9 +71,6 @@ class AiKeyAreaServiceTest {
             "chat" to s.field<ChatPanelView>("chatPanelView"),
         )
         for ((name, v) in views) assertNotNull("the $name view exists", v)
-        // Translate's views (being reworked separately) are checked when the service has them.
-        s.field<TranslatePanelView>("translatePanel")?.let { views["translate"] = it }
-        s.field<TranslateLanguagesView>("translateLanguages")?.let { views["translate languages"] = it }
         val width = keys.resources.displayMetrics.widthPixels
         for ((name, v) in views) {
             val provided = when (v) {
@@ -82,8 +78,6 @@ class AiKeyAreaServiceTest {
                 is AiToolsPanelView -> v.heightProvider()
                 is AiPanelView -> v.heightProvider()
                 is ChatPanelView -> v.heightProvider()
-                is TranslatePanelView -> v.heightProvider()
-                is TranslateLanguagesView -> v.heightProvider()
                 else -> error("unexpected view $name")
             }
             assertEquals("$name: its height comes from the key area", keyArea, provided)
@@ -92,5 +86,13 @@ class AiKeyAreaServiceTest {
             v.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             assertEquals("$name measures to the key area", keyArea, v.measuredHeight)
         }
+        // U2.2: translate mode sits above the keys at its own (wrap-content) height. U2.3: the language picker brings its
+        // own header, so it takes the bar's place as well as the key area.
+        val bar = with(s.resources.configuration) { Math.round(KeyboardMetrics.barHeightDp(screenWidthDp, screenHeightDp) * s.resources.displayMetrics.density) }
+        val languages = s.field<TranslateLanguagesView>("translateLanguages")!!
+        assertEquals("translate languages", keyArea + bar, languages.heightProvider())
+        languages.visibility = View.VISIBLE
+        languages.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        assertEquals("translate languages measure to the bar and the key area", keyArea + bar, languages.measuredHeight)
     }
 }

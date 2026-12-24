@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.2 tap to translate: DRAFT translations, to be reviewed. -->
+<resources>
+    <string name="translate_detected">Adda baafame</string>
+    <string name="translate_close">Hiikkaa cufi</string>
+    <string name="translate_idle_hint">Ergaa kee barreessi, sana booda Hiikkaa tuqi.</string>
+    <string name="translate_out_of_date">Yeroon isaa darbe</string>
+    <string name="translate_out_of_date_spoken">Hiikkaan kun yeroon isaa darbeera. Ammas Hiikkaa tuqi.</string>
+    <string name="translate_again">Ammas hiiki</string>
+    <string name="translate_capped">Qubee %1$s jalqabaa qofatu hiikame.</string>
+    <string name="translate_err_empty">Dura ergaa barreessi, sana booda Hiikkaa tuqi.</string>
+    <string name="translate_label_copied_message">Ergaa garagalfame</string>
+    <string name="translate_dismiss">Hiikkaa haqi</string>
+    <string name="translate_result_spoken">Hiikkaa %1$s: %2$s</string>
+</resources>
