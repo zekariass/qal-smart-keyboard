@@ -11,6 +11,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.Route
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /** Thrown out of the authenticator when the session was ended; mapped to [ApiError.SignedOut]. */
 internal class SessionEndedException(val reason: SignedOutReason, val details: ProblemDetails) :
@@ -66,7 +67,12 @@ internal class AuthApiRefresher(private val api: AuthApi) : Refresher {
  *  2. if the stored access token is no longer the one the failed request used, another request
  *     already refreshed: retry with the stored token and do not refresh again;
  *  3. otherwise call refresh with the stored refresh token, store the new pair atomically
- *     (only the newest refresh token is kept) and retry the request once.
+ *     (only the newest refresh token is kept) and retry the request once. A refresh whose answer was lost in transit
+ *     is sent once more at once, inside the server's reuse grace window ([refreshWithinGrace]).
+ *
+ * The app and the keyboard run in one process and share one [SessionManager], so [SessionManager.lock] makes refreshes
+ * single-flight for every request of the device. No manifest declares a second process; `SingleProcessSessionTest` in
+ * `:app` guards that. A second process would need a lock across processes.
  *
  * The same refresh runs on 401 `UNAUTHENTICATED` with `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750: the
  * bearer itself was refused, e.g. it was signed with a key the server no longer has after a key rotation or a
@@ -134,7 +140,7 @@ class TokenAuthenticator internal constructor(
             if (current.accessToken != sentToken) {
                 return withBearer(response.request, current.accessToken)
             }
-            when (val outcome = refresher.refresh(current.refreshToken)) {
+            when (val outcome = refreshWithinGrace(current.refreshToken)) {
                 is RefreshOutcome.Renewed -> {
                     session.signedIn(outcome.pair)
                     return withBearer(response.request, outcome.pair.accessToken)
@@ -151,6 +157,37 @@ class TokenAuthenticator internal constructor(
             }
         }
     }
+
+    /**
+     * One refresh, sent a second time at once (same refresh token, still under the session lock) when the answer was lost
+     * after the request may have reached the server: a read or call timeout, or a connection dropped mid-exchange.
+     *
+     * The server may already have rotated the token. Only the newest pair is kept, so the next refresh sends the old
+     * token again. The server accepts that only inside its reuse grace window (ADR 0007 D8, 30 s by default). Later it
+     * is reuse, and the whole token family is revoked. Waiting for the next 401 (minutes or hours later) used to end
+     * the session that way. A retry now, with the short timeouts of the refresh client ([ApiClients]), lands inside
+     * the window: the server then replaces the successor the client never received. A failure that never reached the
+     * server (refused, unknown host, connect timeout) rotated nothing and is not repeated. A second failure leaves the
+     * session as it is, as before.
+     */
+    private fun refreshWithinGrace(refreshToken: String): RefreshOutcome {
+        val started = System.nanoTime()
+        try {
+            return refresher.refresh(refreshToken)
+        } catch (e: IOException) {
+            if (!mayHaveReachedServer(e)) throw e
+            if (System.nanoTime() - started > GRACE_RETRY_WINDOW_NANOS) throw e
+            return refresher.refresh(refreshToken)
+        }
+    }
+
+    /**
+     * False only when every attempt failed before a connection was made. OkHttp retries a failed exchange on the next
+     * route by itself (e.g. `::1` after `127.0.0.1`). Then the exception it throws is the last attempt's, maybe a refused
+     * connect, and the earlier failures, sent requests among them, are attached as suppressed.
+     */
+    private fun mayHaveReachedServer(e: IOException): Boolean =
+        (sequenceOf<Throwable>(e) + e.suppressed.asSequence()).any { ApiErrors.map(it) !is ApiError.Unreachable }
 
     private fun signedOutReason(): SignedOutReason? = (session.state.value as? SessionState.SignedOut)?.reason
 
@@ -173,5 +210,11 @@ class TokenAuthenticator internal constructor(
 
     private companion object {
         const val MAX_PROBLEM_BYTES = 64L * 1024
+
+        /**
+         * A lost refresh is repeated only if it failed within this time of being sent, so the repeat (bounded by the
+         * refresh client's call timeout) still reaches the server inside its 30 s reuse grace window.
+         */
+        val GRACE_RETRY_WINDOW_NANOS = TimeUnit.SECONDS.toNanos(15)
     }
 }

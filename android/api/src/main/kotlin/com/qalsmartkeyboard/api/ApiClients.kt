@@ -99,12 +99,23 @@ class ApiClients(val config: TransportConfig, val session: SessionManager) {
         .addInterceptor(CorrelationIdInterceptor(config.logger))
         .build()
 
+    /**
+     * The refresh call alone: [refreshClient] with timeouts short enough that a lost answer, sent once more by
+     * [TokenAuthenticator], still reaches the server inside its 30 s reuse grace window (ADR 0007 D8). Sign-in calls keep
+     * the longer timeouts (an attested guest creation waits for the platform's verdict).
+     */
+    private val refreshOnlyClient: OkHttpClient = refreshClient.newBuilder()
+        .readTimeout(capped(config.readTimeoutMs, REFRESH_READ_TIMEOUT_MS), TimeUnit.MILLISECONDS)
+        .writeTimeout(capped(config.writeTimeoutMs, REFRESH_READ_TIMEOUT_MS), TimeUnit.MILLISECONDS)
+        .callTimeout(capped(config.callTimeoutMs, REFRESH_CALL_TIMEOUT_MS), TimeUnit.MILLISECONDS)
+        .build()
+
     val okHttpClient: OkHttpClient = base.newBuilder()
         .addInterceptor(ClientHeadersInterceptor(config.client))
         .apply { config.countryHints?.let { addInterceptor(CountryHintsInterceptor(it)) } }
         .addInterceptor(BearerInterceptor(session))
         .addInterceptor(CorrelationIdInterceptor(config.logger))
-        .authenticator(TokenAuthenticator(session, AuthApi(config.baseUrl, refreshClient)))
+        .authenticator(TokenAuthenticator(session, AuthApi(config.baseUrl, refreshOnlyClient)))
         .build()
 
     /** Any generated API class over the main client: `clients.api(::AuthApi)`. */
@@ -121,6 +132,14 @@ class ApiClients(val config: TransportConfig, val session: SessionManager) {
     /** The client behind [anonymousAuth] (client headers and logging, no bearer, no refresh) for hand-written sign-in calls. */
     val anonymousClient: OkHttpClient get() = refreshClient
     val appConfig: ConfigApi by lazy { api(::ConfigApi) }
+
+    private companion object {
+        const val REFRESH_READ_TIMEOUT_MS = 10_000L
+        const val REFRESH_CALL_TIMEOUT_MS = 12_000L
+
+        /** [value] when it is a real limit below [cap], else [cap] (0 means "no timeout" to OkHttp). */
+        fun capped(value: Long, cap: Long): Long = if (value <= 0) cap else minOf(value, cap)
+    }
 }
 
 /** Stores the tokens of a sign-in, guest creation or refresh response and marks the session signed in. */

@@ -288,9 +288,10 @@ class ApiClientTest {
     }
 
     @Test
-    fun lostRefreshResponseKeepsOldTokenAndRetriesWithIt() {
-        // First refresh: the server gets the request but the response is lost. The client keeps
-        // the old refresh token and sends it again on the next call (server grace window, B2.4).
+    fun lostRefreshResponseIsSentAgainAtOnceWithTheOldToken() {
+        // First refresh: the server gets the request but the response is lost. The client keeps the old refresh token
+        // and sends it again at once, inside the server's reuse grace window (ADR 0007 D8), instead of on the next 401
+        // much later (then reuse: the server revokes the family).
         val refreshBodies = CopyOnWriteArrayList<String>()
         val refreshCalls = AtomicInteger()
         dispatch { r ->
@@ -307,12 +308,37 @@ class ApiClientTest {
                 else -> problem(401, "TOKEN_EXPIRED")
             }
         }
+        assertEquals(3, getConfig(clients()).configVersion)
+        assertEquals(listOf("""{"refreshToken":"old-refresh"}""", """{"refreshToken":"old-refresh"}"""), refreshBodies.toList())
+        assertEquals(TokenPair("new-access", "new-refresh"), store.load())
+    }
+
+    @Test
+    fun twoLostRefreshResponsesKeepTheOldTokenForTheNextCall() {
+        val refreshBodies = CopyOnWriteArrayList<String>()
+        val refreshCalls = AtomicInteger()
+        dispatch { r ->
+            when {
+                r.path == "/api/v1/auth/refresh" -> {
+                    refreshBodies += r.body.readUtf8()
+                    if (refreshCalls.incrementAndGet() <= 2) {
+                        MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST)
+                    } else {
+                        ok(sessionJson("new-access", "new-refresh"))
+                    }
+                }
+                r.getHeader("Authorization") == "Bearer new-access" -> ok(CONFIG_JSON)
+                else -> problem(401, "TOKEN_EXPIRED")
+            }
+        }
         val c = clients()
         val e = failure { getConfig(c) }
         assertTrue(e is ApiError.Network)
+        assertEquals("one repeat, no loop", 2, refreshCalls.get())
         assertEquals(TokenPair("old-access", "old-refresh"), store.load())
+        assertEquals(SessionState.SignedIn, session.state.value)
         getConfig(c)
-        assertEquals(listOf("""{"refreshToken":"old-refresh"}""", """{"refreshToken":"old-refresh"}"""), refreshBodies.toList())
+        assertEquals(List(3) { """{"refreshToken":"old-refresh"}""" }, refreshBodies.toList())
         assertEquals(TokenPair("new-access", "new-refresh"), store.load())
     }
 
