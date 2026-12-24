@@ -367,6 +367,12 @@ internal fun CredentialDetailScreen(
     var reveal by remember { mutableStateOf(false) }
     var revealNotes by remember { mutableStateOf(false) }
     var revealSecureNote by remember { mutableStateOf(false) }
+    // Leaving the app hides all three: coming back asks the gate again (U5.2).
+    HideSecretsOnLeave {
+        reveal = false
+        revealNotes = false
+        revealSecureNote = false
+    }
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmUnlink by remember { mutableStateOf<String?>(null) }
     var confirmUnlinkHost by remember { mutableStateOf<String?>(null) }
