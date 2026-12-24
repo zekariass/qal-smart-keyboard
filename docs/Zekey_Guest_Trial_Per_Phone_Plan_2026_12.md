@@ -11,7 +11,10 @@ merge), V35 (daily guest credits). **Branch:** a new worktree from `ui/redesign`
   refuses every guest (ADR 0008, "fail closed"). Guest AI works only against the dev server.
 - **Reinstalling resets the trial.** Each install has a random id, and one guest exists per id. Uninstalling or
   clearing the app's data gives a new id, and that id gets a new guest with fresh daily credits.
-- **The owner's decision (2026-12-24):** one guest trial per phone.
+- **The owner's requirement (2026-12-24):** guests can try AI without signing up, and must sign up to buy credits.
+  The second half already holds: `OrderService` and `StorePurchases` refuse a guest ("Sign in to buy"), the app's
+  plans screen lets only registered accounts buy, and sign-up carries the guest's data over (ADR 0010). The first half
+  needs Phase A. One trial per phone (Phase B) is optional; the owner chose not to build it before launch.
 
 ## What Google offers
 
@@ -44,7 +47,7 @@ Facts below are from Google's documentation, read 2026-12-24:
 | A3 | **App build settings.** Pass `qal.playIntegrityProjectNumber` to release builds; without it the app hides "Continue as guest". Release builds already use the real check (`MOCK_ATTESTATION` is fixed to false there), so no code change is needed. | — (settings only) |
 | A4 | **Docs.** An amendment to ADR 0008, the server README's environment variables, and `.dev-secrets.env.example` (the key's path, never its content). | Haiku |
 
-### Phase B — one trial per phone (built now, switched on when Google approves)
+### Phase B — one trial per phone (later, optional: only if the usage numbers show trial abuse after launch)
 
 | Step | Work | Model |
 |---|---|---|
