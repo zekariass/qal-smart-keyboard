@@ -110,16 +110,26 @@ object KeyboardMetrics {
     /**
      * U5.5 (Figma `38:331`, TB1): on a tablet held upright the keys are 60 dp tall (the 100 % value) with the 8 dp row gap, and
      * the keyboard (bar and keys) stays under [TABLET_PORTRAIT_SHARE] of the screen height so the conversation keeps most of
-     * it. Held sideways (`38:657`, TB2) the keys are 52 dp, the same in split and full width, held to [LANDSCAPE_SHARE].
+     * it. Held sideways (`38:657`, TB2) the keys are at most 52 dp, the same in split and full width, and the keyboard (bar and
+     * keys) is held to [TABLET_LANDSCAPE_SHARE] of the window height (U5.5b: the design keeps it near 40 %, the first cut took
+     * about half with the number row), never below [TABLET_LANDSCAPE_MIN_ROW_DP].
      */
     const val TABLET_PORTRAIT_KEY_DP = 60f
     const val TABLET_LANDSCAPE_KEY_DP = 52f
     const val TABLET_PORTRAIT_ROW_DP = TABLET_PORTRAIT_KEY_DP + ROW_GAP_DP
     const val TABLET_LANDSCAPE_ROW_DP = TABLET_LANDSCAPE_KEY_DP + ROW_GAP_DP
     const val TABLET_PORTRAIT_SHARE = 0.40f
+    const val TABLET_LANDSCAPE_SHARE = 0.40f
 
-    /** Room (dp) the portrait cap leaves for the key area's outer margins and rounding, so the keyboard stays strictly under it. */
-    private const val TABLET_PORTRAIT_SLACK_DP = 8f
+    /**
+     * U5.5b: the smallest row pitch (dp) a tablet held sideways is fitted down to: a 40 dp key plus the 8 dp row gap, so a touch
+     * target stays 48 dp. A window too short for the share keeps this pitch (the cap yields, the touch target does not).
+     */
+    const val TABLET_LANDSCAPE_MIN_KEY_DP = 40f
+    const val TABLET_LANDSCAPE_MIN_ROW_DP = TABLET_LANDSCAPE_MIN_KEY_DP + ROW_GAP_DP
+
+    /** Room (dp) the tablet caps leave for the key area's outer margins and rounding, so the keyboard stays strictly under them. */
+    private const val TABLET_SLACK_DP = 8f
 
     /**
      * U5.5: side margins (dp, screen edge to the outer keys' edge) of a tablet keyboard at full width or split, so the outer
@@ -155,12 +165,14 @@ object KeyboardMetrics {
             return max(base * s, MIN_ROW_DP)
         }
         if (isTablet(smallestWidthDp, screenWidthDp, screenHeightDp)) {
-            // U5.5: 60 dp keys upright, 52 dp sideways; a layout with its own row height keeps its ratio to the default.
+            // U5.5: 60 dp keys upright, 52 dp sideways (U5.5b: fitted down to the share of the window); a layout with its own row height keeps its ratio to the default.
             base *= (if (landscape) TABLET_LANDSCAPE_ROW_DP else TABLET_PORTRAIT_ROW_DP) / ROW_DP
             if (rows > 0 && screenHeightDp > 0) {
-                val budget = if (landscape) screenHeightDp * LANDSCAPE_SHARE
-                else screenHeightDp * TABLET_PORTRAIT_SHARE - barHeightDp(screenWidthDp, screenHeightDp) - TABLET_PORTRAIT_SLACK_DP
-                base = min(base, budget / rows)
+                // The bar and the keys together stay within the share of the window; sideways the fit never goes below the
+                // 40 dp-key pitch (and never above the layout's own height).
+                val share = if (landscape) TABLET_LANDSCAPE_SHARE else TABLET_PORTRAIT_SHARE
+                val budget = (screenHeightDp * share - barHeightDp(screenWidthDp, screenHeightDp) - TABLET_SLACK_DP) / rows
+                base = min(base, if (landscape) max(budget, TABLET_LANDSCAPE_MIN_ROW_DP) else budget)
             }
             return max(base * s, MIN_ROW_DP)
         }
