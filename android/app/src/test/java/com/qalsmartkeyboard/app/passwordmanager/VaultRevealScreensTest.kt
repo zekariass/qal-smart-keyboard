@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.data.passwordvault.PasswordGenerator
 import com.qalsmartkeyboard.data.passwordvault.VaultEntryPayload
@@ -65,6 +66,13 @@ class VaultRevealScreensTest {
     private fun click(description: Int) = compose.onNodeWithContentDescription(str(description)).performClick()
     private fun succeed() { compose.runOnUiThread { prompt.succeed() }; compose.waitForIdle() }
     private fun fail(why: RevealPromptFailure) { compose.runOnUiThread { prompt.fail(why) }; compose.waitForIdle() }
+
+    /** The person leaves the app (ON_STOP) and comes back to the same screen. */
+    private fun leaveAndReturn() {
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+    }
 
     private fun entry(notes: String = "", secureNote: String = "", kind: VaultEntryPayload.Kind = VaultEntryPayload.Kind.LOGIN) =
         PasswordVaultRepository.EntryView(
@@ -163,6 +171,57 @@ class VaultRevealScreensTest {
         assertFalse(compose.secretInSemantics(secureNoteText))
         fail(RevealPromptFailure.CANCELLED)
         assertFalse(compose.secretInSemantics(secureNoteText))
+    }
+
+    // ------------------------------------------------------------------ leaving the app hides what was shown
+
+    @Test fun leavingTheAppHidesThePasswordAndTheNotesAndComingBackAsksTheGateAgain() {
+        detail(entry(notes = notes))
+        click(R.string.pm_reveal_password)
+        click(R.string.pm_reveal_notes)
+        assertTrue(compose.secretInSemantics(password))
+        assertTrue(compose.secretInSemantics(notes))
+        leaveAndReturn()
+        assertFalse("hidden on return", compose.secretInSemantics(password))
+        assertFalse("hidden on return", compose.secretInSemantics(notes))
+        // Past the window, showing it again needs a fresh prompt.
+        after(5, 1)
+        click(R.string.pm_reveal_password)
+        assertEquals(1, prompt.shown)
+        assertFalse(compose.secretInSemantics(password))
+        succeed()
+        assertTrue(compose.secretInSemantics(password))
+    }
+
+    @Test fun withinTheWindowTheGateShowsItAgainAtOnceAfterReturning() {
+        detail(entry())
+        click(R.string.pm_reveal_password)
+        leaveAndReturn()
+        assertFalse(compose.secretInSemantics(password))
+        after(1, 0)
+        click(R.string.pm_reveal_password)
+        assertEquals(0, prompt.shown)
+        assertTrue(compose.secretInSemantics(password))
+    }
+
+    @Test fun leavingTheAppHidesASecureNote() {
+        detail(entry(secureNote = secureNoteText, kind = VaultEntryPayload.Kind.SECURE_NOTE))
+        click(R.string.pm_reveal_secure_note)
+        assertTrue(compose.secretInSemantics(secureNoteText))
+        leaveAndReturn()
+        assertFalse(compose.secretInSemantics(secureNoteText))
+        after(5, 1)
+        click(R.string.pm_reveal_secure_note)
+        assertEquals(1, prompt.shown)
+    }
+
+    @Test fun aShownPasswordStaysShownWhileThePersonIsLookingAtIt() {
+        detail(entry())
+        click(R.string.pm_reveal_password)
+        after(60, 0)
+        compose.mainClock.advanceTimeBy(60 * 60_000L)
+        compose.waitForIdle()
+        assertTrue("no timer hides it while the app is in front", compose.secretInSemantics(password))
     }
 
     // ------------------------------------------------------------------ Edit (the form shows notes as text)
@@ -265,5 +324,17 @@ class VaultRevealScreensTest {
         click(R.string.pm_show_password)
         assertEquals(0, prompt.shown)
         assertTrue(compose.secretInSemantics("typed-pw"))
+    }
+
+    @Test fun leavingTheAppHidesTheFormsPasswordAndShowingItAgainAsksTheGate() {
+        editor(entry())
+        click(R.string.pm_show_password)
+        assertTrue(compose.secretInSemantics(password))
+        leaveAndReturn()
+        assertFalse(compose.secretInSemantics(password))
+        after(5, 1)
+        click(R.string.pm_show_password)
+        assertEquals(1, prompt.shown)
+        assertFalse(compose.secretInSemantics(password))
     }
 }

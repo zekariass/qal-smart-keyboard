@@ -37,7 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.api.SignedOutReason
 import com.qalsmartkeyboard.app.R
-import com.qalsmartkeyboard.app.home.HomePlan
+import com.qalsmartkeyboard.app.home.planDisplayName
 import com.qalsmartkeyboard.app.monetization.RewardedCreditsState
 import com.qalsmartkeyboard.app.monetization.rewardStateTextRes
 import com.qalsmartkeyboard.app.settings.SettingsKeys
@@ -193,11 +193,7 @@ private fun PlanCard(
     onGetPremium: (() -> Unit)?,
 ) {
     val colors = ZekeyTheme.colors
-    val planName = state.planName ?: when (state.plan) {
-        HomePlan.FREE -> stringResource(R.string.home_plan_free)
-        HomePlan.PREMIUM -> stringResource(R.string.home_plan_premium)
-        HomePlan.UNKNOWN -> null
-    }
+    val planName = planDisplayName(state.plan, state.planName)
     Surface(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surface,

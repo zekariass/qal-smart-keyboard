@@ -35,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -166,6 +167,8 @@ internal fun CustomThemeEditor(
     /** Whether saving this design costs an ad now (the button shows "1 ad"); false for Premium or an unchanged design. */
     costsAd: (CustomThemeSpec) -> Boolean = { true },
     photos: CustomThemePhotoFiles? = null,
+    /** The draft picture of a design whose ad is being verified: choosing another photo must not delete it. */
+    keepPhotoId: Int = 0,
 ) {
     val context = LocalContext.current
     val photoFiles = photos ?: remember { CustomThemePhotoFiles.of(context) }
@@ -177,6 +180,9 @@ internal fun CustomThemeEditor(
     val scope = rememberCoroutineScope()
     val colors = ZekeyTheme.colors
 
+    // While the apply is busy (the ad is loading, playing or verifying) the design on screen is the one being paid for:
+    // nothing on it changes until that ends, so the reward applies exactly what was shown.
+    val editable = !applyBusy
     val spec = draft.toSpec()
     val theme = remember(spec) { CustomTheme.build(spec) }
     val previewPhoto by produceState<ImageBitmap?>(null, draft.mode, draft.photoId) {
@@ -230,7 +236,7 @@ internal fun CustomThemeEditor(
                     val made = withContext(Dispatchers.IO) {
                         val out = ThemePhotos.render(source, crop, dim)
                         val (top, bottom) = ThemePhotos.averageColors(out)
-                        val id = photoFiles.saveDraft(out)
+                        val id = photoFiles.saveDraft(out, keep = keepPhotoId)
                         out.recycle()
                         Triple(id, top, bottom)
                     }
@@ -261,25 +267,26 @@ internal fun CustomThemeEditor(
                 options = modeLabels,
                 selectedIndex = draft.mode.ordinal,
                 onSelect = { draft = draft.copy(mode = BackgroundMode.entries[it]) },
+                enabled = editable,
             )
             when (draft.mode) {
                 BackgroundMode.COLOR -> SwatchRow {
                     BACKGROUND_PRESETS.forEachIndexed { i, c ->
-                        Swatch(c, null, draft.solid == c, stringResource(R.string.custom_preset_color, i + 1)) { draft = draft.copy(solid = c) }
+                        Swatch(c, null, draft.solid == c, stringResource(R.string.custom_preset_color, i + 1), editable) { draft = draft.copy(solid = c) }
                     }
-                    CustomSwatch(stringResource(R.string.custom_color_background)) { pickerFor = CustomColorRole.BACKGROUND }
+                    CustomSwatch(stringResource(R.string.custom_color_background), editable) { pickerFor = CustomColorRole.BACKGROUND }
                 }
                 BackgroundMode.GRADIENT -> {
                     SwatchRow {
                         GRADIENT_PRESETS.forEachIndexed { i, (top, bottom) ->
-                            Swatch(top, bottom, draft.gradientTop == top && draft.gradientBottom == bottom, stringResource(R.string.custom_preset_gradient, i + 1)) {
+                            Swatch(top, bottom, draft.gradientTop == top && draft.gradientBottom == bottom, stringResource(R.string.custom_preset_gradient, i + 1), editable) {
                                 draft = draft.copy(gradientTop = top, gradientBottom = bottom)
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s16)) {
-                        LabeledColor(draft.gradientTop, stringResource(R.string.custom_color_background_top)) { pickerFor = CustomColorRole.GRADIENT_TOP }
-                        LabeledColor(draft.gradientBottom, stringResource(R.string.custom_color_background_bottom)) { pickerFor = CustomColorRole.GRADIENT_BOTTOM }
+                        LabeledColor(draft.gradientTop, stringResource(R.string.custom_color_background_top), editable) { pickerFor = CustomColorRole.GRADIENT_TOP }
+                        LabeledColor(draft.gradientBottom, stringResource(R.string.custom_color_background_bottom), editable) { pickerFor = CustomColorRole.GRADIENT_BOTTOM }
                     }
                 }
                 BackgroundMode.PHOTO -> Column(verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
@@ -289,6 +296,7 @@ internal fun CustomThemeEditor(
                         modifier = Modifier.fillMaxWidth().testTag(CUSTOM_PHOTO_BUTTON_TAG),
                         variant = ZekeyButtonVariant.Secondary,
                         loading = working,
+                        enabled = editable,
                     )
                     Text(
                         stringResource(if (photoFailed) R.string.custom_photo_load_failed else R.string.custom_photo_hint),
@@ -302,9 +310,9 @@ internal fun CustomThemeEditor(
             SectionLabel(stringResource(R.string.custom_section_keys))
             SwatchRow {
                 KEY_PRESETS.forEachIndexed { i, c ->
-                    Swatch(c, null, draft.key == c, stringResource(R.string.custom_preset_key, i + 1)) { draft = draft.copy(key = c) }
+                    Swatch(c, null, draft.key == c, stringResource(R.string.custom_preset_key, i + 1), editable) { draft = draft.copy(key = c) }
                 }
-                CustomSwatch(stringResource(R.string.custom_color_keys)) { pickerFor = CustomColorRole.KEY }
+                CustomSwatch(stringResource(R.string.custom_color_keys), editable) { pickerFor = CustomColorRole.KEY }
             }
 
             SectionLabel(stringResource(R.string.custom_section_key_style))
@@ -313,6 +321,7 @@ internal fun CustomThemeEditor(
                 options = styles.map { stringResource(styleLabel(it)) },
                 selectedIndex = styles.indexOf(draft.style),
                 onSelect = { draft = draft.copy(style = styles[it]) },
+                enabled = editable,
             )
         }
 
@@ -348,6 +357,9 @@ internal fun CustomThemeEditor(
     }
 }
 
+/** How faint a control is drawn while it cannot be used. */
+private const val DISABLED_ALPHA = 0.38f
+
 internal fun roleTitle(role: CustomColorRole): Int = when (role) {
     CustomColorRole.BACKGROUND -> R.string.custom_color_background
     CustomColorRole.GRADIENT_TOP -> R.string.custom_color_background_top
@@ -378,12 +390,13 @@ private fun SwatchRow(content: @Composable () -> Unit) {
 
 /** One quick-pick circle: a color, or a gradient from [color] to [bottom]; a ring marks the one in use. */
 @Composable
-private fun Swatch(color: Int, bottom: Int?, selected: Boolean, description: String, onClick: () -> Unit) {
+private fun Swatch(color: Int, bottom: Int?, selected: Boolean, description: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = ZekeyTheme.colors
     Box(
         Modifier
             .size(48.dp)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -399,12 +412,13 @@ private fun Swatch(color: Int, bottom: Int?, selected: Boolean, description: Str
 
 /** The last swatch of a row: opens the color picker. */
 @Composable
-private fun CustomSwatch(description: String, onClick: () -> Unit) {
+private fun CustomSwatch(description: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = ZekeyTheme.colors
     Box(
         Modifier
             .size(48.dp)
-            .selectable(selected = false, role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
+            .selectable(selected = false, enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
@@ -417,10 +431,10 @@ private fun CustomSwatch(description: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LabeledColor(color: Int, description: String, onClick: () -> Unit) {
+private fun LabeledColor(color: Int, description: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = ZekeyTheme.colors
     Row(
-        Modifier.selectable(selected = false, role = Role.Button, onClick = onClick).semantics { contentDescription = description }.padding(vertical = ZekeySpacing.s4),
+        Modifier.alpha(if (enabled) 1f else DISABLED_ALPHA).selectable(selected = false, enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description }.padding(vertical = ZekeySpacing.s4),
         horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {

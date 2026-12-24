@@ -89,6 +89,8 @@ internal fun AddCredentialScreen(
 ) {
     var websiteQuery by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    // Leaving the app hides the password again; showing the saved one after that asks the gate (U5.2).
+    HideSecretsOnLeave { passwordVisible = false }
     // Set once the password field was emptied or filled by the generator: what it holds after that is not the saved password.
     var passwordReplaced by remember { mutableStateOf(false) }
     var generatorOpen by remember { mutableStateOf(false) }

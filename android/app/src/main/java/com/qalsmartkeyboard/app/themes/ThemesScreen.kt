@@ -113,7 +113,8 @@ fun rememberPremiumThemeAccess(): State<PremiumThemeAccess> {
 /**
  * The Themes tab's host: remembers the open apply sheet across rotation, stores the choice, plays the rewarded ad.
  * A free theme (or any theme for Premium) is applied at once; every other theme opens the sheet and is applied only
- * when the rewarded session verifies ([ThemePickerModel.applyVerified]).
+ * when the rewarded session verifies, by [ThemeRewardHolder], which outlives this screen: a reward verified after the
+ * person left the tab or rotated the phone is still applied once, and this screen then follows its outcome.
  */
 @Composable
 fun ThemesHost(
@@ -131,6 +132,12 @@ fun ThemesHost(
     accessOverride: PremiumThemeAccess? = null,
     /** The sheet's Premium option: opens the plans screen. */
     onPremium: () -> Unit = {},
+    /** Where the ad flow and the theme it pays for live: the process-wide holder, so a reward survives leaving this screen. */
+    rewards: ThemeRewardHolder = ThemeRewardHolder.shared,
+    /** Builds the ad flow and refreshes the catalogue from the server; tests turn it off and attach a fake flow. */
+    connect: Boolean = true,
+    /** The custom theme's picture folders; null: the app's. */
+    photos: CustomThemePhotoFiles? = null,
 ) {
     val rememberedAccess by rememberPremiumThemeAccess()
     val access = accessOverride ?: rememberedAccess
@@ -140,31 +147,32 @@ fun ThemesHost(
     val scope = rememberCoroutineScope()
     val localContext = LocalContext.current
     val appContext = localContext.applicationContext
-    var rewardController by remember { mutableStateOf<RewardedThemeController?>(null) }
 
-    LaunchedEffect(appContext) {
-        val created = withContext(Dispatchers.IO) {
-            runCatching {
-                val graph = AiGraph.get(appContext)
-                val api = MonetizationApi(appContext)
-                val sync = ThemeCatalogSync(appContext, api, graph.rewardedThemeStore)
-                sync.loadCached()
-                Pair(sync, RewardedThemeController(appContext, scope, api, graph.rewardedThemeStore))
-            }.getOrNull()
-        } ?: return@LaunchedEffect
-        val (sync, controller) = created
-        // What the device already knows is usable at once; the network only improves it.
-        rewardController = controller
-        sync.refresh()
+    if (connect) {
+        LaunchedEffect(appContext) {
+            val sync = withContext(Dispatchers.IO) {
+                runCatching {
+                    val graph = AiGraph.get(appContext)
+                    val api = MonetizationApi(appContext)
+                    // The ad flow belongs to the holder (built once per process), so a reward verified after this screen
+                    // is gone still applies; the catalogue sync is this screen's.
+                    rewards.ensureFlow { holderScope, onVerified ->
+                        RewardedThemeController(appContext, holderScope, api, graph.rewardedThemeStore, onVerified)
+                    }
+                    ThemeCatalogSync(appContext, api, graph.rewardedThemeStore).also { it.loadCached() }
+                }.getOrNull()
+            } ?: return@LaunchedEffect
+            // What the device already knows is usable at once; the network only improves it.
+            sync.refresh()
+        }
     }
 
-    val rewardState = rewardController?.state
+    val rewardState = rewards.state
+    val rewardBusy = rewards.busy
     val customTheme = remember(customSpec) { CustomTheme.build(CustomTheme.parse(customSpec) ?: CustomTheme.DEFAULT_SPEC) }
     var editingCustom by rememberSaveable { mutableStateOf(false) }
-    val photoFiles = remember(appContext) { CustomThemePhotoFiles.of(appContext) }
-    // The custom theme applies through the editor, which writes the spec; the reward only unlocks the write.
-    var pendingCustomSpec by remember { mutableStateOf<String?>(null) }
-    var customError by remember { mutableStateOf<Int?>(null) }
+    val photoFiles = remember(appContext) { photos ?: CustomThemePhotoFiles.of(appContext) }
+    var customError by rememberSaveable { mutableStateOf<Int?>(null) }
     val saver = remember(photoFiles, customStore) { CustomThemeSaver(photoFiles, customStore) }
     // Writes the design (photo first, then the spec); a missing photo is said in words and nothing is stored.
     suspend fun saveCustom(encoded: String) {
@@ -175,21 +183,23 @@ fun ThemesHost(
             customError = R.string.custom_photo_missing
         }
     }
-    LaunchedEffect(rewardState?.unlockedThemeId) {
-        val state = rewardState ?: return@LaunchedEffect
-        val unlocked = state.unlockedThemeId ?: return@LaunchedEffect
-        val pending = CustomThemeSaver.verifiedSpec(state, pendingCustomSpec)
-        if (unlocked == CustomTheme.ID && pending != null) {
-            pendingCustomSpec = null
-            saveCustom(pending)
-            rewardController?.reset()
-        } else {
-            val result = withContext(Dispatchers.Default) { model.applyVerified(state, access) }
-            if (result == ApplyResult.APPLIED) {
-                model.closePreview()
-                rewardController?.reset()
+    // A verified reward is applied by the holder, also while this screen is gone; here the screen only follows it: the
+    // sheet or the editor of what was paid for closes, or says why the design could not be stored (the reward is kept).
+    val outcome = rewards.outcome
+    LaunchedEffect(outcome) {
+        when (outcome) {
+            null -> return@LaunchedEffect
+            is ThemeRewardOutcome.Applied -> {
+                if (outcome.themeId == CustomTheme.ID) {
+                    customError = null
+                    editingCustom = false
+                } else if (model.previewId == outcome.themeId) {
+                    model.closePreview()
+                }
             }
+            is ThemeRewardOutcome.NotApplied -> if (outcome.themeId == CustomTheme.ID) customError = R.string.rr_custom_photo_missing_reward_kept
         }
+        rewards.consumeOutcome()
     }
     // The sheet exists only for a theme that costs an ad now: once Premium is confirmed it has nothing to offer.
     val sheetId = model.previewId
@@ -200,29 +210,33 @@ fun ThemesHost(
     if (editingCustom) {
         BackHandler { editingCustom = false }
         // Saving costs an ad when it changes what the keyboard draws: a new design, or custom was not the applied theme.
-        // Re-applying the identical design changes nothing, so it stays free; Premium never watches ads.
-        val costsAd = { spec: CustomThemeSpec -> CustomThemeSaver.costsAd(access, appliedId, customSpec, spec) }
+        // Re-applying the identical design changes nothing, so it stays free; Premium never watches ads. A verified reward
+        // whose design could not be stored pays for the next one.
+        val costsAd = { spec: CustomThemeSpec ->
+            CustomThemeSaver.costsAd(access, appliedId, customSpec, spec) && !rewards.hasUnusedReward(CustomTheme.ID)
+        }
         CustomThemeEditor(
             initialSpec = CustomTheme.parse(customSpec) ?: CustomTheme.DEFAULT_SPEC,
             onApply = { spec ->
                 val encoded = spec.encode()
                 customError = null
-                if (!costsAd(spec)) {
+                if (!CustomThemeSaver.costsAd(access, appliedId, customSpec, spec)) {
                     scope.launch { saveCustom(encoded) }
                 } else {
-                    pendingCustomSpec = encoded
-                    (localContext as? Activity)?.let { activity -> rewardController?.show(activity, CustomTheme.ID) }
+                    rewards.start(localContext as? Activity, ThemeRewardTarget.Custom(encoded, saver))
                 }
             },
             onBack = {
                 editingCustom = false
-                if (rewardState?.busy != true) photoFiles.discardDrafts()
+                // The picture being paid for stays until its reward is verified (or the next ad replaces it).
+                if (!rewardBusy) photoFiles.discardDrafts(keep = rewards.pendingPhotoId)
             },
             modifier = modifier,
-            applyBusy = rewardState?.busy == true,
+            applyBusy = rewardBusy,
             status = customError?.let { SheetStatus(it, isError = true) } ?: sheetStatus(rewardState),
             costsAd = costsAd,
             photos = photoFiles,
+            keepPhotoId = rewards.pendingPhotoId,
         )
         return
     }
@@ -233,18 +247,18 @@ fun ThemesHost(
         access = access,
         systemDark = systemDark,
         onPreview = { id ->
-            rewardController?.reset()
+            rewards.resetMessage()
             model.showPreview(id)
         },
         onClosePreview = {
             model.closePreview()
-            rewardController?.reset()
+            rewards.resetMessage()
         },
         onApply = { id -> scope.launch { withContext(Dispatchers.Default) { model.apply(id, access) } } },
         onBack = onBack,
         modifier = modifier,
-        rewardedState = rewardState,
-        onWatchAd = { id -> (localContext as? Activity)?.let { activity -> rewardController?.show(activity, id) } },
+        rewardedState = rewardState?.let { if (rewardBusy && !it.busy) it.copy(busy = true) else it },
+        onWatchAd = { id -> rewards.start(localContext as? Activity, ThemeRewardTarget.Gallery(id, store)) },
         onPremium = onPremium,
         customTheme = customTheme,
         onEditCustom = { editingCustom = true },

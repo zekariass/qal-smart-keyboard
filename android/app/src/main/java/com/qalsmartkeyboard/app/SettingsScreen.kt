@@ -50,7 +50,7 @@ import com.qalsmartkeyboard.app.settings.VoiceTypingPage
 import com.qalsmartkeyboard.app.settings.appLanguageLabel
 import com.qalsmartkeyboard.app.settings.rememberSettingsNavigator
 import com.qalsmartkeyboard.app.home.HomeAi
-import com.qalsmartkeyboard.app.home.HomePlan
+import com.qalsmartkeyboard.app.home.planDisplayName
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
 import com.qalsmartkeyboard.ime.AppLanguage
@@ -146,11 +146,7 @@ fun SettingsScreen(
                 val signedOutText = stringResource(R.string.acct_sign_in)
                 val guestText = stringResource(R.string.settings_account_guest)
                 val signedInText = stringResource(R.string.settings_account_signed_in)
-                val planText = when (HomeAi.plan(availability, account !is AccountStatus.SignedOut)) {
-                    HomePlan.FREE -> stringResource(R.string.home_plan_free)
-                    HomePlan.PREMIUM -> availability?.planLabel ?: stringResource(R.string.home_plan_premium)
-                    HomePlan.UNKNOWN -> null
-                }
+                val planText = planDisplayName(HomeAi.plan(availability, account !is AccountStatus.SignedOut), availability?.planLabel)
                 SettingsHomePage(
                     pane = pane,
                     settings = settings,
