@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U5.2b: showing a stored secret on a phone without a screen lock asks for the master password. -->
+<resources>
+    <string name="pm_reveal_pw_title">Enter your master password</string>
+    <string name="pm_reveal_pw_body">Your phone has no screen lock, so Zekey asks for your master password to show this.</string>
+    <string name="pm_reveal_pw_confirm">Confirm</string>
+    <string name="pm_reveal_pw_checking">Checking…</string>
+    <plurals name="pm_reveal_pw_wait">
+        <item quantity="one">Too many wrong tries. Try again in %1$d second.</item>
+        <item quantity="other">Too many wrong tries. Try again in %1$d seconds.</item>
+    </plurals>
+</resources>

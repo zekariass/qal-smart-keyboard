@@ -55,7 +55,10 @@ enum class RevealPromptFailure {
     /** The person cancelled it (back, the cancel button, a tap outside): nothing is said. */
     CANCELLED,
 
-    /** This phone has neither a usable biometric nor a screen lock, or no prompt could be shown. */
+    /**
+     * This phone has neither a usable biometric nor a screen lock, or no prompt could be shown. The password manager then
+     * asks for the master password instead ([orWhenUnavailable], U5.2b).
+     */
     UNAVAILABLE,
 
     /** Too many attempts, or another error of the system prompt. */

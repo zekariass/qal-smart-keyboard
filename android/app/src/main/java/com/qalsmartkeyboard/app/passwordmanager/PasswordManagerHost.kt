@@ -184,17 +184,17 @@ fun PasswordManagerHost(
     }
 
     // Showing a stored secret (U5.2): at once within five minutes of the unlock, else after the fingerprint or screen lock.
-    // A cancelled prompt says nothing; one that could not run or failed says the value stays hidden.
-    val revealGate = remember(context, repository, revealPrompt) {
+    // A phone with neither asks for the master password instead (U5.2b). A cancelled prompt says nothing; one that failed
+    // says the value stays hidden.
+    val passwordReveal = remember(repository) {
+        MasterPasswordReveal(verify = repository::verifyMasterPassword, throttle = repository.revealPasswordThrottle)
+    }
+    val revealGate = remember(context, repository, revealPrompt, passwordReveal) {
         val prompt = revealPrompt
             ?: (context as? FragmentActivity)?.let(::biometricRevealPrompt)
             ?: RevealPrompt { _, onFailure -> onFailure(RevealPromptFailure.UNAVAILABLE) }
-        FreshUnlockRevealGate(repository.unlockMoment, prompt) { failure ->
-            when (failure) {
-                RevealPromptFailure.CANCELLED -> Unit
-                RevealPromptFailure.UNAVAILABLE -> notice(resources.getString(R.string.pm_reveal_unavailable))
-                RevealPromptFailure.ERROR -> notice(resources.getString(R.string.pm_reveal_failed))
-            }
+        FreshUnlockRevealGate(repository.unlockMoment, prompt.orWhenUnavailable(passwordReveal)) { failure ->
+            if (failure != RevealPromptFailure.CANCELLED) notice(resources.getString(R.string.pm_reveal_failed))
         }
     }
 
@@ -245,6 +245,8 @@ fun PasswordManagerHost(
     // A lock from anywhere (auto-lock, sign-out, the lock button) drops every decrypted value held by this screen. The
     // form draft stays sealed in the repository; the next unlock offers it again (R3-04).
     LaunchedEffect(unlocked, screen) {
+        // A lock ends the master-password step too: its answer would no longer count.
+        if (!unlocked) passwordReveal.cancel()
         if (!unlocked && screen in UNLOCKED_SCREENS) {
             entries = emptyList(); entriesState = LoadState.LOADING; vaultDevices = null; deletedItems = emptyList()
             vm.onLocked()
@@ -1255,6 +1257,7 @@ fun PasswordManagerHost(
                     onDismiss = { discardPrompt = null },
                 )
             }
+            MasterPasswordRevealDialog(passwordReveal, onSubmit = { uiScope.launch { passwordReveal.submit() } })
             if (reuploadDialog) {
                 VaultConfirmDialog(
                     title = stringResource(R.string.pm_key_changed_title),

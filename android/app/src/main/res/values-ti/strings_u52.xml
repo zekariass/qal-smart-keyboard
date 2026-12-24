@@ -3,6 +3,5 @@
 <resources>
     <string name="pm_reveal_auth_title">ንስኻ ምዃንካ ኣረጋግጽ</string>
     <string name="pm_reveal_auth_subtitle">እቲ ካዝና ልዕሊ 5 ደቒቕ ተኸፊቱ ጸኒሑ። እዚ ንምርኣይ ኣረጋግጽ።</string>
-    <string name="pm_reveal_unavailable">እዚ ንምርኣይ፣ ኣብዚ ስልኪ መዕጸዊ ስክሪን ኣዳሉ፣ ወይ ነቲ ካዝና ዓጺኻ እንደገና ክፈቶ።</string>
     <string name="pm_reveal_failed">ንስኻ ምዃንካ ከረጋግጽ ኣይተኻእለን። ተሓቢኡ ይጸንሕ።</string>
 </resources>
