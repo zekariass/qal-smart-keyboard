@@ -251,6 +251,15 @@ class TranslatePanelViewTest {
         assertEquals(0, h.ed.calls.count { it.startsWith("get") })
     }
 
+    @Test fun theCardButtonKeepsItsSidePaddingSoTheLabelDoesNotTouchThePillEnds() {
+        val a = FakeAiActions().apply { availability = AiAvailability(block = AiBlock.SIGNED_OUT) }
+        val b = H("Hello", actions = a).open().button("Try now")
+        val d = b.resources.displayMetrics.density
+        // A plain InsetDrawable background used to replace this padding with its (zero) side insets.
+        assertEquals((16 * d).toInt(), b.paddingLeft)
+        assertEquals((16 * d).toInt(), b.paddingRight)
+    }
+
     @Test fun offlineSaysSoAndStillOffersTranslate() {
         val a = FakeAiActions().apply { availability = AiAvailability(block = AiBlock.OFFLINE) }
         val h = H("Hello", actions = a).open()

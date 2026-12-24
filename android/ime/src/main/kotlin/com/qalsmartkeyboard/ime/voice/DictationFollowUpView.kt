@@ -3,7 +3,6 @@ package com.qalsmartkeyboard.ime.voice
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -16,6 +15,7 @@ import com.qalsmartkeyboard.ime.R
 import com.qalsmartkeyboard.ime.ai.AiMessages
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.DrawnInset
 import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 
@@ -211,7 +211,8 @@ class DictationFollowUpView(context: Context) : LinearLayout(context) {
                 if (!accent && t.hasBorder) setStroke(dp(t.borderWidthDp).coerceAtLeast(1), t.border)
             }
             // The touch area is the full row; the pill is drawn inset so the chips look slim.
-            v.background = InsetDrawable(pill, 0, dp(6f), 0, dp(6f))
+            // DrawnInset: a plain inset drawable's insets would replace the chips' side padding.
+            v.background = DrawnInset(pill, 0, dp(6f), 0, dp(6f))
             v.setTextColor(if (accent) t.onAccent else t.keyText)
         }
         val close = dp(18f)

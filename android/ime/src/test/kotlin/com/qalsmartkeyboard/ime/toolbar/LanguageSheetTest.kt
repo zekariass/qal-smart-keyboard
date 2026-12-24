@@ -133,6 +133,16 @@ class LanguageSheetTest {
         assertEquals(listOf(InputModeChoice(LayoutKind.ENGLISH), abc), r.s.c.inputModes("en"))
     }
 
+    @Test fun theModeChipKeepsItsSidePadding() {
+        val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
+        r.longPressGlobe()
+        val chip = r.sheet.chipFor("am")!!
+        val d = chip.resources.displayMetrics.density
+        // A plain InsetDrawable background used to replace this padding with its (zero) side insets.
+        assertEquals((10 * d).toInt(), chip.paddingLeft)
+        assertEquals((8 * d).toInt(), chip.paddingRight)
+    }
+
     @Test fun theDescriptionFollowsTheSettings() {
         val r = Rig(
             KeyboardSettings.DEFAULT.copy(autocorrectEnglish = false, autocorrectOromo = true, latinLayouts = mapOf("en" to "DVORAK")),

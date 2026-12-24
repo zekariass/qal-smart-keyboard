@@ -9,7 +9,6 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -264,8 +263,9 @@ class LanguageSheetView(context: Context) : FrameLayout(context) {
         setPadding(dp(10f), 0, dp(8f), 0)
         val vInset = dp(10f)
         background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), InsetDrawable(rounded(theme.pressed, 14f), 0, vInset, 0, vInset))
-            addState(intArrayOf(), InsetDrawable(rounded(accentSoft, 14f), 0, vInset, 0, vInset))
+            // DrawnInset: a plain inset drawable's insets would replace the side padding above.
+            addState(intArrayOf(android.R.attr.state_pressed), DrawnInset(rounded(theme.pressed, 14f), 0, vInset, 0, vInset))
+            addState(intArrayOf(), DrawnInset(rounded(accentSoft, 14f), 0, vInset, 0, vInset))
         }
         setCompoundDrawablesRelative(null, null, Chevron(theme.accentText, dp(14f)), null)
         compoundDrawablePadding = dp(2f)

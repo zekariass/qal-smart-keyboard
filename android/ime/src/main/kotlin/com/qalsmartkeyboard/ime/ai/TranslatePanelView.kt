@@ -481,8 +481,9 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
                 setCompoundDrawables(ToolIconDrawable(context, icon, fg, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
                 compoundDrawablePadding = dp(6f)
             }
-            // The pill is drawn 40 dp tall inside the 48 dp touch target.
-            background = android.graphics.drawable.InsetDrawable(
+            // The pill is drawn 40 dp tall inside the 48 dp touch target. DrawnInset: a plain inset drawable's insets
+            // would replace the side padding above, and the label would touch the pill's ends.
+            background = com.qalsmartkeyboard.ime.toolbar.DrawnInset(
                 GradientDrawable().apply {
                     cornerRadius = 20f * d
                     setColor(if (primary && enabled) theme.accent else theme.pressed)
