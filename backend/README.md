@@ -967,17 +967,35 @@ or `INVALID_EMAIL`.
 |---|---|---|---|
 | `QAL_EMAIL_ENABLED` | `qal.identity.email.enabled` | `true` / `true` | off: every e-mail endpoint answers 503 `EMAIL_NOT_CONFIGURED` |
 | `QAL_EMAIL_VERIFICATION_REQUIRED` | `qal.identity.email.verification-required` | `true` / `false` | on: no account until the e-mailed code is verified; off: sign-up signs in with an unverified address (loud WARN under prod/production/staging) |
-| `QAL_EMAIL_PROVIDER` | `qal.notifications.email.provider` | `none` / `capture` | `none`, `log`, `capture` (the mocks are refused under prod/production/staging); no real vendor yet |
+| `QAL_EMAIL_PROVIDER` | `qal.notifications.email.provider` | `none` / `capture` | `none`, `zeptomail` (real e-mail), `log`, `capture` (the mocks are refused under prod/production/staging) |
+| `QAL_ZEPTOMAIL_TOKEN` | `qal.notifications.email.zeptomail.token` | unset | ZeptoMail Send Mail token; required (startup fails without it) when the provider is `zeptomail`; never logged |
+| `QAL_EMAIL_FROM_ADDRESS` | `...zeptomail.from-address` | unset | sender on a domain verified in ZeptoMail; required with `zeptomail` |
+| `QAL_EMAIL_FROM_NAME` | `...zeptomail.from-name` | `Zekey` | sender display name |
+| `QAL_ZEPTOMAIL_BASE_URL` | `...zeptomail.base-url` | `https://api.zeptomail.com` | regional origin of the Mail Agent's data center (`api.zeptomail.eu`, `.in`, `.com.au`, ...); https required under prod/production/staging |
+| `QAL_ZEPTOMAIL_CONNECT_TIMEOUT`, `QAL_ZEPTOMAIL_READ_TIMEOUT` | `...zeptomail.connect-timeout`, `.read-timeout` | `2s`, `10s` | |
 | | `qal.identity.email.code-ttl`, `resend-cooldown`, `max-attempts`, `max-sends`, `challenge-max-age` | `15m`, `60s`, `5`, `5`, `24h` | |
 | | `qal.identity.email.lockout.max-failures`, `.duration` | `10`, `15m` | wrong passwords in a row, lock length |
 | | `qal.identity.email.argon2.memory-kib`, `iterations`, `parallelism`, `max-concurrent`, `max-wait` | `19456`, `2`, `1`, `0` (= 2 x CPUs), `5s` | OWASP baseline; WARN below it |
 | | `qal.identity.email.limits.<name>.capacity` / `.period` | register-per-ip 10/h, login-per-ip 60/h, login-per-device 30/h, verify-per-ip 60/h, resend-per-ip 20/h, forgot-per-ip 20/h, reset-per-ip 30/h, send-per-address 5/h, send-per-address-daily 10/day | in memory, per instance |
 
 **Startup:** enabled + verification required + provider `none` stops the application (nobody could finish a sign-up).
-Until an e-mail vendor exists, production sets `QAL_EMAIL_VERIFICATION_REQUIRED=false` (password reset and resend then
+Production sets `QAL_EMAIL_PROVIDER=zeptomail` with `QAL_ZEPTOMAIL_TOKEN` and `QAL_EMAIL_FROM_ADDRESS`; without a provider
+it must set `QAL_EMAIL_VERIFICATION_REQUIRED=false` (password reset and resend then
 answer 503 `EMAIL_NOT_CONFIGURED`, logged as a WARN at startup) or `QAL_EMAIL_ENABLED=false`. The code keys derive from
 `QAL_OTP_SECRET_KEY` (no new secret). Passwords: Argon2id (Spring Security `Argon2PasswordEncoder`, Bouncy Castle), PHC
 string in `user_password_credentials.password_hash`; e-mail codes in `email_challenges` (V22) as keyed HMACs only.
+
+**ZeptoMail (ADR 0033, chosen 2026-12-24).** `ZeptoMailEmailSender` calls `POST {base-url}/v1.1/email` with
+`Authorization: Zoho-enczapikey <token>` and a plain-text body (the 6-digit code, no links, no tracking). 2xx is success; 429,
+5xx, 408, timeouts and connection errors are *transient* failures and other statuses are *permanent* (both surface as
+`EmailDeliveryException`, `transientFailure()` tells which; there is no automatic retry, the user asks for a new code after
+the resend cooldown). Setup in ZeptoMail: create a Mail Agent, verify the sending domain (SPF + DKIM), copy the Send Mail
+token, and use the base URL of the Mail Agent's data center (a token from another region is refused). Metrics:
+`qal.notifications.email.sent{provider=zeptomail,kind,outcome}` per message and
+`qal.notifications.email.provider.responses{provider,outcome,code,alert}` with the vendor `error.code`; `alert=true`
+(bad token, wrong region, wrong path) also logs at ERROR. Neither the token, the full address, the subject nor the body is
+ever logged. Dev: put `QAL_EMAIL_PROVIDER=zeptomail`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS` in the git-ignored
+`infra/scripts/.dev-secrets.env`; `run-backend-dev.sh` then switches the capture endpoint off.
 
 **Dev e-mail capture (DEV ONLY, same rules as `/dev/sms/last`).** `provider=capture` keeps the last e-mail per address in
 memory; with `qal.notifications.email.capture.endpoint-enabled=true` (default off; on in the `dev` profile) the app serves
