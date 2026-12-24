@@ -22,7 +22,8 @@ qal:
         allow-ephemeral: true
     attestation:
       mock:
-        enabled: true
+        # The mock by default; QAL_ATTESTATION_MOCK=false with QAL_PLAY_INTEGRITY_ENABLED=true tries the real verifier.
+        enabled: ${QAL_ATTESTATION_MOCK:true}
   entitlements:
     token:
       signing-key:

@@ -68,3 +68,45 @@ adapters mockable, and production must fail closed until real adapters exist.
   for attestation and assertion).
 - Resume of a guest session, once the attestation can be bound to the installation.
 - Purge of `attestation_nonces` (B6.3). `validUntil` of a verdict is returned but not stored (no column).
+
+## Amendment 2026-12-24: the real Play Integrity adapter
+
+The owner's requirement: guests can try AI without signing up, and must sign up to buy credits. The live server
+therefore needs a real Android verifier; until now production had none and refused every guest. Plan:
+`docs/Zekey_Guest_Trial_Per_Phone_Plan_2026_12.md`, Phase A.
+
+- **Adapter.** `GooglePlayIntegrityVerifier` implements `PlayIntegrityVerifier`. The app makes a *classic* request over
+  the server nonce (`IntegrityTokenRequest.setNonce`). The server sends the token to
+  `POST https://playintegrity.googleapis.com/v1/{package}:decodeIntegrityToken` (`{"integrity_token": ...}`) with an
+  access token of its own service account. That token comes from the OAuth 2.0 JWT-bearer grant: an RS256 assertion
+  signed with the service account's key (`iss` = `client_email`, `aud` = the token URI, scope `playintegrity`, 1 h),
+  cached until 5 minutes before it expires, with one refresh at a time. The key is a JSON key file read from a path in
+  configuration; it is never in the repository. Nimbus JOSE+JWT (already on the classpath) signs; no new dependency.
+- **Checks.** A verdict is VALID only when all of these hold. A missing field counts as a failure; unknown fields are
+  ignored.
+  - `requestDetails.requestPackageName` is the configured package (`com.qalsmartkeyboard.app`).
+  - `requestDetails.nonce` is the nonce the service has just consumed. The comparison is on the decoded bytes in
+    constant time, so padding and the standard or url-safe alphabet don't matter.
+  - `requestDetails.timestampMillis` is at most the nonce lifetime (5 min) plus a clock skew (30 s) old, and at most
+    the skew in the future.
+  - `appIntegrity`: `PLAY_RECOGNIZED`, the same package, and one of the configured SHA-256 digests of the app-signing
+    certificate among `certificateSha256Digest`.
+  - `deviceIntegrity.deviceRecognitionVerdict` contains `MEETS_DEVICE_INTEGRITY`.
+  - `accountDetails.appLicensingVerdict` is `LICENSED` (`require-licensed`, default on).
+- **Fail closed.**
+  - REJECTED: Google's 400 (a bad, garbled or foreign token), or any failed check.
+  - UNAVAILABLE: 401/403 (our credentials; the cached access token is dropped), 404, 429, 5xx, a timeout, an I/O
+    error, an unreadable answer, or any failure at the token endpoint.
+  - Both give 403 `GUEST_NOT_ALLOWED`. A VALID verdict holds for 1 h (`validUntil`, as with the mock).
+  - Only the outcome, a reason code, the HTTP status or the exception class is logged; never the token, the verdict,
+    the nonce, the access token or the key. Metric: `qal.identity.attestation.play_integrity{outcome,reason}`.
+- **Configuration and startup** (`qal.identity.attestation.play-integrity.*`, off by default):
+  - When it is on, startup fails if the key file is missing or unreadable, if there is no or a bad certificate
+    digest, if a URL is bad or isn't https under `prod`/`production`/`staging`, or if the package name is bad.
+  - The mock and the real verifier are never active together: startup refuses both switches at once.
+  - Without the real verifier, one startup WARN says that guests are refused. The `dev` profile keeps the mock by
+    default.
+- **Unchanged.** No contract change (the guest request already carries the token). App Attest (iOS) still has no real
+  adapter. One trial per phone (device recall) is Phase B of the plan, deferred until Google grants access.
+- **Not yet proven against Google.** The tests use WireMock. The first real check needs a build installed from Play's
+  internal testing track, the owner's service-account key, and the Play app-signing certificate digest.

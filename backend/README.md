@@ -579,15 +579,48 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
 - **Verifier ports** (`identity.attestation`): `PlayIntegrityVerifier`, `AppAttestVerifier`, combined by the
   `AttestationVerifier` strategy by platform (`ANDROID` uses Play Integrity, `IOS` uses App Attest). An adapter returns
   VALID (genuine, and it covers the expected nonce), REJECTED or UNAVAILABLE and never throws for a bad token; an adapter
-  that throws counts as UNAVAILABLE. **No real adapter exists yet.** A real adapter is any bean of the port type.
+  that throws counts as UNAVAILABLE. A real adapter is any bean of the port type. Android has the real
+  `GooglePlayIntegrityVerifier` (below); iOS has no real adapter yet.
 - **Mock adapters** (development and tests only): `QAL_ATTESTATION_MOCK=true` /
   `qal.identity.attestation.mock.enabled=true`; refused at startup under `prod`/`production`/`staging`. Token format
   (`MockAttestationTokens`): `mock-play-integrity.v1.<nonce>.valid` (provider `PLAY_INTEGRITY`) and
   `mock-app-attest.v1.<nonce>.valid` (provider `APP_ATTEST`, `keyId` required). The nonce in the token and the evidence's
   `nonce` must both equal the server's nonce; any other string, verdict word or part count is rejected.
-- **Fail closed:** without an adapter for a platform (the default, hence production until the real adapters exist) every
-  verdict is UNAVAILABLE: nonces are still issued, `POST /auth/guest` is always 403 `GUEST_NOT_ALLOWED`, and
-  `POST /devices/{id}/attestations` answers `UNSUPPORTED` and leaves the device unattested.
+- **Real Play Integrity verifier** (ADR 0008 amendment 2026-12-24; off by default). The app sends a classic Play
+  Integrity token over the server nonce. The server decodes it with Google
+  (`POST {api-base-url}/v1/{package}:decodeIntegrityToken`, `{"integrity_token": ...}`) using a service-account access
+  token (JWT-bearer grant, RS256 assertion signed with the key file's private key, cached until 5 min before expiry).
+  VALID only if all of these hold, and a missing field fails:
+  - the request package and nonce are ours (the nonce is compared as decoded bytes, in constant time);
+  - `timestampMillis` is no older than nonce TTL + clock skew and no further than the skew in the future;
+  - `PLAY_RECOGNIZED`, with our package and one of the allowed certificate digests;
+  - `MEETS_DEVICE_INTEGRITY`;
+  - `LICENSED`, unless `require-licensed=false`.
+
+  Google 400 or a failed check is REJECTED. 401/403/404/429/5xx, timeouts, I/O errors and token-endpoint failures are
+  UNAVAILABLE. Both give 403 `GUEST_NOT_ALLOWED`. Logs carry only outcome, reason code, HTTP status or exception class.
+  Metric: `qal.identity.attestation.play_integrity{outcome,reason}`.
+
+  | Env | Property (`qal.identity.attestation.play-integrity.`) | Default | |
+  |---|---|---|---|
+  | `QAL_PLAY_INTEGRITY_ENABLED` | `enabled` | `false` | on: startup fails on incomplete settings; refused together with `QAL_ATTESTATION_MOCK=true` |
+  | `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE` | `credentials-file` | unset | path of the service-account JSON key (`client_email`, `private_key`, `private_key_id`, `token_uri`); required; never in the repository, never logged |
+  | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | `allowed-certificate-digests` | unset | SHA-256 of the Play app-signing certificate (Play Console, App integrity), hex with or without colons, or base64url; comma separated; at least one |
+  | `QAL_PLAY_INTEGRITY_PACKAGE_NAME` | `package-name` | `com.qalsmartkeyboard.app` | |
+  | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | `require-licensed` | `true` | |
+  | `QAL_PLAY_INTEGRITY_API_BASE_URL` | `api-base-url` | `https://playintegrity.googleapis.com` | https required under prod/production/staging |
+  | `QAL_PLAY_INTEGRITY_TOKEN_URI` | `token-uri` | blank (the key file's `token_uri`, else `https://oauth2.googleapis.com/token`) | https required under prod/production/staging |
+  | `QAL_PLAY_INTEGRITY_CONNECT_TIMEOUT`, `QAL_PLAY_INTEGRITY_READ_TIMEOUT` | `connect-timeout`, `read-timeout` | `2s`, `5s` | |
+  | `QAL_PLAY_INTEGRITY_CLOCK_SKEW` | `clock-skew` | `30s` | at most `5m` |
+
+  Setup: link a Google Cloud project to the app in the Play Console, enable the Play Integrity API there, and create a
+  service account with a JSON key. The real check works only for a build installed from Play (for example the internal
+  testing track); a sideloaded APK is `UNRECOGNIZED_VERSION` and therefore refused. The `dev` profile keeps the mock; to
+  try the real verifier locally, set `QAL_ATTESTATION_MOCK=false` and `QAL_PLAY_INTEGRITY_ENABLED=true` with the two
+  settings above in `infra/scripts/.dev-secrets.env`.
+- **Fail closed:** without an adapter for a platform (the default; under production profiles the startup WARN says that
+  guests are refused) every verdict is UNAVAILABLE: nonces are still issued, `POST /auth/guest` is always 403
+  `GUEST_NOT_ALLOWED`, and `POST /devices/{id}/attestations` answers `UNSUPPORTED` and leaves the device unattested.
 - **Guest:** order is platform (`ANDROID`/`IOS`, else 400), per-IP (`guest-per-ip`, 10/h) and per-installation
   (`guest-per-installation`, 5/h) limits (429), attestation, then one transaction that creates the `GUEST` user (no
   identity rows, `ACTIVE`), registers the device with the VALID verdict and issues the session (`accountType=GUEST` and
