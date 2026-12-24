@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.2b, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_reveal_pw_title">ዋና መሕለፊ ቃልካ ኣእቱ</string>
+    <string name="pm_reveal_pw_body">ስልክኻ መዕጸዊ ስክሪን የብሉን፣ ስለዚ Zekey እዚ ንምርኣይ ዋና መሕለፊ ቃልካ ይሓተካ።</string>
+    <string name="pm_reveal_pw_confirm">ኣረጋግጽ</string>
+    <string name="pm_reveal_pw_checking">ይረጋገጽ ኣሎ…</string>
+    <plurals name="pm_reveal_pw_wait">
+        <item quantity="one">ብዙሕ ጌጋ ፈተነታት። ድሕሪ %1$d ካልኢት እንደገና ፈትን።</item>
+        <item quantity="other">ብዙሕ ጌጋ ፈተነታት። ድሕሪ %1$d ካልኢት እንደገና ፈትን።</item>
+    </plurals>
+</resources>
