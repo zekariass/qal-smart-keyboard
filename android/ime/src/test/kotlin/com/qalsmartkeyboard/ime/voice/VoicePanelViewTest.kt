@@ -130,7 +130,7 @@ class VoicePanelViewTest {
         assertTrue(texts.toString(), texts.contains("✓ Amharic (Ethiopia)"))
         assertTrue(texts.toString(), texts.contains("Tigrinya (Ethiopia)"))
         assertTrue(texts.toString(), texts.none { it.contains("\n") }) // names only, no support lines
-        assertTrue(rows.first { it.text == "Tigrinya (Ethiopia)" }.alpha < 1f) // an unusable one is dimmed
+        assertTrue(rows.first { it.text == "Tigrinya (Ethiopia)" }.alpha == 1f) // am/om/ti are never dimmed as doubtful
         assertTrue(texts.toString(), texts.contains(h.s(R.string.voice_more_languages) + "  ›"))
         rows.first { it.text.startsWith(h.s(R.string.voice_more_languages)) }.performClick()
         val more = (0 until h.panel.pickerList.childCount).map { (h.panel.pickerList.getChildAt(it) as TextView).text.toString() }

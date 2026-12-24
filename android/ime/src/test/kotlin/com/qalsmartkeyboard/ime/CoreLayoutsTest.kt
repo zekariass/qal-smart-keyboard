@@ -55,7 +55,7 @@ class CoreLayoutsTest {
         s.mode(amPhonetic)
         assertEquals("አማ · A→አ", s.c.indicator)
         s.tap(abcToggle)
-        assertEquals("አማ · abc", s.c.indicator) // am/ti: ABC is the English writing mode
+        assertEquals("አማ · A→አ", s.c.indicator) // am/ti have no ABC: English is its own language
         // ADR 0035: no ABC key in the bottom row (the bar's pill switches writing modes).
         assertFalse(s.c.layout.rows.flatten().any { it.kind == KeyKind.ABC_TOGGLE })
         s.mode(om)
@@ -137,12 +137,8 @@ class CoreLayoutsTest {
         assertFalse(s.c.layout.rows.flatten().any { it.kind == KeyKind.ABC_TOGGLE }) // no layout has the ABC key (ADR 0035)
     }
 
-    @Test fun abcInAnEthiopicLanguageTypesLatin() {
+    @Test fun amharicHasNoAbcToggle() {
         val s = session()
-        s.tap(abcToggle)
-        assertEquals(TypingMode.abc("am"), s.c.effectiveMode)
-        s.type("hi ")
-        assertEquals("hi ", s.ed.text.toString())
         s.tap(abcToggle)
         assertEquals(amFidel, s.c.effectiveMode)
     }
@@ -211,7 +207,7 @@ class CoreLayoutsTest {
 
     @Test fun asciiPunctuationKeysInEveryNonGeezLayout() {
         val s = session()
-        for (m in listOf(TypingMode("am", LayoutKind.ABC), TypingMode("ti", LayoutKind.ABC), TypingMode("om", LayoutKind.QUBEE), en)) {
+        for (m in listOf(TypingMode("om", LayoutKind.QUBEE), en)) {
             s.mode(m)
             val bottom = s.c.layout.rows.last()
             assertTrue("$m", bottom.any { it.kind == KeyKind.CHAR && it.text == "." })
@@ -236,34 +232,36 @@ class CoreLayoutsTest {
         assertEquals("ስሰላ", s.ed.text.toString())
         s.type("ba")
         s.tap(s.key(KeyKind.GLOBE)) // -> en
-        s.tap(s.key(KeyKind.GLOBE)) // wraps to am, on its last layout
-        assertEquals(amFidel, s.c.effectiveMode)
+        s.tap(s.key(KeyKind.GLOBE)) // wraps to am, on phonetic again
+        assertEquals(amPhonetic, s.c.effectiveMode)
         assertEquals("ስሰላba", s.ed.text.toString())
         assertEquals("", s.ed.composing)
     }
 
-    @Test fun lastModeIsKeptPerLanguage() {
+    @Test fun eachSwitchLandsOnPhonetic() {
         val s = session()
-        s.mode(amPhonetic)
+        s.mode(amFidel)
         s.tap(s.key(KeyKind.GLOBE))
-        assertEquals(tiFidel, s.c.effectiveMode)
-        s.mode(tiPhonetic)
-        s.mode(amPhonetic)
+        assertEquals(tiPhonetic, s.c.effectiveMode)
+        s.mode(tiFidel)
+        s.c.switchLanguage("am")
+        assertEquals(amPhonetic, s.c.effectiveMode)
+        s.mode(amFidel)
         s.c.switchLanguage("ti")
         assertEquals(tiPhonetic, s.c.effectiveMode)
         s.c.switchLanguage("am")
         assertEquals(amPhonetic, s.c.effectiveMode)
     }
 
-    @Test fun theLayoutCycleGoesThroughAbc() {
-        // The globe's long press opens the language & typing sheet since U1.2; the controller's cycle is unchanged.
+    @Test fun theLayoutCycleGoesBetweenPhoneticAndFidel() {
+        // The globe's long press opens the language & typing sheet since U1.2; the controller's cycle has no ABC in am/ti.
         val s = session()
         val seen = ArrayList<TypingMode>()
         repeat(4) {
             s.c.cycleLayout()
             seen += s.c.effectiveMode
         }
-        assertEquals(listOf(TypingMode.abc("am"), amPhonetic, amFidel, TypingMode.abc("am")), seen)
+        assertEquals(listOf(amPhonetic, amFidel, amPhonetic, amFidel), seen)
     }
 
     @Test fun fieldRulesBeatLanguageChoice() {
@@ -287,11 +285,11 @@ class CoreLayoutsTest {
         assertNotNull(s.c.layout)
     }
 
-    @Test fun backToATextFieldRestoresTheNativeLayout() {
+    @Test fun aNewTextFieldStartsOnPhonetic() {
         val s = session()
         s.c.startField(InputProfile.from(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, false, 0))
         assertTrue(s.c.effectiveMode.isAbc)
         s.c.startField(InputProfile.from(InputType.TYPE_CLASS_TEXT, 0, false, 0))
-        assertEquals(amFidel, s.c.effectiveMode)
+        assertEquals(amPhonetic, s.c.effectiveMode)
     }
 }

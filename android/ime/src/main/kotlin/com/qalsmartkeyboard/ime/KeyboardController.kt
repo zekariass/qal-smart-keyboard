@@ -37,15 +37,16 @@ interface FieldTyping {
  *
  * Switching (A1.4, SD 7.1): the globe taps to the next enabled language and long-presses to open the language & typing
  * sheet (U1.2, [onLanguageSheet], [languageRows]); the space bar long-press picks a language; the ABC key toggles
- * between Latin passthrough and the language's last native layout. am/ti also have writing modes
- * (Fidel, Phonetic, English = ABC; [writingModeOptions]), chosen on the sheet's mode chip ([selectInputMode]) and
- * remembered per language. Every switch first commits the open composition as it is, so no text is lost or typed twice.
+ * between Latin passthrough and the language's native layout. am/ti also have writing modes (Phonetic and Fidel;
+ * [writingModeOptions]), chosen on the bar's mode toggle or the sheet's mode chip ([selectInputMode]). A pick lasts until
+ * the language is switched or another field is started: am/ti always begin in Phonetic. Every switch first commits the
+ * open composition as it is, so no text is lost or typed twice.
  */
 class KeyboardController(
     private val sink: TextSink,
     /** The languages the user enabled, in switching order (A1.5's settings store supplies this). */
     private val languages: EnabledLanguages = DefaultEnabledLanguages,
-    /** Remembered layouts, numeral style, haptics, key height (A1.5). */
+    /** Key arrangements, numeral style, haptics, key height (A1.5). */
     val prefs: ModePreferences = InMemoryModePreferences(),
     /** Where learned and explicitly added words go (A1.8). */
     private val dictionary: WordLearningSink = WordLearningSink.None,
@@ -121,31 +122,28 @@ class KeyboardController(
     var language: String = languages.enabled().firstOrNull() ?: "en"
         private set
 
-    /** The layout the user picked inside [language]; ABC is the one-tap toggle (am/ti: the English writing mode). */
+    /** The layout in force inside [language]; ABC is the one-tap toggle of om and en. */
     private var kind: LayoutKind = startKind(language)
 
     /** The user switched language or layout in this keyboard session (the first settings load then leaves the choice alone). */
     private var userSwitched = false
 
-    /**
-     * The layout a language opens on before its data is known: the saved writing mode (am/ti), else
-     * the last native layout, else the language's input-mode setting, else its first native layout.
-     */
-    private fun startKind(lang: String): LayoutKind =
-        prefs.writingMode(lang) ?: prefs.lastNative(lang) ?: prefs.preferredKind(lang)
-            ?: LanguageCatalog.nativeKinds(lang).firstOrNull() ?: LayoutKind.ABC
+    /** The layout a language begins on, before its data is known: its first native layout (am/ti: Phonetic). */
+    private fun startKind(lang: String): LayoutKind = LanguageCatalog.nativeKinds(lang).firstOrNull() ?: LayoutKind.ABC
 
-    /** The layout a switch to [lang] lands on: its saved writing mode if usable, else its last native layout. */
-    private fun landingKind(lang: String): LayoutKind =
-        prefs.writingMode(lang)?.takeIf { it == LayoutKind.ABC || composer.supports(TypingMode(lang, it)) }
-            ?: nativeToReturnTo(lang) ?: LayoutKind.ABC
+    /** The layout a switch to [lang] lands on: its first native layout whose data is loaded (am/ti: Phonetic). */
+    private fun landingKind(lang: String): LayoutKind = nativeToReturnTo(lang) ?: LayoutKind.ABC
 
     /**
      * The user's mode, falling back to ABC while its data is not loaded (before the core is ready,
      * or when a pack was rejected). Fields that must stay Latin use [effectiveMode].
      */
     val mode: TypingMode
-        get() = TypingMode(language, kind).let { if (composer.supports(it)) it else TypingMode.abc(language) }
+        get() = TypingMode(language, kind).let {
+            // am/ti have no ABC writing mode: a kind the composer cannot type falls back to their other native layout.
+            if (composer.supports(it)) it
+            else TypingMode(language, if (LanguageCatalog.isEthiopic(language)) landingKind(language) else LayoutKind.ABC)
+        }
 
     /** The mode in force for the current field: transliteration is never forced (SD 6.2, 7). */
     val effectiveMode: TypingMode
@@ -296,7 +294,7 @@ class KeyboardController(
         }
 
     /**
-     * The writing modes the selector offers in this field (am/ti: Fidel, Phonetic, English; only
+     * The writing modes the selector offers in this field (am/ti: Phonetic and Fidel; only
      * those whose data is loaded). Empty = no selector: om/en, fields that stay Latin (password,
      * email, ...) and while the core is loading.
      */
@@ -307,7 +305,7 @@ class KeyboardController(
             val all = if (!allowed) {
                 emptyList()
             } else {
-                LanguageCatalog.writingModes(language).filter { it == LayoutKind.ABC || composer.supports(TypingMode(language, it)) }
+                LanguageCatalog.writingModes(language).filter { composer.supports(TypingMode(language, it)) }
             }
             val list = if (all.size >= 2) all else emptyList()
             modeOptions = ModeOptions(composer, language, allowed, list)
@@ -350,9 +348,8 @@ class KeyboardController(
         cachedLayout = null
         val all = availableLanguages()
         val first = languages.enabled().firstOrNull()
-        // The first settings load decides the starting language and its saved writing mode (the
-        // controller may have been built from the defaults); later edits only move away from a disabled one,
-        // or apply a layout the user picked in the app for the current language (ADR 0044).
+        // The first settings load decides the starting language (the controller may have been built from the
+        // defaults); later edits only move away from a disabled one.
         val firstLoad = !settled && !userSwitched
         val moveToFirst = firstLoad && first != null && first != language
         settled = true
@@ -366,16 +363,7 @@ class KeyboardController(
             language = all.first()
             kind = landingKind(language)
             afterSwitch()
-        } else if (firstLoad && startKind(language) != kind) {
-            send(ComposerKey.Commit)
-            kind = startKind(language)
-            afterSwitch()
-        } else if (pickedInApp()) {
-            send(ComposerKey.Commit)
-            kind = startKind(language)
-            afterSwitch()
         }
-        settingsStarts[language] = startKind(language)
         sentOptions = null // the prediction settings may have changed
         syncPredictionOptions()
         onChanged()
@@ -425,8 +413,13 @@ class KeyboardController(
             return scaled.also { cachedLayout = key to it }
         }
 
-    fun startField(newProfile: InputProfile) {
+    /**
+     * A field was started. [sameField]: the editor restarted its input in the field already being typed in, so a Fidel pick
+     * stays; in any other field am/ti begin in Phonetic again.
+     */
+    fun startField(newProfile: InputProfile, sameField: Boolean = false) {
         emoji.close()
+        if (!sameField && LanguageCatalog.isEthiopic(language)) kind = startKind(language)
         profile = newProfile
         page = Layouts.startPage(newProfile)
         numeralsFlipped = false
@@ -605,9 +598,7 @@ class KeyboardController(
     }
 
     private fun nativeToReturnTo(lang: String = language): LayoutKind? =
-        prefs.lastNative(lang)?.takeIf { composer.supports(TypingMode(lang, it)) }
-            ?: prefs.preferredKind(lang)?.takeIf { composer.supports(TypingMode(lang, it)) }
-            ?: LanguageCatalog.nativeKinds(lang).firstOrNull { composer.supports(TypingMode(lang, it)) }
+        LanguageCatalog.nativeKinds(lang).firstOrNull { composer.supports(TypingMode(lang, it)) }
 
     /** Ends the open composition (committed as it is) before the mode changes: nothing is lost or typed twice. */
     private fun finishComposition() {
@@ -615,38 +606,8 @@ class KeyboardController(
     }
 
     private fun setKind(newKind: LayoutKind) {
-        val stored = startKind(language)
         kind = newKind
         userSwitched = true
-        if (newKind != LayoutKind.ABC) prefs.setLastNative(language, newKind)
-        // am/ti remember the selected writing mode, English (ABC) included; om keeps ABC temporary.
-        if (newKind in LanguageCatalog.writingModes(language)) prefs.setWritingMode(language, newKind)
-        if (stored != newKind) {
-            ownWrites += language to newKind // its echo is ours, not a pick in the app
-            if (ownWrites.size > 8) ownWrites.removeAt(0)
-        }
-    }
-
-    /** The layout the settings gave each language when the keyboard last looked ([pickedInApp]). */
-    private val settingsStarts = HashMap<String, LayoutKind>()
-
-    /** Layouts this keyboard saved itself ([setKind]) whose settings echo has not been seen yet. */
-    private val ownWrites = ArrayList<Pair<String, LayoutKind>>()
-
-    /**
-     * ADR 0044: the settings now give the current language another layout than at the last change, and it is neither the
-     * one in force nor the echo of a switch made on this keyboard: the user picked it in the app (the language page or
-     * onboarding, `KeyboardSettings.withLanguageMode`), so the keyboard follows at once instead of at the next restart.
-     */
-    private fun pickedInApp(): Boolean {
-        val now = startKind(language)
-        val own = ownWrites.indexOf(language to now)
-        if (own >= 0) {
-            repeat(own + 1) { ownWrites.removeAt(0) }
-            return false
-        }
-        val before = settingsStarts[language] ?: return false
-        return before != now && now != kind
     }
 
     private fun afterSwitch() {
@@ -657,14 +618,13 @@ class KeyboardController(
         refreshAutoCapital()
     }
 
-    /** Switches to [lang] (a no-op if it is not available), landing on its saved writing mode or last native layout. */
+    /** Switches to [lang] (a no-op if it is not available), landing on its native layout (am/ti: Phonetic). */
     fun switchLanguage(lang: String) {
         if (!profile.allowsTransliteration || lang == language || lang !in availableLanguages()) return
         finishComposition()
         language = lang
         userSwitched = true
         kind = landingKind(lang)
-        settingsStarts[lang] = startKind(lang)
         afterSwitch()
         onChanged()
     }
@@ -677,7 +637,7 @@ class KeyboardController(
     }
 
     /**
-     * Cycles the current language's layouts (SD 7.1), ending on ABC (not in Arabic, ADR 0034). The globe's long press did
+     * Cycles the current language's layouts (SD 7.1), ending on ABC (om and en only, [LanguageCatalog.hasAbcLayout]). The globe's long press did
      * this until U1.2; it now opens the language & typing sheet ([onLanguageSheet]).
      */
     fun cycleLayout() {
@@ -692,8 +652,8 @@ class KeyboardController(
     }
 
     /**
-     * The writing-mode selector picked [newKind] (am/ti). The open composition is committed first;
-     * the choice is remembered for the language. A mode that is not offered is ignored.
+     * The writing-mode selector picked [newKind] (am/ti). The open composition is committed first. A mode that is not
+     * offered is ignored.
      */
     fun selectWritingMode(newKind: LayoutKind) {
         if (newKind !in writingModeOptions || newKind == mode.kind) return
@@ -704,12 +664,11 @@ class KeyboardController(
     }
 
     /**
-     * One-tap ABC toggle (SD 7.1): passthrough <-> the language's last native layout. In am/ti this is
-     * the English writing mode and back to the last of Fidel/Phonetic.
+     * One-tap ABC toggle (SD 7.1): passthrough <-> the language's native layout. am/ti and Arabic have no ABC.
      */
     fun toggleAbc() {
         if (!profile.allowsTransliteration) return
-        if (!mode.isAbc && !LanguageCatalog.hasAbcLayout(language)) return // Arabic has no ABC layout (ADR 0034)
+        if (!mode.isAbc && !LanguageCatalog.hasAbcLayout(language)) return
         if (mode.isAbc) {
             val back = nativeToReturnTo() ?: return
             finishComposition()
@@ -822,8 +781,8 @@ class KeyboardController(
     }
 
     /**
-     * The input modes the chip of [lang]'s row offers. am/ti: Phonetic, the Fidel grid (once per way of typing it the
-     * layout pack allows: two-key and long-press) and English (ABC). Other languages: the layouts [cycleLayout] goes
+     * The input modes the chip of [lang]'s row offers. am/ti: Phonetic and the Fidel grid (once per way of typing it the
+     * layout pack allows: two-key and long-press). Other languages: the layouts [cycleLayout] goes
      * through, i.e. the native layout and the temporary ABC (om: Qubee and ABC; en: QWERTY and ABC; Arabic has none).
      * Only those whose data is loaded. Empty (no chip) in fields that stay Latin and when fewer than two are available.
      */
@@ -836,7 +795,7 @@ class KeyboardController(
         }
         val list = ArrayList<InputModeChoice>(4)
         for (k in LanguageCatalog.writingModes(lang)) {
-            if (k != LayoutKind.ABC && !composer.supports(TypingMode(lang, k))) continue
+            if (!composer.supports(TypingMode(lang, k))) continue
             val variants = if (k == LayoutKind.FIDEL) KeyLayouts.fidelVariants(grid(lang)) else emptyList()
             if (variants.isEmpty()) list += InputModeChoice(k) else variants.forEach { list += InputModeChoice(k, it) }
         }
@@ -844,8 +803,8 @@ class KeyboardController(
     }
 
     /**
-     * How [lang] types now: the mode in force for the current language, else the one a switch to it lands on (its saved
-     * writing mode or last native layout). The Fidel grid names its way of typing when the pack offers two.
+     * How [lang] types now: the mode in force for the current language, else the one a switch to it lands on (am/ti:
+     * Phonetic). The Fidel grid names its way of typing when the pack offers two.
      */
     fun inputMode(lang: String): InputModeChoice {
         val kind = if (lang == language) effectiveMode.kind else landingKind(lang)
@@ -854,26 +813,17 @@ class KeyboardController(
     }
 
     /**
-     * The sheet's chip picked [choice] for [lang]. For the current language this is a writing-mode switch: the open
-     * composition is committed as it stands (a pending Fidel consonant becomes its default form, a phonetic word its
-     * transliteration), then the mode and the Fidel way of typing are saved and the composer starts afresh in the new
-     * mode ([afterSwitch]), exactly like [selectWritingMode] and [selectLayout]. For another am/ti language only its saved
-     * choice changes; a switch to it lands there. The other languages' ABC is temporary (never saved, as with
-     * [cycleLayout]), so their chip first switches to the language ([switchLanguage]) and then applies the layout there.
-     * A choice the chip does not offer, or the one in force, is ignored.
+     * The sheet's chip picked [choice] for [lang]. Another language is switched to first ([switchLanguage]), then the pick
+     * applies there: it is a writing-mode switch, so the open composition is committed as it stands (a pending Fidel
+     * consonant becomes its default form, a phonetic word its transliteration), the Fidel way of typing is saved and the
+     * composer starts afresh in the new mode ([afterSwitch]), like [selectWritingMode] and [selectLayout]. A choice the
+     * chip does not offer, or the one in force, is ignored.
      */
     fun selectInputMode(lang: String, choice: InputModeChoice) {
         if (choice !in inputModes(lang) || choice == inputMode(lang)) return
-        if (lang != language && !LanguageCatalog.isEthiopic(lang)) {
+        if (lang != language) {
             switchLanguage(lang)
             if (lang != language || choice == inputMode(lang)) return
-        }
-        if (lang != language) {
-            choice.variant?.let { prefs.setFidelVariant(lang, it) }
-            if (choice.kind != LayoutKind.ABC) prefs.setLastNative(lang, choice.kind)
-            prefs.setWritingMode(lang, choice.kind)
-            onChanged()
-            return
         }
         finishComposition()
         choice.variant?.let { prefs.setFidelVariant(lang, it) }
@@ -884,7 +834,7 @@ class KeyboardController(
     }
 
     /**
-     * A tap on [lang]'s mode chip: the next of its [inputModes], in order (am/ti: after English comes Phonetic again).
+     * A tap on [lang]'s mode chip: the next of its [inputModes], in order (am/ti: after the Fidel grid comes Phonetic).
      * The other languages go through [cycleLayout] itself (native layout ⇄ ABC), after a switch to the language when it is
      * not the current one.
      */

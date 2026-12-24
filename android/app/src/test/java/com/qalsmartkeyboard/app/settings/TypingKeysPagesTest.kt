@@ -30,7 +30,6 @@ import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
 import com.qalsmartkeyboard.app.FakePersonalWords
 import com.qalsmartkeyboard.app.SettingsScreen
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
 import com.qalsmartkeyboard.ime.KeyboardShape
@@ -117,14 +116,12 @@ class TypingKeysPagesTest {
         assertEquals(KeyHeight.previewKeyDp(KeyboardSettings.KEY_HEIGHT_MAX), KeyHeight.previewKeyDp(900), 0.001f)
     }
 
-    @Test fun suggestionSwitchesAreForPhoneticAndWordSuggestingLanguagesThatAreOn() {
+    @Test fun suggestionSwitchesAreForTheLanguagesThatAreOn() {
         val all = KeyboardSettings.DEFAULT.sanitized()
-        assertEquals(listOf("am", "ti", "om", "en"), TypingSettings.suggestionLanguages(all))
-        // Fidel am has no suggestion strip to switch; a language that is off has no row.
-        val fidel = all.withLanguageMode("am", InputMode.DIRECT_SCRIPT_LAYOUT)
-        assertEquals(listOf("ti", "om", "en"), TypingSettings.suggestionLanguages(fidel))
+        assertEquals(listOf("am", "ti", "om", "en", "ar"), TypingSettings.suggestionLanguages(all))
+        // am/ti always open in Phonetic, whatever an old or synced setting says; a language that is off has no row.
         val noOromo = all.copy(languages = all.languages.map { if (it.languageCode == "om") it.copy(enabled = false) else it })
-        assertEquals(listOf("am", "ti", "en"), TypingSettings.suggestionLanguages(noOromo))
+        assertEquals(listOf("am", "ti", "en", "ar"), TypingSettings.suggestionLanguages(noOromo))
     }
 
     // ---------------------------------------------------------------- Typing & autocorrect

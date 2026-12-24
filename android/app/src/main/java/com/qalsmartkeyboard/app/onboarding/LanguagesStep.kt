@@ -44,7 +44,6 @@ import com.qalsmartkeyboard.app.ui.components.rememberReorderState
 import com.qalsmartkeyboard.app.ui.components.reorderRowModifier
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.ime.LatinLayout
 import com.qalsmartkeyboard.ime.R as ImeR
 
@@ -82,7 +81,6 @@ internal fun LanguagesStep(draft: LanguageDraft, onEdit: ((LanguageDraft) -> Lan
                     val selected = code in draft.enabled
                     LanguageRow(
                         code = code,
-                        mode = draft.modes[code],
                         selected = selected,
                         // The last checked language stays checked: the keyboard needs one.
                         selectionEnabled = !(selected && draft.enabled.size <= 1),
@@ -104,7 +102,6 @@ internal fun LanguagesStep(draft: LanguageDraft, onEdit: ((LanguageDraft) -> Lan
 @Composable
 private fun LanguageRow(
     code: String,
-    mode: InputMode?,
     selected: Boolean,
     selectionEnabled: Boolean,
     primary: Boolean,
@@ -118,7 +115,7 @@ private fun LanguageRow(
     val colors = ZekeyTheme.colors
     val native = nativeLanguageName(code)
     val uiName = languageName(code)
-    val subtitle = languageLine(native, uiName, mode?.let { layoutLabel(code, it, LatinLayout.DEFAULT) })
+    val subtitle = languageLine(native, uiName, layoutLabel(code, LatinLayout.DEFAULT))
     val upDescription = stringResource(R.string.onb_lang_up_description, uiName)
     val downDescription = stringResource(R.string.onb_lang_down_description, uiName)
     val dragging = reorder.draggingKey == code

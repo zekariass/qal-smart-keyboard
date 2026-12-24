@@ -95,7 +95,7 @@ class SmartBarTest {
         for (w in widths) assertFalse(Target.Shortcut(Tool.THEME) in strip(w).targets())
     }
 
-    private val modes = listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC)
+    private val modes = listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL)
 
     @Test fun withoutModesThereIsNoWritingModePillAndTheWritePillFollowsTheGrid() {
         // om, en, ar and password fields offer no writing modes: no pill.
@@ -148,7 +148,7 @@ class SmartBarTest {
         }
     }
 
-    @Test fun theWritingModePillNamesTheModeByScriptAndATapCyclesPhoneticFidelEnglish() {
+    @Test fun theWritingModePillNamesTheModeByScriptAndATapTogglesPhoneticAndFidel() {
         val s = strip(412)
         var chosen: LayoutKind? = null
         s.onModeSelected = { chosen = it }
@@ -158,10 +158,6 @@ class SmartBarTest {
         assertEquals(LayoutKind.FIDEL, chosen)
         s.setModes(modes, LayoutKind.FIDEL)
         assertEquals("ሀለመ", s.slots()[1].label)
-        s.activate(Target.Mode)
-        assertEquals(LayoutKind.ABC, chosen)
-        s.setModes(modes, LayoutKind.ABC)
-        assertEquals(LanguageCatalog.writingModeLabel(LayoutKind.ABC), s.slots()[1].label)
         s.cycleMode()
         assertEquals(LayoutKind.PHONETIC, chosen)
         // A real touch on the pill does the same.
@@ -171,7 +167,7 @@ class SmartBarTest {
         for (a in listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP)) {
             s.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0, a, c.centerX(), c.centerY(), 0))
         }
-        assertEquals(LayoutKind.PHONETIC, chosen)
+        assertEquals(LayoutKind.PHONETIC, chosen) // the strip was last told Fidel is active
     }
 
     @Test fun theWritingModePillIsAnnouncedAndOffersChangeWritingMode() {

@@ -156,10 +156,8 @@ class KeyLayoutsTest {
         assertEquals(qwerty, dvorak)
     }
 
-    @Test fun theArrangementIsPerLanguageAndCoversAbc() {
+    @Test fun theArrangementIsPerLanguageAndCoversLatinFields() {
         val s = session(KeyboardSettings.DEFAULT.copy(latinLayouts = mapOf("am" to "AZERTY", "om" to "DVORAK")))
-        assertEquals("azertyuiop", s.c.layout.rows[1].texts())
-        s.mode(TypingMode.abc("am")) // the English writing mode of Amharic follows Amharic's choice
         assertEquals("azertyuiop", s.c.layout.rows[1].texts())
         s.mode(TypingMode("om", LayoutKind.QUBEE))
         assertEquals("',.pyfgcrl", s.c.layout.rows[1].texts())

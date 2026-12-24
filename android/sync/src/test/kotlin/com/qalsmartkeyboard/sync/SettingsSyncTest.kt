@@ -145,8 +145,8 @@ class SettingsSyncTest {
         assertEquals(listOf("PUT", "GET", "PUT"), backend.requests.filter { it.path == "/me/typing-languages" }.map { it.method })
 
         val entries = typingEntries()
-        assertEquals(listOf("en", "am", "ti", "om"), entries.map { str(it, "languageCode") })
-        assertEquals(listOf(10, 20, 30, 40), entries.map { (it["sortOrder"] as JsonPrimitive).content.toInt() })
+        assertEquals(listOf("en", "am", "ti", "om", "ar"), entries.map { str(it, "languageCode") })
+        assertEquals(listOf(10, 20, 30, 40, 50), entries.map { (it["sortOrder"] as JsonPrimitive).content.toInt() })
         val amNow = entries.first { str(it, "languageCode") == "am" }
         assertEquals("DIRECT_SCRIPT_LAYOUT", str(amNow, "inputMode")) // B's change, A did not touch it
         assertEquals(null, str(amNow, "transliterationProfileCode"))
@@ -157,7 +157,7 @@ class SettingsSyncTest {
 
         val local = a.settings.current()
         assertEquals(InputMode.DIRECT_SCRIPT_LAYOUT, local.language("am")!!.inputMode)
-        assertEquals(listOf("en", "am", "ti", "om", "ar"), local.languages.map { it.languageCode }) // ar: device only (ADR 0034)
+        assertEquals(listOf("en", "am", "ti", "om", "ar"), local.languages.map { it.languageCode })
 
         b.sync()
         val bs = b.settings.current()
@@ -219,10 +219,35 @@ class SettingsSyncTest {
         assertEquals("ti", str(typingEntries().first(), "languageCode"))
     }
 
+    @Test fun aLatinModeForAmharicFromTheServerBecomesPhoneticAndIsSentBack() = runBlocking {
+        backend.setDoc("typing") {
+            JsonObject(
+                it + ("languages" to JsonArray(
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "languageCode" to JsonPrimitive("am"), "enabled" to JsonPrimitive(true), "isPrimary" to JsonPrimitive(true),
+                                "sortOrder" to JsonPrimitive(10), "inputMode" to JsonPrimitive("LATIN_PASSTHROUGH"),
+                            ),
+                        ),
+                    ),
+                )),
+            )
+        }
+        val a = device()
+        a.sync()
+        assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, a.settings.current().language("am")!!.inputMode)
+        a.sync()
+        val am = typingEntries().first { str(it, "languageCode") == "am" }
+        assertEquals("PHONETIC_LATIN_TO_NATIVE", str(am, "inputMode"))
+        assertEquals("AM_PHONETIC_QWERTY_TO_ETHIOPIC", str(am, "transliterationProfileCode"))
+    }
+
     private fun typingPuts() = backend.requests.filter { it.path == "/me/typing-languages" && it.method == "PUT" }
 
     @Test fun arabicStaysOnTheDeviceWhileTheServerRefusesIt() = runBlocking {
-        // ADR 0034: the backend refuses `ar` until it is activated (FakeBackend.unsupportedLanguages, as the real one).
+        // ADR 0034: a backend that has not activated `ar` refuses it.
+        backend.unsupportedLanguages += "ar"
         val a = device()
         a.settings.setLanguageEnabled("ar", true)
         a.settings.moveLanguage("ar", 0)
@@ -260,9 +285,10 @@ class SettingsSyncTest {
     }
 
     @Test fun anotherDeviceDoesNotLoseItsArabicChoice() = runBlocking {
+        backend.unsupportedLanguages += "ar"
         val a = device()
         val b = device()
-        b.settings.setLanguageEnabled("ar", true)
+        a.settings.setLanguageEnabled("ar", false)
         a.sync()
         b.sync()
         a.settings.moveLanguage("om", 0)

@@ -127,7 +127,7 @@ class FidelOrderRowTest {
         assertNull(s.c.pendingSeries)
 
         s.consonant("L")
-        s.c.startField(InputProfile.DEFAULT) // a new field
+        s.c.startField(InputProfile.DEFAULT, sameField = true) // the field restarts
         assertNull(s.c.pendingSeries)
 
         s.consonant("L")

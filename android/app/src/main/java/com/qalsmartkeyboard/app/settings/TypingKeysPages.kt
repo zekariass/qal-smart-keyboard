@@ -47,9 +47,9 @@ import com.qalsmartkeyboard.app.ui.components.ZekeyButton
 import com.qalsmartkeyboard.app.ui.components.ZekeyButtonVariant
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.LanguageRules
+import com.qalsmartkeyboard.ime.LanguageCatalog
 import com.qalsmartkeyboard.ime.KeyboardShapes
 import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.shape
 import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.withShape
@@ -100,7 +100,7 @@ object TypingSettings {
      * languages that suggest words while typing (Afaan Oromoo, English, Arabic). The same switch as on the language page.
      */
     fun suggestionLanguages(settings: KeyboardSettings): List<String> = settings.enabledLanguages.filter { code ->
-        settings.modeInForce(code) == InputMode.PHONETIC_LATIN_TO_NATIVE || LanguageRules.hasWordSuggestions(code)
+        LanguageCatalog.isEthiopic(code) || LanguageRules.hasWordSuggestions(code)
     }
 
     fun withSuggestions(settings: KeyboardSettings, code: String, on: Boolean): KeyboardSettings =

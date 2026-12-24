@@ -20,7 +20,7 @@
     <string name="onb_system_warning_note">Android ንኩሉ ኪቦርድ ሓደ ዓይነት መጠንቀቕታ የርኢ። Zekey እትጽሕፍዎ ኣብ ስልክኹም የቐምጥ።</string>
     <string name="onb_step_done">ተወዲኡ</string>
     <string name="onb_lang_default_badge">ነባሪ</string>
-    <string name="onb_lang_footer">ቋንቋታት፣ ቅደም ተኸተልን ኣገባብ ኣጻሕፋን ኣብ ዝኾነ እዋን ካብ ቅጥዕታት ቀይሩ።</string>
+    <string name="onb_lang_footer">ቋንቋታትን ቅደም ተኸተሎምን ኣብ ዝኾነ እዋን ካብ ቅጥዕታት ቀይሩ።</string>
     <string name="onb_try_body">ድምጺ ብላቲን ፊደላት ጽሓፉ። Zekey ብግእዝ የጽሕፎ።</string>
     <string name="onb_try_prompt">\"selam\" ኢልኩም ፈትኑ።</string>
     <string name="onb_try_salam">ጽቡቕ! ሰላም ጸሓፍኩም። ሕጂ \"ameseginalehu\" ፈትኑ።</string>
@@ -452,7 +452,6 @@
     <!-- Settings screen -->
     <string name="settings_languages_title">ቋንቋታት</string>
     <string name="settings_mode_phonetic">ፎነቲክ QWERTY</string>
-    <string name="settings_mode_latin">ላቲን</string>
     <string name="settings_layout_arabic">ዓረብኛ</string>
     <string name="settings_translit_profile">ፕሮፋይል ትራንስሊተሬሽን: እቲ ሓድሽ ንጡፍ (ባዕሉ)</string>
     <string name="settings_show_candidates">እማመታት ኣርእዩ</string>
@@ -530,7 +529,7 @@
     <string name="settings_translate_offline_note">እቲ ኣፕ ሓንሳእ ኣብ መስመር ምስ ኣተወ ተወሰኽቲ ቋንቋታት ኣብዚ ይርኣዩ።</string>
     <!-- Key layouts and the number row (ADR 0043). DRAFT (N9). -->
     <string name="settings_key_layout_title">ኣቀማምጣ መጠወቅታት</string>
-    <string name="settings_key_layout_note">ንኹሎም ናይዚ ቋንቋ ላቲን መጠወቅታት፣ ፎነቲክን እንግሊዝኛን ሓዊሱ።</string>
+    <string name="settings_key_layout_note">ንኹሎም ናይዚ ቋንቋ ላቲን መጠወቅታት፣ ፎነቲክ ሓዊሱ።</string>
     <string name="settings_fidel_layout_title">መጠወቅታት ፊደል</string>
     <string name="settings_number_row">መስርዕ ቁጽሪ</string>
     <string name="settings_number_row_summary">ልዕሊ ፊደላት ቁጽርታት። ምስ ጠፍአ፣ ከምኡውን ስልኪ ብጎድኒ ምስ ዝተሓዝ፣ ቁጽሪ ንምርካብ መጠወቂ ላዕለዋይ መስርዕ ሓዙ።</string>
@@ -1242,7 +1241,6 @@
     <string name="lang_packs_header">ጥቕላላት ቋንቋ</string>
     <string name="lang_packs_helper">ጥቕላላት ኣብ ድሕሪት ይሕደሱ፤ ዳታ ሞባይል እንተዘይፈቒድኩም ብWi-Fi ጥራይ።</string>
     <string name="lang_how_header">ከመይ ከም እተጽሕፉ</string>
-    <string name="lang_card_phonetic">ድምጺ ብፊደላት ላቲን ጽሓፉ።</string>
     <string name="lang_card_two_key">ሓደ ተነባቢ ተንከፉ፣ ድሕሪኡ መጠወቂ ድምጺ።</string>
     <string name="lang_card_long_press">ቅርጺ ንምምራጽ ፊደል ንነዊሕ ጸቕጡ።</string>
     <string name="lang_numerals_western">123 ምዕራብ</string>

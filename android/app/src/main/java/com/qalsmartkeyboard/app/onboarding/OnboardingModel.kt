@@ -1,9 +1,7 @@
 package com.qalsmartkeyboard.app.onboarding
 
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.OnboardingProgressSnapshot
-import com.qalsmartkeyboard.data.LanguageRules
 import com.qalsmartkeyboard.data.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -97,14 +95,12 @@ object OnboardingFlow {
 }
 
 /**
- * The language choice being edited: all known languages in the user's order, which are enabled, and
- * the input mode per language. The primary language is the first enabled one (this is also how the
+ * The language choice being edited: all known languages in the user's order, and which are enabled. The primary language is the first enabled one (this is also how the
  * IME and the sync items define it). Nothing is saved until [applyTo] is committed.
  */
 data class LanguageDraft(
     val order: List<String>,
     val enabled: Set<String>,
-    val modes: Map<String, InputMode>,
 ) {
     val primary: String? get() = order.firstOrNull { it in enabled }
 
@@ -132,31 +128,16 @@ data class LanguageDraft(
         return copy(order = list)
     }
 
-    fun withMode(code: String, mode: InputMode): LanguageDraft =
-        if (mode in LanguageRules.allowedModes(code)) copy(modes = modes + (code to mode)) else this
-
-    /**
-     * Writes the draft into [s]. The draft's modes are the modes in force ([KeyboardSettings.modeInForce]: what the keyboard
-     * opens in); a language whose mode the user changed here gets it through [KeyboardSettings.withLanguageMode], which
-     * also replaces the keyboard's remembered layout and writing mode, so the keyboard opens in the chosen mode (ADR 0044).
-     * A language left as it was keeps everything.
-     */
+    /** Writes the draft's order and enabled languages into [s]; everything else of each language is kept. */
     fun applyTo(s: KeyboardSettings): KeyboardSettings {
         val byCode = s.languages.associateBy { it.languageCode }
-        val languages = order.mapNotNull { c -> byCode[c]?.copy(enabled = c in enabled) }
-        var out = s.copy(languages = languages)
-        for (c in order) {
-            val m = modes[c] ?: continue
-            if (m != s.modeInForce(c)) out = out.withLanguageMode(c, m)
-        }
-        return out
+        return s.copy(languages = order.mapNotNull { c -> byCode[c]?.copy(enabled = c in enabled) })
     }
 
     companion object {
         fun from(s: KeyboardSettings) = LanguageDraft(
             order = s.languages.map { it.languageCode },
             enabled = s.enabledLanguages.toSet(),
-            modes = s.languages.associate { it.languageCode to (s.modeInForce(it.languageCode) ?: it.inputMode) },
         )
     }
 }
@@ -167,19 +148,13 @@ private fun LanguageDraft.restoring(progress: OnboardingProgressSnapshot): Langu
     val restoredOrder = savedOrder + known.filter { it !in savedOrder }
     val validEnabled = progress.enabledLanguages.filter { it in known }.toSet()
     val restoredEnabled = if (validEnabled.isEmpty()) enabled else validEnabled
-    val restoredModes = HashMap(modes)
-    for ((code, raw) in progress.languageModes) {
-        val mode = InputMode.entries.firstOrNull { it.name == raw } ?: continue
-        if (code in known && mode in LanguageRules.allowedModes(code)) restoredModes[code] = mode
-    }
-    return LanguageDraft(restoredOrder, restoredEnabled, restoredModes)
+    return LanguageDraft(restoredOrder, restoredEnabled)
 }
 
 private fun OnboardingState.progressSnapshot() = OnboardingProgressSnapshot(
     step = step.name,
     languageOrder = draft.order,
     enabledLanguages = draft.enabled,
-    languageModes = draft.modes.mapValues { it.value.name },
 )
 
 data class OnboardingState(

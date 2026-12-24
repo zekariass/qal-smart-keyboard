@@ -367,7 +367,6 @@
     <string name="voice_selected">Selected</string>
     <string name="voice_err_language">%1$s voice typing isn’t available on this phone’s speech service. Try English, or install or update Google’s speech services.</string>
     <string name="voice_err_language_other">%1$s voice typing isn’t available on this phone’s speech service. Try another language, or install or update Google’s speech services.</string>
-    <string name="voice_err_language_maybe">%1$s voice typing may not be available on this phone’s speech service. Try again, try English, or install or update Google’s speech services.</string>
     <string name="voice_err_language_download">%1$s voice typing needs a language download or an internet connection on this phone. Connect to the internet, or download the language in your phone’s voice typing settings.</string>
     <string name="voice_err_network">Voice typing needs an internet connection right now. Check your connection and try again.</string>
     <string name="voice_err_audio">The microphone isn’t available. Another app may be using it, or microphone access may be turned off in your phone’s settings.</string>

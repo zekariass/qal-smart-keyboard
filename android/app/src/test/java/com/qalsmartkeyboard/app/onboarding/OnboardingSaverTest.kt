@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
 import androidx.lifecycle.SavedStateHandle
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +51,7 @@ class OnboardingSaverTest {
 
     @Test fun stepAndDraftRoundTrip() {
         val draft = LanguageDraft.from(com.qalsmartkeyboard.data.KeyboardSettings.DEFAULT)
-            .makePrimary("om").toggle("ti").withMode("am", InputMode.DIRECT_SCRIPT_LAYOUT)
+            .makePrimary("om").toggle("ti")
         val handle = SavedStateHandle()
         OnboardingSaver.save(handle, OnboardingState(step = OnboardingStep.LANGUAGES, draft = draft))
 
@@ -78,7 +77,6 @@ class OnboardingSaverTest {
             OnboardingSaver.KEY_STEP to handle.get<String>(OnboardingSaver.KEY_STEP),
             OnboardingSaver.KEY_ORDER to handle.get<ArrayList<String>>(OnboardingSaver.KEY_ORDER),
             OnboardingSaver.KEY_ENABLED to handle.get<ArrayList<String>>(OnboardingSaver.KEY_ENABLED),
-            OnboardingSaver.KEY_MODES to handle.get<ArrayList<String>>(OnboardingSaver.KEY_MODES),
         ))
         val second = OnboardingModel(repository, OnboardingSaver.restore(survivor))
         assertEquals(OnboardingStep.TURN_ON, second.state.value.step)
@@ -97,13 +95,11 @@ class OnboardingSaverTest {
         handle[OnboardingSaver.KEY_STEP] = "NOPE"
         handle[OnboardingSaver.KEY_ORDER] = arrayListOf("xx", "om", "om")
         handle[OnboardingSaver.KEY_ENABLED] = arrayListOf("yy")
-        handle[OnboardingSaver.KEY_MODES] = arrayListOf("om=PHONETIC_LATIN_TO_NATIVE", "am=garbage", "zz=LATIN_PASSTHROUGH")
         val s = OnboardingSaver.restore(handle)!!
         assertEquals(OnboardingStep.WELCOME, s.step)
         assertEquals("om", s.draft.order.first())
         assertEquals(setOf("am", "ti", "om", "en", "ar"), s.draft.order.toSet())
-        assertEquals(setOf("am", "ti", "om", "en"), s.draft.enabled) // nothing valid enabled: the default (Arabic is opt-in)
-        assertEquals(InputMode.LATIN_PASSTHROUGH, s.draft.modes["om"]) // Oromo cannot be phonetic: default kept
+        assertEquals(setOf("am", "ti", "om", "en", "ar"), s.draft.enabled) // nothing valid enabled: the default
     }
 
     @Test fun stepNamesFromTheTenStepFlowMapToTheirReplacements() {

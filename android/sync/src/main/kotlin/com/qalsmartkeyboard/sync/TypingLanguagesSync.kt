@@ -171,10 +171,10 @@ class TypingLanguagesSync internal constructor(
         val baseDoc = lastDoc?.let { TypingDoc.parse(it) }
         val baseBy = baseDoc?.langs?.associateBy { it.code }.orEmpty()
         val baseOrder = baseDoc?.langs?.map { it.code }?.let { it + (LanguageRules.KNOWN - it.toSet()) } ?: LanguageRules.KNOWN
-        // Schema defaults: a language the user opts into (Arabic) starts switched off, like on the device.
+        // Schema defaults: every known language starts switched on, like on the device.
         fun baseOf(code: String): WireLang = baseBy[code]
-            ?: wireOf(TypingLanguageSetting(code, enabled = code !in LanguageRules.OPT_IN), active[code], null)
-            ?: WireLang(code, code !in LanguageRules.OPT_IN, LanguageRules.defaultMode(code), null, ConversionTrigger.LIVE_COMPOSING, true, UnknownTokenBehavior.PRESERVE_LATIN)
+            ?: wireOf(TypingLanguageSetting(code), active[code], null)
+            ?: WireLang(code, true, LanguageRules.defaultMode(code), null, ConversionTrigger.LIVE_COMPOSING, true, UnknownTokenBehavior.PRESERVE_LATIN)
         val refusedNow = refused.current()
         val heldOut = LinkedHashSet<String>()
 

@@ -390,7 +390,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             val title = if (o.selected) "✓ ${o.label}" else o.label
             pickerList.addView(
                 row(title, selected = o.selected) { c.selectLanguage(o.tag) }
-                    .apply { if (o.support == SupportLevel.UNSUPPORTED) alpha = UNSUPPORTED_ALPHA },
+                    .apply { if (o.support == SupportLevel.UNSUPPORTED && !VoiceLanguages.neverDoubted(o.tag)) alpha = UNSUPPORTED_ALPHA },
             )
         }
         if (hasMore) pickerList.addView(row(context.getString(R.string.voice_more_languages) + "  ›") { c.showMore(true) })
@@ -593,7 +593,6 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             return when (kind) {
                 VoiceErrorKind.LANGUAGE_NOT_SUPPORTED ->
                     context.getString(if (english) R.string.voice_err_language_other else R.string.voice_err_language, lang)
-                VoiceErrorKind.LANGUAGE_MAYBE_UNSUPPORTED -> context.getString(R.string.voice_err_language_maybe, lang)
                 VoiceErrorKind.LANGUAGE_UNAVAILABLE -> context.getString(R.string.voice_err_language_download, lang)
                 VoiceErrorKind.NETWORK -> context.getString(R.string.voice_err_network)
                 VoiceErrorKind.AUDIO -> context.getString(R.string.voice_err_audio)

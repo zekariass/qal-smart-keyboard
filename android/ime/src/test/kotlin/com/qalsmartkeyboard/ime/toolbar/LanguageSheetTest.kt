@@ -28,8 +28,8 @@ import org.robolectric.annotation.Config
 
 /**
  * U1.2: the language & typing sheet with the real keyboard controller, core and settings adapter, wired as the service
- * wires it: the globe's long press opens it, a row switches language, the am/ti chip changes the input mode (saved and
- * read back after a restart), an open composition is committed before any switch, and the space bar names the language.
+ * wires it: the globe's long press opens it, a row switches language, the am/ti chip changes the input mode (Phonetic
+ * again after a switch or restart), an open composition is committed before any switch, and the space bar names the language.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -44,9 +44,7 @@ class LanguageSheetTest {
         var settings = initial
         val prefs = SettingsPreferences(
             { settings },
-            saveWritingMode = { l, m -> settings = settings.copy(writingModes = settings.writingModes + (l to m)) },
             saveSettings = { t -> settings = t(settings) },
-            saveLastMode = { l, m -> settings = settings.copy(lastModes = settings.lastModes + (l to m)) },
         )
         val s = CoreTestEnv.Session(type = type, languages = prefs, prefs = prefs)
         val host = object : ToolHost {
@@ -116,8 +114,8 @@ class LanguageSheetTest {
         r.longPressGlobe()
         assertEquals(ToolPanel.LANGUAGE, r.tools.panel)
         assertEquals(keysPx, r.sheet.measuredHeight) // the key area's height: the keyboard keeps its size
-        assertEquals(listOf("am", "ti", "om", "en"), r.sheet.shown.map { it.language })
-        assertEquals(listOf(true, false, false, false), r.sheet.shown.map { it.current })
+        assertEquals(listOf("am", "ti", "om", "en", "ar"), r.sheet.shown.map { it.language })
+        assertEquals(listOf(true, false, false, false, false), r.sheet.shown.map { it.current })
         val am = texts(r.sheet.rowFor("am")!!)
         assertEquals(listOf("አ", "አማርኛ", "Amharic", "Phonetic · selam → ሰላም", "Phonetic"), am)
         assertEquals(listOf("ት", "ትግርኛ", "Tigrinya", "Phonetic · selam → ሰላም", "Phonetic"), texts(r.sheet.rowFor("ti")!!))
@@ -127,7 +125,7 @@ class LanguageSheetTest {
         // Every row with more than one input mode has a chip: am offers every mode the core and its pack support; om and en
         // their native layout and the temporary ABC (what the globe's long press cycled before U1.2).
         for (l in listOf("am", "ti", "om", "en")) assertNotNull(l, r.sheet.chipFor(l))
-        assertEquals(listOf(phonetic, twoKey, longPress, abc), r.s.c.inputModes("am"))
+        assertEquals(listOf(phonetic, twoKey, longPress), r.s.c.inputModes("am"))
         assertEquals(phonetic, r.s.c.inputModes("ti").first())
         assertEquals(listOf(InputModeChoice(LayoutKind.QUBEE), abc), r.s.c.inputModes("om"))
         assertEquals(listOf(InputModeChoice(LayoutKind.ENGLISH), abc), r.s.c.inputModes("en"))
@@ -204,26 +202,25 @@ class LanguageSheetTest {
     @Test fun theSpaceBarNamesTheLanguageInItsOwnScript() {
         val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
         val seen = ArrayList<String>()
-        repeat(4) {
+        repeat(5) {
             seen += r.space()
             r.s.tap(r.s.key(KeyKind.GLOBE))
         }
-        assertEquals(listOf("አማርኛ", "ትግርኛ", "Afaan Oromoo", "English"), seen)
-        r.s.c.selectInputMode("am", abc)
-        assertEquals("am", r.s.c.language)
-        assertEquals("አማርኛ · abc", r.space()) // Latin letters in Amharic say so
+        assertEquals(listOf("አማርኛ", "ትግርኛ", "Afaan Oromoo", "English", "العربية"), seen)
+        r.s.c.selectInputMode("am", abc) // Amharic has no ABC
+        assertEquals("አማርኛ", r.space())
     }
 
     @Test fun theChipCyclesTheModesOfTheCurrentLanguageAndTheSheetStaysOpen() {
         val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
         r.longPressGlobe()
         val seen = ArrayList<String>()
-        repeat(4) {
+        repeat(3) {
             r.sheet.chipFor("am")!!.performClick()
             assertEquals(ToolPanel.LANGUAGE, r.tools.panel)
             seen += r.sheet.chipFor("am")!!.text.toString()
         }
-        assertEquals(listOf("Two-key grid", "Long-press grid", "ABC", "Phonetic"), seen)
+        assertEquals(listOf("Two-key grid", "Long-press grid", "Phonetic"), seen)
         assertEquals(TypingMode("am", LayoutKind.PHONETIC), r.s.c.effectiveMode)
         // Each step applied at once: the long-press grid has no vowel row.
         r.sheet.chipFor("am")!!.performClick()
@@ -234,22 +231,18 @@ class LanguageSheetTest {
         assertEquals("Long-press grid · ስ · ሰ ሱ ሲ ሳ ሴ ሶ", texts(r.sheet.rowFor("am")!!)[3])
     }
 
-    @Test fun theModeSurvivesARestartThroughTheSettingsStore() {
+    @Test fun aRestartOpensPhoneticAndKeepsTheGridsWayOfTyping() {
         val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
         r.s.c.selectInputMode("am", longPress)
-        assertEquals(mapOf("am" to "FIDEL"), r.settings.writingModes)
         assertEquals(mapOf("am" to "LONG_PRESS"), r.settings.fidelLayouts)
-        // A new keyboard session (service and controller rebuilt) over the same store.
         val again = Rig(r.settings, ctx, keysPx)
-        assertEquals(TypingMode("am", LayoutKind.FIDEL), again.s.c.effectiveMode)
+        assertEquals(TypingMode("am", LayoutKind.PHONETIC), again.s.c.effectiveMode)
+        again.s.c.selectWritingMode(LayoutKind.FIDEL)
         assertEquals(longPress, again.s.c.inputMode("am"))
         assertFalse(again.hasVowelRow())
-        // English (ABC) is remembered too.
-        again.s.c.selectInputMode("am", abc)
-        assertEquals(TypingMode.abc("am"), Rig(again.settings, ctx, keysPx).s.c.effectiveMode)
     }
 
-    @Test fun theChipOfAnotherLanguageSavesItsModeWithoutSwitching() {
+    @Test fun theChipOfAnotherEthiopicLanguageSwitchesToItAndAppliesTheMode() {
         val r = Rig(KeyboardSettings.DEFAULT, ctx, keysPx)
         r.s.type("se")
         r.longPressGlobe() // opening the sheet commits the composition
@@ -258,16 +251,12 @@ class LanguageSheetTest {
         assertTrue(typed.isNotEmpty())
         r.sheet.chipFor("ti")!!.performClick()
         assertEquals(ToolPanel.LANGUAGE, r.tools.panel)
-        assertEquals(TypingMode("am", LayoutKind.PHONETIC), r.s.c.effectiveMode) // still Amharic, still Phonetic
-        assertEquals(typed, r.s.ed.text.toString()) // the field is untouched
-        assertEquals(InputModeChoice(LayoutKind.FIDEL, r.s.c.inputMode("ti").variant), r.s.c.inputMode("ti"))
-        assertEquals("FIDEL", r.settings.writingModes["ti"])
-        // A switch to Tigrinya lands on it, now and after a restart.
-        r.sheet.rowFor("ti")!!.performClick()
         assertEquals(TypingMode("ti", LayoutKind.FIDEL), r.s.c.effectiveMode)
-        val again = Rig(r.settings, ctx, keysPx)
-        again.s.c.switchLanguage("ti")
-        assertEquals(TypingMode("ti", LayoutKind.FIDEL), again.s.c.effectiveMode)
+        assertEquals(typed, r.s.ed.text.toString()) // the field is untouched
+        // Switching away and back is Phonetic again.
+        r.s.c.switchLanguage("am")
+        r.s.c.switchLanguage("ti")
+        assertEquals(TypingMode("ti", LayoutKind.PHONETIC), r.s.c.effectiveMode)
     }
 
     // ---------------------------------------------------------------- composer state
@@ -334,7 +323,6 @@ class LanguageSheetTest {
         assertEquals("Afaan Oromoo", r.space())
         // As before U1.2, Oromo's ABC is temporary: nothing is saved, a restart lands on Qubee.
         r.sheet.chipFor("om")!!.performClick()
-        assertTrue(r.settings.writingModes.isEmpty())
         val again = Rig(r.settings, ctx, keysPx)
         again.s.c.switchLanguage("om")
         assertEquals(TypingMode("om", LayoutKind.QUBEE), again.s.c.effectiveMode)

@@ -198,7 +198,9 @@ class SettingsSearchIndexTest {
     }
 
     @Test fun aLanguageThatIsOffHasNoPerLanguageRowsAndItsRowLeadsToWhereItIsTurnedOn() {
-        val settings = KeyboardSettings.DEFAULT // Arabic is off
+        val settings = KeyboardSettings.DEFAULT.copy(
+            languages = KeyboardSettings.DEFAULT.languages.map { if (it.languageCode == "ar") it.copy(enabled = false) else it },
+        )
         assertTrue("ar" !in settings.enabledLanguages)
         val ids = SettingsIndex.visible(settings).associateBy { it.id }
         for (base in listOf(SettingsKeys.LANG_MODE, SettingsKeys.LANG_REMOVE, SettingsKeys.LANG_SUGGESTIONS)) {

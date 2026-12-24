@@ -51,28 +51,22 @@ import com.qalsmartkeyboard.app.ui.components.ListRowTrailing
 import com.qalsmartkeyboard.app.ui.components.ReorderHandle
 import com.qalsmartkeyboard.app.ui.components.ReorderState
 import com.qalsmartkeyboard.app.ui.components.SegmentedControl
-import com.qalsmartkeyboard.app.ui.components.ZekeyBadge
-import com.qalsmartkeyboard.app.ui.components.ZekeyBadgeKind
 import com.qalsmartkeyboard.app.ui.components.ZekeyButton
 import com.qalsmartkeyboard.app.ui.components.ZekeyButtonVariant
 import com.qalsmartkeyboard.app.ui.components.rememberReorderState
 import com.qalsmartkeyboard.app.ui.components.reorderRowModifier
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.LanguageRules
 import com.qalsmartkeyboard.data.NumeralStyle
 import com.qalsmartkeyboard.data.TypingLanguageSetting
 import com.qalsmartkeyboard.ime.AppLanguage
 import com.qalsmartkeyboard.ime.FidelVariant
-import com.qalsmartkeyboard.ime.InputModeChoice
 import com.qalsmartkeyboard.ime.KeyLayoutChoice
 import com.qalsmartkeyboard.ime.KeyLayouts
 import com.qalsmartkeyboard.ime.LanguageCatalog
 import com.qalsmartkeyboard.ime.LatinLayout
-import com.qalsmartkeyboard.ime.LayoutKind
-import com.qalsmartkeyboard.ime.toolbar.inputModeExample
 import com.qalsmartkeyboard.ime.toolbar.layoutDescription
 import com.qalsmartkeyboard.ime.toolbar.layoutPreview
 import java.util.Locale
@@ -110,26 +104,16 @@ internal fun languageMatches(query: String, code: String, native: String, uiName
 }
 
 /**
- * The name of a language's key layout. Languages with one layout store `LATIN_PASSTHROUGH` (the only mode the server
- * takes for them), which must not be shown as "Latin": Afaan Oromoo types on Qubee, Arabic on its own Arabic keys.
+ * The name of a language's key layout: am/ti are named by the mode they open in (Phonetic), Afaan Oromoo types on Qubee,
+ * English on its chosen Latin arrangement (ADR 0043), Arabic on its own Arabic keys.
  */
 @Composable
-internal fun layoutLabel(code: String, m: InputMode, latin: LatinLayout = LatinLayout.DEFAULT): String = when {
-    LanguageRules.allowedModes(code).size > 1 -> modeLabel(m)
-    code == "om" -> "Qubee"
-    code == "en" -> latin.label // ADR 0043: the chosen arrangement
-    code == "ar" -> stringResource(R.string.settings_layout_arabic)
-    else -> modeLabel(m)
+internal fun layoutLabel(code: String, latin: LatinLayout = LatinLayout.DEFAULT): String = when (code) {
+    "om" -> "Qubee"
+    "en" -> latin.label
+    "ar" -> stringResource(R.string.settings_layout_arabic)
+    else -> stringResource(R.string.settings_mode_phonetic)
 }
-
-@Composable
-internal fun modeLabel(m: InputMode): String = stringResource(
-    when (m) {
-        InputMode.DIRECT_SCRIPT_LAYOUT -> R.string.onb_mode_fidel
-        InputMode.PHONETIC_LATIN_TO_NATIVE -> R.string.settings_mode_phonetic
-        InputMode.LATIN_PASSTHROUGH -> R.string.settings_mode_latin
-    },
-)
 
 fun languageRowTag(code: String) = "lang_row_$code"
 fun languageHandleTag(code: String) = "lang_handle_$code"
@@ -358,8 +342,8 @@ fun AllLanguagesPage(
 }
 
 /**
- * One language (U3.4, Figma "H5"). HOW YOU TYPE: for Amharic and Tigrinya the typing modes as cards, each with a real
- * example (Phonetic, Two-key grid, Long-press grid, ABC), one selected; for the other languages their one layout. NUMBERS
+ * One language (U3.4, Figma "H5"). HOW YOU TYPE: for Amharic and Tigrinya, Phonetic (what they always open in) and the
+ * two ways of typing the Fidel grid as cards, each with a real example, one selected; for the other languages their one layout. NUMBERS
  * (am/ti): the segmented control Western / Ethiopic. KEYS: the suggestion strip and the Latin key arrangement. At the
  * bottom, Remove (never the last language).
  */
@@ -388,22 +372,22 @@ fun LanguagePage(
         val cards = LanguageTyping.cards(code)
         Column {
             SectionLabel(stringResource(R.string.lang_how_header))
-            if (cards.isNotEmpty()) {
+            GroupedCard(Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_MODE, code))) {
+                ListRow(
+                    title = if (cards.isNotEmpty()) stringResource(ImeR.string.lang_mode_phonetic) else layoutLabel(code, latin),
+                    subtitle = LanguageTyping.description(LocalContext.current, settings, code),
+                )
+            }
+        }
+
+        if (cards.isNotEmpty()) {
+            Column {
+                SectionLabel(stringResource(R.string.onb_mode_fidel))
                 val selected = LanguageTyping.selected(settings, code)
-                Column(
-                    Modifier.selectableGroup().settingsRow(SettingsKeys.language(SettingsKeys.LANG_MODE, code)),
-                    verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
-                ) {
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
                     cards.forEach { card ->
                         ModeCard(card, selected = card == selected, onSelect = { onModeCard(card) })
                     }
-                }
-            } else {
-                GroupedCard(Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_MODE, code))) {
-                    ListRow(
-                        title = layoutLabel(code, settings.modeInForce(code) ?: language.inputMode, latin),
-                        subtitle = LanguageTyping.description(LocalContext.current, settings, code),
-                    )
                 }
             }
         }
@@ -421,7 +405,7 @@ fun LanguagePage(
             }
         }
 
-        val phonetic = settings.modeInForce(code) == InputMode.PHONETIC_LATIN_TO_NATIVE
+        val phonetic = cards.isNotEmpty()
         if (phonetic || LanguageRules.hasWordSuggestions(code)) {
             Column {
                 GroupedCard(header = stringResource(R.string.settings_prefs_keys)) {
@@ -502,30 +486,21 @@ fun LanguagePage(
     }
 }
 
-/** One typing mode as a selectable card: name (Recommended on Phonetic), what it does, and a real example. */
+/** One way of typing the Fidel grid as a selectable card: its name, what it does, and a real example. */
 @Composable
 private fun ModeCard(card: TypingModeCard, selected: Boolean, onSelect: () -> Unit) {
     val colors = ZekeyTheme.colors
     val title = when (card) {
-        TypingModeCard.PHONETIC -> stringResource(ImeR.string.lang_mode_phonetic)
         TypingModeCard.TWO_KEY -> stringResource(ImeR.string.layout_fidel_two_key)
         TypingModeCard.LONG_PRESS -> stringResource(ImeR.string.layout_fidel_long_press)
-        TypingModeCard.ABC -> "ABC"
     }
     val description = stringResource(
         when (card) {
-            TypingModeCard.PHONETIC -> R.string.lang_card_phonetic
             TypingModeCard.TWO_KEY -> R.string.lang_card_two_key
             TypingModeCard.LONG_PRESS -> R.string.lang_card_long_press
-            TypingModeCard.ABC -> ImeR.string.lang_desc_abc // the keyboard sheet's own line
         },
     )
-    val example = when (card) {
-        TypingModeCard.PHONETIC -> inputModeExample(InputModeChoice(LayoutKind.PHONETIC))
-        TypingModeCard.TWO_KEY -> layoutPreview(KeyLayoutChoice.Fidel(FidelVariant.TWO_KEY))
-        TypingModeCard.LONG_PRESS -> layoutPreview(KeyLayoutChoice.Fidel(FidelVariant.LONG_PRESS))
-        TypingModeCard.ABC -> null
-    }
+    val example = layoutPreview(KeyLayoutChoice.Fidel(card.variant))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -544,21 +519,18 @@ private fun ModeCard(card: TypingModeCard, selected: Boolean, onSelect: () -> Un
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s4)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8), verticalAlignment = Alignment.CenterVertically) {
                     Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.weight(1f, fill = false))
-                    if (card == TypingModeCard.PHONETIC) ZekeyBadge(ZekeyBadgeKind.Recommended)
                 }
                 Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                if (example != null) {
-                    Text(
-                        example,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.textPrimary,
-                        modifier = Modifier
-                            .padding(top = ZekeySpacing.s4)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(if (selected) colors.surfaceRaised else colors.surfaceMuted)
-                            .padding(horizontal = ZekeySpacing.s8, vertical = ZekeySpacing.s4),
-                    )
-                }
+                Text(
+                    example,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .padding(top = ZekeySpacing.s4)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(if (selected) colors.surfaceRaised else colors.surfaceMuted)
+                        .padding(horizontal = ZekeySpacing.s8, vertical = ZekeySpacing.s4),
+                )
             }
         }
     }

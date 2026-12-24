@@ -366,7 +366,6 @@
     <string name="voice_selected">Filatame</string>
     <string name="voice_err_language">Sagaleedhaan barreessuun %1$s tajaajila dubbii bilbila kanaa irratti hin argamu. Ingiliffa yaalaa, ykn tajaajila dubbii Google buufadhaa ykn haaromsaa.</string>
     <string name="voice_err_language_other">Sagaleedhaan barreessuun %1$s tajaajila dubbii bilbila kanaa irratti hin argamu. Afaan biraa yaalaa, ykn tajaajila dubbii Google buufadhaa ykn haaromsaa.</string>
-    <string name="voice_err_language_maybe">Sagaleedhaan barreessuun %1$s tajaajila dubbii bilbila kanaa irratti argamuu dhiisuu danda\'a. Irra deebi\'aa yaalaa, Ingiliffa yaalaa, ykn tajaajila dubbii Google buufadhaa ykn haaromsaa.</string>
     <string name="voice_err_language_download">Sagaleedhaan barreessuun %1$s bilbila kana irratti afaan buufachuu ykn walqunnamtii interneetii barbaada. Interneetii wajjin walqunnamaa, ykn qindaa\'ina sagaleedhaan barreessuu bilbila keessanii keessatti afaanicha buufadhaa.</string>
     <string name="voice_err_network">Sagaleedhaan barreessuun amma walqunnamtii interneetii barbaada. Walqunnamtii keessan mirkaneessaatii irra deebi\'aa yaalaa.</string>
     <string name="voice_err_audio">Maayikiroofooniin hin argamu. Appiin biraa fayyadamaa jiraachuu danda\'a, ykn hayyamni maayikiroofoonii qindaa\'ina bilbila keessanii keessatti cufamuu danda\'a.</string>

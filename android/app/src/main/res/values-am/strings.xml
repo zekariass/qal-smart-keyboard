@@ -19,7 +19,7 @@
     <string name="onb_system_warning_note">Android ለእያንዳንዱ የቁልፍ ሰሌዳ ተመሳሳይ ማስጠንቀቂያ ያሳያል። Zekey የሚተይቡትን በስልክዎ ላይ ያቆያል።</string>
     <string name="onb_step_done">ተጠናቋል</string>
     <string name="onb_lang_default_badge">ነባሪ</string>
-    <string name="onb_lang_footer">ቋንቋዎችን፣ ቅደም ተከተላቸውንና የመተየቢያ ሁነታን በማንኛውም ጊዜ ከቅንብሮች ይቀይሩ።</string>
+    <string name="onb_lang_footer">ቋንቋዎችንና ቅደም ተከተላቸውን በማንኛውም ጊዜ ከቅንብሮች ይቀይሩ።</string>
     <string name="onb_try_body">ድምጹን በላቲን ፊደላት ይተይቡ። Zekey በግዕዝ ይጽፍልዎታል።</string>
     <string name="onb_try_prompt">\"selam\" ብለው ይሞክሩ።</string>
     <string name="onb_try_salam">ጥሩ ነው! ሰላም ብለው ተየቡ። አሁን \"ameseginalehu\" ይሞክሩ።</string>
@@ -451,7 +451,6 @@
     <!-- Settings screen -->
     <string name="settings_languages_title">ቋንቋዎች</string>
     <string name="settings_mode_phonetic">ፎነቲክ QWERTY</string>
-    <string name="settings_mode_latin">ላቲን</string>
     <string name="settings_layout_arabic">ዓረብኛ</string>
     <string name="settings_translit_profile">የፊደል ልውውጥ መገለጫ፦ አዲሱ ንቁ (ራስ-ሰር)</string>
     <string name="settings_show_candidates">ጥቆማዎችን አሳይ</string>
@@ -528,7 +527,7 @@
     <string name="settings_translate_offline_note">መተግበሪያው አንዴ በመስመር ላይ ከሆነ በኋላ ተጨማሪ ቋንቋዎች እዚህ ይታያሉ።</string>
     <!-- Key layouts and the number row (ADR 0043). DRAFT (N9). -->
     <string name="settings_key_layout_title">የቁልፍ አቀማመጥ</string>
-    <string name="settings_key_layout_note">ለዚህ ቋንቋ የላቲን ቁልፎች ሁሉ፣ ፎነቲክና እንግሊዝኛን ጨምሮ።</string>
+    <string name="settings_key_layout_note">ለዚህ ቋንቋ የላቲን ቁልፎች ሁሉ፣ ፎነቲክን ጨምሮ።</string>
     <string name="settings_fidel_layout_title">የፊደል ቁልፎች</string>
     <string name="settings_number_row">የቁጥር ረድፍ</string>
     <string name="settings_number_row_summary">ከፊደላቱ በላይ ቁጥሮች። ሲጠፋ፣ እንዲሁም ስልኩ በጎን ሲያዝ፣ ቁጥሩን ለማግኘት የላይኛውን ረድፍ ቁልፍ ይያዙ።</string>
@@ -1240,7 +1239,6 @@
     <string name="lang_packs_header">የቋንቋ ጥቅሎች</string>
     <string name="lang_packs_helper">ጥቅሎች ከጀርባ ይዘምናሉ፤ የሞባይል ዳታ ካልፈቀዱ በWi-Fi ብቻ።</string>
     <string name="lang_how_header">እንዴት እንደሚተይቡ</string>
-    <string name="lang_card_phonetic">ድምፁን በላቲን ፊደላት ይጻፉ።</string>
     <string name="lang_card_two_key">ተነባቢ ይንኩ፣ ከዚያ አናባቢ ቁልፍ።</string>
     <string name="lang_card_long_press">ቅርጹን ለመምረጥ ፊደሉን ተጭነው ይያዙ።</string>
     <string name="lang_numerals_western">123 ምዕራባዊ</string>
