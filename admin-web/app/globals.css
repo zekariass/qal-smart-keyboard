@@ -1,26 +1,182 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --bg: #f5f6f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --line: #e2e5ec;
+  --line-strong: #cdd2dd;
+  --fg: #0f172a;
+  --muted: #526071;
+  --subtle: #8390a3;
+  --brand: #5a49d6;
+  --brand-hover: #4a3bbd;
+  --brand-soft: #edebfc;
+  --brand-fg: #ffffff;
+  --success: #0b8f63;
+  --warning: #a8650b;
+  --danger: #cf2f47;
+  --info: #2160d8;
+  --shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 1px 1px rgb(15 23 42 / 0.03);
+  --shadow-lg: 0 20px 50px -12px rgb(15 23 42 / 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0a0c11;
+    --surface: #11141b;
+    --surface-2: #181c26;
+    --line: #232836;
+    --line-strong: #343b4d;
+    --fg: #e8ebf2;
+    --muted: #9ba5b7;
+    --subtle: #687286;
+    --brand: #7a6cf3;
+    --brand-hover: #8c80f6;
+    --brand-soft: #1d1a3a;
+    --brand-fg: #ffffff;
+    --success: #34c58f;
+    --warning: #e0a13a;
+    --danger: #f2687d;
+    --info: #6aa0ff;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 20px 50px -12px rgb(0 0 0 / 0.7);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0c11;
+  --surface: #11141b;
+  --surface-2: #181c26;
+  --line: #232836;
+  --line-strong: #343b4d;
+  --fg: #e8ebf2;
+  --muted: #9ba5b7;
+  --subtle: #687286;
+  --brand: #7a6cf3;
+  --brand-hover: #8c80f6;
+  --brand-soft: #1d1a3a;
+  --brand-fg: #ffffff;
+  --success: #34c58f;
+  --warning: #e0a13a;
+  --danger: #f2687d;
+  --info: #6aa0ff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 20px 50px -12px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-fg: var(--brand-fg);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 30%, transparent);
+}
+
+@layer components {
+  .field-control {
+    @apply w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-fg shadow-sm transition placeholder:text-subtle focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:text-muted;
+  }
+
+  .tone-neutral {
+    color: var(--muted);
+    background: var(--surface-2);
+    border-color: var(--line);
+  }
+  .tone-brand {
+    color: var(--brand);
+    background: var(--brand-soft);
+    border-color: color-mix(in srgb, var(--brand) 25%, transparent);
+  }
+  .tone-success {
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 12%, transparent);
+    border-color: color-mix(in srgb, var(--success) 28%, transparent);
+  }
+  .tone-warning {
+    color: var(--warning);
+    background: color-mix(in srgb, var(--warning) 13%, transparent);
+    border-color: color-mix(in srgb, var(--warning) 30%, transparent);
+  }
+  .tone-danger {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 11%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 28%, transparent);
+  }
+  .tone-info {
+    color: var(--info);
+    background: color-mix(in srgb, var(--info) 11%, transparent);
+    border-color: color-mix(in srgb, var(--info) 28%, transparent);
+  }
+}
+
+@keyframes shimmer {
+  to {
+    background-position-x: -200%;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(110deg, var(--surface-2) 30%, color-mix(in srgb, var(--surface-2) 60%, var(--surface)) 50%, var(--surface-2) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.rise {
+  animation: rise 0.25s ease-out both;
+}
+
+.boot-hint {
+  opacity: 0;
+  animation: rise 0.4s ease-out 8s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .rise {
+    animation: none;
+  }
 }
