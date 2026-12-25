@@ -13,7 +13,7 @@ import java.io.File
 @Config(sdk = [34])
 class AdminThemeTemplateTest {
     @Test fun theKeyboardParsesTheAdminConsoleTemplate() {
-        val template = File("../../admin-web/app/empty-theme-manifest.json").readText()
+        val template = File("../../admin-web/lib/empty-theme-manifest.json").readText()
         assertNotNull(RemoteThemeParser.parse("new_theme", "New theme", "REWARDED_AD", template))
     }
 }

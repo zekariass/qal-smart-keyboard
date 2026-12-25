@@ -14,7 +14,7 @@ class AdminThemeTemplateTest {
 
 	@Test
 	void theAdminConsoleTemplatePassesManifestValidation() throws Exception {
-		String template = Files.readString(Path.of("..", "admin-web", "app", "empty-theme-manifest.json"));
+		String template = Files.readString(Path.of("..", "admin-web", "lib", "empty-theme-manifest.json"));
 		assertThatCode(() -> ThemeManifests.validate(JsonMapper.shared().readTree(template))).doesNotThrowAnyException();
 	}
 }
