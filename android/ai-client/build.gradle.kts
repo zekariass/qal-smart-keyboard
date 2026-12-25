@@ -20,6 +20,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+        // java.time (OffsetDateTime in AiWire) is below API 26; the app desugars it, and declaring it here lets lint
+        // check this module against the desugared API instead of reporting NewApi (minSdk 24).
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
@@ -36,6 +39,7 @@ dependencies {
     implementation(project(":sync"))
     // Ed25519 verification of the entitlement token goes through keyboard-core's `verifyEd25519` (ADR 0013 D4.3).
     implementation(project(":core-bindings"))
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
     testImplementation(libs.junit)
     testImplementation(libs.jna.jvm)
     testImplementation(libs.okhttp.mockwebserver)

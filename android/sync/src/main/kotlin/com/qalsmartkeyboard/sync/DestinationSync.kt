@@ -1,7 +1,7 @@
 package com.qalsmartkeyboard.sync
 
 import com.qalsmartkeyboard.api.ApiError
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import kotlinx.serialization.json.JsonArray
@@ -25,7 +25,7 @@ class RuleKeyStore(private val http: SyncHttp, private val state: SyncStateStore
         val o = http.get("/me/app-destination-rules/key") as? JsonObject ?: throw ApiError.Unexpected(null)
         val b64 = (o["key"] as? JsonPrimitive)?.contentOrNull ?: throw ApiError.Unexpected(null)
         val bytes = try {
-            Base64.getDecoder().decode(b64)
+            B64.decode(b64)
         } catch (_: IllegalArgumentException) {
             throw ApiError.Unexpected(null)
         }
@@ -37,7 +37,7 @@ class RuleKeyStore(private val http: SyncHttp, private val state: SyncStateStore
     private fun stored(): ByteArray? {
         val b64 = (state.section(SECTION)["key"] as? JsonPrimitive)?.contentOrNull ?: return null
         return try {
-            Base64.getDecoder().decode(b64).takeIf { it.size == KEY_BYTES }
+            B64.decode(b64).takeIf { it.size == KEY_BYTES }
         } catch (_: IllegalArgumentException) {
             null
         }
@@ -285,3 +285,6 @@ class DestinationSync internal constructor(
         }
     }
 }
+
+/** Standard base64 like `java.util.Base64.getDecoder()` (padding optional), without its API 26 floor (minSdk 24). */
+private val B64 = Base64.Default.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)
