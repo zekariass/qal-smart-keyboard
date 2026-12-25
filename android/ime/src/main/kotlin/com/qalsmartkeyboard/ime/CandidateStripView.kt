@@ -498,7 +498,6 @@ class CandidateStripView(context: Context) : View(context) {
                 }
                 out += Slot(m.target, hit, shapeRect, m.label, m.locked)
                 if (m.target == Target.Shortcut(Tool.AI)) writeShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
-            if (m.target == Target.Shortcut(Tool.TRANSLATE)) translateShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
                 if (m.target == Target.Shortcut(Tool.TRANSLATE)) translateShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
                 x += m.width + gap
             }
@@ -522,6 +521,7 @@ class CandidateStripView(context: Context) : View(context) {
             val hit = RectF(max(sx, start), 0f, max(min(sx + m.width, end), max(sx, start)), h)
             out += Slot(m.target, hit, shapeRect, m.label, m.locked)
             if (m.target == Target.Shortcut(Tool.AI)) writeShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
+            if (m.target == Target.Shortcut(Tool.TRANSLATE)) translateShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
             sx += m.width
         }
         if (micShown) out += Slot(Target.Mic, micHit, micShape, context.getString(R.string.voice_mic))
