@@ -1,45 +1,76 @@
 package com.qalsmartkeyboard.app.settings
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.languageName
-import com.qalsmartkeyboard.data.InputMode
+import com.qalsmartkeyboard.app.ui.components.GroupedCard
+import com.qalsmartkeyboard.app.ui.components.ListRow
+import com.qalsmartkeyboard.app.ui.components.ListRowTrailing
+import com.qalsmartkeyboard.app.ui.components.ReorderHandle
+import com.qalsmartkeyboard.app.ui.components.ReorderState
+import com.qalsmartkeyboard.app.ui.components.SegmentedControl
+import com.qalsmartkeyboard.app.ui.components.ZekeyButton
+import com.qalsmartkeyboard.app.ui.components.ZekeyButtonVariant
+import com.qalsmartkeyboard.app.ui.components.rememberReorderState
+import com.qalsmartkeyboard.app.ui.components.reorderRowModifier
+import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.LanguageRules
+import com.qalsmartkeyboard.data.NumeralStyle
 import com.qalsmartkeyboard.data.TypingLanguageSetting
 import com.qalsmartkeyboard.ime.AppLanguage
 import com.qalsmartkeyboard.ime.FidelVariant
 import com.qalsmartkeyboard.ime.KeyLayoutChoice
 import com.qalsmartkeyboard.ime.KeyLayouts
+import com.qalsmartkeyboard.ime.LanguageCatalog
 import com.qalsmartkeyboard.ime.LatinLayout
 import com.qalsmartkeyboard.ime.toolbar.layoutDescription
-import com.qalsmartkeyboard.ime.toolbar.layoutName
+import com.qalsmartkeyboard.ime.toolbar.layoutPreview
 import java.util.Locale
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /*
  * The language pages (ADR 0036). Every list comes from the settings (`KeyboardSettings.languages`, which always holds
@@ -61,7 +92,7 @@ fun nativeLanguageName(code: String): String {
 }
 
 /** The supporting line of a language: its UI-language name when that differs from the self-name, plus [extra]. */
-private fun languageLine(native: String, uiName: String, extra: String? = null): String? =
+internal fun languageLine(native: String, uiName: String, extra: String? = null): String? =
     listOfNotNull(uiName.takeIf { !it.equals(native, ignoreCase = true) }, extra?.takeIf { !it.equals(uiName, ignoreCase = true) })
         .joinToString(" · ").ifEmpty { null }
 
@@ -73,39 +104,65 @@ internal fun languageMatches(query: String, code: String, native: String, uiName
 }
 
 /**
- * The name of a language's key layout. Languages with one layout store `LATIN_PASSTHROUGH` (the only mode the server
- * takes for them), which must not be shown as "Latin": Afaan Oromoo types on Qubee, Arabic on its own Arabic keys.
+ * The name of a language's key layout: am/ti are named by the mode they open in (Phonetic), Afaan Oromoo types on Qubee,
+ * English on its chosen Latin arrangement (ADR 0043), Arabic on its own Arabic keys.
  */
 @Composable
-internal fun layoutLabel(code: String, m: InputMode, latin: LatinLayout = LatinLayout.DEFAULT): String = when {
-    LanguageRules.allowedModes(code).size > 1 -> modeLabel(m)
-    code == "om" -> "Qubee"
-    code == "en" -> latin.label // ADR 0043: the chosen arrangement
-    code == "ar" -> stringResource(R.string.settings_layout_arabic)
-    else -> modeLabel(m)
+internal fun layoutLabel(code: String, latin: LatinLayout = LatinLayout.DEFAULT): String = when (code) {
+    "om" -> "Qubee"
+    "en" -> latin.label
+    "ar" -> stringResource(R.string.settings_layout_arabic)
+    else -> stringResource(R.string.settings_mode_phonetic)
+}
+
+fun languageRowTag(code: String) = "lang_row_$code"
+fun languageHandleTag(code: String) = "lang_handle_$code"
+fun modeCardTag(card: TypingModeCard) = "lang_mode_${card.name.lowercase()}"
+const val LANGUAGE_DEFAULT_BADGE_TAG = "lang_default_badge"
+const val LANGUAGE_REMOVE_TAG = "lang_remove"
+const val LANGUAGE_NUMERALS_TAG = "lang_numerals"
+const val LANGUAGE_MOBILE_DATA_TAG = "lang_mobile_data"
+
+/** The "Default" pill on the first chosen language (setup and Settings; the keyboard opens in that language). */
+@Composable
+fun LanguageDefaultBadge(modifier: Modifier = Modifier) {
+    val colors = ZekeyTheme.colors
+    Box(
+        modifier
+            .clip(CircleShape)
+            .background(colors.accent)
+            .padding(horizontal = ZekeySpacing.s8, vertical = ZekeySpacing.s2),
+    ) {
+        Text(stringResource(R.string.onb_lang_default_badge), style = MaterialTheme.typography.labelSmall, color = colors.textOnAccent)
+    }
+}
+
+/** A section label above a block (same look as a [GroupedCard] header, for blocks that are not a card). */
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        color = ZekeyTheme.colors.textTertiary,
+        modifier = modifier.padding(start = ZekeySpacing.s16, end = ZekeySpacing.s16, bottom = ZekeySpacing.s8).semantics { heading() },
+    )
 }
 
 @Composable
-internal fun modeLabel(m: InputMode): String = stringResource(
-    when (m) {
-        InputMode.DIRECT_SCRIPT_LAYOUT -> R.string.onb_mode_fidel
-        InputMode.PHONETIC_LATIN_TO_NATIVE -> R.string.settings_mode_phonetic
-        InputMode.LATIN_PASSTHROUGH -> R.string.settings_mode_latin
-    },
-)
-
-@Composable
-private fun modeHint(m: InputMode): String = stringResource(
-    when (m) {
-        InputMode.DIRECT_SCRIPT_LAYOUT -> R.string.onb_mode_fidel_hint
-        InputMode.PHONETIC_LATIN_TO_NATIVE -> R.string.onb_mode_phonetic_hint
-        InputMode.LATIN_PASSTHROUGH -> R.string.settings_mode_latin_hint
-    },
-)
+private fun Helper(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = ZekeyTheme.colors.textSecondary,
+        modifier = Modifier.padding(horizontal = ZekeySpacing.s16, vertical = ZekeySpacing.s8),
+    )
+}
 
 /**
- * "Languages": the enabled languages in switching order (the globe key's order), each with Move up / Move down and
- * opening its own page, then "Add or remove languages".
+ * "Languages & layouts" (U3.4, Figma "H4"): the active languages in switching order, each with its native and English
+ * name, how it types, a drag handle and, on the first, the Default badge; "Add a language"; the switching hint; and the
+ * language-pack update switch. A row opens the language's own page. Reordering is by drag (the handle) or, for TalkBack,
+ * the row's Move up / Move down actions; both move between enabled languages (a disabled one keeps its place).
  */
 @Composable
 fun LanguagesPage(
@@ -115,35 +172,121 @@ fun LanguagesPage(
     onMove: (code: String, toIndex: Int) -> Unit,
     onManage: () -> Unit,
     modifier: Modifier = Modifier,
+    onMobileData: (Boolean) -> Unit = {},
 ) {
-    SettingsScaffold(stringResource(R.string.settings_languages_title), onBack, modifier) {
-        SettingsNote(stringResource(R.string.settings_languages_order))
-        val enabled = settings.languages.filter { it.enabled }
-        enabled.forEachIndexed { pos, l ->
-            val code = l.languageCode
-            val native = nativeLanguageName(code)
-            val uiName = languageName(code)
-            // Moves are between enabled languages; a disabled one keeps its place in the stored list.
-            val upTo = if (pos > 0) settings.languages.indexOfFirst { it.languageCode == enabled[pos - 1].languageCode } else -1
-            val downTo = if (pos < enabled.lastIndex) settings.languages.indexOfFirst { it.languageCode == enabled[pos + 1].languageCode } else -1
-            ListItem(
-                headlineContent = { Text(native) },
-                supportingContent = languageLine(native, uiName, layoutLabel(code, settings.modeInForce(code) ?: l.inputMode, LatinLayout.fromName(settings.latinLayouts[code]) ?: LatinLayout.DEFAULT))?.let { { Text(it) } },
-                trailingContent = {
-                    Row {
-                        IconButton(onClick = { onMove(code, upTo) }, enabled = upTo >= 0) {
-                            Icon(painterResource(R.drawable.ic_settings_arrow_up), stringResource(R.string.onb_lang_up_description, uiName))
-                        }
-                        IconButton(onClick = { onMove(code, downTo) }, enabled = downTo >= 0) {
-                            Icon(painterResource(R.drawable.ic_settings_arrow_down), stringResource(R.string.onb_lang_down_description, uiName))
-                        }
+    val enabled = settings.languages.filter { it.enabled }
+    // A position among the enabled languages is a position in the stored list: the target's own place there.
+    fun move(code: String, toEnabledIndex: Int) {
+        val target = enabled.getOrNull(toEnabledIndex) ?: return
+        onMove(code, settings.languages.indexOfFirst { it.languageCode == target.languageCode })
+    }
+    val reorder = rememberReorderState(ZekeySpacing.s8, enabled.size) { code, target -> move(code, target) }
+    SettingsPageFrame(stringResource(R.string.settings_languages_layouts_title), onBack, modifier) {
+        Column {
+            SectionLabel(stringResource(R.string.lang_active_header))
+            Column(verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
+                enabled.forEachIndexed { pos, l ->
+                    key(l.languageCode) {
+                        ActiveLanguageRow(
+                            settings = settings,
+                            code = l.languageCode,
+                            primary = pos == 0,
+                            canMoveUp = pos > 0,
+                            canMoveDown = pos < enabled.lastIndex,
+                            reorder = reorder,
+                            index = pos,
+                            onOpen = { onOpenLanguage(l.languageCode) },
+                            onMove = { delta -> move(l.languageCode, pos + delta) },
+                        )
                     }
-                },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.clickable(role = Role.Button) { onOpenLanguage(code) },
+                }
+            }
+        }
+        ZekeyButton(
+            text = stringResource(R.string.lang_add),
+            onClick = onManage,
+            variant = ZekeyButtonVariant.Secondary,
+            leadingIcon = painterResource(ImeR.drawable.zk_ic_plus),
+            modifier = Modifier.fillMaxWidth().settingsRow(SettingsKeys.LANGUAGES_ADD),
+        )
+        GroupedCard(header = stringResource(R.string.lang_switching_header)) {
+            ListRow(
+                modifier = Modifier.settingsRow(SettingsKeys.LANGUAGES_SWITCH_HINT),
+                title = stringResource(R.string.lang_switch_hint_title),
+                subtitle = stringResource(R.string.lang_switch_hint_body),
+                leadingIcon = painterResource(ImeR.drawable.zk_ic_globe),
             )
         }
-        SettingsRow(stringResource(R.string.settings_languages_manage), onManage, icon = R.drawable.ic_settings_add)
+        Column {
+            GroupedCard(header = stringResource(R.string.lang_packs_header)) {
+                ListRow(
+                    title = stringResource(R.string.settings_pack_mobile_data),
+                    trailing = ListRowTrailing.Toggle(settings.packUpdatesOnMobileData, onMobileData),
+                    modifier = Modifier.testTag(LANGUAGE_MOBILE_DATA_TAG).settingsRow(SettingsKeys.PACKS_MOBILE_DATA),
+                )
+            }
+            Helper(stringResource(R.string.lang_packs_helper))
+        }
+    }
+}
+
+@Composable
+private fun ActiveLanguageRow(
+    settings: KeyboardSettings,
+    code: String,
+    primary: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    reorder: ReorderState,
+    index: Int,
+    onOpen: () -> Unit,
+    onMove: (Int) -> Unit,
+) {
+    val colors = ZekeyTheme.colors
+    val context = LocalContext.current
+    val native = nativeLanguageName(code)
+    val uiName = languageName(code)
+    val description = LanguageTyping.description(context, settings, code)
+    val up = stringResource(R.string.onb_lang_up_description, uiName)
+    val down = stringResource(R.string.onb_lang_down_description, uiName)
+    val dragging = reorder.draggingKey == code
+    Surface(
+        modifier = Modifier.fillMaxWidth().then(reorderRowModifier(reorder, code, index)),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (dragging) 2.dp else 1.dp, if (dragging) colors.accent else colors.borderSubtle),
+    ) {
+        Row(
+            Modifier
+                .testTag(languageRowTag(code))
+                .settingsRow(SettingsKeys.language(SettingsKeys.LANGUAGE_ROW, code))
+                .clickable(role = Role.Button, onClick = onOpen)
+                .semantics {
+                    customActions = listOfNotNull(
+                        if (canMoveUp) CustomAccessibilityAction(up) { onMove(-1); true } else null,
+                        if (canMoveDown) CustomAccessibilityAction(down) { onMove(1); true } else null,
+                    )
+                }
+                .heightIn(min = 64.dp)
+                .padding(start = ZekeySpacing.s16, end = ZekeySpacing.s4),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8),
+        ) {
+            Column(Modifier.weight(1f).padding(vertical = ZekeySpacing.s12), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s2)) {
+                Text(
+                    buildString {
+                        append(native)
+                        val english = LanguageCatalog.englishName(code)
+                        if (!english.startsWith(native, ignoreCase = true)) append(" · ").append(english)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textPrimary,
+                )
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+            }
+            if (primary) LanguageDefaultBadge(Modifier.testTag(LANGUAGE_DEFAULT_BADGE_TAG))
+            ReorderHandle(reorder, code, index, Modifier.testTag(languageHandleTag(code)))
+        }
     }
 }
 
@@ -165,11 +308,11 @@ fun AllLanguagesPage(
             onValueChange = { query = it },
             singleLine = true,
             placeholder = { Text(stringResource(R.string.settings_languages_search)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_settings_search), contentDescription = null) },
+            leadingIcon = { Icon(painterResource(ImeR.drawable.zk_ic_search), contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
                     IconButton(onClick = { query = "" }) {
-                        Icon(painterResource(R.drawable.ic_settings_close), stringResource(R.string.settings_languages_search_clear))
+                        Icon(painterResource(ImeR.drawable.zk_ic_x), stringResource(R.string.settings_languages_search_clear))
                     }
                 }
             },
@@ -190,6 +333,7 @@ fun AllLanguagesPage(
                     onCheckedChange = { on -> onEnable(l.languageCode, on) },
                     summary = languageLine(native, uiName, if (locked) stringResource(R.string.settings_languages_last) else null),
                     enabled = !locked,
+                    modifier = Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANGUAGE_ROW, l.languageCode)),
                 )
             }
         }
@@ -198,89 +342,195 @@ fun AllLanguagesPage(
 }
 
 /**
- * One language: its layout (radio rows with a one-line description), its key layouts (ADR 0043: the Latin arrangement
- * and, for am/ti, how the Fidel grid is typed; the same choices as the keyboard's Layout panel) and, for phonetic
- * typing and Qubee, the suggestion strip.
+ * One language (U3.4, Figma "H5"). HOW YOU TYPE: for Amharic and Tigrinya, Phonetic (what they always open in) and the
+ * two ways of typing the Fidel grid as cards, each with a real example, one selected; for the other languages their one layout. NUMBERS
+ * (am/ti): the segmented control Western / Ethiopic. KEYS: the suggestion strip and the Latin key arrangement. At the
+ * bottom, Remove (never the last language).
  */
 @Composable
 fun LanguagePage(
+    settings: KeyboardSettings,
     language: TypingLanguageSetting,
     onBack: () -> Unit,
-    onMode: (InputMode) -> Unit,
+    onModeCard: (TypingModeCard) -> Unit,
     onShowSuggestions: (Boolean) -> Unit,
+    onNumerals: (NumeralStyle) -> Unit,
+    onLatinLayout: (LatinLayout) -> Unit,
+    onRemove: () -> Unit,
     modifier: Modifier = Modifier,
-    latinLayout: LatinLayout = LatinLayout.DEFAULT,
-    onLatinLayout: (LatinLayout) -> Unit = {},
-    fidelVariant: FidelVariant = FidelVariant.DEFAULT,
-    onFidelVariant: (FidelVariant) -> Unit = {},
-    /** ADR 0044: the mode the keyboard opens in ([KeyboardSettings.modeInForce]); the language's setting when not given. */
-    modeInForce: InputMode = language.inputMode,
 ) {
     val code = language.languageCode
-    SettingsScaffold(nativeLanguageName(code), onBack, modifier) {
-        val native = nativeLanguageName(code)
-        languageLine(native, languageName(code))?.let { SettingsNote(it) }
-        val modes = LanguageRules.allowedModes(code)
-        if (modes.size == 1) {
-            // One layout (Qubee, QWERTY, Arabic): name it; a single radio button would offer no choice.
-            SettingsHeader(stringResource(R.string.settings_layout_title))
-            SettingsNote(layoutLabel(code, modes[0], latinLayout))
-        } else if (modes.isNotEmpty()) {
-            SettingsHeader(stringResource(R.string.settings_layout_title))
-            Column(Modifier.selectableGroup()) {
-                modes.forEach { m ->
-                    SettingsRadioRow(modeLabel(m), selected = modeInForce == m, onSelect = { onMode(m) }, summary = modeHint(m))
+    val native = nativeLanguageName(code)
+    val latin = LatinLayout.fromName(settings.latinLayouts[code]) ?: LatinLayout.DEFAULT
+    var confirmRemove by rememberSaveable { mutableStateOf(false) }
+    val onlyOne = settings.enabledLanguages.size <= 1 && language.enabled
+    SettingsPageFrame(native, onBack, modifier) {
+        languageLine(native, languageName(code), LanguageCatalog.englishName(code).takeIf { it != languageName(code) })?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = ZekeyTheme.colors.textSecondary, modifier = Modifier.padding(horizontal = ZekeySpacing.s16))
+        }
+
+        val cards = LanguageTyping.cards(code)
+        Column {
+            SectionLabel(stringResource(R.string.lang_how_header))
+            GroupedCard(Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_MODE, code))) {
+                ListRow(
+                    title = if (cards.isNotEmpty()) stringResource(ImeR.string.lang_mode_phonetic) else layoutLabel(code, latin),
+                    subtitle = LanguageTyping.description(LocalContext.current, settings, code),
+                )
+            }
+        }
+
+        if (cards.isNotEmpty()) {
+            Column {
+                SectionLabel(stringResource(R.string.onb_mode_fidel))
+                val selected = LanguageTyping.selected(settings, code)
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s8)) {
+                    cards.forEach { card ->
+                        ModeCard(card, selected = card == selected, onSelect = { onModeCard(card) })
+                    }
                 }
             }
         }
-        KeyLayoutSection(code, latinLayout, onLatinLayout, fidelVariant, onFidelVariant)
-        if (modeInForce == InputMode.PHONETIC_LATIN_TO_NATIVE) {
-            SettingsHeader(stringResource(R.string.settings_phonetic_title))
-            SettingsSwitchRow(stringResource(R.string.settings_show_candidates), language.showTransliterationCandidates, onShowSuggestions)
-            SettingsNote(stringResource(R.string.settings_translit_profile))
-        } else if (LanguageRules.hasWordSuggestions(code)) {
-            // Qubee and English suggest dictionary words, Arabic the user's own words (ADR 0039); the same per-language switch hides the strip.
-            SettingsHeader(stringResource(R.string.settings_suggestions_title))
-            SettingsSwitchRow(stringResource(R.string.settings_show_candidates), language.showTransliterationCandidates, onShowSuggestions)
-            SettingsNote(
-                stringResource(
-                    when (code) {
-                        "en" -> R.string.settings_word_suggestions_note_en
-                        "ar" -> R.string.settings_word_suggestions_note_ar
-                        else -> R.string.settings_word_suggestions_note
-                    },
-                ),
-            )
+
+        if (cards.isNotEmpty()) {
+            Column {
+                SectionLabel(stringResource(R.string.settings_numerals_title))
+                SegmentedControl(
+                    options = listOf(stringResource(R.string.lang_numerals_western), stringResource(R.string.lang_numerals_ethiopic)),
+                    selectedIndex = if (settings.effectiveNumeralStyle == NumeralStyle.ETHIOPIC) 1 else 0,
+                    onSelect = { onNumerals(if (it == 1) NumeralStyle.ETHIOPIC else NumeralStyle.WESTERN) },
+                    modifier = Modifier.testTag(LANGUAGE_NUMERALS_TAG).settingsRow(SettingsKeys.language(SettingsKeys.LANG_NUMERALS, code)),
+                )
+                Helper(stringResource(R.string.settings_numerals_note))
+            }
         }
+
+        val phonetic = cards.isNotEmpty()
+        if (phonetic || LanguageRules.hasWordSuggestions(code)) {
+            Column {
+                GroupedCard(header = stringResource(R.string.settings_prefs_keys)) {
+                    ListRow(
+                        modifier = Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_SUGGESTIONS, code)),
+                        title = stringResource(R.string.settings_show_candidates),
+                        trailing = ListRowTrailing.Toggle(language.showTransliterationCandidates, onShowSuggestions),
+                    )
+                }
+                Helper(
+                    stringResource(
+                        when {
+                            phonetic -> R.string.settings_translit_profile
+                            code == "en" -> R.string.settings_word_suggestions_note_en
+                            code == "ar" -> R.string.settings_word_suggestions_note_ar
+                            else -> R.string.settings_word_suggestions_note
+                        },
+                    ),
+                )
+            }
+        }
+
+        if (KeyLayouts.hasLatinLayouts(code)) {
+            Column {
+                val context = LocalContext.current
+                GroupedCard(
+                    modifier = Modifier.settingsRow(SettingsKeys.language(SettingsKeys.LANG_KEY_LAYOUT, code)),
+                    header = stringResource(R.string.settings_key_layout_title),
+                ) {
+                    Column(Modifier.selectableGroup()) {
+                        LatinLayout.entries.forEach { l ->
+                            SettingsRadioRow(
+                                l.label,
+                                selected = latin == l,
+                                onSelect = { onLatinLayout(l) },
+                                summary = layoutDescription(context, KeyLayoutChoice.Latin(l)),
+                            )
+                        }
+                    }
+                }
+                if (cards.isNotEmpty()) Helper(stringResource(R.string.settings_key_layout_note))
+            }
+        }
+
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            val danger = if (onlyOne) ZekeyTheme.colors.textTertiary else ZekeyTheme.colors.danger
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .testTag(LANGUAGE_REMOVE_TAG)
+                    .settingsRow(SettingsKeys.language(SettingsKeys.LANG_REMOVE, code))
+                    .clickable(enabled = !onlyOne, role = Role.Button) { confirmRemove = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    stringResource(R.string.lang_remove, languageName(code)),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = danger,
+                )
+            }
+            if (onlyOne) Helper(stringResource(R.string.settings_languages_last))
+        }
+    }
+    if (confirmRemove) {
+        AlertDialog(
+            onDismissRequest = { confirmRemove = false },
+            title = { Text(stringResource(R.string.lang_remove_title, languageName(code))) },
+            text = { Text(stringResource(R.string.lang_remove_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmRemove = false
+                    onRemove()
+                }) { Text(stringResource(R.string.lang_remove_confirm), color = ZekeyTheme.colors.danger) }
+            },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(R.string.pd_cancel)) } },
+        )
     }
 }
 
-/** ADR 0043: the language's key layouts, named and described as in the keyboard's Layout panel. */
+/** One way of typing the Fidel grid as a selectable card: its name, what it does, and a real example. */
 @Composable
-private fun KeyLayoutSection(
-    code: String,
-    latin: LatinLayout,
-    onLatin: (LatinLayout) -> Unit,
-    fidel: FidelVariant,
-    onFidel: (FidelVariant) -> Unit,
-) {
-    val context = LocalContext.current
-    if (KeyLayouts.hasFidel(code)) {
-        SettingsHeader(stringResource(R.string.settings_fidel_layout_title))
-        Column(Modifier.selectableGroup()) {
-            FidelVariant.entries.forEach { v ->
-                val choice = KeyLayoutChoice.Fidel(v)
-                SettingsRadioRow(layoutName(context, choice), selected = fidel == v, onSelect = { onFidel(v) }, summary = layoutDescription(context, choice))
-            }
-        }
+private fun ModeCard(card: TypingModeCard, selected: Boolean, onSelect: () -> Unit) {
+    val colors = ZekeyTheme.colors
+    val title = when (card) {
+        TypingModeCard.TWO_KEY -> stringResource(ImeR.string.layout_fidel_two_key)
+        TypingModeCard.LONG_PRESS -> stringResource(ImeR.string.layout_fidel_long_press)
     }
-    if (KeyLayouts.hasLatinLayouts(code)) {
-        SettingsHeader(stringResource(R.string.settings_key_layout_title))
-        if (LanguageRules.allowedModes(code).size > 1) SettingsNote(stringResource(R.string.settings_key_layout_note))
-        Column(Modifier.selectableGroup()) {
-            LatinLayout.entries.forEach { l ->
-                val choice = KeyLayoutChoice.Latin(l)
-                SettingsRadioRow(l.label, selected = latin == l, onSelect = { onLatin(l) }, summary = layoutDescription(context, choice))
+    val description = stringResource(
+        when (card) {
+            TypingModeCard.TWO_KEY -> R.string.lang_card_two_key
+            TypingModeCard.LONG_PRESS -> R.string.lang_card_long_press
+        },
+    )
+    val example = layoutPreview(KeyLayoutChoice.Fidel(card.variant))
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = if (selected) colors.accentSoft else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.accent else colors.borderSubtle),
+    ) {
+        Row(
+            Modifier
+                .testTag(modeCardTag(card))
+                .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+                .heightIn(min = 64.dp)
+                .padding(ZekeySpacing.s16),
+            horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s12),
+        ) {
+            RadioButton(selected = selected, onClick = null)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ZekeySpacing.s4)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(ZekeySpacing.s8), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary, modifier = Modifier.weight(1f, fill = false))
+                }
+                Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                Text(
+                    example,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textPrimary,
+                    modifier = Modifier
+                        .padding(top = ZekeySpacing.s4)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(if (selected) colors.surfaceRaised else colors.surfaceMuted)
+                        .padding(horizontal = ZekeySpacing.s8, vertical = ZekeySpacing.s4),
+                )
             }
         }
     }

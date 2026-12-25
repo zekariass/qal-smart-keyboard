@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Amharic, not yet reviewed by native speakers. -->
+<resources>
+    <string name="custom_mode_color">ቀለም</string>
+    <string name="custom_mode_photo">ፎቶ</string>
+    <string name="custom_section_key_style">የቁልፍ ዘይቤ</string>
+    <string name="custom_style_filled">የተሞላ</string>
+    <string name="custom_style_outline">የዙሪያ መስመር</string>
+    <string name="custom_style_flat">ያለ ድንበር</string>
+    <string name="custom_save_apply">አስቀምጥና ተግብር</string>
+    <string name="custom_save_apply_cost">አስቀምጥና ተግብር · %1$s</string>
+    <string name="custom_footer_note">ብጁ ገጽታዎ በማዕከለ ገጽታዎች ውስጥ ይቆያል።</string>
+    <string name="custom_photo_choose">ፎቶ ይምረጡ</string>
+    <string name="custom_photo_change">ፎቶ ይቀይሩ</string>
+    <string name="custom_photo_hint">ቁልፎቹ ለንባብ ቀላል እንዲሆኑ ፎቶዎ መጀመሪያ ይከረከማል እና ይደበዝዛል።</string>
+    <string name="custom_photo_load_failed">ያ ፎቶ ሊከፈት አልቻለም። ሌላ ይሞክሩ።</string>
+    <string name="custom_photo_missing">ፎቶዎ ሊቀመጥ አልቻለም። እንደገና ይምረጡት።</string>
+    <string name="custom_crop_title">ከርክም እና አደብዝዝ</string>
+    <string name="custom_crop_hint">ፎቶውን ለማንቀሳቀስ ይጎትቱት። ለማጉላት ቆንጥጠው ይያዙ ወይም ተንሸራታቹን ይጠቀሙ።</string>
+    <string name="custom_crop_zoom">ማጉላት</string>
+    <string name="custom_crop_dim">ማደብዘዝ</string>
+    <string name="custom_crop_use">ፎቶውን ተጠቀም</string>
+    <string name="custom_crop_frame_description">የፎቶ መከርከሚያ ፍሬም። ለማንቀሳቀስ ይጎትቱ።</string>
+    <string name="custom_preset_color">ቀለም %1$d</string>
+    <string name="custom_preset_gradient">ቅልመት %1$d</string>
+    <string name="custom_preset_key">የቁልፍ ቀለም %1$d</string>
+</resources>

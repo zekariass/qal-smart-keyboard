@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): not yet reviewed by native speakers. -->
+<resources>
+    <string name="pvx_title">ግላዊነትን ዳታን</string>
+    <string name="pvx_promise">እትጽሕፎ ኣብዚ ስልኪ ይተርፍ። ኣብ ታሕቲ ዝፈቀድካዮ ጥራይ እዩ ዝለኣኽ።</string>
+    <string name="pvx_group_ai">AI</string>
+    <string name="pvx_group_improve">ዜኪ ንምምሕያሽ ሓግዝ</string>
+    <string name="pvx_group_more">ተወሳኺ ምርጫታት</string>
+    <string name="pvx_group_legal">ውዕላትን ምልክታታትን</string>
+    <string name="pvx_group_handling">ዳታኻ ብከመይ ይሕዝ</string>
+    <string name="pvx_group_data">ዳታኻ</string>
+    <string name="pvx_short_ai">እትገብሮ ናይ AI ተግባር ጽሑፍ ጥራይ ይልእኽ</string>
+    <string name="pvx_short_history">ዝተመስጠረ · ብነባሪ ጠፊኡ</string>
+    <string name="pvx_short_style">ውጽኢት AI ንዘይቤኻ ይስዕብ</string>
+    <string name="pvx_short_analytics">ጽሑፍ ዘይኮነስ ዝጥቀምካዮም ባህሪያት ይቝጽር</string>
+    <string name="pvx_short_feedback">ን AI ዝህቦ ደረጃ እትጽሕፎ ርእይቶ</string>
+    <string name="pvx_short_audio">ድምጺ ብነባሪ ፈጺሙ ኣይኪዝንን</string>
+    <string name="pvx_short_community">ቋንቋታት ንምምሕያሽ ቃላትን ምዕራማትን ኣካፍል</string>
+    <string name="pvx_short_marketing">ዜና ሓደስቲ ባህሪያትን ቅናሻትን</string>
+    <string name="pvx_short_creative">ስእልታት ኣብ ሰርቨርና ይዕቀቡ · ካብ ጫፍ ክሳብ ጫፍ ኣይተመስጠሩን</string>
+    <string name="pvx_short_payment">ክፍሊት ክትሕዝ ከለኻ ይወሃብ</string>
+    <string name="pvx_download">ዳታይ ኣውርድ</string>
+    <string name="pvx_delete_account">ኣካውንት ደምስስ</string>
+    <string name="pvx_delete_account_sub">ኣካውንትካን ናይ ደበና ዳታኻን ድሕሪ 14 መዓልታት የወግድ</string>
+    <string name="pvx_details">ዝርዝር</string>
+    <string name="pvx_hide_details">ዝርዝር ሕባእ</string>
+    <string name="pvx_details_for">ዝርዝር፦ %1$s</string>
+    <string name="pvx_hide_details_for">ዝርዝር ሕባእ፦ %1$s</string>
+    <string name="pvx_expanded">ተዘርጊሑ</string>
+    <string name="pvx_collapsed">ተኣሪዙ</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.2b, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_reveal_pw_title">ዋና የይለፍ ቃልዎን ያስገቡ</string>
+    <string name="pm_reveal_pw_body">ስልክዎ የማያ ገጽ መቆለፊያ የለውም፤ ስለዚህ ይህን ለማሳየት Zekey ዋና የይለፍ ቃልዎን ይጠይቃል።</string>
+    <string name="pm_reveal_pw_confirm">አረጋግጥ</string>
+    <string name="pm_reveal_pw_checking">በማረጋገጥ ላይ…</string>
+    <plurals name="pm_reveal_pw_wait">
+        <item quantity="one">በጣም ብዙ የተሳሳቱ ሙከራዎች። ከ%1$d ሰከንድ በኋላ እንደገና ይሞክሩ።</item>
+        <item quantity="other">በጣም ብዙ የተሳሳቱ ሙከራዎች። ከ%1$d ሰከንድ በኋላ እንደገና ይሞክሩ።</item>
+    </plurals>
+</resources>

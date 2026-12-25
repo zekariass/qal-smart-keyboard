@@ -155,9 +155,9 @@ class TranslationCatalogTest {
 
     // ------------------------------------------------------------ the translate panel's search
 
-    private class H(val actions: FakeAiActions = FakeAiActions().apply { catalog = SERVER }) {
-        val ed = FakeEditor("")
-        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 0, 0) }
+    private class H(initial: String = "", val actions: FakeAiActions = FakeAiActions().apply { catalog = SERVER }) {
+        val ed = FakeEditor(initial)
+        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, initial.length, initial.length) }
         var changes = 0
         val c = TranslateController(
             actions = actions,
@@ -191,9 +191,7 @@ class TranslationCatalogTest {
         assertEquals("fr", h.c.destination.language)
         assertEquals(TranslatePicker.NONE, h.c.picker)
         assertEquals("", h.c.search.text)
-        assertNull("the panel shows again, the keys type into the field until the box is tapped", h.c.fieldTyping())
-        h.c.startTyping()
-        assertSame("the box gets the keys again", h.c.input.sink, h.c.fieldTyping()!!.sink)
+        assertNull("translate mode again: the keys type into the app's field", h.c.fieldTyping())
     }
 
     @Test fun reopeningAListStartsWithAnEmptySearch() {
@@ -213,8 +211,7 @@ class TranslationCatalogTest {
     }
 
     @Test fun aDetectedTranslationOnlyLanguageIsShown() {
-        val h = H()
-        h.c.input.sink.apply(ComposerUpdate(commit = "Bonjour"))
+        val h = H("Bonjour")
         h.c.translate()
         h.actions.answer(0, AiOutcome.Success(AiResult("Hello", language = "en", sourceLanguage = "fr")))
         assertEquals("fr", h.c.detected)
@@ -223,17 +220,15 @@ class TranslationCatalogTest {
     // ------------------------------------------------------------ no stuck loading
 
     @Test fun anImplementationThatThrowsStillEndsTheRequest() {
-        val h = H()
+        val h = H("Hello")
         h.actions.submitThrows = IllegalStateException("broken")
-        h.c.input.sink.apply(ComposerUpdate(commit = "Hello"))
         h.c.translate()
         assertFalse(h.c.busy)
         assertEquals(AiFailure.Other, (h.c.step as TranslateStep.Failed).failure)
     }
 
     @Test fun anUnreachableServerEndsTheRequestAndRetriesWithTheSameKey() {
-        val h = H()
-        h.c.input.sink.apply(ComposerUpdate(commit = "Hello"))
+        val h = H("Hello")
         h.c.translate()
         assertTrue(h.c.busy)
         h.c.translate() // a double tap sends nothing more
@@ -242,7 +237,7 @@ class TranslationCatalogTest {
         h.actions.answer(0, AiOutcome.Failure(AiFailure.Unreachable))
         assertFalse(h.c.busy)
         assertEquals(AiFailure.Unreachable, (h.c.step as TranslateStep.Failed).failure)
-        assertEquals("the text stays", "Hello", h.c.input.text)
+        assertEquals("the field stays", "Hello", h.ed.text.toString())
         h.c.retry()
         assertEquals(key, h.actions.submitted[1].request.requestId)
     }

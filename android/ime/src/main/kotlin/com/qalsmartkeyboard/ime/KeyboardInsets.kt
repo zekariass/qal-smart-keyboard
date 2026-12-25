@@ -70,6 +70,16 @@ object KeyboardInsets {
 
 /** Key-row height rules: responsive to orientation and screen size, honouring the key-height setting. */
 object KeyboardMetrics {
+    /** Default height (dp) of a key (Dimensions: kb/key-height 48). The user's key-height scale multiplies the row height built from it. */
+    const val KEY_HEIGHT_DP = 48f
+
+    /** Gap (dp) between two keys in a row (kb/key-gap 6) and between two rows (kb/row-gap 8). */
+    const val KEY_GAP_DP = 6f
+    const val ROW_GAP_DP = 8f
+
+    /** Default row height (dp): a key plus the row gap, the pitch the surface divides the key area by. */
+    const val ROW_DP = KEY_HEIGHT_DP + ROW_GAP_DP
+
     /** Smallest row height (dp) a key may shrink to: still a usable touch target. */
     const val MIN_ROW_DP = 30f
 
@@ -83,11 +93,57 @@ object KeyboardMetrics {
     /** A landscape screen shorter than this (dp) is a phone held sideways, so the keyboard goes compact. Tablets are taller. */
     const val SHORT_LANDSCAPE_MAX_DP = 500
 
-    /** Compact keyboard: no row is taller than this (dp), so leaving out the number row gives its height back to the app. */
-    const val SHORT_LANDSCAPE_ROW_DP = 35f
+    /**
+     * U5.4 (Figma `35:792`): on a phone held sideways the keys are 38 dp tall (the 100 % value; the key-height setting scales it)
+     * and the bar 40 dp ([CandidateStripView.COMPACT_HEIGHT_DP]), so the message being answered and the text field stay visible
+     * above the keyboard. The row pitch is the key plus the same [ROW_GAP_DP] portrait uses.
+     */
+    const val SHORT_LANDSCAPE_KEY_DP = 38f
+    const val SHORT_LANDSCAPE_ROW_DP = SHORT_LANDSCAPE_KEY_DP + ROW_GAP_DP
+
+    /** At most this share of a phone's landscape height goes to the key rows (a layout with a number row or more rows shrinks to fit). */
+    const val SHORT_LANDSCAPE_SHARE = 0.55f
 
     fun isShortLandscape(screenWidthDp: Int, screenHeightDp: Int): Boolean =
         screenWidthDp > screenHeightDp && screenHeightDp in 1 until SHORT_LANDSCAPE_MAX_DP
+
+    /**
+     * U5.5 (Figma `38:331`, TB1): on a tablet held upright the keys are 60 dp tall (the 100 % value) with the 8 dp row gap, and
+     * the keyboard (bar and keys) stays under [TABLET_PORTRAIT_SHARE] of the screen height so the conversation keeps most of
+     * it. Held sideways (`38:657`, TB2) the keys are at most 52 dp, the same in split and full width, and the keyboard (bar and
+     * keys) is held to [TABLET_LANDSCAPE_SHARE] of the window height (U5.5b: the design keeps it near 40 %, the first cut took
+     * about half with the number row), never below [TABLET_LANDSCAPE_MIN_ROW_DP].
+     */
+    const val TABLET_PORTRAIT_KEY_DP = 60f
+    const val TABLET_LANDSCAPE_KEY_DP = 52f
+    const val TABLET_PORTRAIT_ROW_DP = TABLET_PORTRAIT_KEY_DP + ROW_GAP_DP
+    const val TABLET_LANDSCAPE_ROW_DP = TABLET_LANDSCAPE_KEY_DP + ROW_GAP_DP
+    const val TABLET_PORTRAIT_SHARE = 0.40f
+    const val TABLET_LANDSCAPE_SHARE = 0.40f
+
+    /**
+     * U5.5b: the smallest row pitch (dp) a tablet held sideways is fitted down to: a 40 dp key plus the 8 dp row gap, so a touch
+     * target stays 48 dp. A window too short for the share keeps this pitch (the cap yields, the touch target does not).
+     */
+    const val TABLET_LANDSCAPE_MIN_KEY_DP = 40f
+    const val TABLET_LANDSCAPE_MIN_ROW_DP = TABLET_LANDSCAPE_MIN_KEY_DP + ROW_GAP_DP
+
+    /** Room (dp) the tablet caps leave for the key area's outer margins and rounding, so the keyboard stays strictly under them. */
+    private const val TABLET_SLACK_DP = 8f
+
+    /**
+     * U5.5: side margins (dp, screen edge to the outer keys' edge) of a tablet keyboard at full width or split, so the outer
+     * keys are not under the bezel: 24 dp upright (TB1), 20 dp sideways (TB2).
+     */
+    const val TABLET_PORTRAIT_SIDE_DP = 24f
+    const val TABLET_LANDSCAPE_SIDE_DP = 20f
+
+    /**
+     * Whether the screen is a tablet's: [smallestWidthDp] (the configuration's `smallestScreenWidthDp`) at least 600 dp; when it
+     * is unknown (0) the smaller of the current width and height stands in.
+     */
+    fun isTablet(smallestWidthDp: Int, screenWidthDp: Int, screenHeightDp: Int): Boolean =
+        KeyboardShapes.isTablet(if (smallestWidthDp > 0) smallestWidthDp else minOf(screenWidthDp, screenHeightDp))
 
     /** Height (dp) of the bar above the keys. */
     fun barHeightDp(screenWidthDp: Int, screenHeightDp: Int): Float =
@@ -98,16 +154,33 @@ object KeyboardMetrics {
      * user's key-height [scale]; the fit to the screen is computed on the unscaled height and the
      * scale applied after it, so the setting changes the keyboard in every orientation.
      */
-    fun rowHeightDp(rowDp: Float, scale: Float, rows: Int, screenWidthDp: Int, screenHeightDp: Int): Float {
+    fun rowHeightDp(rowDp: Float, scale: Float, rows: Int, screenWidthDp: Int, screenHeightDp: Int, smallestWidthDp: Int = 0): Float {
         val s = if (scale > 0f) scale else 1f
         val landscape = screenWidthDp > screenHeightDp
         var base = rowDp / s
+        if (isShortLandscape(screenWidthDp, screenHeightDp)) {
+            // A phone held sideways: the default row becomes 38 dp keys; a layout with its own row height keeps its ratio to it.
+            base *= SHORT_LANDSCAPE_ROW_DP / ROW_DP
+            if (rows > 0) base = min(base, screenHeightDp * SHORT_LANDSCAPE_SHARE / rows)
+            return max(base * s, MIN_ROW_DP)
+        }
+        if (isTablet(smallestWidthDp, screenWidthDp, screenHeightDp)) {
+            // U5.5: 60 dp keys upright, 52 dp sideways (U5.5b: fitted down to the share of the window); a layout with its own row height keeps its ratio to the default.
+            base *= (if (landscape) TABLET_LANDSCAPE_ROW_DP else TABLET_PORTRAIT_ROW_DP) / ROW_DP
+            if (rows > 0 && screenHeightDp > 0) {
+                // The bar and the keys together stay within the share of the window; sideways the fit never goes below the
+                // 40 dp-key pitch (and never above the layout's own height).
+                val share = if (landscape) TABLET_LANDSCAPE_SHARE else TABLET_PORTRAIT_SHARE
+                val budget = (screenHeightDp * share - barHeightDp(screenWidthDp, screenHeightDp) - TABLET_SLACK_DP) / rows
+                base = min(base, if (landscape) max(budget, TABLET_LANDSCAPE_MIN_ROW_DP) else budget)
+            }
+            return max(base * s, MIN_ROW_DP)
+        }
         if (landscape) base *= LANDSCAPE_FACTOR
         if (rows > 0 && screenHeightDp > 0) {
             val budget = screenHeightDp * (if (landscape) LANDSCAPE_SHARE else PORTRAIT_SHARE)
             base = min(base, budget / rows)
         }
-        if (isShortLandscape(screenWidthDp, screenHeightDp)) base = min(base, SHORT_LANDSCAPE_ROW_DP)
         return max(base * s, MIN_ROW_DP)
     }
 

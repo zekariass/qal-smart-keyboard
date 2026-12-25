@@ -5,7 +5,10 @@ import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.ime.KeyboardImeService
 import com.qalsmartkeyboard.ime.ai.AiLink
 
-/** What [MainActivity][com.qalsmartkeyboard.app.MainActivity] does for a toolbar link. */
+/**
+ * What [MainActivity][com.qalsmartkeyboard.app.MainActivity] does for a toolbar link. Each action that navigates opens a
+ * whole back stack ([AppLinkStacks][com.qalsmartkeyboard.app.navigation.AppLinkStacks], U3.1).
+ */
 enum class DeepLinkAction {
     /** Nothing to do (no link, or first-run setup is still running). */
     NONE,
@@ -68,6 +71,7 @@ enum class DeepLinkAction {
  * | `AI_SETTINGS` | privacy dashboard (consents, AI history, export, deletion; A2.6) |
  * | `UPGRADE` | plans screen (paywall; a keyboard lock badge or "See plans"), returning to typing when left |
  * | `BUY_CREDITS` | plans screen scrolled to the credit packs (the quota notice's "Buy credits", T8.10) |
+ * | `EARN_CREDITS` | plans screen, whose Ads tab earns credits (the keyboard's daily-limit "Watch a short ad", U2.1) |
  * | `UPDATE_APP` | store page (even during first-run setup) |
  * | `SETTINGS` | keyboard settings, opened from the keyboard's gear (with a way back to typing) |
  * | `EMAIL_WRITER` | the e-mail writer with the keyboard's inputs (ADR 0031) |
@@ -89,6 +93,7 @@ object DeepLinks {
         !onboardingCompleted -> DeepLinkAction.NONE
         link == AiLink.SIGN_IN -> if (account == AccountStatus.Registered) DeepLinkAction.SHOW_KEYBOARD_SETTINGS else DeepLinkAction.SHOW_SIGN_IN
         link == AiLink.BUY_CREDITS -> DeepLinkAction.SHOW_CREDITS
+        link == AiLink.EARN_CREDITS -> DeepLinkAction.SHOW_PLANS
         link == AiLink.AI_SETTINGS -> DeepLinkAction.SHOW_PRIVACY
         link == AiLink.SETTINGS -> DeepLinkAction.SHOW_KEYBOARD_SETTINGS
         link == AiLink.EMAIL_WRITER -> DeepLinkAction.SHOW_EMAIL_WRITER

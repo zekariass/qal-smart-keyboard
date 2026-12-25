@@ -31,14 +31,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.qalsmartkeyboard.app.auth.AccountSection
+import com.qalsmartkeyboard.app.ai.AiGraph
+import com.qalsmartkeyboard.app.auth.AccountContent
+import com.qalsmartkeyboard.app.auth.AccountLinks
 import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.auth.AuthGraph
 import com.qalsmartkeyboard.app.auth.CredentialManagerGoogleSource
@@ -52,7 +54,6 @@ import com.qalsmartkeyboard.app.billing.BillingGraph
 import com.qalsmartkeyboard.app.billing.PlansRoute
 import com.qalsmartkeyboard.app.billing.PlansViewModel
 import com.qalsmartkeyboard.app.onboarding.ImeStatusReader
-import com.qalsmartkeyboard.app.onboarding.OnboardingAccountContent
 import com.qalsmartkeyboard.app.link.DeepLinkAction
 import com.qalsmartkeyboard.app.link.DeepLinks
 import com.qalsmartkeyboard.app.packs.PackUpdateScheduler
@@ -60,9 +61,10 @@ import com.qalsmartkeyboard.app.privacy.PrivacyGraph
 import com.qalsmartkeyboard.app.privacy.PrivacyHost
 import com.qalsmartkeyboard.app.privacy.PrivacyRoute
 import com.qalsmartkeyboard.app.privacy.PrivacyViewModel
-import com.qalsmartkeyboard.app.settings.SettingsPage
+import com.qalsmartkeyboard.app.settings.SettingsDestination
+import com.qalsmartkeyboard.app.settings.SettingsKeys
 import com.qalsmartkeyboard.app.settings.SettingsRow
-import com.qalsmartkeyboard.app.settings.rememberSettingsNavigator
+import com.qalsmartkeyboard.app.settings.settingsRow
 import com.qalsmartkeyboard.app.sync.DictionarySyncRow
 import com.qalsmartkeyboard.app.sync.DictionarySyncSection
 import com.qalsmartkeyboard.app.sync.SyncGraph
@@ -81,8 +83,18 @@ import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.SettingsRepository
 import com.qalsmartkeyboard.app.themes.ThemesHost
 import com.qalsmartkeyboard.app.themes.ThemePickerModel
-import com.qalsmartkeyboard.app.themes.rememberPremiumThemeAccess
+import com.qalsmartkeyboard.app.creative.CreateScreen
 import com.qalsmartkeyboard.app.creative.CreativeStudioRoute
+import com.qalsmartkeyboard.app.creative.CreativeStudioViewModel
+import com.qalsmartkeyboard.app.creative.activityViewModel
+import com.qalsmartkeyboard.app.navigation.AppDestination
+import com.qalsmartkeyboard.app.navigation.AppGate
+import com.qalsmartkeyboard.app.navigation.AppGates
+import com.qalsmartkeyboard.app.home.HomeRoute
+import com.qalsmartkeyboard.app.navigation.AppNavShell
+import com.qalsmartkeyboard.app.navigation.AppNavigator
+import com.qalsmartkeyboard.app.navigation.appDestination
+import com.qalsmartkeyboard.app.navigation.rememberAppNavigator
 import com.qalsmartkeyboard.app.creative.backup.BackupAccount
 import com.qalsmartkeyboard.app.wordart.WordArtHost
 import com.qalsmartkeyboard.app.voice.rememberDictation
@@ -176,7 +188,7 @@ class MainActivity : FragmentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     val step = onboarding.state.value.step
-                    if (step == OnboardingStep.ENABLE || step == OnboardingStep.SELECT) {
+                    if (step == OnboardingStep.TURN_ON || step == OnboardingStep.TRY_IT) {
                         onboarding.onSystemState(ImeStatusReader.read(this@MainActivity))
                     }
                     delay(IME_SETUP_POLL_MS)
@@ -288,97 +300,29 @@ class MainActivity : FragmentActivity() {
             val signInState by signIn.state.collectAsState()
             val updateRequired by graph.updateRequired.collectAsState()
             var updateDismissed by rememberSaveable { mutableStateOf(false) }
-            var showSignIn by rememberSaveable { mutableStateOf(false) }
-            // The keyboard's "Try AI free — no account needed" opens the sign-in pane guest-first; every other
-            // sign-in opening (settings, plans, the e-mail writer, …) keeps the account forms first.
-            var signInGuestFirst by rememberSaveable { mutableStateOf(false) }
-            var showPlans by rememberSaveable { mutableStateOf(false) }
-            // Opened from the keyboard (a lock badge or "See plans", AiLink.UPGRADE): leaving returns to the app the user was typing in.
-            var plansFromKeyboard by rememberSaveable { mutableStateOf(false) }
-            // "Buy credits" from the keyboard (T8.10): the plans screen scrolls to its AI credits section once.
-            var plansFocusCredits by rememberSaveable { mutableStateOf(false) }
-            // The privacy area (A2.6): null = closed, else a PrivacyRoute name.
-            var privacyRoute by rememberSaveable { mutableStateOf<String?>(null) }
-            // Opened from the keyboard's gear: settings offer "Back to typing" (and Back) to return to the app.
-            var fromKeyboard by rememberSaveable { mutableStateOf(false) }
-            // The theme picker (themes package); themesPreview: a theme to open it on (a locked one tapped on the settings home).
-            var themesOpen by rememberSaveable { mutableStateOf(false) }
-            var themesPreview by rememberSaveable { mutableStateOf<String?>(null) }
-            // Opened from the keyboard's Theme shortcut (ADR 0035): Back returns to the app the user was typing in.
-            var themesFromKeyboard by rememberSaveable { mutableStateOf(false) }
-            // The settings pages' back stack (ADR 0036); empty = the settings home.
-            val settingsNav = rememberSettingsNavigator()
-            val themeAccess by rememberPremiumThemeAccess()
+            // U3.1: one route model and back stack (navigation-compose) instead of a flag per screen. It lives above the
+            // gates, so setup or the update notice showing does not lose it; the stack survives process death.
+            val navigator = rememberAppNavigator { returnToTyping -> if (returnToTyping) finishAndRemoveTask() else finish() }
+            val shownEntry by navigator.controller.currentBackStackEntryAsState()
+            val shown = shownEntry?.appDestination()
+            // A keyboard link's destination (a DeepLinkAction name), waiting until the navigation stack is showing.
+            var pendingNav by rememberSaveable { mutableStateOf<String?>(null) }
             val coreVersion = remember { runCatching { CoreSmoke.coreVersion() }.getOrNull() } // A1.1: proves the UniFFI binding
-            // Word Art (ADR 0030).
-            var wordArtOpen by rememberSaveable { mutableStateOf(false) }
-            // The Creative studio (T8.7): the hub of the creative tools. Its tool and drafts live in the activity's view models,
-            // so a trip to the plans screen (a locked premium template) returns to the card being made.
-            var creativeOpen by rememberSaveable { mutableStateOf(false) }
-            // Zekey Password Manager: a full-screen surface like the creative studio; its vault stays separate from keyboard input.
-            var passwordManagerOpen by rememberSaveable { mutableStateOf(false) }
-            // Opened from the keyboard's Passwords tile: leaving it returns to the app the user was typing in.
-            var passwordManagerFromKeyboard by rememberSaveable { mutableStateOf(false) }
-            // Write Email with AI (ADR 0031); opened from the keyboard, Back returns to the app the user was writing in.
-            var emailOpen by rememberSaveable { mutableStateOf(false) }
-            var emailFromKeyboard by rememberSaveable { mutableStateOf(false) }
             val passwordVaultRepository = remember { PasswordVaultRepositoryProvider.get(applicationContext) }
             val link = pendingLink
             LaunchedEffect(link, completed) {
                 if (link == null || completed == null) return@LaunchedEffect // wait until the stored flag is read
                 pendingLink = null
-                val action = DeepLinks.route(link, graph.repository.currentStatus(), completed == true)
-                if (action != DeepLinkAction.NONE && action != DeepLinkAction.OPEN_STORE) {
-                    // A new keyboard destination: nothing of an earlier one stays on top or keeps "return to typing".
-                    passwordManagerOpen = false; passwordManagerFromKeyboard = false; emailFromKeyboard = false
-                }
-                when (action) {
+                when (val action = DeepLinks.route(link, graph.repository.currentStatus(), completed == true)) {
                     DeepLinkAction.NONE -> Unit
-                    DeepLinkAction.SHOW_PRIVACY -> { showSignIn = false; showPlans = false; plansFromKeyboard = false; rerun = false; privacyRoute = PrivacyRoute.DASHBOARD.name }
-                    // ADR 0035: the keyboard's "Sign in to use AI": the sign-in pane over the keyboard settings ("Back to typing").
-                    DeepLinkAction.SHOW_SIGN_IN -> {
-                        signIn.reset(); showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
-                        settingsNav.reset() // after the sign-in: the settings home, account first
-                        signInGuestFirst = true
-                        fromKeyboard = true
-                        showSignIn = true
-                    }
-                    DeepLinkAction.SHOW_PLANS -> { showSignIn = false; privacyRoute = null; showPlans = true; plansFromKeyboard = true; plansFocusCredits = false }
-                    DeepLinkAction.SHOW_CREDITS -> { showSignIn = false; privacyRoute = null; showPlans = true; plansFromKeyboard = true; plansFocusCredits = true }
                     DeepLinkAction.OPEN_STORE -> openStorePage(this@MainActivity)
-                    DeepLinkAction.SHOW_KEYBOARD_SETTINGS -> {
-                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
-                        settingsNav.reset()
-                        fromKeyboard = true
-                    }
-                    DeepLinkAction.SHOW_KEYBOARD_LANGUAGES -> {
-                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
-                        settingsNav.reset()
-                        settingsNav.open(SettingsPage.LANGUAGES)
-                        fromKeyboard = true
-                    }
-                    DeepLinkAction.SHOW_KEYBOARD_TRANSLATION -> {
-                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
-                        settingsNav.reset()
-                        settingsNav.open(SettingsPage.TRANSLATION)
-                        fromKeyboard = true
-                    }
-                    DeepLinkAction.SHOW_KEYBOARD_THEMES -> {
-                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
-                        settingsNav.reset()
-                        themesPreview = null
-                        themesOpen = true
-                        themesFromKeyboard = true
-                    }
-                    DeepLinkAction.SHOW_PASSWORD_MANAGER -> {
-                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; emailOpen = false; rerun = false
-                        passwordManagerOpen = true
-                        passwordManagerFromKeyboard = true
-                    }
-                    DeepLinkAction.SHOW_EMAIL_WRITER -> {
-                        showSignIn = false; showPlans = false; plansFromKeyboard = false; privacyRoute = null; themesOpen = false; wordArtOpen = false; creativeOpen = false; rerun = false
-                        emailOpen = true
-                        emailFromKeyboard = true
+                    else -> {
+                        // ADR 0035: the keyboard's "Sign in to use AI" starts a fresh sign-in.
+                        if (action == DeepLinkAction.SHOW_SIGN_IN) signIn.reset()
+                        // A keyboard destination ends a setup re-run, except the plans (they show once setup is done).
+                        if (action != DeepLinkAction.SHOW_PLANS && action != DeepLinkAction.SHOW_CREDITS) rerun = false
+                        // The link's stack replaces whatever was open (AppLinkStacks): nothing of an earlier one stays on top.
+                        pendingNav = action.name
                     }
                 }
             }
@@ -395,7 +339,7 @@ class MainActivity : FragmentActivity() {
                 onChangeNumber = signIn::backToOptions,
                 onDone = {
                     signIn.reset()
-                    showSignIn = false
+                    navigator.closeSignIn()
                 },
                 onMethod = signIn::setMethod,
                 onEmail = signIn::setEmail,
@@ -423,201 +367,235 @@ class MainActivity : FragmentActivity() {
                     rerun = false
                 }
             }
-            // The app follows the keyboard theme's lightness, except onboarding, sign-in and the paywall: those are always
-            // branded dark surfaces, so their system bars must use light icons even when the keyboard theme is light.
-            val darkSurface = showFlow || showSignIn || showPlans
-            LaunchedEffect(dark, darkSurface) {
-                val style = if (dark || darkSurface) {
+            // Every screen follows the keyboard theme's lightness, so the system bars do too: the paywall (U4.3), sign-in
+            // (U4.4) and setup (U3.2) are light or dark screens like the rest of the app, no longer branded dark surfaces.
+            LaunchedEffect(dark) {
+                val style = if (dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            val openSignIn: (AppNavigator) -> Unit = { nav -> signIn.reset(); nav.open(AppDestination.SignIn()) }
+
+            // The keyboard settings (draw their own top app bar and handle the insets).
+            @Composable
+            fun SettingsDestinationScreen(nav: AppNavigator, page: SettingsDestination?, fromKeyboard: Boolean) = SettingsScreen(
+                settings, repository,
+                navigator = remember(nav, page) { nav.settings(page) },
+                keyboardReady = flow.ime.enabled && flow.ime.selected,
+                account = accountStatus,
+                accountLabel = accountLabel,
+                onSignIn = { openSignIn(nav) },
+                fromKeyboard = fromKeyboard,
+                onBackToTyping = { finishAndRemoveTask() },
+                onRunSetup = {
+                    onboarding.restart()
+                    rerun = true
+                },
+                onOpenPrivacy = { nav.open(AppDestination.Privacy) },
+                onOpenPasswordManager = { nav.open(AppDestination.PasswordManager()) },
+                syncContent = { DictionarySyncRow(accountStatus) },
+                accountContent = {
+                    AccountContent(
+                        status = accountStatus,
+                        label = accountLabel,
+                        onSignIn = { openSignIn(nav) },
+                        onSignOut = { signIn.reset(); signIn.signOut() },
+                        // The plan card's upgrade and the links go to the existing screens (the paywall is a route of its own).
+                        links = AccountLinks(
+                            onGetPremium = { nav.open(AppDestination.Plans()) },
+                            onPlans = { nav.open(AppDestination.Plans()) },
+                            onCreditHistory = { nav.open(AppDestination.Plans(focusCredits = true)) },
+                            onPasswordBackup = { nav.open(AppDestination.PasswordManager()) },
+                            onPrivacy = { nav.open(AppDestination.Privacy) },
+                        ),
+                    )
+                },
+                coreVersion = coreVersion,
+                translationCatalog = ::loadTranslationCatalog,
+                loadAvailability = {
+                    withContext(Dispatchers.IO) { runCatching { AiGraph.get(applicationContext).actions.availability }.getOrNull() }
+                },
+                dictionaryWordCount = { personalDictionaryWordCount(applicationContext) },
+            )
+
             QalSmartKeyboardTheme(darkTheme = dark, dynamicColor = false) {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    when {
-                        completed == null -> Unit
-                        updateRequired && !updateDismissed -> UpdateRequiredScreen(
-                            onOpenStore = { openStorePage(this@MainActivity) },
-                            onDismiss = { updateDismissed = true },
-                            modifier = Modifier.padding(innerPadding),
-                        )
-                        // The branded sign-in screen (images/auth-screen.png) draws its own backdrop and handles the
-                        // system insets itself (no innerPadding). Back leaves it for the settings (from the keyboard:
-                        // the ones with "Back to typing").
-                        showSignIn && !showFlow -> {
-                            BackHandler { signIn.reset(); showSignIn = false }
-                            SignInRoute(
-                                signInState, actions, googleSource.isConfigured, graph.repository.guestSupported, hasGuest,
-                                onBack = { signIn.reset(); showSignIn = false },
-                                guestFirst = signInGuestFirst,
-                            )
-                        }
-                        // ADR 0047: the paywall and checkout draw their own bars. Leaving (Back, or Done after a purchase)
-                        // returns to where the user came from: the keyboard's app, the themes, the privacy pages, ...
-                        showPlans && !showFlow -> {
-                            val closePlans = {
-                                showPlans = false
-                                plansFocusCredits = false
-                                if (plansFromKeyboard) {
-                                    plansFromKeyboard = false
-                                    finishAndRemoveTask()
-                                }
-                            }
-                            PlansRoute(
-                                vm = plans,
-                                onBack = closePlans,
-                                onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                                onDone = closePlans,
-                                focusCredits = plansFocusCredits,
-                                onCreditsFocused = { plansFocusCredits = false },
-                            )
-                        }
-                        privacyRoute != null && !showFlow -> PrivacyHost(
-                            route = PrivacyRoute.entries.firstOrNull { it.name == privacyRoute } ?: PrivacyRoute.DASHBOARD,
-                            onRoute = { privacyRoute = it.name },
-                            onClose = { privacyRoute = null },
-                            account = accountStatus,
-                            viewModel = privacy,
-                            onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                            onPlans = { showPlans = true },
-                            modifier = Modifier.padding(innerPadding),
-                            syncCard = { DictionarySyncSection(accountStatus) },
-                            crashReportsOn = settings.crashReports,
-                            onCrashReports = { on -> lifecycleScope.launch { repository.update { it.copy(crashReports = on) } } },
-                        )
-                        // Draws its own top app bar, which takes the status-bar inset (no innerPadding).
-                        themesOpen && !showFlow -> ThemesHost(
-                            appliedId = settings.theme,
-                            store = repository.themeStore(),
-                            customSpec = settings.customTheme,
-                            customStore = repository.customThemeStore(),
-                            systemDark = systemDark,
-                            onBack = {
-                                if (themesFromKeyboard) finishAndRemoveTask()
-                                themesOpen = false; themesPreview = null; themesFromKeyboard = false
-                            },
-                            initialPreview = themesPreview,
-                        )
-                        wordArtOpen && !showFlow -> {
-                            BackHandler { wordArtOpen = false }
-                            // ADR 0038: the screen keeps clear of the keyboard (imePadding inside; the bars' insets are
-                            // consumed here so they are not added twice) and dictates through the platform recogniser.
-                            val dictation = rememberDictation(settings) { change -> lifecycleScope.launch { repository.update(change) } }
-                            WordArtHost(
-                                onBack = { wordArtOpen = false },
-                                modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
-                                dictation = dictation,
-                            )
-                        }
-                        // The studio's screens draw their own top bars (no innerPadding).
-                        creativeOpen && !showFlow -> CreativeStudioRoute(
-                            onBack = { creativeOpen = false },
-                            onUnlock = { plansFromKeyboard = false; showPlans = true },
-                            account = when (accountStatus) {
-                                AccountStatus.Registered -> BackupAccount.REGISTERED
-                                AccountStatus.Guest -> BackupAccount.GUEST
-                                is AccountStatus.SignedOut -> BackupAccount.SIGNED_OUT
-                            },
-                            onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                        )
-                        passwordManagerOpen && !showFlow -> {
-                            val closePasswordManager = {
-                                if (passwordManagerFromKeyboard) finishAndRemoveTask()
-                                passwordManagerOpen = false
-                                passwordManagerFromKeyboard = false
-                            }
-                            BackHandler(onBack = closePasswordManager)
-                            PasswordManagerHost(
-                                passwordVaultRepository,
+                val gate = AppGates.of(completed, updateRequired, updateDismissed, showFlow)
+                if (gate == AppGate.APP) {
+                    AppNavShell(
+                        navigator = navigator,
+                        pendingLink = pendingNav?.let { name -> DeepLinkAction.entries.firstOrNull { it.name == name } },
+                        onLinkHandled = { pendingNav = null },
+                    ) { destination, nav, innerPadding ->
+                        when (destination) {
+                            // U3.3: the dashboard (keyboard status, try field, tiles, AI allowance, tip). It draws under the
+                            // status bar's top padding; the bottom bar is applied around it.
+                            AppDestination.Home -> HomeRoute(
+                                settings = settings,
+                                ime = flow.ime,
                                 account = accountStatus,
-                                onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                                onBack = closePasswordManager,
+                                systemDark = systemDark,
+                                navigator = nav,
+                                onSignIn = { openSignIn(nav) },
+                                padding = innerPadding,
                             )
-                        }
-                        emailOpen && !showFlow -> {
-                            val closeEmail = {
-                                if (emailFromKeyboard) finishAndRemoveTask()
-                                emailOpen = false
-                                emailFromKeyboard = false
+                            is AppDestination.Settings -> SettingsDestinationScreen(nav, page = null, fromKeyboard = destination.fromKeyboard)
+                            is AppDestination.SettingsPageRoute -> SettingsDestinationScreen(nav, destination.destination, fromKeyboard = false)
+                            AppDestination.Create -> CreateScreen(onOpen = nav::open)
+                            // Draws its own top app bar, which takes the status-bar inset (no innerPadding). Back from the
+                            // keyboard's Theme shortcut returns to typing (AppNavigator.leave).
+                            is AppDestination.Themes, is AppDestination.ThemePicker -> ThemesHost(
+                                appliedId = settings.theme,
+                                store = repository.themeStore(),
+                                customSpec = settings.customTheme,
+                                customStore = repository.customThemeStore(),
+                                systemDark = systemDark,
+                                // The tab root has no back arrow (the bottom bar leaves it); the picker opened from the settings
+                                // home and the keyboard's Theme shortcut keep one.
+                                onBack = if (destination is AppDestination.Themes && !destination.fromKeyboard) null else ({ nav.leave(destination) }),
+                                initialPreview = (destination as? AppDestination.ThemePicker)?.preview,
+                                onPremium = { nav.open(AppDestination.Plans()) },
+                            )
+                            // The branded sign-in screen (images/auth-screen.png) draws its own backdrop and handles the
+                            // system insets itself (no innerPadding). Back leaves it for the screen below (from the
+                            // keyboard: the settings with "Back to typing").
+                            is AppDestination.SignIn -> {
+                                val close = { signIn.reset(); nav.leave(destination) }
+                                BackHandler(onBack = close)
+                                SignInRoute(
+                                    signInState, actions, googleSource.isConfigured, graph.repository.guestSupported, hasGuest,
+                                    onBack = close,
+                                    guestFirst = destination.guestFirst,
+                                )
                             }
-                            BackHandler(onBack = closeEmail)
-                            val dictation = rememberDictation(settings) { change -> lifecycleScope.launch { repository.update(change) } }
-                            EmailWriterRoute(
-                                model = email,
-                                senderName = settings.emailSenderName,
-                                onLink = { l ->
-                                    when (l) {
-                                        AiLink.UPGRADE -> showPlans = true
-                                        AiLink.BUY_CREDITS -> { showPlans = true; plansFocusCredits = true }
-                                        AiLink.SIGN_IN -> { signIn.reset(); signInGuestFirst = false; showSignIn = true }
-                                        AiLink.UPDATE_APP -> openStorePage(this@MainActivity)
-                                        else -> privacyRoute = PrivacyRoute.DASHBOARD.name
+                            // ADR 0047: the paywall and checkout draw their own bars. Leaving (Back, or Done after a purchase)
+                            // returns to where the user came from: the keyboard's app, the themes, the privacy pages, ...
+                            is AppDestination.Plans -> {
+                                // "Buy credits" (T8.10): the plans screen scrolls to its AI credits section once.
+                                var focusCredits by rememberSaveable { mutableStateOf(destination.focusCredits) }
+                                val close = {
+                                    focusCredits = false
+                                    nav.leave(destination)
+                                }
+                                PlansRoute(
+                                    vm = plans,
+                                    onBack = close,
+                                    onSignIn = { openSignIn(nav) },
+                                    onDone = close,
+                                    focusCredits = focusCredits,
+                                    onCreditsFocused = { focusCredits = false },
+                                )
+                            }
+                            AppDestination.Privacy -> {
+                                // The privacy area's own pages (consents, history, export, deletion); Back goes to its dashboard.
+                                var page by rememberSaveable { mutableStateOf(PrivacyRoute.DASHBOARD.name) }
+                                PrivacyHost(
+                                    route = PrivacyRoute.entries.firstOrNull { it.name == page } ?: PrivacyRoute.DASHBOARD,
+                                    onRoute = { page = it.name },
+                                    onClose = { nav.leave(destination) },
+                                    account = accountStatus,
+                                    viewModel = privacy,
+                                    onSignIn = { openSignIn(nav) },
+                                    onPlans = { nav.open(AppDestination.Plans()) },
+                                    // The dashboard draws its own app bar and the pages behind it take the insets in the host (no innerPadding).
+                                    modifier = Modifier,
+                                    syncCard = { DictionarySyncSection(accountStatus) },
+                                    crashReportsOn = settings.crashReports,
+                                    onCrashReports = { on -> lifecycleScope.launch { repository.update { it.copy(crashReports = on) } } },
+                                )
+                            }
+                            AppDestination.WordArt -> {
+                                BackHandler { nav.leave(destination) }
+                                // ADR 0038: the screen keeps clear of the keyboard (imePadding inside; the bars' insets are
+                                // consumed here so they are not added twice) and dictates through the platform recogniser.
+                                val dictation = rememberDictation(settings) { change -> lifecycleScope.launch { repository.update(change) } }
+                                WordArtHost(
+                                    onBack = { nav.leave(destination) },
+                                    modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+                                    dictation = dictation,
+                                )
+                            }
+                            // The studio's screens draw their own top bars (no innerPadding). Its tool and drafts live in the
+                            // activity's view models, so a trip to the plans screen (a locked premium template) returns to the
+                            // card being made.
+                            is AppDestination.CreativeStudio -> {
+                                val tool = destination.tool
+                                if (tool != null) {
+                                    // A Create entry for one tool: open it once (not again after a restore or once closed).
+                                    val studio = activityViewModel { CreativeStudioViewModel() }
+                                    rememberSaveable {
+                                        studio.openTool = tool
+                                        true
                                     }
-                                },
-                                onBack = closeEmail,
-                                modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
-                                dictation = dictation,
-                            )
+                                }
+                                CreativeStudioRoute(
+                                    onBack = { nav.leave(destination) },
+                                    onUnlock = { nav.open(AppDestination.Plans()) },
+                                    account = when (accountStatus) {
+                                        AccountStatus.Registered -> BackupAccount.REGISTERED
+                                        AccountStatus.Guest -> BackupAccount.GUEST
+                                        is AccountStatus.SignedOut -> BackupAccount.SIGNED_OUT
+                                    },
+                                    onSignIn = { openSignIn(nav) },
+                                )
+                            }
+                            // Zekey Password Manager: a full-screen surface; its vault stays separate from keyboard input.
+                            // Opened from the keyboard's Passwords tile, leaving it returns to the app the user was typing in.
+                            is AppDestination.PasswordManager -> {
+                                val close = { nav.leave(destination) }
+                                BackHandler(onBack = close)
+                                PasswordManagerHost(
+                                    passwordVaultRepository,
+                                    account = accountStatus,
+                                    onSignIn = { openSignIn(nav) },
+                                    onBack = close,
+                                )
+                            }
+                            // Write Email with AI (ADR 0031); opened from the keyboard, Back returns to the app the user was
+                            // writing in.
+                            is AppDestination.EmailWriter -> {
+                                val close = { nav.leave(destination) }
+                                BackHandler(onBack = close)
+                                val dictation = rememberDictation(settings) { change -> lifecycleScope.launch { repository.update(change) } }
+                                EmailWriterRoute(
+                                    model = email,
+                                    senderName = settings.emailSenderName,
+                                    onLink = { l ->
+                                        when (l) {
+                                            AiLink.UPGRADE -> nav.open(AppDestination.Plans())
+                                            AiLink.BUY_CREDITS -> nav.open(AppDestination.Plans(focusCredits = true))
+                                            AiLink.SIGN_IN -> openSignIn(nav)
+                                            AiLink.UPDATE_APP -> openStorePage(this@MainActivity)
+                                            else -> nav.open(AppDestination.Privacy)
+                                        }
+                                    },
+                                    onBack = close,
+                                    modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+                                    dictation = dictation,
+                                )
+                            }
                         }
-                        showFlow -> OnboardingScreen(
-                            state = flow,
-                            onNext = onboarding::next,
-                            onBack = onboarding::back,
-                            onSkip = onboarding::skip,
-                            onEdit = onboarding::edit,
-                            onReturnToKeyboardSetup = onboarding::returnToKeyboardSetup,
-                            accountContent = {
-                                OnboardingAccountContent(
-                                    state = signInState,
-                                    actions = actions,
-                                    googleAvailable = googleSource.isConfigured,
-                                    guestAvailable = graph.repository.guestSupported,
-                                    hasGuestSession = hasGuest,
-                                    accountStatus = accountStatus,
-                                )
-                            },
-                        )
-                        // Settings draw their own top app bar and handle the system-bar insets (no innerPadding).
-                        else -> SettingsScreen(
-                            settings, repository,
-                            navigator = settingsNav,
-                            themeAccess = themeAccess,
-                            systemDark = systemDark,
-                            keyboardReady = flow.ime.enabled && flow.ime.selected,
-                            account = accountStatus,
-                            accountLabel = accountLabel,
-                            onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                            fromKeyboard = fromKeyboard,
-                            onBackToTyping = { finishAndRemoveTask() },
-                            onRunSetup = {
-                                onboarding.restart()
-                                rerun = true
-                            },
-                            onOpenThemes = { id -> themesPreview = id; themesOpen = true; themesFromKeyboard = false },
-                            onOpenWordArt = { wordArtOpen = true },
-                            onOpenCreative = { creativeOpen = true },
-                            onOpenEmail = { emailOpen = true },
-                            onOpenPrivacy = { privacyRoute = PrivacyRoute.DASHBOARD.name },
-                            onOpenPasswordManager = { passwordManagerOpen = true },
-                            syncContent = { DictionarySyncRow(accountStatus) },
-                            accountContent = {
-                                AccountSection(
-                                    status = accountStatus,
-                                    label = accountLabel,
-                                    onSignIn = { signIn.reset(); signInGuestFirst = false; showSignIn = true },
-                                    onSignOut = { signIn.reset(); signIn.signOut() },
-                                )
-                                SettingsRow(
-                                    stringResource(R.string.plans_title),
-                                    onClick = { plansFromKeyboard = false; showPlans = true },
-                                    summary = stringResource(R.string.plans_account_summary),
-                                )
-                            },
-                            coreVersion = coreVersion,
-                            translationCatalog = ::loadTranslationCatalog,
-                        )
+                    }
+                } else {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        when (gate) {
+                            AppGate.UPDATE_REQUIRED -> UpdateRequiredScreen(
+                                onOpenStore = { openStorePage(this@MainActivity) },
+                                onDismiss = { updateDismissed = true },
+                                modifier = Modifier.padding(innerPadding),
+                            )
+                            AppGate.ONBOARDING -> OnboardingScreen(
+                                state = flow,
+                                onNext = onboarding::next,
+                                onBack = onboarding::back,
+                                onSkip = onboarding::skip,
+                                onEdit = onboarding::edit,
+                                onReturnToKeyboardSetup = onboarding::returnToKeyboardSetup,
+                            )
+                            AppGate.LOADING, AppGate.APP -> Unit
+                        }
                     }
                 }
             }

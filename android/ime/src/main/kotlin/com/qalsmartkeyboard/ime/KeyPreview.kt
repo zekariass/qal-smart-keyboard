@@ -41,6 +41,12 @@ object KeyPreview {
         return Placement(left, top)
     }
 
-    /** The bubble width for a key of width [keyWidth]: wider than the key (the finger covers it), never narrower than [minWidth]. */
-    fun width(keyWidth: Float, minWidth: Float): Float = maxOf(keyWidth * 1.3f, minWidth)
+    /** Figma "2 · Typing": the bubble is 52 x 60 dp, radius 12, [GAP_DP] above the key (popup surface, border and shadow). */
+    const val WIDTH_DP = 52f
+    const val HEIGHT_DP = 60f
+    const val RADIUS_DP = 12f
+    const val GAP_DP = 6f
+
+    /** The bubble width for a key of width [keyWidth]: [minWidth] (52 dp), or the key's own width where a key is wider. */
+    fun width(keyWidth: Float, minWidth: Float): Float = maxOf(keyWidth, minWidth)
 }

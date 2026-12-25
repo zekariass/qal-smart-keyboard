@@ -132,6 +132,90 @@ class UserDictionaryTest {
         assertFalse(engine.forgetUserWord("am", newWord))
     }
 
+    // ------------------------------------------------------------------ added against learned (U3.6)
+
+    private fun learn(d: UserDictionary, language: String, word: String, previous: String? = null) {
+        d.learn(language, word, previous)
+        d.learn(language, word, previous) // the second sighting learns it
+    }
+
+    @Test fun entriesTellAddedWordsFromLearnedOnes() {
+        val d = open()
+        d.add("en", "hello")
+        learn(d, "en", "zekey")
+        assertEquals(listOf(UserWord("hello", added = true), UserWord("zekey", added = false)), d.entries("en"))
+        assertEquals(1, d.learnedCount("en"))
+        assertEquals(0, d.learnedCount("am"))
+        // Adding a learned word on purpose makes it one of "my words"; learning an added word does not make it learned.
+        d.add("en", "zekey")
+        learn(d, "en", "hello")
+        assertEquals(listOf(UserWord("hello", added = true), UserWord("zekey", added = true)), d.entries("en"))
+        assertEquals(0, d.learnedCount("en"))
+    }
+
+    @Test fun theAddedMarkSurvivesARestart() {
+        val d = open()
+        d.add("am", "ሰላምታ")
+        learn(d, "am", "ቤተሰብ")
+        d.flush()
+        assertEquals(listOf(UserWord("ሰላምታ", true), UserWord("ቤተሰብ", false)).sortedBy { it.word }, open().entries("am"))
+    }
+
+    @Test fun clearLearnedKeepsTheAddedWordsAndDropsLearnedOnesPairsAndPendingSightings() {
+        val d = open()
+        val engine = CoreTestEnv.freshEngine()
+        d.attach(engine)
+        d.add("en", "hello")
+        learn(d, "en", "zekey", previous = "hello")
+        learn(d, "en", "selam", previous = "zekey")
+        d.learn("en", "later", null) // pending: one sighting
+        assertEquals(2, d.learnedCount("en"))
+
+        assertEquals(2, d.clearLearned("en"))
+        assertEquals(listOf(UserWord("hello", true)), d.entries("en"))
+        assertEquals(0, d.learnedCount("en"))
+        assertFalse(engine.forgetUserWord("en", "zekey")) // the running engine lost them too
+        assertTrue(engine.forgetUserWord("en", "hello")) // and kept the added word
+        d.learn("en", "later", null) // the pending sighting was cleared, so this is a first sighting again
+        assertFalse(d.words("en").contains("later"))
+        d.flush()
+        assertEquals(listOf(UserWord("hello", true)), open().entries("en"))
+    }
+
+    @Test fun clearLearnedForAllLanguagesCountsWhatItRemoved() {
+        val d = open()
+        learn(d, "en", "zekey")
+        learn(d, "om", "finfinnee")
+        d.add("om", "galatoomaa")
+        assertEquals(2, d.clearLearned())
+        assertEquals(0, d.clearLearned())
+        assertEquals(listOf("galatoomaa"), d.words("om"))
+        assertTrue(d.words("en").isEmpty())
+    }
+
+    @Test fun anOlderFileCountsTheNeverUsedWordsAsAdded() {
+        val lexicon = uniffi.qal_keyboard_core.Lexicon.newEmpty()
+        val ranker = uniffi.qal_keyboard_core.Ranker(lexicon)
+        lexicon.addUserWord("hello") // never used
+        lexicon.learnWord("zekey") // used once
+        val bytes = java.io.ByteArrayOutputStream().also { out ->
+            java.io.DataOutputStream(out).use { d ->
+                d.write("QUF2".toByteArray(Charsets.US_ASCII))
+                val dict = lexicon.exportUserDictionary()
+                d.writeInt(dict.size)
+                d.write(dict)
+                val big = ranker.exportUserBigrams()
+                d.writeInt(big.size)
+                d.write(big)
+                d.writeInt(0)
+            }
+        }.toByteArray()
+        store().write(UserDictionary.fileName("en"), bytes)
+        val d = open()
+        assertTrue(log.isEmpty())
+        assertEquals(listOf(UserWord("hello", true), UserWord("zekey", false)), d.entries("en"))
+    }
+
     // ------------------------------------------------------------------ second sighting (ADR 0007 D18)
 
     @Test fun aFirstSightingIsNotLearnedOrSuggested() {
@@ -352,14 +436,6 @@ class UserDictionaryTest {
         s.mode(amPhonetic)
         s.type("$newWordKeys ")
         assertEquals(listOf(newWord), r.learned)
-    }
-
-    @Test fun latinTypedInAbcIsNotLearnedForAnEthiopicLanguage() {
-        val r = Recorder()
-        val s = CoreTestEnv.Session(dictionary = r)
-        s.mode(TypingMode.abc("am"))
-        s.type("hello world ")
-        assertTrue(r.learned.isEmpty())
     }
 
     @Test fun explicitAddFromTheStrip() {

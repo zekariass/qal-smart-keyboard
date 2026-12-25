@@ -21,19 +21,25 @@ import androidx.customview.widget.ExploreByTouchHelper
 import com.qalsmartkeyboard.ime.KeyboardController
 import com.qalsmartkeyboard.ime.KeyboardMetrics
 import com.qalsmartkeyboard.ime.R
+import com.qalsmartkeyboard.ime.sticker.StickerHit
+import com.qalsmartkeyboard.ime.sticker.StickerRenderer
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
+import com.qalsmartkeyboard.ime.toolbar.ToolIcons
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The emoji search strip (ADR 0028), shown in place of the bar while the search is open and the normal keys are
- * back (Gboard behaviour): a back arrow (return to the panel), the query box and, to its right, the matching
- * emoji in one horizontally scrolling row (the recent ones while the query is empty). The keys type into the
- * query ([EmojiController.querySink]); tapping a result inserts it into the host field and leaves the search open.
- * Always as tall as the bar it replaces, so the keyboard keeps its height.
+ * The panel's search strip (ADR 0028, U2.5), shown in place of the bar while the search is open and the normal keys are
+ * back (Gboard behaviour): a back arrow (return to the tab it was opened from), the query box and, to its right, the
+ * matches in one horizontally scrolling row: emoji (the recent ones while the query is empty) when the search was opened on
+ * the Emoji tab, the bundled stickers when it was opened on the Stickers tab. The keys type into the
+ * query ([EmojiController.querySink]); tapping an emoji inserts it into the host field and leaves the search open; tapping a
+ * sticker inserts it the way the Stickers tab does ([onSticker]). Always as tall as the bar it replaces, so the keyboard
+ * keeps its height.
  */
 class EmojiSearchBar(context: Context) : View(context) {
     var controller: KeyboardController? = null
@@ -60,13 +66,28 @@ class EmojiSearchBar(context: Context) : View(context) {
     private var scrollX0 = 0f
     private val scroller = OverScroller(context)
     private var results: List<EmojiCell> = emptyList()
+    private var stickerHits: List<StickerHit> = emptyList()
+    private var forStickers = false
     private var query = ""
+    private val stickerRenderer = StickerRenderer()
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** A sticker of the results was tapped (the service inserts it, or opens the pack when the plan locks it). */
+    var onSticker: (StickerHit) -> Unit = {}
+
+    /** The bundled packs are locked by the plan (their results are dimmed with a lock). */
+    var stickersLocked: () -> Boolean = { false }
+
+    private val count: Int get() = if (forStickers) stickerHits.size else results.size
 
     /** Re-reads the query and results from the emoji state. */
     fun render() {
         val e = controller?.emoji ?: return
-        val changed = e.results !== results
+        val stickers = e.tab == EmojiTab.STICKERS
+        val changed = e.results !== results || e.stickerResults !== stickerHits || stickers != forStickers
         results = e.results
+        stickerHits = e.stickerResults
+        forStickers = stickers
         val q = e.query
         if (q != query) {
             query = q
@@ -91,7 +112,7 @@ class EmojiSearchBar(context: Context) : View(context) {
         resultsLeft = pillRect.right + 8f * d
     }
 
-    private fun maxScroll() = max(0f, results.size * cellW - (width - resultsLeft))
+    private fun maxScroll() = max(0f, count * cellW - (width - resultsLeft))
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         layoutPill()
@@ -121,7 +142,7 @@ class EmojiSearchBar(context: Context) : View(context) {
         val base = pillRect.centerY() - (text.descent() + text.ascent()) / 2f
         if (query.isEmpty()) {
             text.color = theme.hintText
-            canvas.drawText(context.getString(R.string.emoji_search), pillRect.left + pad, base, text)
+            canvas.drawText(context.getString(if (forStickers) R.string.sticker_search else R.string.emoji_search), pillRect.left + pad, base, text)
         } else {
             text.color = theme.keyText
             val tw = text.measureText(query)
@@ -135,24 +156,35 @@ class EmojiSearchBar(context: Context) : View(context) {
         // Results.
         canvas.save()
         canvas.clipRect(resultsLeft, 0f, width.toFloat(), h)
-        if (results.isEmpty()) {
-            if (controller?.emoji?.catalog != null && query.isNotBlank()) {
+        if (count == 0) {
+            if ((forStickers || controller?.emoji?.catalog != null) && query.isNotBlank()) {
                 text.color = theme.stripText
                 text.textSize = 13f * d
-                canvas.drawText(context.getString(R.string.emoji_no_results), resultsLeft + 4 * d, h / 2f - (text.descent() + text.ascent()) / 2f, text)
+                val msg = context.getString(if (forStickers) R.string.sticker_no_results else R.string.emoji_no_results)
+                canvas.drawText(msg, resultsLeft + 4 * d, h / 2f - (text.descent() + text.ascent()) / 2f, text)
             }
         } else {
             glyph.textSize = 26f * d
             val first = max(0, (scrollX0 / cellW).toInt())
             var i = first
-            while (i < results.size) {
+            val locked = forStickers && stickersLocked()
+            while (i < count) {
                 val x = resultsLeft + i * cellW - scrollX0
                 if (x >= width) break
                 if (i == pressed) {
                     fill.color = theme.pressed
                     canvas.drawRoundRect(x + 2 * d, 4 * d, x + cellW - 2 * d, h - 4 * d, 8 * d, 8 * d, fill)
                 }
-                canvas.drawText(results[i].text, x + cellW / 2f, h / 2f - (glyph.descent() + glyph.ascent()) / 2f, glyph)
+                if (forStickers) {
+                    val side = min(cellW, h) - 10 * d
+                    val save = if (locked) canvas.saveLayerAlpha(x, 0f, x + cellW, h, 110) else canvas.save()
+                    canvas.translate(x + (cellW - side) / 2f, (h - side) / 2f)
+                    stickerRenderer.draw(canvas, stickerHits[i].sticker.spec, side)
+                    canvas.restoreToCount(save)
+                    if (locked) ToolIcons.draw(context, canvas, ToolIcon.LOCK, x + cellW - 10 * d, h - 10 * d, 12f * d, theme.stripText, iconPaint, strokeScale = 1.4f)
+                } else {
+                    canvas.drawText(results[i].text, x + cellW / 2f, h / 2f - (glyph.descent() + glyph.ascent()) / 2f, glyph)
+                }
                 i++
             }
         }
@@ -174,7 +206,7 @@ class EmojiSearchBar(context: Context) : View(context) {
     private fun resultAt(x: Float): Int {
         if (x < resultsLeft) return -1
         val i = ((x - resultsLeft + scrollX0) / cellW).toInt()
-        return if (i in results.indices) i else -1
+        return if (i in 0 until count) i else -1
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -210,7 +242,7 @@ class EmojiSearchBar(context: Context) : View(context) {
                         val i = resultAt(e.x)
                         if (i >= 0 && i == pressed) {
                             haptic(c)
-                            c.emoji.insert(results[i].text)
+                            if (forStickers) onSticker(stickerHits[i]) else c.emoji.insert(results[i].text)
                         }
                     }
                 } else if (!onBack) {
@@ -268,7 +300,7 @@ class EmojiSearchBar(context: Context) : View(context) {
         override fun getVisibleVirtualViews(ids: MutableList<Int>) {
             layoutPill()
             ids += backId
-            for (i in results.indices) {
+            for (i in 0 until count) {
                 val x = resultsLeft + i * cellW - scrollX0
                 if (x + cellW > resultsLeft && x < width) ids += resultBase + i
             }
@@ -281,15 +313,19 @@ class EmojiSearchBar(context: Context) : View(context) {
                 node.contentDescription = context.getString(R.string.emoji_search_close)
             } else {
                 val i = id - resultBase
-                val cell = results.getOrNull(i)
-                if (cell == null) {
+                val name = if (forStickers) {
+                    stickerHits.getOrNull(i)?.sticker?.label?.let { if (stickersLocked()) context.getString(R.string.sticker_pack_item_locked_desc, it) else it }
+                } else {
+                    results.getOrNull(i)?.entry?.name
+                }
+                if (name == null) {
                     node.contentDescription = ""
                     node.setBoundsInParent(Rect(0, 0, 1, 1))
                     return
                 }
                 val x = resultsLeft + i * cellW - scrollX0
                 b.set(max(x, resultsLeft).toInt(), 0, ceil(min(x + cellW, width.toFloat())).toInt(), height)
-                node.contentDescription = cell.entry.name
+                node.contentDescription = name
             }
             node.className = Button::class.java.name
             node.setBoundsInParent(b)
@@ -300,7 +336,13 @@ class EmojiSearchBar(context: Context) : View(context) {
         override fun onPerformActionForVirtualView(id: Int, action: Int, arguments: Bundle?): Boolean {
             if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false
             val c = controller ?: return false
-            if (id == backId) c.emoji.closeSearch() else results.getOrNull(id - resultBase)?.let { c.emoji.insert(it.text) } ?: return false
+            if (id == backId) {
+                c.emoji.closeSearch()
+            } else if (forStickers) {
+                onSticker(stickerHits.getOrNull(id - resultBase) ?: return false)
+            } else {
+                results.getOrNull(id - resultBase)?.let { c.emoji.insert(it.text) } ?: return false
+            }
             sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED)
             return true
         }

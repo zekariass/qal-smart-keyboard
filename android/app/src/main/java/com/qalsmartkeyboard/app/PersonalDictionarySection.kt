@@ -1,130 +1,63 @@
 package com.qalsmartkeyboard.app
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import com.qalsmartkeyboard.app.settings.SettingsNote
-import com.qalsmartkeyboard.app.settings.SettingsRow
 import com.qalsmartkeyboard.ime.userdict.UserDictionary
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val PAGE = 50
+/** One word of the personal dictionary: in which typing [language], and whether the user [added] it (else the keyboard learned it). */
+data class PersonalWord(val language: String, val word: String, val added: Boolean)
 
 /**
- * "Personal dictionary" (A1.8): one row per language with its word count, which opens the words (each with a delete
- * button), and "Clear all". Reads and edits the same process-wide [UserDictionary] as the keyboard, so a deletion is
- * also applied to a running keyboard. Words are shown on screen only, never logged.
+ * What the personal dictionary page reads and changes (A1.8, U3.6). In the app it is the keyboard's own [UserDictionary]
+ * ([UserDictionaryWords]); tests give it a fake, since the JVM has no native core. Words are for the screen only, never logged.
  */
-@Composable
-fun PersonalDictionarySection(modifier: Modifier = Modifier) {
-    val dictionary = UserDictionary.get(LocalContext.current)
-    var words by remember { mutableStateOf<Map<String, List<String>>?>(null) }
-    var confirmClear by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
+interface PersonalWordsSource {
+    /** The typing languages the dictionary keeps words for, in display order. */
+    val languages: List<String>
 
-    fun refresh() {
-        words = UserDictionary.LANGUAGES.associateWith { dictionary.words(it) }
-    }
-    LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { dictionary.load() }
-        refresh()
-    }
+    /** Every word of every language (loading the stored dictionary first). Off the main thread. */
+    suspend fun load(): List<PersonalWord>
 
-    Column(modifier) {
-        SettingsNote(stringResource(R.string.pd_body))
-        val all = words
-        if (all == null) {
-            SettingsNote(stringResource(R.string.pd_loading))
-        } else {
-            UserDictionary.LANGUAGES.forEach { lang ->
-                LanguageWords(lang, all[lang].orEmpty(), onDelete = { w ->
-                    dictionary.forget(lang, w)
-                    refresh()
-                })
-            }
-            if (all.values.any { it.isNotEmpty() }) {
-                SettingsRow(stringResource(R.string.pd_clear_all), onClick = { confirmClear = true }, titleColor = MaterialTheme.colorScheme.error)
-            }
+    /** Adds [word] on purpose; false if it is not acceptable (empty, has a space, too long) or the dictionary is full. */
+    suspend fun add(language: String, word: String): Boolean
+
+    suspend fun forget(language: String, word: String)
+
+    /** Removes the words learned from typing (and the learned word pairs) in every language, keeping the added ones; returns how many words went. */
+    suspend fun clearLearned(): Int
+}
+
+/**
+ * The keyboard's process-wide [UserDictionary] as a [PersonalWordsSource]: the same instance the keyboard service uses, so a
+ * change is applied to a running keyboard at once. The dictionary is only opened when the page first needs it.
+ */
+class UserDictionaryWords(private val context: Context) : PersonalWordsSource {
+    private val dictionary: UserDictionary by lazy { UserDictionary.get(context) }
+
+    override val languages: List<String> get() = UserDictionary.LANGUAGES
+
+    override suspend fun load(): List<PersonalWord> = withContext(Dispatchers.IO) {
+        dictionary.load()
+        UserDictionary.LANGUAGES.flatMap { language ->
+            dictionary.entries(language).map { PersonalWord(language, it.word, it.added) }
         }
     }
 
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.pd_clear_title)) },
-            text = { Text(stringResource(R.string.pd_clear_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmClear = false
-                    scope.launch {
-                        dictionary.clearAll()
-                        refresh()
-                    }
-                }) { Text(stringResource(R.string.pd_clear_confirm)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.pd_cancel)) } },
-        )
+    override suspend fun add(language: String, word: String): Boolean = withContext(Dispatchers.IO) { dictionary.add(language, word) }
+
+    override suspend fun forget(language: String, word: String) {
+        withContext(Dispatchers.IO) { dictionary.forget(language, word) }
     }
+
+    override suspend fun clearLearned(): Int = withContext(Dispatchers.IO) { dictionary.clearLearned() }
 }
 
 @Composable
-private fun LanguageWords(language: String, words: List<String>, onDelete: (String) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf(PAGE) }
-    if (words.isEmpty()) {
-        ListItem(
-            headlineContent = { Text(languageName(language)) },
-            supportingContent = { Text(stringResource(R.string.pd_empty)) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-        )
-        return
-    }
-    SettingsRow(
-        title = languageName(language),
-        summary = pluralStringResource(R.plurals.pd_word_count, words.size, words.size),
-        onClick = { expanded = !expanded },
-        trailing = {
-            Icon(
-                painterResource(if (expanded) R.drawable.ic_settings_collapse else R.drawable.ic_settings_expand),
-                contentDescription = stringResource(if (expanded) R.string.pd_hide else R.string.pd_show),
-            )
-        },
-    )
-    if (expanded) {
-        words.take(shown).forEach { w ->
-            ListItem(
-                headlineContent = { Text(w) },
-                trailingContent = {
-                    IconButton(onClick = { onDelete(w) }) {
-                        Icon(painterResource(R.drawable.ic_settings_close), contentDescription = stringResource(R.string.pd_delete_description, w))
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.padding(start = 16.dp),
-            )
-        }
-        if (words.size > shown) TextButton(onClick = { shown += PAGE }, modifier = Modifier.padding(start = 16.dp)) { Text(stringResource(R.string.pd_show_more)) }
-    }
+fun rememberUserDictionaryWords(): PersonalWordsSource {
+    val context = LocalContext.current.applicationContext
+    return remember(context) { UserDictionaryWords(context) }
 }

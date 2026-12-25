@@ -15,37 +15,52 @@ object ThemeCatalog {
 
     val all: List<KeyboardTheme> = listOf(
         // ---- Free
+        // Classic Light / Classic Dark follow docs/specs/design-tokens-2026-12.md ("Keyboard" table, ADR 0053). Every other
+        // theme below keeps its own palette. Two spec values are adjusted to keep this file's contrast rules (hintText).
         theme(
             id = "classic_light",
             name = "Classic Light",
             tier = ThemeTier.FREE,
             isLight = true,
-            bgTop = 0xFFE4E5EA,
-            key = 0xFFFFFFFF,
-            special = 0xFFC9CBD3,
-            pressed = 0xFFA9ABB5,
-            accent = 0xFF2E7D32,
-            onAccent = 0xFFFFFFFF,
-            accentText = 0xFF2E7D32,
-            keyText = 0xFF1B1B1F,
-            hintText = 0xFF4F505A,
-            cornerRadiusDp = 6f,
+            bgTop = 0xFFECEDF2, // kb/board
+            key = 0xFFFFFFFF, // kb/key
+            special = 0xFFD3D5DF, // kb/key-fn
+            pressed = 0xFFD3D5DF, // kb/key-pressed
+            accent = 0xFF6B3FE6, // accent/default
+            onAccent = 0xFFFFFFFF, // text/on-accent
+            accentText = 0xFF6B3FE6,
+            keyText = 0xFF1A1A20, // kb/text
+            // Spec kb/hint is #9A9CAD (1.9:1 on the function keys); #6E7080 meets the 3:1 hint rule on every fill.
+            hintText = 0xFF6E7080,
+            shadow = 0xFFB9BBC8, // kb/key-shadow, solid
+            shadowAlpha = 0xFF,
+            cornerRadiusDp = KEY_RADIUS_DP,
+            stripDivider = 0xFFD4D6E0, // border/default
+            popupBg = 0xFFFFFFFF, // kb/popup
+            popupBorder = 0xFFD4D6E0, // border/default
         ),
         theme(
             id = "classic_dark",
             name = "Classic Dark",
             tier = ThemeTier.FREE,
             isLight = false,
-            bgTop = 0xFF1B1B1F,
-            key = 0xFF3A3B40,
-            special = 0xFF2A2B30,
-            pressed = 0xFF5A5C66,
-            accent = 0xFF2E7D32,
-            onAccent = 0xFFFFFFFF,
-            accentText = 0xFF66BB6A,
-            keyText = 0xFFF1F1F4,
-            hintText = 0xFFBEBFC6,
-            cornerRadiusDp = 6f,
+            bgTop = 0xFF121216, // kb/board
+            key = 0xFF2C2D37, // kb/key
+            special = 0xFF3E3F4B, // kb/key-fn
+            pressed = 0xFF5B5D6D, // kb/key-pressed
+            accent = 0xFF7F56F5, // accent/default (dark)
+            onAccent = 0xFFFFFFFF, // text/on-accent
+            // The accent itself is 2.96:1 on a key; a lighter violet reads 6.3:1 on the key, 8.6:1 on the board, 5.0:1 on the popup.
+            accentText = 0xFFB9A2FF,
+            keyText = 0xFFF4F4F8, // kb/text
+            // Spec kb/hint is #80828F (1.7:1 on a pressed key); #B8BAC8 meets the 3:1 hint rule on every fill.
+            hintText = 0xFFB8BAC8,
+            shadow = 0xFF08080A, // kb/key-shadow, solid
+            shadowAlpha = 0xFF,
+            cornerRadiusDp = KEY_RADIUS_DP,
+            stripDivider = 0xFF3B3C48, // border/default
+            popupBg = 0xFF3B3C48, // kb/popup
+            popupBorder = 0xFF5B5D6D, // kb/key-pressed: an edge that shows on the popup fill
         ),
         theme(
             id = "minimal_white",
@@ -836,6 +851,9 @@ object ThemeCatalog {
     /** Classic Light or Classic Dark: what "System" shows and what a theme that is not available falls back to. */
     fun classic(light: Boolean): KeyboardTheme = if (light) classicLight else classicDark
 
+    /** Key corner radius of the two classics (Dimensions: radius/key = 8 dp). Other themes keep their own radius. */
+    private const val KEY_RADIUS_DP = 8f
+
     private const val WARN_LIGHT = 0xFF8A5100
     private const val WARN_DARK = 0xFFFFB74D
 
@@ -863,6 +881,12 @@ object ThemeCatalog {
         border: Long = 0,
         shadow: Long = 0,
         cornerRadiusDp: Float,
+        /** Opacity of [shadow] (0-255); the default is about one third, the classics draw a solid shadow. */
+        shadowAlpha: Int = 0x55,
+        stripDivider: Long? = null,
+        popupBg: Long? = null,
+        popupText: Long? = null,
+        popupBorder: Long? = null,
     ) = KeyboardTheme(
         id = id,
         name = name,
@@ -881,15 +905,15 @@ object ThemeCatalog {
         hintText = hintText.toInt(),
         border = border.toInt(),
         borderWidthDp = if (border != 0L) 1f else 0f,
-        shadow = if (shadow != 0L) ((shadow and 0xFFFFFF) or 0x55000000).toInt() else 0,
+        shadow = if (shadow != 0L) ((shadow and 0xFFFFFF) or (shadowAlpha.toLong() shl 24)).toInt() else 0,
         shadowDyDp = if (shadow != 0L) 1f else 0f,
         cornerRadiusDp = cornerRadiusDp,
         stripBg = bgTop.toInt(),
         stripText = keyText.toInt(),
-        stripDivider = special.toInt(),
+        stripDivider = (stripDivider ?: special).toInt(),
         warn = (if (isLight) WARN_LIGHT else WARN_DARK).toInt(),
-        popupBg = key.toInt(),
-        popupText = keyText.toInt(),
-        popupBorder = pressed.toInt(),
+        popupBg = (popupBg ?: key).toInt(),
+        popupText = (popupText ?: keyText).toInt(),
+        popupBorder = (popupBorder ?: pressed).toInt(),
     )
 }

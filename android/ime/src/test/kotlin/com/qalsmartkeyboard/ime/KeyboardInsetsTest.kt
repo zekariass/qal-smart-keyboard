@@ -96,18 +96,48 @@ class KeyboardInsetsTest {
         assertEquals(42f, KeyboardMetrics.rowHeightDp(42f, 1f, 7, 411, 914), 0.01f)
     }
 
+    /** U0.4 (Dimensions): 48 dp keys, 8 dp between rows, 6 dp between keys, a 48 dp bar; the key-height setting scales from it. */
+    @Test fun defaultGeometryFollowsTheDesignTokens() {
+        assertEquals(48f, KeyboardMetrics.KEY_HEIGHT_DP, 0f)
+        assertEquals(8f, KeyboardMetrics.ROW_GAP_DP, 0f)
+        assertEquals(6f, KeyboardMetrics.KEY_GAP_DP, 0f)
+        assertEquals(56f, KeyboardMetrics.ROW_DP, 0f)
+        assertEquals(48f, CandidateStripView.HEIGHT_DP, 0f)
+        assertEquals(KeyboardMetrics.ROW_DP, KeyboardLayout(Page.LETTERS, emptyList()).rowHeightDp, 0f)
+        // On a roomy portrait phone the row height is the default, and the user's scale multiplies it.
+        assertEquals(56f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 411, 914), 0.01f)
+        assertEquals(56f * 1.3f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP * 1.3f, 1.3f, 5, 411, 914), 0.01f)
+    }
+
     @Test fun landscapeRowsAreShorterAndFitTheScreen() {
-        val h = KeyboardMetrics.rowHeightDp(50f, 1f, 5, screenWidthDp = 914, screenHeightDp = 411)
+        // A wide screen held sideways that is neither a phone (its own 38 dp rule, U5.4) nor a tablet (U5.5).
+        val h = KeyboardMetrics.rowHeightDp(50f, 1f, 5, screenWidthDp = 960, screenHeightDp = 540)
         assertTrue("landscape row $h", h < 50f * KeyboardMetrics.LANDSCAPE_FACTOR + 0.01f)
-        assertTrue("keys use at most their share of the height", h * 5 <= 411 * KeyboardMetrics.LANDSCAPE_SHARE + 0.01f)
+        assertTrue("keys use at most their share of the height", h * 5 <= 540 * KeyboardMetrics.LANDSCAPE_SHARE + 0.01f)
         assertTrue(h >= KeyboardMetrics.MIN_ROW_DP)
     }
 
-    @Test fun aPhoneHeldSidewaysGetsCompactRowsAndBar() {
+    /** U5.4 (Figma `35:792`): 38 dp keys (row pitch 38 + the 8 dp row gap) and a 40 dp bar on a phone held sideways. */
+    @Test fun aPhoneHeldSidewaysGetsThirtyEightDpKeysAndAFortyDpBar() {
         assertTrue(KeyboardMetrics.isShortLandscape(914, 411))
-        // Four letter rows (no number row) stay as short as five were; the freed height goes to the app.
-        assertEquals(KeyboardMetrics.SHORT_LANDSCAPE_ROW_DP, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 914, 411), 0.01f)
+        assertEquals(38f, KeyboardMetrics.SHORT_LANDSCAPE_KEY_DP, 0f)
+        assertEquals(46f, KeyboardMetrics.SHORT_LANDSCAPE_ROW_DP, 0f)
+        for ((w, h) in listOf(914 to 411, 891 to 411, 640 to 360, 800 to 360)) {
+            // Four letter rows (no number row): the default row is 46 dp, whatever the layout's own height asked for before.
+            assertEquals("$w x $h", 46f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 4, w, h), 0.01f)
+            assertEquals("$w x $h", 40f, KeyboardMetrics.barHeightDp(w, h), 0.01f)
+        }
         assertEquals(CandidateStripView.COMPACT_HEIGHT_DP, KeyboardMetrics.barHeightDp(914, 411), 0.01f)
+        // The key-height setting scales the pitch from the 100 % value.
+        assertEquals(46f * 1.3f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP * 1.3f, 1.3f, 4, 914, 411), 0.01f)
+        assertEquals(46f * 0.8f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP * 0.8f, 0.8f, 4, 914, 411), 0.01f)
+    }
+
+    @Test fun aLayoutWithManyRowsShrinksToItsShareOfAShortLandscapeScreen() {
+        // Six rows of 46 dp would take 276 of 360 dp; they are held to the share, never below the touch minimum.
+        val h = KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 6, 640, 360)
+        assertEquals(360 * KeyboardMetrics.SHORT_LANDSCAPE_SHARE / 6, h, 0.01f)
+        assertTrue(h >= KeyboardMetrics.MIN_ROW_DP)
     }
 
     @Test fun portraitAndTabletsKeepTheFullSizeRowsAndBar() {
@@ -115,7 +145,11 @@ class KeyboardInsetsTest {
             assertFalse("$w x $h", KeyboardMetrics.isShortLandscape(w, h))
             assertEquals(CandidateStripView.HEIGHT_DP, KeyboardMetrics.barHeightDp(w, h), 0.01f)
         }
-        assertEquals(37.5f, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 1280, 800), 0.01f)
+        // U5.5: a tablet's landscape rows are at most 52 dp keys plus the row gap; a layout's own row height keeps its ratio.
+        // U5.5b: with five rows the 1280 x 800 window fits them to 40 % with the bar: (320 - 48 - 8) / 5 = 52.8 dp pitch.
+        assertEquals(52.8f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 5, 1280, 800), 0.01f)
+        assertEquals(60f, KeyboardMetrics.rowHeightDp(KeyboardMetrics.ROW_DP, 1f, 4, 1280, 800), 0.01f)
+        assertEquals(50f * 60f / 56f, KeyboardMetrics.rowHeightDp(50f, 1f, 4, 1280, 800), 0.01f)
     }
 
     @Test fun keyHeightSettingIsHonouredInBothOrientations() {

@@ -98,7 +98,7 @@ class AiPanelHeightTest {
         val density = 2f
         val keys = (260 * density).roundToInt()
         val width = (360 * density).roundToInt()
-        // A 360 x 640 dp phone with 3-button navigation: 60 % of 640 = 384 dp, minus the 44 dp bar and 56 dp of insets.
+        // A 360 x 640 dp phone with 3-button navigation: 60 % of 640 = 384 dp, minus the 48 dp bar and 56 dp of insets.
         val window = (640 * density).roundToInt()
         val inset = (56 * density).roundToInt()
         val ai = KeyboardMetrics.aiPanelHeightInWindowPx(keys, density, width, window, inset)
@@ -211,8 +211,8 @@ class AiPanelHeightTest {
             measure(view, dp(360f))
             val row = view.buttonRow()!!
             val labels = (0 until row.childCount).map { (row.getChildAt(it) as TextView).text.toString() }
-            assertEquals(lang, ui.getString(R.string.ai_cancel), labels.last())
-            assertEquals(lang, 5, labels.size)
+            // U2.1 C: three labelled actions (↻ another version is in the header).
+            assertEquals(lang, listOf(ui.getString(R.string.ai_replace_text), ui.getString(R.string.ai_insert_at_cursor), ui.getString(R.string.ai_copy)), labels)
             // Every button lies inside the row and the row inside the panel: nothing is cut off at the right edge.
             assertEquals(lang, labels.size, row.fullyVisible().size)
             val loc = IntArray(2).also { row.getLocationInWindow(it) }

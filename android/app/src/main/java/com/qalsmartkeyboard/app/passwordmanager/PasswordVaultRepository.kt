@@ -172,6 +172,19 @@ class PasswordVaultRepository(
      *  decrypted entries; auto-lock deadlines that passed are applied lazily by [isUnlocked]. */
     val unlocked: StateFlow<Boolean> = unlockedState.asStateFlow()
 
+    /**
+     * When the open session was unlocked (or last confirmed by a reveal prompt), on [elapsedClock], for the password
+     * manager's reveal re-auth (U5.2). Memory only; set by every unlock and create, cleared by every lock.
+     */
+    internal val unlockMoment = VaultUnlockMoment(elapsedClock)
+
+    /**
+     * Wrong master passwords typed to show a secret on a phone without a screen lock (U5.2b), on [elapsedClock]. Memory
+     * only; kept here rather than in the screen, so closing and reopening the dialog or the password manager does not
+     * reset it.
+     */
+    internal val revealPasswordThrottle = RevealPasswordThrottle(elapsedClock)
+
     private val syncStateFlow = MutableStateFlow(VaultSyncState(lastSyncedAt = prefs.getLong(KEY_LAST_SYNC, 0L).takeIf { it > 0 },
         recoveryKeyReplaced = prefs.contains(KEY_RECOVERY_REPLACED)))
 
@@ -313,6 +326,7 @@ class PasswordVaultRepository(
         graces.clear()
         session?.lock()
         decrypted = null
+        unlockMoment.clear()
         unlockedState.value = false
         mainHandler.removeCallbacks(autoLockTask)
         for (listener in lockListeners) runCatching { listener() }
@@ -329,6 +343,7 @@ class PasswordVaultRepository(
             backgroundedAt = elapsedClock()
             mainHandler.post { armAutoLockTimer() }
         }
+        unlockMoment.mark()
         unlockedState.value = true
     }
 

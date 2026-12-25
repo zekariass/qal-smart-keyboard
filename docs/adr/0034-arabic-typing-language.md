@@ -82,14 +82,15 @@ The standard Arabic arrangement (Windows Arabic 101, as on Android keyboards), v
   the logical start). `؟` ends a sentence for the AI toolbar's "sentence before the cursor".
 
 ### 5. Configuration everywhere
-- `LanguageRules.KNOWN` = am, ti, om, en, **ar**; `LanguageRules.OPT_IN` = {ar}. **New users** get Arabic in the list,
-  switched off; **existing users** get it appended switched off by `KeyboardSettings.sanitized()` (the same migration
-  that appends any missing known language). Their order and choices are untouched.
+- `LanguageRules.KNOWN` = am, ti, om, en, **ar**. **Arabic is on by default (owner, 2026-12-24)**, like the other
+  languages; it replaces the original opt-in (`LanguageRules.OPT_IN`, removed). **Existing installs** get it switched on
+  once when settings written under schema 1 are first read (schema 2); switching it off afterwards sticks. Their order
+  is untouched.
 - Allowed mode for `ar`: `LATIN_PASSTHROUGH` only. The contract's enum names "keys commit what they show" that way, and
   the backend accepts only that mode for a non-Ge'ez language; the keyboard picks the Arabic layout from the language,
   not from this value. Settings shows no mode choice for Arabic.
 - `LanguageCatalog`, `KeyboardLabels` (`languageAr`, `spokenArabicKeys`, `keyArabic*`), the settings screen's
-  `languageName()`, onboarding (`lang_ar` = "Arabic (العربية)", unchecked by default), the AI language lists
+  `languageName()`, onboarding (`lang_ar` = "Arabic (العربية)", checked by default since 2026-12-24), the AI language lists
   (`AiLanguages.ALL`, `ServerAiActions.PLAIN_LANGUAGES`) and the settings' "translate into" chips. A translation the
   server cannot do yet fails with the existing "language not supported" message; nothing is faked.
 - Voice typing: Arabic recognition tag `ar-<region>` when the device is set to Arabic, then `ar-SA`. The voice picker

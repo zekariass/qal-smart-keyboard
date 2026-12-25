@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pvx_title">Privacy &amp; data</string>
+    <string name="pvx_promise">What you type stays on this phone. Only what you allow below is ever sent.</string>
+    <string name="pvx_group_ai">AI</string>
+    <string name="pvx_group_improve">Help improve Zekey</string>
+    <string name="pvx_group_more">More choices</string>
+    <string name="pvx_group_legal">Terms and notices</string>
+    <string name="pvx_group_handling">How your data is handled</string>
+    <string name="pvx_group_data">Your data</string>
+    <string name="pvx_short_ai">Sends only text you run an AI action on</string>
+    <string name="pvx_short_history">Encrypted · off by default</string>
+    <string name="pvx_short_style">AI results follow your style</string>
+    <string name="pvx_short_analytics">Counts features used, never text</string>
+    <string name="pvx_short_feedback">Comments you add to AI ratings</string>
+    <string name="pvx_short_audio">Audio is never kept by default</string>
+    <string name="pvx_short_community">Share words and corrections to improve languages</string>
+    <string name="pvx_short_marketing">News about new features and offers</string>
+    <string name="pvx_short_creative">Drawings backed up on our server · not end-to-end encrypted</string>
+    <string name="pvx_short_payment">Given when you set up a payment</string>
+    <string name="pvx_download">Download my data</string>
+    <string name="pvx_delete_account">Delete account</string>
+    <string name="pvx_delete_account_sub">Removes your account and cloud data after 14 days</string>
+    <string name="pvx_details">Details</string>
+    <string name="pvx_hide_details">Hide details</string>
+    <string name="pvx_details_for">Details: %1$s</string>
+    <string name="pvx_hide_details_for">Hide details: %1$s</string>
+    <string name="pvx_expanded">Expanded</string>
+    <string name="pvx_collapsed">Collapsed</string>
+</resources>

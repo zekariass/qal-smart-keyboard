@@ -12,11 +12,15 @@
     <string name="top_bar_candidate_add">Galmee jechootaa keessanitti dabalaa</string>
     <string name="top_bar_candidate_autocorrect">%1$s, ofumaan sirreessuu</string>
     <string name="top_bar_back_to_tools">Gara meeshaaleetti deebi\'i</string>
+    <string name="top_bar_write">Barreessi</string>
+    <string name="top_bar_write_with_ai">AI\'n barreessi</string>
+    <string name="top_bar_candidate_insert">%1$s, iddoo duwwaan wajjin galfama</string>
+    <string name="top_bar_candidate_keep_typed">Waan barreessitan eegaa: %1$s</string>
     <string name="monetisation_credits_message">Kireedii AI %1$d hafeera · Premium dabalata kenna</string>
     <string name="monetisation_no_credits_message">Kireedii AI hin hafne · Premium bitadhaa yookaan kireedii dabalaa</string>
     <string name="monetisation_banner_description">%1$s. %2$s</string>
     <!-- Accessibility: keys -->
-    <string name="key_globe_long_action">Qindaa\'ina furtuu jijjiiraa</string>
+    <string name="key_globe_long_action">Afaan fi barreessuu</string>
     <string name="key_emoji_description">Emojii</string>
     <!-- Emoji panel -->
     <string name="emoji_back_to_keys">Gara kiiboordiitti deebi\'aa</string>
@@ -146,13 +150,8 @@
     <string name="ai_direction_swap">Afaanota wal jijjiiraa</string>
     <string name="translate_detect">Adda baasi</string>
     <string name="translate_detect_language">Afaan adda baasi</string>
-    <string name="translate_hint">Hiikuuf barreessaa</string>
-    <string name="translate_use_sentence">Hima dhumaa</string>
-    <string name="translate_source_sentence">Hima dhumaa</string>
-    <string name="translate_settings">Qindaa\'ina hiikkaa</string>
     <string name="translate_from_title">Afaan madda</string>
     <string name="translate_into_title">Afaan galmaa</string>
-    <string name="translate_input_spoken">Barreeffama hiikamu: %1$s</string>
     <string name="translate_direction_spoken">%1$s irraa gara %2$s tti</string>
     <string name="ai_assist_title">Gargaarsa AI</string>
     <string name="ai_panel_back">Deebi\'aa</string>
@@ -347,7 +346,6 @@
     <string name="voice_mic_stop">Sagaleedhaan barreessuu dhaabaatii barreeffama galchaa</string>
     <string name="voice_language_chip">Afaan sagaleedhaan barreessuu: %1$s. Jijjiiraa</string>
     <string name="voice_back">Gara kiiboordiitti deebi\'aa</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">Dhaabaatii barreeffama galchaa</string>
     <string name="voice_start">Sagaleedhaan barreessuu jalqabaa</string>
     <string name="voice_retry">Irra deebi\'aa yaalaa</string>
@@ -368,7 +366,6 @@
     <string name="voice_selected">Filatame</string>
     <string name="voice_err_language">Sagaleedhaan barreessuun %1$s tajaajila dubbii bilbila kanaa irratti hin argamu. Ingiliffa yaalaa, ykn tajaajila dubbii Google buufadhaa ykn haaromsaa.</string>
     <string name="voice_err_language_other">Sagaleedhaan barreessuun %1$s tajaajila dubbii bilbila kanaa irratti hin argamu. Afaan biraa yaalaa, ykn tajaajila dubbii Google buufadhaa ykn haaromsaa.</string>
-    <string name="voice_err_language_maybe">Sagaleedhaan barreessuun %1$s tajaajila dubbii bilbila kanaa irratti argamuu dhiisuu danda\'a. Irra deebi\'aa yaalaa, Ingiliffa yaalaa, ykn tajaajila dubbii Google buufadhaa ykn haaromsaa.</string>
     <string name="voice_err_language_download">Sagaleedhaan barreessuun %1$s bilbila kana irratti afaan buufachuu ykn walqunnamtii interneetii barbaada. Interneetii wajjin walqunnamaa, ykn qindaa\'ina sagaleedhaan barreessuu bilbila keessanii keessatti afaanicha buufadhaa.</string>
     <string name="voice_err_network">Sagaleedhaan barreessuun amma walqunnamtii interneetii barbaada. Walqunnamtii keessan mirkaneessaatii irra deebi\'aa yaalaa.</string>
     <string name="voice_err_audio">Maayikiroofooniin hin argamu. Appiin biraa fayyadamaa jiraachuu danda\'a, ykn hayyamni maayikiroofoonii qindaa\'ina bilbila keessanii keessatti cufamuu danda\'a.</string>
@@ -414,6 +411,8 @@
     <string name="kb_key_switch_to_abc">Gara furtuuwwan Laatinii ABC tti jijjiiraa</string>
     <string name="kb_key_numbers_symbols">Lakkoofsotaa fi mallattoolee</string>
     <string name="kb_key_more_symbols">Mallattoolee dabalataa</string>
+    <string name="kb_key_birr">Birrii</string>
+    <string name="kb_key_ethiopic_numerals_toggle">Lakkoofsota Gi\'iizii</string>
     <string name="kb_key_letters">Qubeelee</string>
     <string name="kb_key_switch_language">Afaan jijjiiraa</string>
     <string name="kb_key_shift">Shift</string>
@@ -612,6 +611,12 @@
     <string name="tool_password_manager">Jecha icciitii</string>
     <string name="tool_settings">Qindaa\'ina</string>
     <string name="tool_locked">%1$s, cufameera</string>
+    <string name="tool_group_write">Barreessi</string>
+    <string name="tool_group_insert">Galchi</string>
+    <string name="tool_group_utilities">Meeshaalee</string>
+    <string name="tool_group_keyboard">Kiiboordii fi iccitii</string>
+    <string name="tool_pro">%1$s, Pro</string>
+    <string name="tool_on_bar">%1$s, baarii irra jira</string>
     <string name="clip_clear_all">Hunda haqaa</string>
     <string name="clip_empty">Barreeffamni isin garagalchitan asitti mul\'ata</string>
     <string name="clip_history_off">Seenaan kuusaa garagalchaa cufameera</string>
@@ -633,6 +638,14 @@
     <string name="ai_output_more_languages">Afaanota dabalataa</string>
     <!-- Key layouts and the Layout panel (ADR 0043). DRAFT (N9). -->
     <string name="tool_layout">Tartiiba furtuu</string>
+    <!-- U1.2 language & typing sheet (globe long-press) -->
+    <string name="lang_sheet_title">Afaan fi barreessuu</string>
+    <string name="lang_sheet_manage">Bulchi</string>
+    <string name="lang_mode_phonetic">Foonetikii</string>
+    <string name="lang_desc_abc">Qubee Laatinii akkuma barreeffametti</string>
+    <string name="lang_desc_autocorrect_on">%1$s · ofumaan sirreessuu banaa</string>
+    <string name="lang_desc_autocorrect_off">%1$s · ofumaan sirreessuu cufaa</string>
+    <string name="lang_row_spoken">%1$s, %2$s</string>
     <string name="layout_panel_title">Tartiiba furtuu · %1$s</string>
     <string name="layout_fidel_two_key">Furtuu lamaan</string>
     <string name="layout_fidel_long_press">Dheeressee tuquun</string>
@@ -999,4 +1012,71 @@
     <string name="ai_replace_refused">Barreeffamni asii waan jijjiirameef homtuu bakka hin buufamne. Galchaa ykn waraabaa.</string>
     <string name="ai_source_before_cursor">Barreeffama kursariin dura jiru</string>
     <string name="ai_using_cue">Fayyadamaa jira: %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">Hojiiwwan AI har\'aa %1$d fayyadamtaniittu</string>
+    <string name="ai_limit_body_reset">Hojiiwwan AI keessanii %1$s haaromfamu. Barreessuun, yaadonni fi kan hafe kiiboordii akkuma duraatti hojjetu.</string>
+    <string name="ai_state_typing_works">Barreessuun, yaadonni fi kan hafe kiiboordii akkuma duraatti hojjetu.</string>
+    <string name="ai_limit_watch_ad">Beeksisa gabaabaa ilaalaa · +%1$d kireedii</string>
+    <string name="ai_limit_get_pro">Pro argadhaa</string>
+    <string name="ai_link_earn_credits">Kireedii bilisaa argadhaa</string>
+    <string name="ai_changes_desc">Jijjiiramoota: jechoota %1$d haqaman, %2$d dabalaman.</string>
+    <string name="ai_prompt_hint">AI maal akka godhu itti himaa…</string>
+    <string name="ai_prompt_desc">%1$s. %2$s</string>
+    <string name="ai_working_simpler">Salphisaa jira…</string>
+    <string name="ai_working_shorter">Gabaabsaa jira…</string>
+    <string name="ai_working_longer">Dheereessaa jira…</string>
+    <string name="ai_working_clearer">Ifa godhaa jira…</string>
+    <string name="ai_working_tone">Sagalee gara %1$s jijjiiraa jira…</string>
+    <string name="ai_cancel_not_counted">Yeroo kamiyyuu dhiisuu dandeessu. Deebiin ammallee yoo hin qophaa\'in hin lakkaa\'amu.</string>
+    <string name="ai_replace_text">Barreeffama bakka buusaa</string>
+    <string name="ai_insert_at_cursor">Bakka kursariitti galchaa</string>
+    <string name="ai_show_changes">Jijjiiramoota agarsiisi</string>
+    <!-- U2.4 Clipboard and U2.7 Passwords panels (non-English: DRAFT until the G0 panel) -->
+    <string name="clip_note">Sa\'a 1f ni turu, hanga wantoota %1$d. Jechoonni darbaa gonkumaa hin kuufaman.</string>
+    <string name="clip_empty_note">Barreeffamni garagalfame sa\'a 1f ni tura, hanga wantoota %1$d. Jechoonni darbaa gonkumaa hin kuufaman. Qabachuuf kuusaa tokko dheeraa tuqi.</string>
+    <string name="clip_age_now">Amma</string>
+    <string name="clip_age_minutes">daqiiqaa %1$d dura</string>
+    <string name="clip_pinned_meta">Qabameera · maxxansuuf tuqi</string>
+    <string name="clip_paste_pinned_item">Maxxansaa: %1$s, qabameera</string>
+    <string name="clip_pin_item">Qabi</string>
+    <string name="clip_unpin_item">Hin qabin</string>
+    <string name="clip_pin_limit">Hanga kuusaa %1$d qabuu dandeessa. Duraan tokko hin qabin.</string>
+    <string name="vault_filling_for">%1$s keessatti guutaa jira</string>
+    <string name="vault_from_play">%1$s · Google Play irraa</string>
+    <string name="vault_never_shown">Jechoonni darbaa ni guutamu malee asitti hin mul\'atan.</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel (non-English: DRAFT until the G0 panel) -->
+    <string name="emoji_tab_role">Tab</string>
+    <string name="emoji_search_active">Barbaacha, barreeffama ammaa: %1$s</string>
+    <string name="sticker_search">Istikeraawwan barbaadaa</string>
+    <string name="sticker_no_results">Istikeraan hin argamne</string>
+    <!-- U2.8 Layout & size panel (non-English: DRAFT until the G0 panel; full width, key height, number row and the soon note mirror the app's Keys & layout draft) -->
+    <string name="layout_section_mode">Haala</string>
+    <string name="layout_section_arrangement">Tartiiba</string>
+    <string name="layout_mode_full">Bal\'ina guutuu</string>
+    <string name="layout_mode_one_handed">Harka tokkoo</string>
+    <string name="layout_mode_floating">Kan sochoo\'u</string>
+    <string name="layout_mode_split">Kan hiramee</string>
+    <string name="layout_badge_new">Haaraa</string>
+    <string name="layout_badge_soon">Dhiyeenyatti</string>
+    <string name="layout_mode_soon_desc">%1$s, dhiyeenyatti dhufa</string>
+    <string name="layout_key_height">Dheerina furtuu</string>
+    <string name="layout_key_height_value">%1$d%%</string>
+    <string name="layout_number_row">Sarara lakkoofsaa</string>
+    <!-- U2.9 one-handed rail -->
+    <string name="one_handed_move_left">Kiiboordii gara cinaacha bitaatti siqsi</string>
+    <string name="one_handed_move_right">Kiiboordii gara cinaacha mirgaatti siqsi</string>
+    <string name="one_handed_full_width">Kiiboordii bal\'ina guutuu</string>
+    <string name="one_handed_on_left">Kiiboordiin cinaacha bitaa irra jira</string>
+    <string name="one_handed_on_right">Kiiboordiin cinaacha mirgaa irra jira</string>
+    <!-- U2.10 floating keyboard: the handle row (TalkBack moves) -->
+    <string name="floating_move_keyboard">Kiiboordii siqsi</string>
+    <string name="floating_move_up">Gara olii siqsi</string>
+    <string name="floating_move_down">Gara gadii siqsi</string>
+    <string name="floating_move_left">Gara bitaa siqsi</string>
+    <string name="floating_move_right">Gara mirgaa siqsi</string>
+    <string name="floating_moved_up">Kiiboordiin gara olii siqeera</string>
+    <string name="floating_moved_down">Kiiboordiin gara gadii siqeera</string>
+    <string name="floating_moved_left">Kiiboordiin gara bitaa siqeera</string>
+    <string name="floating_moved_right">Kiiboordiin gara mirgaa siqeera</string>
+    <string name="floating_at_edge">Kiiboordiin qarqara iskiriinii irra jira</string>
 </resources>

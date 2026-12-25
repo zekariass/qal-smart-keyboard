@@ -132,6 +132,37 @@ class AiToolbarControllerTest {
         assertEquals("Good morning እንደምን አደርክ", h.ed.text.toString())
     }
 
+    /** The connection died before the tap: Insert and Replace say so and keep the (charged) result on screen. */
+    @Test fun anEditTheEditorRefusesIsNotReportedAppliedAndTheResultStays() {
+        val h = H("Good morning")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("እንደምን አደርክ"))
+        h.ed.acceptsEdits = false
+        assertEquals(AiApplied.FAILED, h.c.insert())
+        assertEquals("እንደምን አደርክ", h.review().shownText)
+        assertTrue(h.c.replace() != AiApplied.REPLACED)
+        assertEquals("the result is still shown", "እንደምን አደርክ", h.review().shownText)
+        assertEquals("Good morning", h.ed.text.toString())
+        h.ed.acceptsEdits = true
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("እንደምን አደርክ", h.ed.text.toString())
+    }
+
+    /** Each edit of [EditorAiAccess] answers false when the editor does not take it. */
+    @Test fun everyEditorAccessEditReportsARefusedCommit() {
+        val ed = FakeEditor("one two")
+        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 7, 7) }
+        val access = EditorAiAccess(adapter) {}
+        ed.acceptsEdits = false
+        assertFalse(access.insertAtCursor("x"))
+        assertFalse(access.replaceBeforeCursor("two", "2"))
+        assertFalse(access.replaceAll("one two", "1 2"))
+        ed.selStart = 4
+        adapter.onSelectionUpdate(4, 7, -1, -1)
+        assertFalse(access.replaceSelection("two", "2"))
+        assertEquals("one two", ed.text.toString())
+    }
+
     @Test fun insertAfterASelectionCollapsesItFirst() {
         val h = H("abc def ghi")
         h.ed.selStart = 4
@@ -316,6 +347,41 @@ class AiToolbarControllerTest {
         val keys = h.actions.submitted.map { it.request.requestId }
         assertEquals(keys[0], keys[1])
         assertNotEquals(keys[1], keys[2])
+    }
+
+    /** "Another result" while offline, then Retry online: the next variation goes out with a new key, not the old answer's key. */
+    @Test fun anotherResultBlockedOfflineThenRetrySendsTheNextVariation() {
+        val h = H("Hello there")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi there"))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry() // "another result"
+        assertEquals("nothing is sent offline", 1, h.actions.submitted.size)
+        assertEquals(AiFailure.Offline, h.failed())
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertNotEquals("the answered key would replay the same text", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        assertEquals(AiTask.Rewrite(null, variation = 1), h.actions.submitted[1].request.task)
+    }
+
+    /** A Retry blocked offline keeps the key decision of the failure the server gave: an answered failure gets a new key. */
+    @Test fun aRetryBlockedOfflineKeepsTheKeyDecisionOfTheSentRequest() {
+        val h = H("Hello")
+        h.c.run(AiQuickAction.GRAMMAR)
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        assertEquals(1, h.actions.submitted.size)
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertNotEquals("the server would replay its failure", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals("an unanswered request keeps its key", h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
     }
 
     @Test fun busyAndUnansweredRequestsRetrySameKey() {
@@ -540,6 +606,29 @@ class AiToolbarControllerTest {
         assertTrue(h.panel is AiPanel.Review)
         h.c.unpark()
         assertTrue(h.c.showing)
+    }
+
+    /** An answered (charged) result of one tile is put aside, not dropped, when another tile runs; its tile brings it back. */
+    @Test fun anotherTileKeepsTheAnsweredRequestAndItsTapBringsItBack() {
+        val h = H("Hello. How are you")
+        h.c.run(AiQuickAction.REWRITE)
+        h.actions.answer(0, FakeAiActions.ok("Hi. How are you?"))
+        h.c.park()
+        h.c.run(AiQuickAction.GRAMMAR)
+        assertEquals(2, h.actions.submitted.size)
+        assertEquals(setOf(AiQuickAction.REWRITE, AiQuickAction.GRAMMAR), h.c.liveActions)
+        h.actions.answer(1, FakeAiActions.ok("Hello. How are you?"))
+        h.c.park()
+        h.c.run(AiQuickAction.REWRITE)
+        assertEquals("nothing is sent again", 2, h.actions.submitted.size)
+        assertTrue(h.c.showing)
+        assertEquals(AiQuickAction.REWRITE, h.c.activeAction)
+        assertEquals("Hi. How are you?", h.review().shownText)
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("Hi. How are you?", h.ed.text.toString())
+        assertEquals("applying one result keeps the other", setOf(AiQuickAction.GRAMMAR), h.c.liveActions)
+        h.c.onFieldStarted(InputProfile.DEFAULT, "other.app")
+        assertTrue("a new field drops every kept request", h.c.liveActions.isEmpty())
     }
 
     @Test fun aNewFieldDropsTheParkedRequestAndRendersTheDrop() {

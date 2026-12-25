@@ -134,6 +134,23 @@ class AiEmailControllerTest {
         assertTrue(h.actions.submitted[1].cancelled)
     }
 
+    /** Regenerate while offline, then Retry online: the next version goes out with a new key, not the answered one again. */
+    @Test fun regenerateBlockedOfflineThenRetrySendsTheNextVersion() {
+        val h = H()
+        h.c.open()
+        h.c.instructions.set("say hello")
+        h.c.generate()
+        h.actions.answer(0, draftAnswer("Hello", "Hi [name],"))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.regenerate()
+        assertEquals("nothing is sent offline", 1, h.actions.submitted.size)
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals(2, h.actions.submitted.size)
+        assertEquals(1, h.spec().variation)
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+    }
+
     @Test fun cancellingTheFirstGenerateGoesBackToTheInputs() {
         val h = H()
         h.c.open()
@@ -223,6 +240,29 @@ class AiEmailControllerTest {
         assertEquals(AiApplied.ORIGINAL_CHANGED, moved.c.insert())
         assertTrue("never inserted next to the original on its own", moved.editor.inserted.isEmpty())
         assertEquals(AiNotice.REPLACE_REFUSED, moved.c.notice)
+    }
+
+    /**
+     * Review finding 7: the user fixed a typo in the field after the draft was read, so Replace is refused every time. The
+     * notice says to use Insert, and "Insert at cursor" (`insert(replace = false)`) really inserts, without a replace.
+     */
+    @Test fun afterARefusedReplaceInsertAtCursorInserts() {
+        val h = H(field = "i want leave on friday")
+        h.c.open()
+        assertEquals(AiEmailMode.IMPROVE, h.c.mode)
+        h.c.generate()
+        h.actions.answer(0, draftAnswer(null, "I would like to take Friday off."))
+        h.editor.fieldText = "i want leave on Friday" // edited in the field meanwhile
+        assertTrue("Replace and Insert at cursor are both offered", h.c.canReplace)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.insert(replace = true))
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.insert(replace = true))
+        assertEquals(AiNotice.REPLACE_REFUSED, h.c.notice)
+        assertTrue(h.editor.inserted.isEmpty())
+        assertTrue("both choices are still offered", h.c.canReplace)
+        assertEquals(AiApplied.INSERTED, h.c.insert(replace = false))
+        assertEquals(listOf("I would like to take Friday off."), h.editor.inserted)
+        assertTrue("nothing was replaced", h.editor.replaced.isEmpty())
+        assertEquals("the field's own text is untouched", "i want leave on Friday", h.editor.fieldText)
     }
 
     @Test fun insertPutsOnlyTheBodyUnlessTheSubjectIsTurnedOn() {

@@ -1,9 +1,7 @@
 package com.qalsmartkeyboard.app.onboarding
 
-import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.OnboardingProgressSnapshot
-import com.qalsmartkeyboard.data.LanguageRules
 import com.qalsmartkeyboard.data.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,9 +9,32 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
-/** Steps of the first-run flow, in order. */
-/** ACCOUNT is optional (A2.2): typing needs no account, "Continue" always works. */
-enum class OnboardingStep { PRIVACY, FEATURE_LANGUAGE, FEATURE_PASSWORDS, FEATURE_CREATIVE, FEATURE_TOOLS, ENABLE, SELECT, LANGUAGES, ACCOUNT, TUTORIAL }
+/**
+ * Steps of the first-run flow, in order (U3.2): a welcome, then three counted steps. There is no account step: sign-in
+ * is on demand (Settings, the keyboard's AI prompts), and typing needs no account.
+ */
+enum class OnboardingStep {
+    WELCOME, TURN_ON, LANGUAGES, TRY_IT;
+
+    /** 1..3 for the counted steps ("Step 2 of 3"), 0 for the welcome. */
+    val number: Int get() = ordinal
+
+    companion object {
+        const val COUNTED = 3
+
+        /**
+         * The step saved under [name]. Names from the earlier ten-step flow map to the step that took their place, so an
+         * interrupted setup from an older version resumes sensibly; anything else starts at the welcome.
+         */
+        fun parse(name: String?): OnboardingStep = when (name) {
+            "WELCOME", "PRIVACY", "FEATURE_LANGUAGE", "FEATURE_PASSWORDS", "FEATURE_CREATIVE", "FEATURE_TOOLS" -> WELCOME
+            "TURN_ON", "ENABLE", "SELECT" -> TURN_ON
+            "LANGUAGES" -> LANGUAGES
+            "TRY_IT", "ACCOUNT", "TUTORIAL" -> TRY_IT
+            else -> WELCOME
+        }
+    }
+}
 
 /** What the system says about our IME right now. */
 data class ImeStatus(val enabled: Boolean = false, val selected: Boolean = false) {
@@ -26,46 +47,60 @@ data class ImeStatus(val enabled: Boolean = false, val selected: Boolean = false
     }
 }
 
+/** What the one primary button of the "Turn on Zekey" step does next. */
+enum class TurnOnAction {
+    /** Open Android's keyboard list ([android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS]). */
+    ENABLE,
+
+    /** Show Android's keyboard picker. */
+    SWITCH,
+
+    /** Both switches are on: go to the languages. */
+    CONTINUE,
+}
+
+/** What the "Try it" field shows after the person typed: a nudge towards the next word, or the finish. */
+enum class TryItCoaching { NONE, SALAM_TYPED, THANKS_TYPED }
+
 /** Pure step rules (no Android, no I/O). */
 object OnboardingFlow {
-    /** Enable and select must be done before moving on with "Continue"; the user can still skip the whole flow. */
+    /**
+     * "Continue" on the keyboard step and "Finish setup" need Zekey to be on and selected; the user can still skip the
+     * whole flow. The last screen must not declare success while Android would still open another keyboard.
+     */
     fun canContinue(step: OnboardingStep, ime: ImeStatus): Boolean = when (step) {
-        OnboardingStep.ENABLE -> ime.enabled
-        OnboardingStep.SELECT -> ime.enabled && ime.selected
-        // The last screen must not declare success while Android would still open another keyboard.
-        OnboardingStep.TUTORIAL -> ime.enabled && ime.selected
+        OnboardingStep.TURN_ON, OnboardingStep.TRY_IT -> ime.enabled && ime.selected
         else -> true
     }
 
-    /**
-     * Moves forward over steps the system already satisfies and back when a prerequisite was lost
-     * (for example the keyboard was disabled again while the picker step was showing).
-     */
-    fun reconcile(step: OnboardingStep, ime: ImeStatus): OnboardingStep {
-        var s = step
-        while (true) {
-            s = when {
-                s == OnboardingStep.ENABLE && ime.enabled -> OnboardingStep.SELECT
-                s == OnboardingStep.SELECT && !ime.enabled -> OnboardingStep.ENABLE
-                s == OnboardingStep.SELECT && ime.selected -> OnboardingStep.LANGUAGES
-                else -> return s
-            }
-        }
+    /** The next thing the single button of the keyboard step does, from what the system says now. */
+    fun turnOnAction(ime: ImeStatus): TurnOnAction = when {
+        !ime.enabled -> TurnOnAction.ENABLE
+        !ime.selected -> TurnOnAction.SWITCH
+        else -> TurnOnAction.CONTINUE
     }
+
+    /** The coaching under the try field for what it holds (the later word wins; a Latin or other text coaches nothing). */
+    fun coaching(typed: String): TryItCoaching = when {
+        THANKS in typed -> TryItCoaching.THANKS_TYPED
+        SALAM in typed -> TryItCoaching.SALAM_TYPED
+        else -> TryItCoaching.NONE
+    }
+
+    const val SALAM = "ሰላም"
+    const val THANKS = "አመሰግናለሁ"
 
     fun next(step: OnboardingStep): OnboardingStep = OnboardingStep.entries.getOrElse(step.ordinal + 1) { step }
     fun previous(step: OnboardingStep): OnboardingStep = OnboardingStep.entries.getOrElse(step.ordinal - 1) { step }
 }
 
 /**
- * The language choice being edited: all known languages in the user's order, which are enabled, and
- * the input mode per language. The primary language is the first enabled one (this is also how the
+ * The language choice being edited: all known languages in the user's order, and which are enabled. The primary language is the first enabled one (this is also how the
  * IME and the sync items define it). Nothing is saved until [applyTo] is committed.
  */
 data class LanguageDraft(
     val order: List<String>,
     val enabled: Set<String>,
-    val modes: Map<String, InputMode>,
 ) {
     val primary: String? get() = order.firstOrNull { it in enabled }
 
@@ -93,31 +128,16 @@ data class LanguageDraft(
         return copy(order = list)
     }
 
-    fun withMode(code: String, mode: InputMode): LanguageDraft =
-        if (mode in LanguageRules.allowedModes(code)) copy(modes = modes + (code to mode)) else this
-
-    /**
-     * Writes the draft into [s]. The draft's modes are the modes in force ([KeyboardSettings.modeInForce]: what the keyboard
-     * opens in); a language whose mode the user changed here gets it through [KeyboardSettings.withLanguageMode], which
-     * also replaces the keyboard's remembered layout and writing mode, so the keyboard opens in the chosen mode (ADR 0044).
-     * A language left as it was keeps everything.
-     */
+    /** Writes the draft's order and enabled languages into [s]; everything else of each language is kept. */
     fun applyTo(s: KeyboardSettings): KeyboardSettings {
         val byCode = s.languages.associateBy { it.languageCode }
-        val languages = order.mapNotNull { c -> byCode[c]?.copy(enabled = c in enabled) }
-        var out = s.copy(languages = languages)
-        for (c in order) {
-            val m = modes[c] ?: continue
-            if (m != s.modeInForce(c)) out = out.withLanguageMode(c, m)
-        }
-        return out
+        return s.copy(languages = order.mapNotNull { c -> byCode[c]?.copy(enabled = c in enabled) })
     }
 
     companion object {
         fun from(s: KeyboardSettings) = LanguageDraft(
             order = s.languages.map { it.languageCode },
             enabled = s.enabledLanguages.toSet(),
-            modes = s.languages.associate { it.languageCode to (s.modeInForce(it.languageCode) ?: it.inputMode) },
         )
     }
 }
@@ -128,23 +148,17 @@ private fun LanguageDraft.restoring(progress: OnboardingProgressSnapshot): Langu
     val restoredOrder = savedOrder + known.filter { it !in savedOrder }
     val validEnabled = progress.enabledLanguages.filter { it in known }.toSet()
     val restoredEnabled = if (validEnabled.isEmpty()) enabled else validEnabled
-    val restoredModes = HashMap(modes)
-    for ((code, raw) in progress.languageModes) {
-        val mode = InputMode.entries.firstOrNull { it.name == raw } ?: continue
-        if (code in known && mode in LanguageRules.allowedModes(code)) restoredModes[code] = mode
-    }
-    return LanguageDraft(restoredOrder, restoredEnabled, restoredModes)
+    return LanguageDraft(restoredOrder, restoredEnabled)
 }
 
 private fun OnboardingState.progressSnapshot() = OnboardingProgressSnapshot(
     step = step.name,
     languageOrder = draft.order,
     enabledLanguages = draft.enabled,
-    languageModes = draft.modes.mapValues { it.value.name },
 )
 
 data class OnboardingState(
-    val step: OnboardingStep = OnboardingStep.PRIVACY,
+    val step: OnboardingStep = OnboardingStep.WELCOME,
     val ime: ImeStatus = ImeStatus(),
     val draft: LanguageDraft = LanguageDraft.from(KeyboardSettings.DEFAULT),
     /** True once the flow was completed or skipped (the host then leaves the flow). */
@@ -173,7 +187,7 @@ class OnboardingModel(
         if (restoreProgress) {
             repository.onboardingProgress()?.let { progress ->
                 restored = restored.copy(
-                    step = OnboardingStep.entries.firstOrNull { it.name == progress.step } ?: OnboardingStep.PRIVACY,
+                    step = OnboardingStep.parse(progress.step),
                     draft = baseDraft.restoring(progress),
                 )
             }
@@ -185,26 +199,21 @@ class OnboardingModel(
         if (!restoreProgress || !repository.onboardingCompleted.first()) saveProgress()
     }
 
-    /** Call on resume and window focus with the current system facts. */
-    suspend fun onSystemState(ime: ImeStatus) {
-        val before = _state.value.step
-        _state.update { s ->
-            // Stay on the setup step being shown: the status card and Continue button update in place when the
-            // user returns from Android's settings/picker. Forward skipping is only applied while advancing. The fallback
-            // also applies when the status did not change: a restored SELECT step with the keyboard off equals the default.
-            val fallback = if (s.step == OnboardingStep.SELECT && !ime.enabled) OnboardingStep.ENABLE else s.step
-            if (s.ime == ime && s.step == fallback) s else s.copy(ime = ime, step = fallback)
-        }
-        if (_state.value.step != before) saveProgress()
+    /**
+     * Call on resume and window focus with the current system facts. The step stays where it is: the checklist and its
+     * button update in place when the user returns from Android's settings or the picker.
+     */
+    fun onSystemState(ime: ImeStatus) {
+        _state.update { s -> if (s.ime == ime) s else s.copy(ime = ime) }
     }
 
-    /** Moves to the next step; on the language step the choice is saved first. At the end it finishes. */
+    /** Moves to the next step; on the language step the choice is saved first. After the last step it finishes. */
     suspend fun next() {
         val s = _state.value
         if (!s.canContinue) return
         if (s.step == OnboardingStep.LANGUAGES) repository.update { s.draft.applyTo(it) }
-        if (s.step == OnboardingStep.TUTORIAL) return finish()
-        _state.update { it.copy(step = OnboardingFlow.reconcile(OnboardingFlow.next(it.step), it.ime)) }
+        if (s.step == OnboardingStep.TRY_IT) return finish()
+        _state.update { it.copy(step = OnboardingFlow.next(it.step)) }
         saveProgress()
     }
 
@@ -218,10 +227,9 @@ class OnboardingModel(
         saveProgress()
     }
 
-    /** From the test screen back to the first keyboard-setup step that is not satisfied. */
+    /** From the try screen back to the keyboard step, when Zekey is no longer on or selected. */
     suspend fun returnToKeyboardSetup() {
-        val target = if (_state.value.ime.enabled) OnboardingStep.SELECT else OnboardingStep.ENABLE
-        _state.update { it.copy(step = target) }
+        _state.update { it.copy(step = OnboardingStep.TURN_ON) }
         saveProgress()
     }
 
@@ -229,7 +237,7 @@ class OnboardingModel(
         if (!_state.value.finished) repository.saveOnboardingProgress(_state.value.progressSnapshot())
     }
 
-    /** Done (after the tutorial) or skipped: remember it so the flow is not shown again; it can be re-run from settings. */
+    /** Done (after the try step) or skipped: remember it so the flow is not shown again; it can be re-run from settings. */
     suspend fun finish() {
         repository.setOnboardingCompleted(true)
         repository.clearOnboardingProgress()

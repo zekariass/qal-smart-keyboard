@@ -110,12 +110,17 @@ class ServerAiActions(
     /** The device's copy of the translation language catalogue (ADR 0040); null: the bundled five languages only. */
     private val catalogStore: TranslationCatalogStore? = null,
     /**
-     * Runs the best-effort `cancelAiRequest` calls and the requests that wait for one (AI-01), one at a time and in order.
-     * Never the UI thread; tests pass a direct executor.
+     * Runs the best-effort `cancelAiRequest` calls (AI-01, after the user's Cancel or a client timeout), one at a time and
+     * in order. Never the UI thread; tests pass a direct executor.
      */
     private val cancelRunner: Executor = Executors.newSingleThreadExecutor { r -> Thread(r, "qal-ai-cancel").apply { isDaemon = true } },
     /** How long a `NOT_FOUND` answer of a cancel waits before the one second try (the abort may still be on its way). */
     private val cancelRetryDelayMs: Long = 1_000,
+    /**
+     * How long an identical request waits for the answer of a cancel still on its way before it is sent anyway, with a
+     * key of its own (the cancel's thread may be busy with two calls and a pause; this wait is outside the call timeout).
+     */
+    private val cancelWaitMs: Long = 2_000,
     private val clockMs: () -> Long = System::currentTimeMillis,
 ) : AiActions {
     /**
@@ -257,12 +262,20 @@ class ServerAiActions(
         }
         val handle = Handle()
         val fp = fingerprint(built)
-        // An identical request whose cancel is still on its way waits for the cancel's answer (same single thread, in
-        // order): when the cancelled request had already finished (and was charged), this one replays it, not a new charge.
-        if (cancels[fp]?.running == true) {
-            cancelRunner.execute { if (!handle.cancelled) send(request, built, fp, handle, onOutcome) }
-        } else {
+        // An identical request whose cancel is still on its way waits for the cancel's answer, but never longer than
+        // [cancelWaitMs]: when the cancelled request had already finished (and was charged), this one replays it, not a
+        // new charge; without an answer by then it is sent with a key of its own.
+        val pending = cancels[fp]?.takeIf { it.running }
+        if (pending == null) {
             send(request, built, fp, handle, onOutcome)
+        } else {
+            val started = java.util.concurrent.atomic.AtomicBoolean(false)
+            val go = { if (started.compareAndSet(false, true) && !handle.cancelled) send(request, built, fp, handle, onOutcome) }
+            val timer = waitTimer.schedule(Runnable { go() }, cancelWaitMs, TimeUnit.MILLISECONDS)
+            pending.whenAnswered {
+                timer.cancel(false)
+                go()
+            }
         }
         return AiCall {
             handle.cancelled = true
@@ -275,13 +288,51 @@ class ServerAiActions(
         @Volatile var call: AiCall? = null
     }
 
-    /** A cancel sent for a request: its key, and the server's answer (`CANCELLED`, `COMPLETED`, `NOT_FOUND`) once known. */
+    /**
+     * A cancel sent for a request (or a request known to have completed): its key, and the server's answer (`CANCELLED`,
+     * `COMPLETED`, `NOT_FOUND`) once known.
+     */
     private class CancelEntry(val key: String, val atMs: Long) {
         @Volatile var running = true
+            private set
         @Volatile var outcome: String? = null
+            private set
+        private val waiting = ArrayList<() -> Unit>()
+
+        /** Runs [action] once the answer is known: at once when it already is, else on the thread that learns it. */
+        fun whenAnswered(action: () -> Unit) {
+            val now = synchronized(this) { if (running) false.also { waiting += action } else true }
+            if (now) action()
+        }
+
+        fun answered(answer: String?) {
+            val actions = synchronized(this) {
+                outcome = answer
+                running = false
+                waiting.toList().also { waiting.clear() }
+            }
+            actions.forEach { it() }
+        }
     }
 
+    /** Per request fingerprint (path and body): the last cancel (or completed request) of that request. */
     private val cancels = java.util.concurrent.ConcurrentHashMap<String, CancelEntry>()
+
+    /** Keys the server released as `CANCELLED`: spent, a replay of one only answers an error. */
+    private val spentKeys: MutableMap<String, Unit> = java.util.Collections.synchronizedMap(
+        object : LinkedHashMap<String, Unit>() {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > MAX_SPENT_KEYS
+        },
+    )
+
+    private val waitTimer: java.util.concurrent.ScheduledExecutorService by lazy {
+        Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "qal-ai-cancel-wait").apply { isDaemon = true } }
+    }
+
+    private fun remember(fp: String, entry: CancelEntry) {
+        cancels[fp] = entry
+        if (cancels.size > MAX_CANCELS) cancels.entries.minByOrNull { it.value.atMs }?.let { cancels.remove(it.key, it.value) }
+    }
 
     private fun fingerprint(r: Request): String {
         val buffer = okio.Buffer()
@@ -291,12 +342,15 @@ class ServerAiActions(
     }
 
     private fun send(request: AiRequest, built0: Request, fp: String, handle: Handle, onOutcome: (AiOutcome) -> Unit) {
-        // A cancelled request that had already completed was charged: the same request now replays that key (no second charge).
-        val prior = cancels[fp]
-        var key = request.requestId
-        if (prior != null && !prior.running && prior.outcome == CANCEL_COMPLETED && clockMs() - prior.atMs < CANCEL_MEMORY_MS) {
-            cancels.remove(fp, prior)
-            key = prior.key
+        val prior = cancels[fp]?.takeIf { clockMs() - it.atMs < CANCEL_MEMORY_MS }
+        val key = when {
+            // A cancelled request that had already completed was charged: the same request replays that key (no second
+            // charge), also on a retry of this one; the entry stays until a final answer.
+            prior != null && !prior.running && prior.outcome == CANCEL_COMPLETED -> prior.key
+            // A key the server released (a cancel after a timeout), or one whose cancel is still unanswered: a new key.
+            request.requestId in spentKeys || (prior != null && prior.running && prior.key == request.requestId) ->
+                java.util.UUID.randomUUID().toString()
+            else -> request.requestId
         }
         val mark = ConnectionMark()
         val call = try {
@@ -309,12 +363,27 @@ class ServerAiActions(
         }
         // OkHttp also marks a call cancelled when its call timeout fires, so only the user's cancel is silent.
         val userCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
-        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val finished = java.util.concurrent.atomic.AtomicReference<AiOutcome?>(null)
+
+        fun finish(outcome: AiOutcome) {
+            finished.set(outcome)
+            // A final answer (a result, or a failure a retry would not resend) ends what was remembered for this request.
+            val isFinal = outcome is AiOutcome.Success || (outcome is AiOutcome.Failure && !outcome.failure.retrySameKey)
+            if (isFinal && prior != null) cancels.remove(fp, prior)
+            onOutcome(outcome)
+        }
+
+        fun failed(e: IOException) {
+            val failure = transportFailure(e, mark)
+            // The client gave up (call or read timeout), the server may still be running and charging the request.
+            if (failure == AiFailure.Timeout) cancelOnServer(key, fp)
+            finish(AiOutcome.Failure(failure))
+        }
+
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 if (userCancelled.get()) return
-                finished.set(true)
-                onOutcome(AiOutcome.Failure(transportFailure(e, mark)))
+                failed(e)
             }
 
             override fun onResponse(call: Call, response: Response) {
@@ -322,20 +391,26 @@ class ServerAiActions(
                     response.use { read(request, it) }
                 } catch (e: IOException) {
                     if (userCancelled.get()) return
-                    AiOutcome.Failure(transportFailure(e, mark))
+                    failed(e)
+                    return
                 } catch (e: RuntimeException) {
                     AiOutcome.Failure(AiFailure.Other) // never leave the caller waiting on a parsing or bookkeeping bug
                 }
-                finished.set(true)
-                onOutcome(outcome)
+                finish(outcome)
             }
         })
         handle.call = AiCall {
             if (userCancelled.compareAndSet(false, true)) {
-                val wasFinished = finished.get()
+                val done = finished.get()
                 call.cancel()
-                // A request that never reached a connection cannot have been charged; the server hears of the others.
-                if (!wasFinished && mark.connected) cancelOnServer(key, fp)
+                when {
+                    // The answer came just before the Cancel and will be dropped: a result was charged, so the same
+                    // request run again replays it instead of a second charge.
+                    done is AiOutcome.Success -> remember(fp, CancelEntry(key, clockMs()).also { it.answered(CANCEL_COMPLETED) })
+                    done != null -> Unit
+                    // A request that never reached a connection cannot have been charged; the server hears of the others.
+                    mark.connected -> cancelOnServer(key, fp)
+                }
             }
         }
         if (handle.cancelled) handle.call?.cancel()
@@ -347,20 +422,20 @@ class ServerAiActions(
      */
     private fun cancelOnServer(key: String, fp: String) {
         val entry = CancelEntry(key, clockMs())
-        cancels[fp] = entry
-        if (cancels.size > MAX_CANCELS) cancels.entries.minByOrNull { it.value.atMs }?.let { cancels.remove(it.key, it.value) }
+        remember(fp, entry) // at once, before the caller hears of the outcome: a retry then waits for the answer
         cancelRunner.execute {
+            var answer: String? = null // unknown (a failure): nothing is replayed, the next run is a new request
             try {
-                var answer = postCancel(key)
+                answer = postCancel(key)
                 if (answer == CANCEL_NOT_FOUND) { // the aborted request may not have reached metering yet: once more
                     if (cancelRetryDelayMs > 0) Thread.sleep(cancelRetryDelayMs)
                     answer = postCancel(key)
                 }
-                entry.outcome = answer
+                if (answer == CANCEL_CANCELLED) spentKeys[key] = Unit
             } catch (e: Exception) {
-                entry.outcome = null // unknown: nothing is replayed, the next run is a new request
+                answer = null
             } finally {
-                entry.running = false
+                entry.answered(answer)
             }
         }
     }
@@ -484,7 +559,9 @@ class ServerAiActions(
         private const val CANCEL_CALL_SECONDS = 6L
         private const val CANCEL_MEMORY_MS = 10L * 60_000
         private const val MAX_CANCELS = 8
+        private const val MAX_SPENT_KEYS = 32
         private const val CANCEL_COMPLETED = "COMPLETED"
+        private const val CANCEL_CANCELLED = "CANCELLED"
         private const val CANCEL_NOT_FOUND = "NOT_FOUND"
 
         /**

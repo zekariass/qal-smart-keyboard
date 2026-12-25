@@ -12,16 +12,22 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 
+import io.micrometer.core.instrument.MeterRegistry;
+
 /**
  * Wires the verifier adapters and fails closed (ADR 0008).
  *
  * <ul>
- * <li>No real Play Integrity or App Attest adapter exists yet. A real adapter is any bean of type
- * {@link PlayIntegrityVerifier} or {@link AppAttestVerifier}; the strategy uses whatever is present.</li>
+ * <li>An adapter is any bean of type {@link PlayIntegrityVerifier} or {@link AppAttestVerifier}; the strategy uses
+ * whatever is present.</li>
+ * <li>The real Play Integrity adapter ({@link GooglePlayIntegrityVerifier}) is registered only with
+ * {@code qal.identity.attestation.play-integrity.enabled=true}; startup then fails on incomplete settings (key file,
+ * certificate digest, URLs, https under production-like profiles). No real App Attest adapter exists yet.</li>
  * <li>The mock adapters are registered only with {@code qal.identity.attestation.mock.enabled=true}, and that switch is
- * refused at startup under the {@code prod}, {@code production} and {@code staging} profiles.</li>
+ * refused at startup under the {@code prod}, {@code production} and {@code staging} profiles. The mock and the real
+ * Play Integrity adapter are never active together: startup refuses both switches at once.</li>
  * <li>With no adapter for a platform every verdict for it is {@code UNAVAILABLE}: nonces can still be issued, but no
- * guest account is created and no device becomes attested.</li>
+ * guest account is created and no device becomes attested (one startup WARN says so).</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -43,9 +49,36 @@ class AttestationVerifierConfiguration {
 		return new MockAppAttestVerifier(clock.getIfAvailable(Clock::systemUTC));
 	}
 
+	/** The real verifier; reads and checks the service-account key at startup. */
+	@Bean
+	@ConditionalOnProperty(name = "qal.identity.attestation.play-integrity.enabled", havingValue = "true")
+	PlayIntegrityVerifier googlePlayIntegrityVerifier(AttestationProperties properties, Environment environment,
+			ObjectProvider<Clock> clock, ObjectProvider<MeterRegistry> meters) {
+		refuseMockWithRealVerifier(properties);
+		GoogleServiceAccountTokens.Key key = GoogleServiceAccountTokens.readKey(properties.playIntegrity()
+				.credentialsFile());
+		GooglePlayIntegrityVerifier.Config config = GooglePlayIntegrityVerifier.Config.from(properties.playIntegrity(),
+				properties.nonceTtl(), key.tokenUri(), environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES)));
+		log.info("Google Play Integrity verifier enabled for package {} ({} allowed certificate digest(s), licence {})",
+				config.packageName(), config.allowedCertificateDigests().size(),
+				config.requireLicensed() ? "required" : "not required");
+		return new GooglePlayIntegrityVerifier(config, key, clock.getIfAvailable(Clock::systemUTC),
+				meters.getIfAvailable());
+	}
+
+	private static void refuseMockWithRealVerifier(AttestationProperties properties) {
+		if (properties.mock().enabled() && properties.playIntegrity().enabled()) {
+			throw new IllegalStateException("qal.identity.attestation.mock.enabled and "
+					+ "qal.identity.attestation.play-integrity.enabled are both true: the mock and the real Play "
+					+ "Integrity verifier are never active together (set QAL_ATTESTATION_MOCK=false or "
+					+ "QAL_PLAY_INTEGRITY_ENABLED=false)");
+		}
+	}
+
 	@Bean
 	AttestationVerifier attestationVerifier(ObjectProvider<PlayIntegrityVerifier> playIntegrity,
 			ObjectProvider<AppAttestVerifier> appAttest, AttestationProperties properties, Environment environment) {
+		refuseMockWithRealVerifier(properties);
 		if (properties.mock().enabled()) {
 			if (environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES))) {
 				throw new IllegalStateException("qal.identity.attestation.mock.enabled is refused under the "
@@ -57,9 +90,11 @@ class AttestationVerifierConfiguration {
 		PlayIntegrityVerifier pi = playIntegrity.getIfAvailable();
 		AppAttestVerifier aa = appAttest.getIfAvailable();
 		if (pi == null || aa == null) {
-			log.warn("No {} attestation verifier is configured: guest sessions are refused and devices stay "
-					+ "unattested for that platform", pi == null && aa == null ? "Play Integrity or App Attest"
-							: pi == null ? "Play Integrity" : "App Attest");
+			log.warn("No {} attestation verifier is configured: guest sessions are refused (403 GUEST_NOT_ALLOWED) and "
+					+ "devices stay unattested for that platform{}", pi == null && aa == null
+							? "Play Integrity or App Attest" : pi == null ? "Play Integrity" : "App Attest",
+					pi == null ? "; set QAL_PLAY_INTEGRITY_ENABLED=true with its key file and certificate digest to "
+							+ "accept Android guests" : "");
 		}
 		return new PlatformAttestationVerifier(pi, aa);
 	}

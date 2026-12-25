@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.aiclient.FeatureAccess
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.themes.LockIcon
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
  * The quote and greeting card maker (T8.7). A thin screen over [CardEditor]: a sticky live preview (the renderer's own
@@ -104,7 +105,7 @@ fun CardMakerScreen(
                 title = { Text(stringResource(R.string.card_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_settings_arrow_back), contentDescription = stringResource(R.string.onb_back))
+                        Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = stringResource(R.string.onb_back))
                     }
                 },
                 actions = { TextButton(onClick = onNew) { Text(stringResource(R.string.card_new)) } },

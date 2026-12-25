@@ -20,6 +20,9 @@ import uniffi.qal_keyboard_core.KeyboardEngine
 import uniffi.qal_keyboard_core.Lexicon
 import uniffi.qal_keyboard_core.Ranker
 
+/** A word of the personal dictionary: [added] by the user on purpose, or else learned from typing. */
+data class UserWord(val word: String, val added: Boolean)
+
 /**
  * The user's personal dictionary: words added or learned per language, plus learned word pairs
  * (A1.8, SD 7.4). Local only: nothing here touches the network; sync is a later, consented
@@ -41,6 +44,9 @@ import uniffi.qal_keyboard_core.Ranker
  *   a pending entry: a per-language count of sightings, bounded to [MAX_PENDING] words (oldest
  *   evicted), kept in the same encrypted file so a sighting before a restart still counts after it.
  *   An explicit add is immediate; forget and clear also drop the pending entries they cover.
+ * - The overlay tells words the user added ([add]; "My words") from words the keyboard learned from typing
+ *   ([entries], [clearLearned]): a set of added words is kept in the same file. An older file without it counts
+ *   the words never used since they were added as added, and the rest as learned.
  * - Until [load] has run (or if there is no [store]: Keystore unavailable) changes are kept in
  *   memory only; nothing is ever written unencrypted.
  *
@@ -57,6 +63,9 @@ class UserDictionary(
 
         /** Typed words not yet learned: NFC word to sightings so far, oldest first. */
         val pending = LinkedHashMap<String, Int>()
+
+        /** The words the user added on purpose ([add]); every other word of the overlay was learned from typing. NFC. */
+        val mine = HashSet<String>()
     }
 
     private val lock = Any()
@@ -179,7 +188,10 @@ class UserDictionary(
         mutate(language) { o, e ->
             added = o.lexicon.addUserWord(word)
             val hadPending = o.pending.remove(pendingKey(word)) != null
-            if (added) live(e) { it.addUserWord(language, word) }
+            if (added) {
+                o.mine += pendingKey(word)
+                live(e) { it.addUserWord(language, word) }
+            }
             added || hadPending
         }
         return added
@@ -190,6 +202,7 @@ class UserDictionary(
         var removed = false
         mutate(language) { o, e ->
             removed = o.lexicon.forgetUserWord(word)
+            o.mine.remove(pendingKey(word))
             if (removed) live(e) { it.forgetUserWord(language, word) }
             val hadPending = o.pending.remove(pendingKey(word)) != null
             removed || hadPending
@@ -203,6 +216,7 @@ class UserDictionary(
             o.lexicon.clearUserDictionary()
             o.ranker.clearUserBigrams()
             o.pending.clear()
+            o.mine.clear()
             live(e) { it.clearUserData(language) }
             true
         }
@@ -210,8 +224,42 @@ class UserDictionary(
 
     fun clearAll() = LANGUAGES.forEach { clear(it) }
 
+    /**
+     * "Clear learned words" for one language: the words learned from typing, the learned word pairs and the pending
+     * sightings go; the words the user added stay. Returns how many learned words were removed.
+     */
+    fun clearLearned(language: String): Int {
+        var removed = 0
+        mutate(language) { o, e ->
+            val learned = o.lexicon.userWords().filter { it !in o.mine }
+            learned.forEach { o.lexicon.forgetUserWord(it) }
+            o.ranker.clearUserBigrams()
+            o.pending.clear()
+            removed = learned.size
+            // The engine has no "forget the learned pairs" call: hand it the overlay as it is now (as [attach] does).
+            live(e) { it.importUserData(language, o.lexicon.exportUserDictionary(), o.ranker.exportUserBigrams()) }
+            true
+        }
+        return removed
+    }
+
+    /** [clearLearned] for every language; returns how many learned words were removed. */
+    fun clearLearned(): Int = LANGUAGES.sumOf { clearLearned(it) }
+
     /** The words of [language], alphabetical (empty before [load]). */
     fun words(language: String): List<String> = synchronized(lock) { overlays[language]?.lexicon?.userWords() ?: emptyList() }
+
+    /** The words of [language], alphabetical, each marked as added by the user or learned from typing (empty before [load]). */
+    fun entries(language: String): List<UserWord> = synchronized(lock) {
+        val o = overlays[language] ?: return emptyList()
+        o.lexicon.userWords().map { UserWord(it, added = it in o.mine) }
+    }
+
+    /** How many words of [language] were learned from typing. */
+    fun learnedCount(language: String): Int = synchronized(lock) {
+        val o = overlays[language] ?: return 0
+        o.lexicon.userWords().count { it !in o.mine }
+    }
 
     /** Applies a change to the live engine; an engine that was closed meanwhile is dropped, the overlay stays canonical. */
     private inline fun live(e: KeyboardEngine?, change: (KeyboardEngine) -> Unit) {
@@ -289,8 +337,9 @@ class UserDictionary(
     // ------------------------------------------------------------------ file content
 
     /**
-     * `"QUF2" | int dictLength | dictionary | int bigramLength | bigrams | int pendingCount | (int len | word | int sightings)*`
-     * (core "QUD1" and "QBG1" payloads). A "QUF1" file (no pending block) still loads.
+     * `"QUF3" | int dictLength | dictionary | int bigramLength | bigrams | int pendingCount | (int len | word | int sightings)*
+     * | int addedCount | (int len | word)*` (core "QUD1" and "QBG1" payloads). A "QUF2" file (no added-words block) and a
+     * "QUF1" file (no pending block either) still load.
      */
     private fun encode(o: Overlay): ByteArray {
         val out = ByteArrayOutputStream()
@@ -309,6 +358,12 @@ class UserDictionary(
                 d.write(bytes)
                 d.writeInt(sightings)
             }
+            d.writeInt(o.mine.size)
+            for (word in o.mine) {
+                val bytes = word.toByteArray(Charsets.UTF_8)
+                d.writeInt(bytes.size)
+                d.write(bytes)
+            }
         }
         return out.toByteArray()
     }
@@ -316,16 +371,22 @@ class UserDictionary(
     private fun decodeInto(o: Overlay, bytes: ByteArray): Boolean = try {
         DataInputStream(ByteArrayInputStream(bytes)).use { d ->
             val magic = ByteArray(MAGIC.size).also { d.readFully(it) }
-            val withPending = magic.contentEquals(MAGIC)
+            val withAdded = magic.contentEquals(MAGIC)
+            val withPending = withAdded || magic.contentEquals(MAGIC_V2)
             if (!withPending && !magic.contentEquals(MAGIC_V1)) return false
             val dict = readBlock(d, bytes.size) ?: return false
             val big = readBlock(d, bytes.size) ?: return false
             val pending = if (withPending) readPending(d) ?: return false else LinkedHashMap<String, Int>()
+            val added = if (withAdded) readAdded(d) ?: return false else null
             if (d.read() != -1) return false
             o.lexicon.importUserDictionary(dict)
             o.ranker.importUserBigrams(big)
             o.pending.clear()
             o.pending.putAll(pending)
+            val words = o.lexicon.userWords()
+            o.mine.clear()
+            // An older file did not record who added a word: one never used since it was added counts as added.
+            if (added != null) o.mine.addAll(words.filter { it in added }) else o.mine.addAll(words.filter { o.lexicon.wordScore(it) == 0u })
             true
         }
     } catch (_: IOException) {
@@ -355,6 +416,19 @@ class UserDictionary(
         return out
     }
 
+    /** The added-words block; null if malformed. */
+    private fun readAdded(d: DataInputStream): Set<String>? {
+        val n = d.readInt()
+        if (n < 0 || n > MAX_ADDED) return null
+        val out = HashSet<String>()
+        repeat(n) {
+            val len = d.readInt()
+            if (len <= 0 || len > MAX_PENDING_WORD_BYTES) return null
+            out += String(ByteArray(len).also { d.readFully(it) }, Charsets.UTF_8)
+        }
+        return out
+    }
+
     companion object {
         val LANGUAGES = listOf("am", "ti", "om", "en", "ar")
         const val DEFAULT_DEBOUNCE_MS = 5_000L
@@ -365,8 +439,10 @@ class UserDictionary(
         /** Most pending (typed, not yet learned) words kept per language; the oldest is evicted. */
         const val MAX_PENDING = 2_000
         private const val MAX_PENDING_WORD_BYTES = 256
+        private const val MAX_ADDED = 50_000
 
-        private val MAGIC = "QUF2".toByteArray(Charsets.US_ASCII)
+        private val MAGIC = "QUF3".toByteArray(Charsets.US_ASCII)
+        private val MAGIC_V2 = "QUF2".toByteArray(Charsets.US_ASCII)
         private val MAGIC_V1 = "QUF1".toByteArray(Charsets.US_ASCII)
         private fun pendingKey(word: String): String = Normalizer.normalize(word, Normalizer.Form.NFC)
         private const val KEY_ALIAS = "qal.userdict.v1"

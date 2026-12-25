@@ -125,10 +125,13 @@ Export (ADR 0022): `account` already carries `email` and `email_verified_at`, `a
 hashes and challenges are listed as excluded. Retention (ADR 0020): new rule `email-challenges`, 24 h after expiry.
 
 ## Open
-- **E-mail vendor** (not decided): Amazon SES, Postmark, Resend, Brevo, or another. Criteria: deliverability to
-  Ethiopian and Gmail inboxes, DKIM/SPF/DMARC on our domain, an EU/US data-processing agreement, price at low volume,
-  bounce/complaint webhooks. The adapter is one `EmailSender` implementation selected in `EmailConfiguration`; then set
-  `QAL_EMAIL_PROVIDER` and `QAL_EMAIL_VERIFICATION_REQUIRED=true`.
+- ~~E-mail vendor~~ **Decided 2026-12-24: ZeptoMail** (Zoho's transactional e-mail API; the owner's choice). The earlier
+  criteria stay the checklist for the Mail Agent setup: deliverability to Ethiopian and Gmail inboxes, DKIM/SPF/DMARC on
+  our domain, a data-processing agreement, bounce/complaint handling (webhooks are not wired yet). The adapter is
+  `ZeptoMailEmailSender`, selected by `QAL_EMAIL_PROVIDER=zeptomail` in `EmailConfiguration` (`QAL_ZEPTOMAIL_TOKEN`,
+  `QAL_EMAIL_FROM_ADDRESS`, optional `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`); then set
+  `QAL_EMAIL_VERIFICATION_REQUIRED=true`. Plain text only, no tracking; 429/5xx/timeouts are transient failures
+  (`EmailDeliveryException.transientFailure()`), other statuses permanent; no retry (the user asks for a new code).
 - Localised e-mail templates (am/ti/om), with the SMS templates.
 - Distributed rate limits (as for OTP) before more than one instance.
 - Optional: a "change password" endpoint for signed-in users, and adding e-mail to an existing phone/Google account

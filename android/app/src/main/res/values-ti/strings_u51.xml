@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.1, Tigrinya), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pmu_title">መሕለፊ ቃላት</string>
+    <string name="pmu_unlock_promise">መሕለፊ ቃላትካ ኣብዚ ተሌፎን ተሰዊሩ ኣሎ። ንስኻ ጥራይ ክትኸፍቶ ትኽእል።</string>
+    <string name="pmu_or">ወይ</string>
+    <plurals name="pmu_search_logins">
+        <item quantity="one">%1$d መእተዊ ደለይ</item>
+        <item quantity="other">%1$d መእተዊታት ደለይ</item>
+    </plurals>
+    <plurals name="pmu_search_items">
+        <item quantity="one">%1$d ኣቕሓ ደለይ</item>
+        <item quantity="other">%1$d ኣቕሑት ደለይ</item>
+    </plurals>
+    <plurals name="pmu_health_weak">
+        <item quantity="one">%1$d ደኻም መሕለፊ ቃል</item>
+        <item quantity="other">%1$d ደካማት መሕለፊ ቃላት</item>
+    </plurals>
+    <plurals name="pmu_health_reused">
+        <item quantity="one">%1$d ዳግማይ ጥቅም ላይ ዝወዓለ መሕለፊ ቃል</item>
+        <item quantity="other">%1$d ዳግማይ ጥቅም ላይ ዝወዓሉ መሕለፊ ቃላት</item>
+    </plurals>
+    <plurals name="pmu_health_reused_short">
+        <item quantity="one">%1$d ዳግማይ ዝወዓለ</item>
+        <item quantity="other">%1$d ዳግማይ ዝወዓሉ</item>
+    </plurals>
+    <string name="pmu_health_both">%1$s፣ %2$s</string>
+    <string name="pmu_health_fix">ኣብ ውሕስነት ኣስተኻኽሎም</string>
+    <string name="pmu_health_ok_title">መሕለፊ ቃላትካ ጥዑያት እዮም</string>
+    <string name="pmu_health_ok_body">ናይ ውሕስነትን ባክኣፕን ቅጥዕታት</string>
+    <string name="pmu_last_changed">ናይ መወዳእታ ለውጢ፦ %1$s</string>
+    <string name="pmu_row_more_label">ናይ ተጠቃሚ ሽም ወይ ኢሜይል ቅዳሕ</string>
+    <string name="pmu_length">ርዝነት</string>
+    <string name="pmu_gen_uppercase">ዓበይቲ ፊደላት (A–Z)</string>
+    <string name="pmu_gen_lowercase">ንኣሽቱ ፊደላት (a–z)</string>
+    <string name="pmu_gen_numbers">ቁጽርታት (0–9)</string>
+    <string name="pmu_gen_symbols">ምልክታት (!@#*…)</string>
+    <string name="pmu_gen_lookalikes">ዝመሳሰሉ ኣውጽእ</string>
+    <string name="pmu_gen_lookalikes_hint">0, O, l, I</string>
+</resources>

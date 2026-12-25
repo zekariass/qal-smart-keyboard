@@ -2,4 +2,6 @@
 <resources>
     <!-- ADR 0051: an inline autofill chip's place in the service's response (InlineSuggestionRow). -->
     <item name="inline_chip_position" type="id" />
+    <!-- U2.4: the clipboard card's TalkBack "Pin" / "Unpin" action. -->
+    <item name="clip_action_pin" type="id" />
 </resources>

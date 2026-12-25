@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Redesign review fix 2: the custom design's photo was gone when its verified reward arrived; the reward is kept. -->
+    <string name="rr_custom_photo_missing_reward_kept">Your photo could not be saved. Choose it again: your ad still counts, so saving needs no new ad.</string>
+</resources>

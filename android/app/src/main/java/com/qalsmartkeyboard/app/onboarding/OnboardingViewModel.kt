@@ -37,7 +37,7 @@ class OnboardingViewModel(
 
     /** Explicit "run setup again": discard an interrupted draft and start from the saved settings. */
     fun restart() { viewModelScope.launch { model.start(restoreProgress = false) } }
-    fun onSystemState(ime: ImeStatus) { viewModelScope.launch { model.onSystemState(ime) } }
+    fun onSystemState(ime: ImeStatus) = model.onSystemState(ime)
     fun next() { viewModelScope.launch { model.next() } }
     fun back() { viewModelScope.launch { model.back() } }
     fun skip() { viewModelScope.launch { model.finish() } }

@@ -71,10 +71,10 @@ class AiLiveDotTest {
         val provider = strip.accessibilityNodeProvider!!
         fun name() = provider.createAccessibilityNodeInfo(strip.idOf(Target.Shortcut(Tool.AI)))!!.contentDescription.toString()
         val before = name()
-        assertEquals("AI tools", before)
+        assertEquals("Write with AI", before)
         val plain = drawn(strip)
         strip.setKeptTools(setOf(Tool.AI))
-        assertEquals("AI tools, in progress", name())
+        assertEquals("Write with AI, in progress", name())
         assertNotEquals(before, name())
         assertFalse("the dot is drawn", plain.contentEquals(drawn(strip)))
         strip.setKeptTools(emptySet())

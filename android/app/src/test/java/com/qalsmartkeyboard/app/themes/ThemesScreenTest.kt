@@ -1,19 +1,22 @@
 package com.qalsmartkeyboard.app.themes
 
+import android.app.Application
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import com.qalsmartkeyboard.app.monetization.RewardedThemeState
+import com.qalsmartkeyboard.app.ui.components.showThemed
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.theme.RemoteThemeCatalog
-import com.qalsmartkeyboard.ime.theme.RemoteThemeParser
-import com.qalsmartkeyboard.ime.theme.ThemeCatalog
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,10 +25,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
-/** The theme picker on the JVM (Robolectric): sections, the applied mark, preview, Apply and the rewarded-ad gate. */
+/**
+ * The Themes tab and its apply sheet on the JVM (Robolectric): tile labels per tier, the filters, free themes applying at
+ * once, ad themes opening the sheet, and the sheet's states. No path through the screen applies an ad theme by itself.
+ */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w360dp-h3000dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w360dp-h3000dp", application = Application::class)
 class ThemesScreenTest {
     @get:Rule val compose = createComposeRule()
 
@@ -33,6 +41,8 @@ class ThemesScreenTest {
     private val applied = ArrayList<String>()
     private var closed = 0
     private val adWatches = ArrayList<String>()
+    private var premiumTaps = 0
+    private var customTaps = 0
 
     @After fun clearRemoteThemes() = RemoteThemeCatalog.clear()
 
@@ -40,156 +50,181 @@ class ThemesScreenTest {
         appliedId: String = "system",
         previewId: String? = null,
         access: PremiumThemeAccess = PremiumThemeAccess.NOT_ON_PLAN,
-        systemDark: Boolean = false,
-    ) = compose.setContent {
+        reward: RewardedThemeState? = null,
+    ) = compose.showThemed {
         ThemesScreen(
-            appliedId = appliedId, previewId = previewId, access = access, systemDark = systemDark,
+            appliedId = appliedId, previewId = previewId, access = access, systemDark = false,
             onPreview = { previewed += it }, onClosePreview = { closed++ }, onApply = { applied += it },
-            onBack = {}, onWatchAd = { adWatches += it },
+            onBack = null, rewardedState = reward, onWatchAd = { adWatches += it },
+            onPremium = { premiumTaps++ }, onEditCustom = { customTaps++ },
         )
     }
 
-    @Test fun listShowsEveryGroupWithEveryTheme() {
-        show()
-        for (heading in listOf("Light", "Dark", "Gradient", "Custom theme")) compose.onNodeWithText(heading).assertExists()
-        compose.onNodeWithText("System").assertExists()
-        for (t in ThemeCatalog.all) compose.onNodeWithText(t.name).assertExists()
+    private fun tile(id: String) = compose.onNodeWithTag(themeTileTag(id)).performScrollTo()
+
+    // ---------------------------------------------------------------- labels per tier
+
+    private fun assertNonPremiumLabels(access: PremiumThemeAccess) {
+        show(appliedId = "system", access = access)
+        // System is in use; the two classics say Free; every other tile says "1 ad".
+        compose.onAllNodesWithText("Free").assertCountEquals(2)
+        compose.onAllNodesWithText("In use").assertCountEquals(1)
+        val adTiles = ThemePickerModel.filteredIds(ThemeFilter.ALL).count { !ThemePickerModel.isFree(it) }
+        // + 1: the Make-your-own entry also costs an ad.
+        compose.onAllNodesWithText("▶ 1 ad").assertCountEquals(adTiles + 1)
+        compose.onNodeWithText("Three themes are free. Every other theme takes one short ad each time you switch to it — or none with Premium.").assertExists()
     }
 
-    @Test fun groupsPartitionTheCatalogue() {
-        val all = ThemeGroup.entries.flatMap { ThemePickerModel.idsIn(it) }
-        assertEquals(setOf("system", "custom") + ThemeCatalog.all.map { it.id }, all.toSet())
-        assertEquals(all.size, all.toSet().size)
-        assertEquals(listOf("custom"), ThemePickerModel.idsIn(ThemeGroup.CUSTOM))
-        assertEquals(ThemeGroup.CUSTOM, ThemeGroup.entries.last()) // the custom card closes the gallery
-        assertTrue(ThemePickerModel.idsIn(ThemeGroup.GRADIENT).containsAll(listOf("night_gradient", "sunrise_gradient", "pastel_rainbow")))
-        assertTrue(ThemePickerModel.idsIn(ThemeGroup.DARK).containsAll(listOf("deep_navy", "meskel", "midnight")))
-        assertEquals("system", ThemePickerModel.idsIn(ThemeGroup.LIGHT).first())
+    @Test fun freeAndAdLabelsForANonPremiumAccount() = assertNonPremiumLabels(PremiumThemeAccess.NOT_ON_PLAN)
+    @Test fun freeAndAdLabelsForASignedOutUser() = assertNonPremiumLabels(PremiumThemeAccess.SIGNED_OUT)
+    @Test fun freeAndAdLabelsWhileThePlanIsStillBeingChecked() = assertNonPremiumLabels(PremiumThemeAccess.NEEDS_CHECK)
+
+    @Test fun premiumSeesNoLabelsAndNoRule() {
+        show(appliedId = "aurora", access = PremiumThemeAccess.ALLOWED)
+        compose.onAllNodesWithText("Free").assertCountEquals(0)
+        compose.onAllNodesWithText("▶ 1 ad").assertCountEquals(0)
+        compose.onAllNodesWithText("Three themes are free.", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("In use").assertCountEquals(1) // a state, not a price label
+        compose.onNodeWithTag(THEMES_CUSTOM_ENTRY_TAG).assertExists()
     }
 
-    @Test fun noCardCarriesAPremiumBadgeOrLock() {
-        show()
-        compose.onAllNodesWithText("Premium").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Aurora").assertExists()
-        compose.onNodeWithContentDescription("Midnight").assertExists()
-    }
-
-    @Test fun theAppliedThemeIsMarked() {
-        show(appliedId = "midnight")
-        compose.onAllNodesWithText("Applied").assertCountEquals(1)
-        compose.onNodeWithContentDescription("Midnight, Applied").assertExists()
+    @Test fun theAppliedClassicShowsInUseInsteadOfFree() {
+        show(appliedId = "classic_light")
+        compose.onAllNodesWithText("In use").assertCountEquals(1)
+        compose.onAllNodesWithText("Free").assertCountEquals(2) // System and Classic Dark
     }
 
     @Test fun anUnknownStoredIdCountsAsSystem() {
         show(appliedId = "neon")
-        compose.onNodeWithContentDescription("System, Applied").assertExists()
+        compose.onAllNodesWithText("In use").assertCountEquals(1)
     }
 
-    @Test fun tappingACardOpensThePreviewWithoutApplying() {
+    // ---------------------------------------------------------------- filters
+
+    @Test fun allShowsEveryGalleryThemeWithTheFreeOnesFirst() {
         show()
-        compose.onNodeWithText("Ocean Blue").performScrollTo().performClick()
-        compose.onNodeWithText("Aurora").performScrollTo().performClick()
-        assertEquals(listOf("ocean_blue", "aurora"), previewed)
-        assertTrue(applied.isEmpty())
+        val all = ThemePickerModel.filteredIds(ThemeFilter.ALL)
+        assertEquals(listOf("system", "classic_light", "classic_dark"), all.take(3))
+        for (id in all) compose.onNodeWithTag(themeTileTag(id)).assertExists()
     }
 
-    @Test fun aClassicPreviewAppliesDirectlyForAnyone() {
-        show(previewId = ThemeCatalog.CLASSIC_LIGHT_ID, access = PremiumThemeAccess.NOT_ON_PLAN)
-        compose.onNodeWithText("Apply theme").assertIsEnabled().performClick()
-        assertEquals(listOf(ThemeCatalog.CLASSIC_LIGHT_ID), applied)
-        assertEquals(1, closed)
+    @Test fun theFiltersNarrowTheGallery() {
+        show()
+        compose.onNodeWithTag(themeFilterTag(ThemeFilter.ETHIOPIAN)).performClick()
+        compose.onNodeWithTag(themeTileTag("meskel")).assertExists()
+        compose.onNodeWithTag(themeTileTag("tibeb")).assertExists()
+        compose.onNodeWithTag(themeTileTag("aurora")).assertDoesNotExist()
+        compose.onNodeWithTag(themeTileTag("system")).assertDoesNotExist()
+
+        compose.onNodeWithTag(themeFilterTag(ThemeFilter.GRADIENT)).performClick()
+        compose.onNodeWithTag(themeTileTag("night_gradient")).assertExists()
+        compose.onNodeWithTag(themeTileTag("meskel")).assertDoesNotExist()
+
+        compose.onNodeWithTag(themeFilterTag(ThemeFilter.LIGHT)).performClick()
+        compose.onNodeWithTag(themeTileTag("system")).assertExists()
+        compose.onNodeWithTag(themeTileTag("classic_dark")).assertDoesNotExist()
+
+        compose.onNodeWithTag(themeFilterTag(ThemeFilter.DARK)).performClick()
+        compose.onNodeWithTag(themeTileTag("classic_dark")).assertExists()
+        compose.onNodeWithTag(themeTileTag("system")).assertDoesNotExist()
+
+        compose.onNodeWithTag(themeFilterTag(ThemeFilter.ALL)).performClick()
+        compose.onNodeWithTag(themeTileTag("system")).assertExists()
     }
 
-    @Test fun aNonFreePreviewOffersTheAdInsteadOfApply() {
-        show(previewId = "forest_green", access = PremiumThemeAccess.NOT_ON_PLAN)
-        compose.onAllNodesWithText("Apply theme").assertCountEquals(0)
-        compose.onNodeWithText("Watch ad to apply").assertIsEnabled().performClick()
-        assertEquals(listOf("forest_green"), adWatches)
-        assertTrue("the reward, not the tap, applies", applied.isEmpty())
+    // ---------------------------------------------------------------- tapping a tile
+
+    @Test fun aFreeThemeAppliesAtOnceWithoutASheet() {
+        show(appliedId = "system")
+        tile("classic_dark").performClick()
+        assertEquals(listOf("classic_dark"), applied)
+        assertTrue(previewed.isEmpty())
+        compose.onAllNodesWithText("Watch ad and apply").assertCountEquals(0)
     }
 
-    @Test fun premiumAppliesDirectlyWithoutAnAd() {
-        show(previewId = "aurora", access = PremiumThemeAccess.ALLOWED)
-        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
-        compose.onNodeWithText("Apply theme").performClick()
+    @Test fun anAdThemeOpensTheSheetAndNeverAppliesFromTheTap() {
+        show()
+        tile("aurora").performClick()
+        assertEquals(listOf("aurora"), previewed)
+        assertTrue("an ad theme is applied by the verified reward only", applied.isEmpty())
+    }
+
+    @Test fun premiumAppliesAnyThemeAtOnce() {
+        show(access = PremiumThemeAccess.ALLOWED)
+        tile("aurora").performClick()
         assertEquals(listOf("aurora"), applied)
+        assertTrue(previewed.isEmpty())
     }
 
-    @Test fun signedOutUsersWatchAdsToo() {
-        show(previewId = "twilight", access = PremiumThemeAccess.SIGNED_OUT)
-        compose.onNodeWithText("Watch ad to apply").performClick()
-        assertEquals(listOf("twilight"), adWatches)
+    @Test fun theThemeInUseAsksNothing() {
+        show(appliedId = "aurora")
+        tile("aurora").performClick()
+        assertTrue(previewed.isEmpty() && applied.isEmpty())
     }
 
-    @Test fun theAppliedThemeCannotBeAppliedAgain() {
-        show(appliedId = "lavender", previewId = "lavender")
-        compose.onNodeWithText("Applied").assertIsNotEnabled()
-        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
+    @Test fun theCustomEntryOpensTheEditorAndLabelsItsCost() {
+        show()
+        compose.onNodeWithText("Make your own").assertExists()
+        compose.onNodeWithText("Your photo or colors").assertExists()
+        compose.onNodeWithTag(THEMES_CUSTOM_ENTRY_TAG).performClick()
+        assertEquals(1, customTaps)
+        assertTrue(applied.isEmpty() && previewed.isEmpty())
     }
 
-    @Test fun systemCardPreviewsTheDeviceMode() {
-        show(appliedId = "midnight", previewId = "system", systemDark = true)
-        compose.onNodeWithText("Classic Light or Classic Dark, following your phone.").assertExists()
-        compose.onNodeWithContentDescription("Preview of the System keyboard theme").assertExists()
-        compose.onNodeWithText("Apply theme").assertExists() // system is free: no ad
-    }
+    // ---------------------------------------------------------------- the sheet
 
-    @Test fun aBackendPublishedThemeIsAdGatedLikeAnyOther() {
-        installRewardedTestTheme()
-        show(previewId = "rewarded_test", access = PremiumThemeAccess.NOT_ON_PLAN)
-        compose.onNodeWithText("Watch ad to apply").assertExists().performClick()
-        assertEquals(listOf("rewarded_test"), adWatches)
+    @Test fun theSheetSaysTheCostAndOffersPremiumAndNotNow() {
+        show(previewId = "aurora")
+        compose.onNodeWithText("Watch one short ad to switch to Aurora. Switching to another theme later takes another ad.").assertExists()
+        compose.onNodeWithTag(THEME_SHEET_WATCH_TAG).assertIsEnabled().performClick()
+        assertEquals(listOf("aurora"), adWatches)
+        assertTrue("watching the ad never applies on its own", applied.isEmpty())
+
+        compose.onNodeWithTag(THEME_SHEET_PREMIUM_TAG).performClick()
+        assertEquals(1, premiumTaps)
+        assertEquals("Premium closes the sheet then opens the plans", 1, closed)
+
+        compose.onNodeWithTag(THEME_SHEET_NOT_NOW_TAG).performClick()
+        assertEquals(2, closed)
         assertTrue(applied.isEmpty())
     }
 
-    @Test fun premiumAppliesABackendPublishedThemeDirectly() {
-        installRewardedTestTheme()
-        show(previewId = "rewarded_test", access = PremiumThemeAccess.ALLOWED)
-        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
-        compose.onNodeWithText("Apply theme").performClick()
-        assertEquals(listOf("rewarded_test"), applied)
+    @Test fun theSheetShowsForNoFreeThemeAndNotForPremium() {
+        show(previewId = "classic_dark")
+        compose.onAllNodesWithText("Watch ad and apply").assertCountEquals(0)
+    }
+
+    @Test fun premiumHasNoSheetEvenIfOneWasOpen() {
+        show(previewId = "aurora", access = PremiumThemeAccess.ALLOWED)
+        compose.onAllNodesWithText("Watch ad and apply").assertCountEquals(0)
+    }
+
+    @Test fun whileTheAdLoadsTheButtonSpinsAndTheOtherChoicesWait() {
+        show(previewId = "aurora", reward = RewardedThemeState(busy = true, message = "AD_LOADING"))
+        compose.onNodeWithTag(THEME_SHEET_WATCH_TAG).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription))
+        compose.onNodeWithText("Loading advertisement…").assertExists()
+        compose.onNodeWithTag(THEME_SHEET_NOT_NOW_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(THEME_SHEET_PREMIUM_TAG).assertIsNotEnabled()
+        assertTrue(applied.isEmpty())
+    }
+
+    @Test fun noAdSaysSoAndLeavesTheThemeUnchanged() {
+        show(previewId = "aurora", reward = RewardedThemeState(error = "AD_UNAVAILABLE"))
+        compose.onNodeWithText("No ad right now — try again later. Your theme has not changed.").assertExists()
+        compose.onNodeWithTag(THEME_SHEET_WATCH_TAG).assertIsEnabled()
+        assertTrue(applied.isEmpty())
+    }
+
+    @Test fun anAdClosedEarlyAppliesNothing() {
+        show(previewId = "aurora", reward = RewardedThemeState(error = "AD_CLOSED_EARLY"))
+        compose.onNodeWithText("The ad was closed before it finished, so nothing was applied.").assertExists()
+        compose.onNodeWithTag(THEME_SHEET_WATCH_TAG).assertIsEnabled()
+        assertTrue(applied.isEmpty())
     }
 
     @Test fun rewardCodesAreShownAsWordsNotAsCodes() {
-        installRewardedTestTheme()
-        compose.setContent {
-            ThemesScreen(
-                appliedId = "system", previewId = "rewarded_test", access = PremiumThemeAccess.NOT_ON_PLAN, systemDark = false,
-                onPreview = {}, onClosePreview = {}, onApply = {}, onBack = {},
-                rewardedState = RewardedThemeState(message = "REWARDED", error = "REWARD_SESSION_UNAVAILABLE"),
-            )
-        }
-        compose.onNodeWithText("Theme unlocked.").assertExists()
+        show(previewId = "aurora", reward = RewardedThemeState(error = "REWARD_SESSION_UNAVAILABLE"))
         compose.onNodeWithText("Rewards are temporarily unavailable.").assertExists()
         compose.onAllNodesWithText("REWARD_SESSION_UNAVAILABLE").assertCountEquals(0)
     }
-
-    @Test fun theBusyAdDisablesTheWatchButton() {
-        compose.setContent {
-            ThemesScreen(
-                appliedId = "system", previewId = "forest_green", access = PremiumThemeAccess.NOT_ON_PLAN, systemDark = false,
-                onPreview = {}, onClosePreview = {}, onApply = {}, onBack = {},
-                rewardedState = RewardedThemeState(busy = true),
-            )
-        }
-        compose.onAllNodesWithText("Watch ad to apply").assertCountEquals(0)
-    }
-
-    private fun installRewardedTestTheme() {
-        val theme = RemoteThemeParser.parse(
-            "rewarded_test", "Rewarded Test", "REWARDED_AD", rewardedManifest(),
-            rewardPermanent = true, rewardEnabled = true, premiumAccessEnabled = false,
-        ) ?: error("test theme manifest rejected")
-        RemoteThemeCatalog.replace(listOf(theme))
-    }
-
-    private fun rewardedManifest(): String = """
-        {"schemaVersion":1,"tokens":{
-          "isLight":false,"bgTop":"FF112233","bgBottom":"FF102030","key":"FF334455","special":"FF223344","pressed":"FF556677",
-          "accent":"FF778899","onAccent":"FFFFFFFF","accentText":"FF778899","keyText":"FFE0E0E0","specialText":"FFE0E0E0",
-          "hintText":"FFAAAAAA","border":"00000000","borderWidthDp":0,"shadow":"00000000","shadowDyDp":0,"cornerRadiusDp":7,
-          "stripBg":"FF112233","stripText":"FFE0E0E0","stripDivider":"FF223344","warn":"FFFFAA00","popupBg":"FF334455",
-          "popupText":"FFFFFFFF","popupBorder":"FF556677"
-        }}
-    """.trimIndent()
 }

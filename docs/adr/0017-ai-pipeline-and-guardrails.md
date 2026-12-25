@@ -82,6 +82,9 @@ NO_OP skips the same-provider retry (the same model echoes again). When that pro
 detected source, nothing more is tried; otherwise one other provider decides. If every answer was NO_OP only, the answer
 is 400 `VALIDATION_FAILED` with field error `destinationLanguage` / `SAME_LANGUAGE` (like an explicit source equal to the
 destination), released as FAILED, never charged: at most two provider calls instead of three, and no "unsafe result".
+The other provider must have answered: when it failed, was skipped (kill switch, open breaker, cost cap) or no time was
+left, one echo is no proof, and the answer is `OUTPUT_GUARDRAIL_FAILED` as for any other provider error during the
+fallback. Only when there is no other provider at all does the first echo decide alone.
 
 ### Metering on each path
 Success: `settle(reservation, usage.units(unit))` with the **serving** provider's usage. Provider failure, guardrail
@@ -239,9 +242,14 @@ endpoints"). Decisions:
    /api/v1/ai/requests/{idempotencyKey}/cancel` (`cancelAiRequest`, 60/min per user). `AiPipeline.cancel` finds the
    caller's reservation by key and releases it as CANCELLED (`COMPLETED` when it had already settled, `NOT_FOUND` when
    there is none). The release is the decision and holds across instances: the worker's settle then finds the
-   reservation closed and drops the result. On the instance running the request the worker is also interrupted, only
-   while it is inside its provider calls (an in-memory registry by reservation id; the pipeline clears that interrupt
-   before its own database work).
+   reservation closed and drops the result. The answer follows the reason the release reports, because a release keeps
+   an earlier one: FAILED is `CANCELLED` (nothing was delivered); EXPIRED (the sweep came first, so a worker past its
+   provider calls still answers uncharged and caches the result) and NOTHING_USED (answered with nothing to charge) are
+   `COMPLETED`, the closest contract value ("replay the key for the result"), unless this instance stopped the worker
+   while it was still routing: then it drops its result and the answer is `CANCELLED`. On the instance running the request the worker is also interrupted, only
+   while it is inside a provider call (an in-memory registry by reservation id). The template, routing-policy and
+   cost-store work around the calls is JDBC and is never interrupted: a cancel there only keeps the next provider call
+   from being made, and the interrupt of a cancelled call is cleared when the call returns.
 6. **Rate limits** per user (translate/transform 30/min, detect 60/min, capabilities 120/min per user or address) because
    the contract declares 429 on all four; quota is metering's.
 7. **`AiNote.type CONVERSION`** is not added: calendar/clock/numeral conversions are reported as `CULTURAL` (the pipeline

@@ -1,7 +1,9 @@
 package com.qalsmartkeyboard.app.settings
 
 import com.qalsmartkeyboard.app.themes.stripThemeIds
+import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.LayoutKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -57,5 +59,27 @@ class SettingsLogicTest {
         assertTrue(languageMatches("ትግ", "ti", "ትግርኛ", "Tigrinya"))
         assertTrue(languageMatches(" OM ", "om", "Afaan Oromoo", "Afaan Oromoo"))
         assertFalse(languageMatches("tig", "am", "አማርኛ", "Amharic"))
+    }
+
+    @Test fun gridCardsCoverAmharicAndTigrinyaOnly() {
+        assertEquals(TypingModeCard.entries, LanguageTyping.cards("am"))
+        assertEquals(TypingModeCard.entries, LanguageTyping.cards("ti"))
+        for (code in listOf("om", "en", "ar")) assertTrue(LanguageTyping.cards(code).isEmpty())
+        assertNull(LanguageTyping.selected(KeyboardSettings.DEFAULT.sanitized(), "om"))
+    }
+
+    @Test fun pickingAGridCardSavesOnlyTheGridVariant() {
+        var s = KeyboardSettings.DEFAULT.sanitized()
+        assertEquals(TypingModeCard.TWO_KEY, LanguageTyping.selected(s, "am"))
+        for (card in listOf(TypingModeCard.LONG_PRESS, TypingModeCard.TWO_KEY)) {
+            val before = s
+            s = LanguageTyping.apply(s, "am", card)
+            assertEquals(card, LanguageTyping.selected(s, "am"))
+            assertEquals(card.variant.name, s.fidelLayouts["am"])
+            assertEquals(before.languages, s.languages) // the start mode is not a setting: Phonetic always
+        }
+        assertEquals(TypingModeCard.TWO_KEY, LanguageTyping.selected(s, "ti")) // the other language is untouched
+        assertEquals(s, LanguageTyping.apply(s, "om", TypingModeCard.LONG_PRESS))
+        assertEquals(LayoutKind.PHONETIC, LanguageTyping.row(s, "am").mode.kind)
     }
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Amharic, not yet reviewed by native speakers. -->
+<resources>
+    <string name="themes_custom_entry_title">የራስዎን ይስሩ</string>
+    <string name="themes_custom_entry_summary">ፎቶዎ ወይም ቀለሞችዎ</string>
+    <string name="themes_filter_all">ሁሉም</string>
+    <string name="themes_filter_light">ብሩህ</string>
+    <string name="themes_filter_dark">ጨለማ</string>
+    <string name="themes_filter_gradient">ቅልመት</string>
+    <string name="themes_filter_ethiopian">ኢትዮጵያዊ</string>
+    <string name="themes_rule_note">ሦስት ገጽታዎች ነፃ ናቸው። ሌሎች ገጽታዎች ወደ እነሱ በቀየሩ ቁጥር አንድ አጭር ማስታወቂያ ይፈልጋሉ — በፕሪሚየም ግን አይፈልጉም።</string>
+    <string name="themes_sheet_body">ወደ %1$s ለመቀየር አንድ አጭር ማስታወቂያ ይመልከቱ። በኋላ ወደ ሌላ ገጽታ መቀየር ሌላ ማስታወቂያ ይፈልጋል።</string>
+    <string name="themes_sheet_watch">ማስታወቂያ ተመልክተው ይተግብሩ</string>
+    <string name="themes_sheet_premium">ፕሪሚየም ያግኙ — ያለ ማስታወቂያ</string>
+    <string name="themes_sheet_not_now">አሁን አይደለም</string>
+    <string name="themes_sheet_no_ad">አሁን ምንም ማስታወቂያ የለም — በኋላ እንደገና ይሞክሩ። ገጽታዎ አልተቀየረም።</string>
+    <string name="themes_sheet_closed_early">ማስታወቂያው ሳይጠናቀቅ ተዘግቷል፣ ስለዚህ ምንም አልተተገበረም።</string>
+</resources>

@@ -39,7 +39,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The Sticker maker panel (T8.7), opened by the Tools grid's "Stickers" tile, in place of the keys at the AI panels' height.
+ * The Stickers tab of the one Emoji · Stickers · Word Art panel (T8.7, U2.5): the body under [com.qalsmartkeyboard.ime.emoji.EmojiHubView]'s
+ * tab strip, at the height the hub gives it. The sticker maker takes the whole panel (the hub hides its strip meanwhile).
  *
  * Strip: a row with Make, "My stickers" and the three bundled packs (the premium packs show a lock and stay listed when the
  * plan does not include them), then the stickers of the open tab, 4 to a row. Tap = insert into the field (the share sheet
@@ -85,10 +86,27 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
         if (c.screen == StickerScreen.MAKE) buildMake(c) else buildStrip(c)
     }
 
+    /** The controller changed while this tab was hidden: it is rebuilt when it is shown again ([onShown]). */
+    private var stale = false
+
+    override fun render() {
+        stale = false
+        super.render()
+    }
+
     /** The controller changed: rebuild the chrome, keeping the scroll position. */
     fun refresh() {
-        if (controller == null || visibility == View.GONE) return
+        if (controller == null) return
+        if (visibility == View.GONE) {
+            stale = true
+            return
+        }
         rebuildKeepingScroll()
+    }
+
+    /** The tab is shown again after another tab: rebuilt only if something changed meanwhile, keeping the scroll position. */
+    fun onShown() {
+        if (stale) refresh()
     }
 
     /** The panel closed: free the thumbnails. */
@@ -514,7 +532,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
         }
     }
 
-    private fun iconOf(icon: ToolIcon, color: Int) = ToolIconDrawable(icon, color, dp(18f)).apply { setBounds(0, 0, dp(18f), dp(18f)) }
+    private fun iconOf(icon: ToolIcon, color: Int) = ToolIconDrawable(context, icon, color, dp(18f)).apply { setBounds(0, 0, dp(18f), dp(18f)) }
 
     /** A sideways-scrolling row of equal-height controls. */
     private fun scrolling(views: List<View>): View {
@@ -557,7 +575,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
                 }
 
                 override fun onDraw(canvas: Canvas) {
-                    ToolIcons.draw(canvas, icon, width / 2f, height / 2f, 22f * d, tint, paint)
+                    ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, 22f * d, tint, paint)
                 }
             }.apply {
                 minimumHeight = dp(MIN_TARGET_DP)
@@ -652,7 +670,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
                 val by = h - b * 0.9f
                 paint.color = theme.special
                 canvas.drawCircle(bx, by, b * 0.75f, paint)
-                ToolIcons.draw(canvas, ToolIcon.LOCK, bx, by, b, theme.specialText, iconPaint, strokeScale = 1.4f)
+                ToolIcons.draw(context, canvas, ToolIcon.LOCK, bx, by, b, theme.specialText, iconPaint, strokeScale = 1.4f)
             }
         }
     }

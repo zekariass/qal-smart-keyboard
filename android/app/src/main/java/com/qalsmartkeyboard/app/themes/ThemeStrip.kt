@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.themes
 
 import androidx.compose.foundation.background
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyRow
@@ -45,6 +46,7 @@ import com.qalsmartkeyboard.ime.theme.CustomTheme
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Every theme the settings home shows: the applied one first, then System and the catalogue themes, custom last. */
 internal fun stripThemeIds(appliedId: String): List<String> {
@@ -131,7 +133,7 @@ private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess,
             )
             if (selected) {
                 Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp).background(palette.accentStrong, CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(R.drawable.ic_settings_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Icon(painterResource(ImeR.drawable.zk_ic_check), contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                 }
             }
         }
@@ -140,7 +142,7 @@ private fun ThemeTile(id: String, appliedId: String, access: PremiumThemeAccess,
                 name,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) palette.accent else colors.onSurface,
-                maxLines = 1,
+                maxLines = linesFor(2),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clearAndSetSemantics { }, // the tile's description says it
             )

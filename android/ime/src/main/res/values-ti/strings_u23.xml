@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.3 translate language picker (Figma 19:722). Draft translations: review before release. -->
+<resources>
+    <string name="translate_section_recent">ናይ ቀረባ</string>
+    <string name="translate_section_all">ኩሎም ቋንቋታት</string>
+    <string name="translate_no_languages_hint">ካልእ ኣጻሕሕፋ፣ ናይ ቋንቋ ናይ ገዛእ ርእሱ ስም ወይ ኮዱ ፈትኑ።</string>
+    <plurals name="translate_search_into">
+        <item quantity="one">ተርጉም ናብ… %d ቋንቋ ድለዩ</item>
+        <item quantity="other">ተርጉም ናብ… %d ቋንቋታት ድለዩ</item>
+    </plurals>
+    <plurals name="translate_search_from">
+        <item quantity="one">ተርጉም ካብ… %d ቋንቋ ድለዩ</item>
+        <item quantity="other">ተርጉም ካብ… %d ቋንቋታት ድለዩ</item>
+    </plurals>
+</resources>

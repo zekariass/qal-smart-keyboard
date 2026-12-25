@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.3 translate language picker (Figma 19:722). Draft translations: review before release. -->
+<resources>
+    <string name="translate_section_recent">Dhiyoo</string>
+    <string name="translate_section_all">Afaanota hunda</string>
+    <string name="translate_no_languages_hint">Barreeffama biraa, maqaa afaanichaa ofii isaa ykn koodii isaa yaalaa.</string>
+    <plurals name="translate_search_into">
+        <item quantity="one">Gara… hiiki: afaan %d barbaadaa</item>
+        <item quantity="other">Gara… hiiki: afaanota %d barbaadaa</item>
+    </plurals>
+    <plurals name="translate_search_from">
+        <item quantity="one">Irraa… hiiki: afaan %d barbaadaa</item>
+        <item quantity="other">Irraa… hiiki: afaanota %d barbaadaa</item>
+    </plurals>
+</resources>

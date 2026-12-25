@@ -26,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The one bar above the keys (ADR 0035, 0041): its states (idle, composing, chooser, tool panel, sensitive field) and its fixed height. */
+/** The one bar above the keys (ADR 0035, 0041, U1.1): its states (idle, composing, tool panel, sensitive field) and its fixed height. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class KeyboardBarTest {
@@ -54,7 +54,6 @@ class KeyboardBarTest {
             ai.controller = controller
             bar.onTool = { tools += it }
             controller.onFieldStarted(InputProfile.DEFAULT, "com.example.chat")
-            strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
             layout()
         }
 
@@ -75,14 +74,15 @@ class KeyboardBarTest {
 
     private fun locks(h: H) = h.strip.slots().filter { it.target is Target.Shortcut }.associate { (it.target as Target.Shortcut).tool to it.locked }
 
-    @Test fun idleShowsToolsPillAndPinnedShortcutsOnOneBar() {
+    @Test fun idleShowsToolsAndPinnedShortcutsOnOneBar() {
+        // U1.2: no writing-mode pill (the globe's long press opens the language & typing sheet): the shortcuts follow Tools.
         val h = H()
         assertEquals(barPx, h.layout())
         val t = h.targets()
         assertEquals(Target.Tools, t[0])
-        assertEquals(Target.Pill, t[1])
-        // Every shortcut of the field is on the bar; what does not fit scrolls in on a sideways drag.
-        assertEquals(listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI), shortcutTools(h))
+        assertEquals(Target.Shortcut(Tool.AI), t[1])
+        // The Figma bar: Write pill, Translate, Clipboard, Emoji, Settings (Theme is a Tools hub tile).
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS), shortcutTools(h))
         assertEquals("no panel above the bar when idle", View.GONE, h.ai.visibility)
         // The strip and, over it, the inline autofill row (ADR 0051), hidden without chips: no AI row (retired, ADR 0041).
         assertEquals(listOf<View>(h.strip, h.bar.inlineRow), (0 until h.bar.childCount).map { h.bar.getChildAt(it) })
@@ -90,57 +90,58 @@ class KeyboardBarTest {
         assertEquals(0, h.actions.refreshCount) // showing the keyboard never refreshes (D40)
     }
 
-    @Test fun everyIconButtonIsAFullHeight48dpTarget() {
+    @Test fun everyIconButtonIsAFullHeightTargetOfAtLeast44dp() {
         val h = H()
         h.strip.micShown = true
         h.layout()
-        // Fixed buttons are full 48 dp targets; a shortcut's touch target is its visible part (the rest is scrolled off).
-        for (s in h.strip.slots().filter { it.target == Target.Tools || it.target == Target.Mic }) {
-            assertTrue("${s.target} ${s.hit.width() / d} dp", s.hit.width() >= 48f * d - 0.5f)
-            assertEquals(barPx.toFloat(), s.hit.height(), 1f)
+        for (s in h.strip.slots()) {
+            assertTrue("${s.target} ${s.hit.width() / d} dp", s.hit.width() >= 44f * d - 0.5f)
+            assertEquals("${s.target} height", barPx.toFloat(), s.hit.height(), 1f)
         }
-        // Shortcuts are equal slots of at least 48 dp; their (clipped) targets never overlap the mic at the right end.
-        val shortcuts = h.strip.slots().filter { it.target is Target.Shortcut }
-        val widths = shortcuts.map { it.shape.width() }
-        assertTrue(widths.max() - widths.min() < 0.5f)
-        assertTrue(widths.first() >= 48f * d - 0.5f)
-        for (s in shortcuts) assertEquals("${s.target} height", barPx.toFloat(), s.hit.height(), 1f)
+        // The icon buttons are 44 dp wide; the Write pill is 89 x 36 dp; Translate is a pill (89 dp or more) or, on a
+        // narrow bar, a 44 dp gradient icon button.
+        val shortcuts = h.strip.slots().filter { it.target is Target.Shortcut && it.target != Target.Shortcut(Tool.AI) }
+        for (s in shortcuts) {
+            if (s.target == Target.Shortcut(Tool.TRANSLATE)) assertTrue("${s.target} ${s.shape.width() / d}", kotlin.math.abs(s.shape.width() - 44f * d) < 0.5f || s.shape.width() >= 89f * d - 0.5f)
+            else assertEquals("${s.target}", 44f * d, s.shape.width(), 0.5f)
+        }
+        val write = h.strip.slots().single { it.target == Target.Shortcut(Tool.AI) }
+        assertEquals(89f * d, write.shape.width(), 0.5f)
+        assertEquals(36f * d, write.shape.height(), 0.5f)
+        // The microphone is the last one, flush with the bar's right end; targets never overlap.
         val mic = h.strip.slots().last()
         assertEquals(Target.Mic, mic.target)
         assertEquals(widthPx.toFloat(), mic.hit.right, 0.5f)
-        assertTrue(shortcuts.last().hit.right <= mic.hit.left + 0.5f)
+        for ((a, b) in h.strip.slots().zipWithNext()) assertTrue("${a.target} / ${b.target}", a.hit.right <= b.hit.left + 0.5f)
     }
 
-    @Test fun iconsThatFitAreEquallySpacedAcrossTheWholeBar() {
-        fun check(mic: Boolean, tools: Int, widthDp: Int) {
+    @Test fun buttonsAreSpreadEvenlyAcrossTheWholeBar() {
+        fun check(mic: Boolean, widthDp: Int) {
             val h = H()
             h.strip.micShown = mic
-            h.strip.setShortcuts(listOf(Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME).take(tools).map { ToolEntry(it) })
-            h.strip.setModes(emptyList(), LayoutKind.ABC)
             val w = (widthDp * d).toInt()
             h.bar.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             h.bar.layout(0, 0, w, h.bar.measuredHeight)
-            val centres = h.strip.slots().map { it.shape.centerX() }
-            val gaps = centres.zipWithNext { a, b -> b - a }
-            assertTrue("mic=$mic tools=$tools width=$widthDp: $gaps", gaps.max() - gaps.min() < 1f)
-            // The last icon sits where the microphone sits, with or without one.
-            assertEquals(w - 24f * d, centres.last(), 1f)
-            assertEquals(24f * d, centres.first(), 1f)
+            val slots = h.strip.slots()
+            val gaps = slots.zipWithNext { a, b -> b.shape.left - a.shape.right }
+            assertTrue("mic=$mic width=$widthDp: $gaps", gaps.max() - gaps.min() < 1f)
+            assertEquals(4f * d, slots.first().shape.left, 1f)
+            assertEquals(w - 4f * d, slots.last().shape.right, 1f)
         }
-        for (widthDp in listOf(360, 411, 914)) for (mic in listOf(true, false)) check(mic, 3, widthDp)
+        for (widthDp in listOf(360, 411, 600, 914)) for (mic in listOf(true, false)) check(mic, widthDp)
     }
 
     /** Owner request: nothing drops off the bar when it does not fit — the middle scrolls sideways on a drag. */
     @Test fun whenShortcutsDoNotFitTheyScrollSidewaysInsteadOfDropping() {
         val h = H()
         h.strip.micShown = true
-        val narrow = (320 * d).toInt()
+        val narrow = (260 * d).toInt()
         h.bar.measure(View.MeasureSpec.makeMeasureSpec(narrow, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         h.bar.layout(0, 0, narrow, h.bar.measuredHeight)
-        // Every tool of the field is a slot: Theme and Emoji included, off the right edge at first.
-        assertEquals(listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI), shortcutTools(h))
-        assertTrue(h.strip.slots().first { it.target == Target.Shortcut(Tool.EMOJI) }.hit.isEmpty)
-        assertTrue(h.strip.slots().first { it.target == Target.Shortcut(Tool.TRANSLATE) }.hit.width() > 0f)
+        // Every tool of the field is a slot (Emoji is gone below 380 dp): Settings is off the right edge at first.
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.SETTINGS), shortcutTools(h))
+        assertTrue(h.strip.slots().first { it.target == Target.Shortcut(Tool.SETTINGS) }.hit.isEmpty)
+        assertTrue(h.strip.slots().first { it.target == Target.Shortcut(Tool.AI) }.hit.width() > 0f)
         // A sideways drag across the middle scrolls them into reach (no tool tap fires).
         fun touch(action: Int, x: Float) = h.strip.onTouchEvent(
             android.view.MotionEvent.obtain(0L, 0L, action, x, (barPx / 2).toFloat(), 0),
@@ -149,34 +150,36 @@ class KeyboardBarTest {
         touch(android.view.MotionEvent.ACTION_DOWN, midEnd - 8f)
         touch(android.view.MotionEvent.ACTION_MOVE, midEnd - 60f) // past the slop: the sideways drag starts
         touch(android.view.MotionEvent.ACTION_MOVE, midStart - 200f) // drag far past the end: clamps at the last icon
-        assertTrue("a full drag reaches the last icon", h.strip.slots().first { it.target == Target.Shortcut(Tool.EMOJI) }.hit.width() >= 48f * d - 0.5f)
-        assertTrue("the first icon scrolled off", h.strip.slots().first { it.target == Target.Shortcut(Tool.TRANSLATE) }.hit.isEmpty)
+        assertTrue("a full drag reaches the last icon", h.strip.slots().first { it.target == Target.Shortcut(Tool.SETTINGS) }.hit.width() >= 44f * d - 0.5f)
+        val write = h.strip.slots().first { it.target == Target.Shortcut(Tool.AI) }
+        assertTrue("the Write pill scrolled partly off", write.hit.width() < write.shape.width())
         touch(android.view.MotionEvent.ACTION_UP, midStart - 200f)
         assertTrue(h.tools.isEmpty())
     }
 
-    /** The settings gear stays a bar shortcut beside the am/ti mode pill at every width (a drag away at most). */
-    @Test fun theSettingsGearStaysOnTheBarBesideThePill() {
-        for (dp in listOf(320, 360, 384, 411)) {
+    /** The settings gear stays a bar shortcut at every width, within reach without a drag from 320 dp (the mode pill gives way first). */
+    @Test fun theSettingsGearStaysOnTheBarAtEveryWidth() {
+        for (dp in listOf(320, 360, 384, 411, 600)) {
             val h = H()
             h.strip.micShown = true
             val w = (dp * d).toInt()
             h.bar.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
             h.bar.layout(0, 0, w, h.bar.measuredHeight)
-            assertTrue("$dp dp: pill shown", Target.Pill in h.targets())
             assertTrue("$dp dp: ${shortcutTools(h)}", Tool.SETTINGS in shortcutTools(h))
-            assertEquals("$dp dp", listOf(Tool.TRANSLATE, Tool.AI), shortcutTools(h).take(2))
-            // Every shortcut keeps its 48 dp cell (its visible touch target may be smaller while scrolled off).
-            for (s in h.strip.slots().filter { it.target is Target.Shortcut }) assertTrue("$dp dp", s.shape.width() >= 48 * d - 0.5f)
+            assertEquals("$dp dp", listOf(Tool.AI, Tool.TRANSLATE), shortcutTools(h).take(2))
+            // Every shortcut is whole and within reach (no drag), the targets at least 44 dp wide.
+            for (s in h.strip.slots().filter { it.target is Target.Shortcut }) {
+                assertTrue("$dp dp ${s.target}", s.hit.width() >= 44 * d - 0.5f)
+                assertTrue("$dp dp ${s.target} whole", s.hit.width() >= s.shape.width() - 0.5f)
+            }
         }
     }
 
-    @Test fun withoutAPillTheShortcutsFollowTheToolsButton() {
+    @Test fun theShortcutsFollowTheToolsButton() {
         val h = H()
-        h.strip.setModes(emptyList(), LayoutKind.ENGLISH)
         h.layout()
         assertEquals(Target.Tools, h.targets().first())
-        assertEquals(listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI), shortcutTools(h))
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS), shortcutTools(h))
     }
 
     @Test fun theAiShortcutGoesToTheToolsControllerAndSendsNothing() {
@@ -198,44 +201,44 @@ class KeyboardBarTest {
         assertTrue(h.actions.submitted.isEmpty())
     }
 
-    @Test fun composingTurnsTheBarIntoTheSuggestionListWithABackChevron() {
+    @Test fun composingKeepsTheGridAndMicAndFillsTheMiddleWithSuggestions() {
         val h = H()
+        h.strip.micShown = true
         h.strip.show(cands("ሰላም", "ሰላማ"))
         assertEquals(barPx, h.layout())
-        // Owner request: the whole bar is the suggestion list while composing — the back chevron takes the left end
-        // (where the tools button was), then every candidate as a full word.
-        assertEquals(listOf(Target.Back, Target.Candidate(0), Target.Candidate(1)), h.targets())
-        // The chevron brings the tools bar back while composing.
-        h.strip.activate(Target.Back)
-        h.layout()
-        assertEquals(Target.Tools, h.targets().first())
-        assertTrue(Target.Pill in h.targets())
-        // Typing on (a new list) restores the suggestions; the word done leaves the tools bar.
+        // The grid stays at the left and the microphone at the right; between them the candidates, Space's word in the middle.
+        assertEquals(listOf(Target.Tools, Target.Candidate(1), Target.Candidate(0), Target.Mic), h.targets())
+        // The grid opens the tools hub while composing (there is no back chevron any more).
+        val opened = ArrayList<String>()
+        h.strip.onTools = { opened += "tools" }
+        h.strip.activate(Target.Tools)
+        assertEquals(listOf("tools"), opened)
+        // Typing on (a new list) keeps the suggestions; the word done brings the shortcuts back.
         h.strip.show(cands("ሰላም", "ሰላማ", "ሰለ"))
-        assertEquals(Target.Back, h.targets().first())
+        assertEquals(listOf(Target.Tools, Target.Candidate(1), Target.Candidate(0), Target.Candidate(2), Target.Mic), h.targets())
         h.strip.show(emptyList())
         h.layout()
-        assertEquals(listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD), shortcutTools(h).take(3))
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD), shortcutTools(h).take(3))
     }
 
-    @Test fun thePillCyclesPhoneticFidelEnglishPhonetic() {
-        // Owner request: the mode pill is a toggle, not a dropdown — each tap moves to the next mode and
-        // the middle keeps its shortcuts (no option buttons appear).
+    @Test fun aPanelActionSitsAtTheRightEndAndReportsATap() {
+        // U1.2: the language sheet's bar is back, title and "Manage"; no microphone while a panel is open.
         val h = H()
-        val picked = ArrayList<LayoutKind>()
-        h.strip.onModeSelected = { picked += it }
-        val modes = listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC)
-        h.strip.activate(Target.Pill)
-        h.strip.setModes(modes, LayoutKind.FIDEL)
-        h.strip.activate(Target.Pill)
-        h.strip.setModes(modes, LayoutKind.ABC)
-        h.strip.activate(Target.Pill)
-        assertEquals(listOf(LayoutKind.FIDEL, LayoutKind.ABC, LayoutKind.PHONETIC), picked)
-        assertEquals(listOf(Tool.TRANSLATE, Tool.AI), shortcutTools(h).take(2)) // no chooser in the middle
-        // The tools panel's Writing mode tile cycles the same way.
-        h.strip.setModes(modes, LayoutKind.PHONETIC)
-        h.strip.cycleMode()
-        assertEquals(LayoutKind.FIDEL, picked.last())
+        var taps = 0
+        h.strip.onPanelAction = { taps++ }
+        h.strip.micShown = true
+        h.strip.panelTitle = "Language & typing"
+        h.strip.panelAction = "Manage"
+        assertEquals(barPx, h.layout())
+        assertEquals(listOf(Target.Tools, Target.Title, Target.Action), h.targets())
+        val action = h.strip.slots().last()
+        assertEquals("Manage", action.label)
+        assertEquals(widthPx.toFloat(), action.hit.right, 0.5f)
+        h.strip.activate(Target.Action)
+        assertEquals(1, taps)
+        h.strip.panelAction = null
+        h.layout()
+        assertEquals(listOf(Target.Tools, Target.Title), h.targets())
     }
 
     @Test fun anOpenToolPanelLeavesOnlyBackAndTitle() {
@@ -255,10 +258,9 @@ class KeyboardBarTest {
         val password = InputProfile.from(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.IME_ACTION_DONE, false, 0)
         h.bar.fieldContext = { ToolContext(password) }
         h.controller.onFieldStarted(password, "com.example.bank")
-        h.strip.setModes(emptyList(), LayoutKind.ABC) // the controller offers no writing modes there
         h.strip.show(emptyList())
         assertEquals(barPx, h.layout())
-        assertEquals(listOf(Target.Tools, Target.Shortcut(Tool.PASSWORD_MANAGER), Target.Shortcut(Tool.SETTINGS), Target.Shortcut(Tool.THEME)), h.targets())
+        assertEquals(listOf(Target.Tools, Target.Shortcut(Tool.PASSWORD_MANAGER), Target.Shortcut(Tool.SETTINGS)), h.targets())
         assertFalse(h.bar.toolContext().aiReady)
         assertEquals(View.GONE, h.ai.visibility)
         // Even a stray quick action cannot run here.
@@ -337,11 +339,11 @@ class KeyboardBarTest {
         heights += h.layout()
         h.strip.show(cands("ሰላም")); heights += h.layout()
         h.strip.show(emptyList()); heights += h.layout()
-        h.strip.activate(Target.Pill); heights += h.layout()
+        h.strip.panelTitle = "Language & typing"; h.strip.panelAction = "Manage"; heights += h.layout()
+        h.strip.panelTitle = null; h.strip.panelAction = null
         h.strip.micShown = true; heights += h.layout()
         h.strip.panelTitle = "Tools"; heights += h.layout()
         h.strip.panelTitle = null
-        h.strip.setModes(emptyList(), LayoutKind.ENGLISH); heights += h.layout()
         h.controller.onFieldStarted(InputProfile.from(InputType.TYPE_CLASS_NUMBER, 0, false, 0), null); heights += h.layout()
         assertEquals(listOf(barPx), heights.distinct())
     }
@@ -353,6 +355,6 @@ class KeyboardBarTest {
         strip.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         strip.layout(0, 0, strip.measuredWidth, strip.measuredHeight)
         val tools = strip.slots().mapNotNull { (it.target as? Target.Shortcut)?.tool }
-        assertEquals(listOf(Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI), tools)
+        assertEquals(listOf(Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS), tools)
     }
 }

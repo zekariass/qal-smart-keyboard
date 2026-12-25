@@ -249,6 +249,51 @@ class AiWorkspaceTest {
         assertEquals(AiAssistAction.EXPLAIN, h.ws.assist.action)
     }
 
+    /**
+     * Reply, Explain, Summarise and Format are tiles of one panel: opening another tile parks the first one's session with
+     * its text and its running request instead of cancelling and clearing them; each tile's dot follows its own session.
+     */
+    @Test fun anotherAssistTileKeepsTheFirstTilesTextAndRunningRequest() {
+        val h = H()
+        h.ws.openAssist(AiAssistAction.REPLY)
+        h.ws.assist.source.set("Are you coming tonight?")
+        h.ws.assist.run()
+        assertTrue(h.ws.assist.busy)
+        h.ws.park() // back to the AI tools grid
+        h.ws.openAssist(AiAssistAction.SUMMARIZE)
+        assertEquals(AiAssistAction.SUMMARIZE, h.ws.assist.action)
+        assertTrue("Summarise starts on its own text", h.ws.assist.source.isBlank)
+        assertFalse("the reply request is not cancelled", h.actions.submitted[0].cancelled)
+        assertEquals(setOf(AiAssistAction.REPLY, AiAssistAction.SUMMARIZE), h.ws.liveAssistActions)
+        assertTrue("Reply is parked behind Summarise", h.ws.hasParkedSession)
+        h.actions.answer(0, FakeAiActions.ok("Yes, see you there."))
+        h.ws.park()
+        h.ws.openAssist(AiAssistAction.REPLY)
+        assertEquals("Are you coming tonight?", h.ws.assist.source.text)
+        assertEquals("Yes, see you there.", (h.ws.assist.step as AiAssistStep.Result).shownText)
+        assertEquals("nothing was sent again", 1, h.actions.submitted.size)
+        h.ws.close() // the reply was applied: only that session ends
+        assertEquals(setOf(AiAssistAction.SUMMARIZE), h.ws.liveAssistActions)
+        h.ws.discard()
+        assertTrue(h.ws.liveAssistActions.isEmpty())
+        assertFalse(h.ws.hasSession(AiScreen.ASSIST))
+    }
+
+    @Test fun hidingTheKeyboardCancelsTheRunningRequestOfEveryAssistTile() {
+        val h = H()
+        h.ws.openAssist(AiAssistAction.REPLY)
+        h.ws.assist.source.set("Are you coming tonight?")
+        h.ws.assist.run()
+        h.ws.openAssist(AiAssistAction.EXPLAIN)
+        h.ws.assist.source.set("A long word")
+        h.ws.assist.run()
+        assertEquals(2, h.actions.submitted.size)
+        h.ws.onKeyboardHidden()
+        assertTrue(h.actions.submitted.all { it.cancelled })
+        h.ws.openAssist(AiAssistAction.REPLY)
+        assertEquals("the text stays for a quick return", "Are you coming tonight?", h.ws.assist.source.text)
+    }
+
     @Test fun emailKeepsItsDraftToneAndRecipientWhileAnotherTaskIsOpen() {
         val h = H()
         h.ws.openEmail()

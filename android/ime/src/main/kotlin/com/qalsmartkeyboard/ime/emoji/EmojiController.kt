@@ -2,6 +2,8 @@ package com.qalsmartkeyboard.ime.emoji
 
 import com.qalsmartkeyboard.ime.ComposerUpdate
 import com.qalsmartkeyboard.ime.TextSink
+import com.qalsmartkeyboard.ime.sticker.StickerHit
+import com.qalsmartkeyboard.ime.sticker.StickerSearch
 import com.qalsmartkeyboard.ime.wordart.WordArtController
 import com.qalsmartkeyboard.ime.wordart.WordArtHost
 import java.text.BreakIterator
@@ -10,13 +12,16 @@ enum class EmojiMode {
     /** The keyboard is showing. */
     CLOSED,
 
-    /** The panel replaces the key area. */
+    /** The panel replaces the key area, on its Emoji tab (U2.5: the panel has three tabs, see [EmojiTab]). */
     PANEL,
+
+    /** The panel on its Stickers tab (T8.7 packs and maker, U2.5). */
+    STICKERS,
 
     /** The keys are back, typing into the search query; results fill the strip above the keys. */
     SEARCH,
 
-    /** The Word Art panel (ADR 0030, a tab of this panel) replaces the key area: text field, categories, style previews. */
+    /** The panel on its Word Art tab (ADR 0030): text field, categories, style previews. */
     WORD_ART,
 
     /** The keys are back, typing into Word Art's text field; the bar shows the field. */
@@ -54,7 +59,11 @@ interface EmojiHost {
 }
 
 /**
- * The emoji panel's state and logic; no View code. Opening it, searching, inserting, recents and skin tones.
+ * The emoji panel's state and logic; no View code. Opening it, its three tabs (U2.5), searching, inserting, recents and skin tones.
+ *
+ * One panel, three tabs: [EmojiMode.PANEL] (Emoji), [EmojiMode.STICKERS] and [EmojiMode.WORD_ART] are the panel standing on
+ * one tab each ([tab]); [selectTab] moves between them and remembers the choice, so the panel opens on the tab used last.
+ * Word Art's text and the search [query] are kept while the tabs change; both are dropped when the panel closes.
  *
  * Nothing loads until the panel is first opened ([open]); the data is parsed on [executor]'s background thread
  * ([EmojiLoader]). While searching, the keyboard controller routes the composer's output to [querySink] instead of
@@ -63,7 +72,7 @@ interface EmojiHost {
  */
 class EmojiController(
     private val host: EmojiHost,
-    store: EmojiStore = EmojiStore.None,
+    private val store: EmojiStore = EmojiStore.None,
     private val loader: EmojiLoader? = null,
     private val executor: EmojiExecutor = EmojiExecutor.Inline,
     private val onChanged: () -> Unit,
@@ -72,6 +81,28 @@ class EmojiController(
         private set
 
     val searching: Boolean get() = mode == EmojiMode.SEARCH
+
+    private var lastTab: EmojiTab? = null
+    private var searchTab = EmojiTab.EMOJI
+
+    /** The tab the panel is on; while searching, the tab the search was opened from; while closed, the tab it will open on. */
+    val tab: EmojiTab
+        get() = when (mode) {
+            EmojiMode.PANEL -> EmojiTab.EMOJI
+            EmojiMode.STICKERS -> EmojiTab.STICKERS
+            EmojiMode.WORD_ART, EmojiMode.WORD_ART_TYPING -> EmojiTab.WORD_ART
+            EmojiMode.SEARCH -> searchTab
+            EmojiMode.CLOSED -> lastUsedTab()
+        }
+
+    /** The tab used last, read from the store on first use (the settings snapshot may still hold defaults at start-up). */
+    private fun lastUsedTab(): EmojiTab = lastTab ?: EmojiTab.parse(store.tab).also { lastTab = it }
+
+    private fun modeOf(t: EmojiTab) = when (t) {
+        EmojiTab.EMOJI -> EmojiMode.PANEL
+        EmojiTab.STICKERS -> EmojiMode.STICKERS
+        EmojiTab.WORD_ART -> EmojiMode.WORD_ART
+    }
 
     /** The keys type into Word Art's text field, not the host field (see `KeyboardController.apply`). */
     val typingWordArt: Boolean get() = mode == EmojiMode.WORD_ART_TYPING
@@ -105,12 +136,23 @@ class EmojiController(
     /** The recently used emoji texts, newest first (as inserted, tone included). */
     val recentTexts: List<String> get() = recents.list
 
-    /** Opens the panel in a field that allows it; finishes any pending composition first. */
+    /** Opens the panel, on the tab used last, in a field that allows it; finishes any pending composition first. */
     fun open(allowed: Boolean) {
         if (!allowed || loader == null || mode != EmojiMode.CLOSED) return
         host.commitComposition()
-        mode = EmojiMode.PANEL
+        val t = lastUsedTab()
+        if (t == EmojiTab.WORD_ART) beginWordArt()
+        mode = modeOf(t)
         ensureLoaded()
+    }
+
+    /** True while Word Art holds the text it started with (from the first visit of its tab until the panel closes). */
+    private var wordArtBegun = false
+
+    private fun beginWordArt() {
+        if (wordArtBegun) return
+        wordArtBegun = true
+        wordArt.begin()
     }
 
     private fun ensureLoaded() {
@@ -140,23 +182,41 @@ class EmojiController(
     /** Back to the keyboard. */
     fun close() {
         if (mode == EmojiMode.CLOSED) return
-        if (mode == EmojiMode.SEARCH) leaveSearch()
+        if (mode == EmojiMode.SEARCH) host.resetComposition()
         if (mode == EmojiMode.WORD_ART_TYPING) host.resetComposition()
-        if (mode == EmojiMode.WORD_ART || mode == EmojiMode.WORD_ART_TYPING) wordArt.end()
+        if (wordArtBegun) {
+            wordArt.end()
+            wordArtBegun = false
+        }
+        clearQuery() // the search text lives as long as the panel is open
         mode = EmojiMode.CLOSED
         onChanged()
     }
 
-    /** The system back action: search to panel, panel to keyboard. False when the panel was not open. */
+    /** The system back action: search or Word Art typing to the panel, a tab to the keyboard. False when the panel was not open. */
     fun back(): Boolean {
         when (mode) {
             EmojiMode.CLOSED -> return false
             EmojiMode.SEARCH -> closeSearch()
-            EmojiMode.PANEL -> close()
+            EmojiMode.PANEL, EmojiMode.STICKERS, EmojiMode.WORD_ART -> close()
             EmojiMode.WORD_ART_TYPING -> endWordArtTyping()
-            EmojiMode.WORD_ART -> closeWordArt()
         }
         return true
+    }
+
+    /**
+     * A tab of the panel was chosen (the tab strip): the panel stands on it, and the next opening starts there. Each tab keeps
+     * its own scroll position and the search [query] stays. Only while the panel shows a tab (not while a field is typed into).
+     */
+    fun selectTab(t: EmojiTab) {
+        if (mode != EmojiMode.PANEL && mode != EmojiMode.STICKERS && mode != EmojiMode.WORD_ART) return
+        if (t == tab) return
+        host.commitComposition()
+        if (t == EmojiTab.WORD_ART) beginWordArt()
+        mode = modeOf(t)
+        lastTab = t
+        store.saveTab(t.name)
+        onChanged()
     }
 
     // ------------------------------------------------------------------ search
@@ -168,6 +228,10 @@ class EmojiController(
     val query: String get() = queryBuffer.toString() + queryComposing
 
     var results: List<EmojiCell> = emptyList()
+        private set
+
+    /** The bundled stickers matching the [query] while the search was opened from the Stickers tab (U2.5). */
+    var stickerResults: List<StickerHit> = emptyList()
         private set
 
     /** The composer's output goes here while [searching] (see `KeyboardController`). */
@@ -194,41 +258,34 @@ class EmojiController(
         }
     }
 
+    /**
+     * The search (the panel's one search field, U2.5): on the Emoji tab it finds emoji, on the Stickers tab the bundled
+     * stickers; Word Art has none (its text field is the thing typed). The [query] of an earlier search is still there.
+     */
     fun openSearch() {
-        if (mode != EmojiMode.PANEL) return
+        if (mode != EmojiMode.PANEL && mode != EmojiMode.STICKERS) return
+        searchTab = tab
         mode = EmojiMode.SEARCH
-        clearQuery()
         ensureLanguage()
         refreshResults()
         onChanged()
     }
 
-    /** Back from search to the panel; the query is dropped. */
+    /** Back from search to the tab it was opened from. The query stays (the open composition is dropped, not committed). */
     fun closeSearch() {
         if (mode != EmojiMode.SEARCH) return
         leaveSearch()
-        mode = EmojiMode.PANEL
+        mode = modeOf(searchTab)
         onChanged()
     }
 
     // ------------------------------------------------------------------ word art
 
-    /** The Word Art tab: from the panel to the Word Art screen, starting from the host field's selected text. */
-    fun openWordArt() {
-        if (mode != EmojiMode.PANEL) return
-        host.commitComposition()
-        wordArt.begin()
-        mode = EmojiMode.WORD_ART
-        onChanged()
-    }
-
-    /** Back from Word Art to the emoji panel. */
-    fun closeWordArt() {
-        if (mode != EmojiMode.WORD_ART) return
-        wordArt.end()
-        mode = EmojiMode.PANEL
-        onChanged()
-    }
+    /**
+     * The Word Art tab, starting from the host field's selected text the first time it is shown in this panel session
+     * (later visits find the text as it was left).
+     */
+    fun openWordArt() = selectTab(EmojiTab.WORD_ART)
 
     /** The text field was tapped: the keys come back and type into it. */
     fun startWordArtTyping() {
@@ -247,13 +304,14 @@ class EmojiController(
 
     private fun leaveSearch() {
         host.resetComposition()
-        clearQuery()
+        queryComposing = ""
     }
 
     private fun clearQuery() {
         queryBuffer.setLength(0)
         queryComposing = ""
         results = emptyList()
+        stickerResults = emptyList()
     }
 
     /** Called when the keyboard language changes while the panel is open. */
@@ -264,6 +322,12 @@ class EmojiController(
     }
 
     private fun refreshResults() {
+        if (searchTab == EmojiTab.STICKERS) {
+            results = emptyList()
+            stickerResults = StickerSearch.search(query)
+            return
+        }
+        stickerResults = emptyList()
         val c = catalog
         results = when {
             c == null -> emptyList()

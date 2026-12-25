@@ -63,7 +63,11 @@ because `TokenStore` belongs to `:api` and `:data` must stay network-free (`NoNe
   "temporarily unavailable".
 - *Guest.* `POST /auth/attestation-nonces` -> `AttestationProvider.attest(nonce)` -> `POST /auth/guest`. The server answers every
   failure with 403 `GUEST_NOT_ALLOWED` and never says why, so there is one message. If the provider cannot attest, no
-  `/auth/guest` call is made. See "Attestation providers".
+  `/auth/guest` call is made. See "Attestation providers". One guest per installation id and no resume (ADR 0008): when the
+  device lost its guest's tokens (for example by refresh-token reuse) and no registered account is signed in, a 403
+  `GUEST_NOT_ALLOWED` makes `AuthRepository` take a fresh installation id and try once more with a new nonce and attestation.
+  An id the client made itself and never used for a guest (`install-id-unused`) is never replaced, so a device whose
+  attestation fails keeps its id. 429 and other errors never rotate it.
 - *Guest linking (B2.6) and the bearer policy (ADR 0035).* Sign-in calls (`otp/start`, `otp/verify`, `oauth/GOOGLE`) carry a
   bearer only while the stored session is a guest's, so the server links it; any other stored session (registered, or of
   unknown kind) is never sent and is replaced locally by the new sign-in. `mergedGuestUserId` == `user.id` is shown as "your
@@ -94,7 +98,7 @@ emulator's view of the host; release default is a placeholder `https://` host), 
 Core library desugaring is on (D28) for the generated client's `java.time` types.
 
 ## Personal dictionary (A1.8)
-`PersonalDictionarySection` (bottom of the settings screen): per language the number of words, "Show words" (paged, 50 at a time) with a Delete button per word, and "Clear all" behind a confirmation. It uses the same process-wide `UserDictionary` as the keyboard (`android/ime/README.md`), so a deletion also reaches a running keyboard and is saved encrypted. Words appear on screen only; nothing is logged or uploaded.
+`PersonalDictionaryPage` (settings, Typing & autocorrect > Open Personal dictionary; U3.6) over a `PersonalWordsSource` (`UserDictionaryWords` in the app, a fake in the JVM tests): "My words" and "Learned" tabs with counts, search, a language filter, one row per word (swipe it away, or the "Delete" accessibility action), "+" for an add sheet (word and language; the dictionary has no shortcuts), and "Clear learned words" with the count behind a confirmation (the words the user added stay). Dictionary sync stays on the page. It uses the same process-wide `UserDictionary` as the keyboard (`android/ime/README.md`), so a change also reaches a running keyboard and is saved encrypted. Words appear on screen only; nothing is logged or uploaded.
 
 All user-visible text is in `res/values/strings.xml` (English; add `values-am`, `values-ti`, `values-om` later).
 

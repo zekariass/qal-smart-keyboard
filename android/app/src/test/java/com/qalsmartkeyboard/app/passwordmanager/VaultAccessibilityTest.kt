@@ -157,14 +157,12 @@ class VaultAccessibilityTest {
     // ------------------------------------------------------------------ the generator and the picker
 
     @Test fun theGeneratorsControlsAreNamedAndLargeEnough() {
-        show { PasswordGeneratorDialog({ "Abcdefghijkl1" }, PasswordGenerator.Options(length = 20), {}, {}, {}) }
-        assertTarget("shorter", compose.onNodeWithContentDescription(str(R.string.pm_length_shorter)))
-        assertTarget("longer", compose.onNodeWithContentDescription(str(R.string.pm_length_longer)))
-        assertTarget("close", compose.onNodeWithContentDescription(str(R.string.pm_close)))
-        assertTarget("new password", compose.onNodeWithContentDescription(str(R.string.pm_regenerate)))
-        assertTarget("copy", compose.onNodeWithContentDescription(str(R.string.pm_copy)))
-        // The slider is named by its current length instead of reading as an unnamed bar.
-        compose.onNodeWithContentDescription(str(R.string.pm_length, 20)).assertExists()
+        show { PasswordGeneratorScreen({ "Abcdefghijkl1" }, PasswordGenerator.Options(length = 20), {}, {}, {}) }
+        assertTarget("back", compose.onNodeWithContentDescription(str(R.string.pm_back)))
+        assertTarget("new password", compose.onNode(hasText(str(R.string.pm_regenerate)) and hasClickAction()))
+        assertTarget("copy", compose.onNode(hasText(str(R.string.pm_copy)) and hasClickAction()))
+        // The slider is named and says its value (TalkBack lets it be adjusted without a drag).
+        compose.onNodeWithContentDescription(str(R.string.pmu_length)).assertExists()
         // Five options, each a single toggleable row.
         compose.onAllNodes(isToggleable()).assertCountEquals(5)
         for (i in 0 until 5) assertTarget("option $i", compose.onAllNodes(isToggleable())[i])

@@ -43,11 +43,27 @@ qal:
     email:
       enabled: ${QAL_EMAIL_ENABLED:true}
       verification-required: ${QAL_EMAIL_VERIFICATION_REQUIRED:true}
-    # Attestation (B2.3, ADR 0008): no real Play Integrity / App Attest adapter exists yet, so without the mock switch no
-    # guest session is ever created. QAL_ATTESTATION_MOCK=true is for development only (refused under prod/production/staging).
+    # Attestation (B2.3, ADR 0008 + amendment 2026-12-24). Without a verifier for a platform no guest session is created
+    # there (fail closed). QAL_ATTESTATION_MOCK=true is for development only (refused under prod/production/staging).
+    # QAL_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (Android guests); startup then needs
+    # the service-account key file (path only, never in the repository) and the SHA-256 of the Play app-signing
+    # certificate (hex as the Play Console shows it, or base64url; comma separated). Never both switches at once.
+    # No real App Attest (iOS) adapter exists yet.
     attestation:
       mock:
         enabled: ${QAL_ATTESTATION_MOCK:false}
+      play-integrity:
+        enabled: ${QAL_PLAY_INTEGRITY_ENABLED:false}
+        package-name: ${QAL_PLAY_INTEGRITY_PACKAGE_NAME:com.qalsmartkeyboard.app}
+        credentials-file: ${QAL_PLAY_INTEGRITY_CREDENTIALS_FILE:}
+        allowed-certificate-digests: ${QAL_PLAY_INTEGRITY_CERT_DIGESTS:}
+        require-licensed: ${QAL_PLAY_INTEGRITY_REQUIRE_LICENSED:true}
+        api-base-url: ${QAL_PLAY_INTEGRITY_API_BASE_URL:https://playintegrity.googleapis.com}
+        # Blank: the key file's token_uri (Google's https://oauth2.googleapis.com/token).
+        token-uri: ${QAL_PLAY_INTEGRITY_TOKEN_URI:}
+        connect-timeout: ${QAL_PLAY_INTEGRITY_CONNECT_TIMEOUT:2s}
+        read-timeout: ${QAL_PLAY_INTEGRITY_READ_TIMEOUT:5s}
+        clock-skew: ${QAL_PLAY_INTEGRITY_CLOCK_SKEW:30s}
     # Google sign-in (B2.2, ADR 0009): accepted OAuth client ids (the ID token's aud), comma separated: the web client id
     # the Android app passes as serverClientId, plus the Android/iOS ids. Empty = Google sign-in off (startup WARN).
     oauth:
@@ -70,10 +86,19 @@ qal:
         base-url: ${QAL_SMS_ETHIOPIA_BASE_URL:https://smsethiopia.com/}
         connect-timeout: ${QAL_SMS_ETHIOPIA_CONNECT_TIMEOUT:2s}
         read-timeout: ${QAL_SMS_ETHIOPIA_READ_TIMEOUT:5s}
-    # E-mail provider (ADR 0033): 'none' (default: nothing can be sent), or 'log' / 'capture' (development only, refused
-    # under prod/production/staging). The vendor is an open decision (ADR 0033).
+    # E-mail provider (ADR 0033): 'none' (default: nothing can be sent), 'zeptomail' (the real vendor: needs the Send
+    # Mail token and a sender address on a domain verified in ZeptoMail; startup fails without them), or 'log' / 'capture'
+    # (development only, refused under prod/production/staging).
     email:
       provider: ${QAL_EMAIL_PROVIDER:none}
+      zeptomail:
+        token: ${QAL_ZEPTOMAIL_TOKEN:}
+        from-address: ${QAL_EMAIL_FROM_ADDRESS:}
+        from-name: ${QAL_EMAIL_FROM_NAME:Zekey}
+        # Regional API origin; must match the data center of the Mail Agent (api.zeptomail.eu, .in, .com.au, ...).
+        base-url: ${QAL_ZEPTOMAIL_BASE_URL:https://api.zeptomail.com}
+        connect-timeout: ${QAL_ZEPTOMAIL_CONNECT_TIMEOUT:2s}
+        read-timeout: ${QAL_ZEPTOMAIL_READ_TIMEOUT:10s}
   # Language packs (B3.1). Download URLs are pre-signed S3 (MinIO locally, infra/compose: bucket qal-language-packs).
   # Without credentials stored s3:// locations cannot be served (500); the prod/production/staging profiles refuse to start.
   languages:
@@ -178,6 +203,11 @@ qal:
       cost-cache-ttl: 10s
       killed-providers: ${QAL_AI_KILLED_PROVIDERS:}
       killed-features: ${QAL_AI_KILLED_FEATURES:}
+      # Provider cost of a call that was sent but ended without a usage report (cancelled, timed out): measured input
+      # plus this share (0..1) of the feature's output-token cap is booked against the provider's daily spend cap
+      # (ai_provider_budgets). A truncated or refused answer books the usage the vendor reported. Internal budget only:
+      # the user is never charged for a failed or cancelled request. Default 0.5 (ADR 0014 amendment 2026-12).
+      aborted-call-output-share: ${QAL_AI_ABORTED_CALL_OUTPUT_SHARE:0.5}
     # Request pipeline (B5.3, ADR 0017): one time budget for route + guardrail retry + fallback; AI_PROCESSING consent
     # is not required for explicit actions unless switched on.
     pipeline:

@@ -32,11 +32,12 @@ class EthiopicNumeralsTest {
     private fun KeyboardController.digitRow(): List<Key> = layout.rows.first()
 
     /** The default: Western digit on the key, the Ethiopic numeral first on long-press and in the corner. */
-    private fun assertWesternFirst(row: List<Key>, what: String = "") {
+    private fun assertWesternFirst(row: List<Key>, what: String = "", symbols: Boolean = false) {
         assertEquals(what, western, row.map { it.text })
         assertEquals(what, western, row.map { it.label })
         assertEquals(what, ethiopic, row.map { it.popup.first().text })
-        assertEquals(what, ethiopic, row.map { it.hint })
+        // U1.4 (Figma 5:571): on the symbols pages the 0 key has no corner hint (Ethiopic has no zero); ፲ stays on its long press.
+        assertEquals(what, if (symbols) ethiopic.dropLast(1) + "" else ethiopic, row.map { it.hint })
         // 1 also offers ten (from the layout pack), 2 its ten; 0 offers ፲, hundred and ten thousand.
         assertEquals(what, listOf("፩", "፲"), row[0].popup.map { it.text })
         assertEquals(what, listOf("፪", "፳"), row[1].popup.map { it.text })
@@ -99,7 +100,7 @@ class EthiopicNumeralsTest {
         }
         val sess = session()
         sess.tap(sess.key(KeyKind.TO_SYMBOLS))
-        assertWesternFirst(sess.c.digitRow(), "symbols")
+        assertWesternFirst(sess.c.digitRow(), "symbols", symbols = true)
     }
 
     @Test fun fidelFollowsTheSameSettingOnTheSymbolsPage() {
@@ -110,7 +111,7 @@ class EthiopicNumeralsTest {
             assertTrue(sess.c.layout.rows.flatten().none { it.text in ethiopic || it.text in western })
             sess.tap(sess.key(KeyKind.TO_SYMBOLS))
             assertEquals(primary, sess.c.digitRow().map { it.text })
-            if (primary == western) assertWesternFirst(sess.c.digitRow(), "fidel")
+            if (primary == western) assertWesternFirst(sess.c.digitRow(), "fidel", symbols = true)
             sess.tap(sess.c.digitRow()[0])
             assertEquals(primary[0], sess.ed.text.toString())
         }
@@ -128,12 +129,9 @@ class EthiopicNumeralsTest {
         }
     }
 
-    @Test fun englishWritingModeOtherLanguagesAndNumberFieldsStayPlainWestern() {
+    @Test fun otherLanguagesAndNumberFieldsStayPlainWestern() {
         for (st in listOf(KeyboardSettings.DEFAULT, ethiopicFirst)) {
             val sess = session(st, languages = EnabledLanguages { listOf("am", "om", "en", "ar") })
-            sess.mode(TypingMode.abc("am")) // the English writing mode of Amharic
-            assertEquals(western, sess.c.digitRow().map { it.text })
-            assertTrue(sess.c.digitRow().all { it.popup.isEmpty() && it.hint.isEmpty() })
             sess.mode(TypingMode("om", LayoutKind.QUBEE))
             assertEquals(western, sess.c.digitRow().map { it.text })
             assertTrue(sess.c.digitRow().all { it.popup.isEmpty() })

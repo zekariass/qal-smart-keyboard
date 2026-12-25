@@ -50,22 +50,18 @@ object LanguageRules {
     /** Typing languages in their default order: the four launch languages, then Arabic (ADR 0034). */
     val KNOWN: List<String> = listOf("am", "ti", "om", "en", "ar")
 
-    /**
-     * Languages a user turns on themselves (ADR 0034): off on first run, and appended switched off to an existing
-     * user's list (by [KeyboardSettings.sanitized]). The launch languages start on.
-     */
-    val OPT_IN: Set<String> = setOf("ar")
-
     fun isKnown(code: String) = code in KNOWN
 
     /**
-     * Allowed modes; the first is the default (am/ti: phonetic QWERTY, Fidel one globe long-press away; ADR 0007).
+     * Allowed modes; the first is the default. am/ti: phonetic QWERTY and the Fidel grid. The keyboard always opens them
+     * in phonetic, Fidel one tap on the mode pill away (ADR 0007). English is its own language, not a mode of am/ti, so a
+     * stored or synced LATIN_PASSTHROUGH there is sanitised to phonetic.
      * Arabic has one mode, its letter layout. The contract stores it as LATIN_PASSTHROUGH, the name it gives every
      * mode that commits keys as they are (the backend allows only that for a non-Ge'ez language); the keyboard's
      * Arabic layout is chosen by the language, not by this value.
      */
     fun allowedModes(code: String): List<InputMode> = when (code) {
-        "am", "ti" -> listOf(InputMode.PHONETIC_LATIN_TO_NATIVE, InputMode.DIRECT_SCRIPT_LAYOUT, InputMode.LATIN_PASSTHROUGH)
+        "am", "ti" -> listOf(InputMode.PHONETIC_LATIN_TO_NATIVE, InputMode.DIRECT_SCRIPT_LAYOUT)
         "om", "en", "ar" -> listOf(InputMode.LATIN_PASSTHROUGH)
         else -> emptyList()
     }
@@ -146,15 +142,6 @@ data class KeyboardSettings(
     val keyPreviewEnabled: Boolean = true,
     /** Key height as a percentage of the default row height. */
     val keyHeightPercent: Int = KEY_HEIGHT_DEFAULT,
-    /** Last-used native layout per language, as the IME's `LayoutKind` name (the IME interprets it). */
-    val lastModes: Map<String, String> = emptyMap(),
-    /**
-     * The writing mode the user last selected per language (am/ti: Fidel, Phonetic or English), as the
-     * IME's `LayoutKind` name (`ABC` is the English writing mode). Unlike [lastModes] it may be `ABC`,
-     * so the keyboard reopens in the mode the user left. A missing entry (settings saved before this
-     * field existed) falls back to [lastModes], then to the language's input mode. Device-local.
-     */
-    val writingModes: Map<String, String> = emptyMap(),
     /** A2.3: allow language-pack updates on a metered connection. Default off (SD: Wi-Fi-only by default). Local only. */
     val packUpdatesOnMobileData: Boolean = false,
     /** A2.3: channel asked of `GET /language-resources`. Local only. */
@@ -168,6 +155,8 @@ data class KeyboardSettings(
     val recentEmoji: List<String> = emptyList(),
     /** Emoji panel: the skin-tone form last chosen per base emoji (base to variant). Device-local. */
     val emojiTones: Map<String, String> = emptyMap(),
+    /** U2.5: the tab of the Emoji / Stickers / Word Art panel the person used last (`EMOJI`, `STICKERS` or `WORD_ART`); the panel opens on it. Device-local. */
+    val emojiPanelTab: String = EMOJI_TAB_DEFAULT,
     /** Voice typing (ADR 0029): the microphone in the keyboard bar. On by default. Device-local, not synced. */
     val voiceTypingEnabled: Boolean = true,
     /**
@@ -222,6 +211,28 @@ data class KeyboardSettings(
     val latinLayouts: Map<String, String> = emptyMap(),
     /** ADR 0043: how the Fidel grid is typed per language (am/ti), as the IME's `FidelVariant` name. Missing = two-key. Device-local. */
     val fidelLayouts: Map<String, String> = emptyMap(),
+    /**
+     * U2.9: the keyboard's shape in portrait and in landscape, each remembered on its own, as the IME's `KeyboardMode` name
+     * ([KEYBOARD_MODES]: `FULL`, `ONE_HANDED`, `FLOATING`, `SPLIT`) or `AUTO` (U5.5, the default): no choice made, so the
+     * keyboard uses the device's default (split on a tablet held sideways, full width everywhere else). Device-local, not synced.
+     */
+    val keyboardModePortrait: String = KEYBOARD_MODE_DEFAULT,
+    val keyboardModeLandscape: String = KEYBOARD_MODE_DEFAULT,
+    /**
+     * U2.9: the side the one-handed keyboard docks to in portrait and in landscape (`LEFT` or `RIGHT`), kept while the keyboard
+     * is full width so one-handed comes back on the side last used. Right by default: most people are right-handed. Device-local.
+     */
+    val oneHandedSidePortrait: String = ONE_HANDED_SIDE_DEFAULT,
+    val oneHandedSideLandscape: String = ONE_HANDED_SIDE_DEFAULT,
+    /**
+     * U2.10: where the floating keyboard sits in portrait and in landscape, as fractions (0..1) of the free space left and
+     * right of it ([floatingXPortrait]) and above and below it ([floatingYPortrait]) inside the usable screen: resolution
+     * independent, so another screen size or key height still lands inside. Centred at the bottom by default. Device-local.
+     */
+    val floatingXPortrait: Float = FLOATING_X_DEFAULT,
+    val floatingYPortrait: Float = FLOATING_Y_DEFAULT,
+    val floatingXLandscape: Float = FLOATING_X_DEFAULT,
+    val floatingYLandscape: Float = FLOATING_Y_DEFAULT,
 ) {
     /** Enabled language codes in the user's order. */
     val enabledLanguages: List<String> get() = languages.filter { it.enabled }.map { it.languageCode }
@@ -229,40 +240,6 @@ data class KeyboardSettings(
     fun language(code: String): TypingLanguageSetting? = languages.firstOrNull { it.languageCode == code }
 
     val keyHeightScale: Float get() = keyHeightPercent / 100f
-
-    /**
-     * ADR 0044: the input mode [code] opens in on the keyboard, the same order the IME resolves it in: the writing mode last
-     * picked on the keyboard (am/ti: Fidel, Phonetic or English = ABC), else its last native layout there, else the
-     * language's setting ([TypingLanguageSetting.inputMode], Phonetic by default). The app shows and edits this value, so
-     * what it says is what the keyboard does. Null for an unknown language.
-     */
-    fun modeInForce(code: String): InputMode? {
-        val l = language(code) ?: return null
-        val allowed = LanguageRules.allowedModes(code)
-        if (allowed.size < 2) return l.inputMode
-        fun of(kind: String?, abc: Boolean) = when (kind) {
-            "FIDEL" -> InputMode.DIRECT_SCRIPT_LAYOUT
-            "PHONETIC" -> InputMode.PHONETIC_LATIN_TO_NATIVE
-            "ABC" -> if (abc) InputMode.LATIN_PASSTHROUGH else null
-            else -> null
-        }?.takeIf { it in allowed }
-        return of(writingModes[code], abc = true) ?: of(lastModes[code], abc = false) ?: l.inputMode
-    }
-
-    /**
-     * ADR 0044: the user picked [mode] for [code] in the app (the language page or onboarding). It becomes the language's
-     * setting and replaces what the keyboard remembered (its writing mode and last native layout), so the keyboard opens
-     * in it; English (Latin) in am/ti is the keyboard's ABC writing mode. A mode the language does not have changes nothing.
-     */
-    fun withLanguageMode(code: String, mode: InputMode): KeyboardSettings {
-        if (language(code) == null || mode !in LanguageRules.allowedModes(code)) return this
-        val multi = LanguageRules.allowedModes(code).size > 1
-        return copy(
-            languages = languages.map { if (it.languageCode == code) it.copy(inputMode = mode) else it },
-            lastModes = lastModes - code,
-            writingModes = if (multi && mode == InputMode.LATIN_PASSTHROUGH) writingModes + (code to "ABC") else writingModes - code,
-        )
-    }
 
     /** The numeral style in force (ADR 0043 / 0044): the user's choice, else the default (Western first). */
     val effectiveNumeralStyle: NumeralStyle get() = if (numeralStyleChosen) numeralStyle else DEFAULT_NUMERAL_STYLE
@@ -308,12 +285,19 @@ data class KeyboardSettings(
             theme = ThemeIds.normalize(theme),
             customTheme = if (CUSTOM_THEME_SPEC.matches(customTheme)) customTheme else "",
             keyHeightPercent = keyHeightPercent.coerceIn(KEY_HEIGHT_MIN, KEY_HEIGHT_MAX),
-            lastModes = lastModes.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
-            writingModes = writingModes.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
             latinLayouts = latinLayouts.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
             fidelLayouts = fidelLayouts.filter { (k, v) -> LanguageRules.isKnown(k) && MODE_TOKEN.matches(v) },
+            keyboardModePortrait = keyboardModePortrait.takeIf { it in KEYBOARD_MODES } ?: KEYBOARD_MODE_DEFAULT,
+            keyboardModeLandscape = keyboardModeLandscape.takeIf { it in KEYBOARD_MODES } ?: KEYBOARD_MODE_DEFAULT,
+            oneHandedSidePortrait = oneHandedSidePortrait.takeIf { it in ONE_HANDED_SIDES } ?: ONE_HANDED_SIDE_DEFAULT,
+            oneHandedSideLandscape = oneHandedSideLandscape.takeIf { it in ONE_HANDED_SIDES } ?: ONE_HANDED_SIDE_DEFAULT,
+            floatingXPortrait = floatingFraction(floatingXPortrait, FLOATING_X_DEFAULT),
+            floatingYPortrait = floatingFraction(floatingYPortrait, FLOATING_Y_DEFAULT),
+            floatingXLandscape = floatingFraction(floatingXLandscape, FLOATING_X_DEFAULT),
+            floatingYLandscape = floatingFraction(floatingYLandscape, FLOATING_Y_DEFAULT),
             recentEmoji = recentEmoji.filter { emojiToken(it) }.distinct().take(EMOJI_RECENT_MAX),
             emojiTones = emojiTones.filter { (k, v) -> emojiToken(k) && emojiToken(v) }.entries.take(EMOJI_TONES_MAX).associate { it.key to it.value },
+            emojiPanelTab = emojiPanelTab.takeIf { it in EMOJI_TABS } ?: EMOJI_TAB_DEFAULT,
             voiceLanguages = voiceLanguages.filter { (k, v) -> LanguageRules.isKnown(k) && LANGUAGE_TAG.matches(v) },
             // ADR 0049 D4: a catalogue language code (lowercase primary tag of 2-3 letters, optional subtags such as zh-CN), else as spoken.
             voiceInsertLanguage = voiceInsertLanguage?.takeIf { INSERT_LANGUAGE.matches(it) },
@@ -328,9 +312,32 @@ data class KeyboardSettings(
         const val KEY_HEIGHT_MIN = 80
         const val KEY_HEIGHT_MAX = 130
         const val KEY_HEIGHT_DEFAULT = 100
-        const val SCHEMA_VERSION = 1
+        /** 2: Arabic is on by default; a file written under 1 gets it switched on once ([SettingsRepository]). */
+        const val SCHEMA_VERSION = 2
         const val EMOJI_RECENT_MAX = 32
+
+        /** The panel tabs a saved [KeyboardSettings.emojiPanelTab] may name (an unknown value falls back to the first). */
+        val EMOJI_TABS = setOf("EMOJI", "STICKERS", "WORD_ART")
+        const val EMOJI_TAB_DEFAULT = "EMOJI"
         const val EMOJI_TONES_MAX = 400
+
+        /**
+         * U2.9: the keyboard shapes a saved [KeyboardSettings.keyboardModePortrait] / landscape may name; anything else is
+         * [KEYBOARD_MODE_DEFAULT], `AUTO` (U5.5): no choice made, the device's default applies.
+         */
+        val KEYBOARD_MODES = setOf("AUTO", "FULL", "ONE_HANDED", "FLOATING", "SPLIT")
+        const val KEYBOARD_MODE_DEFAULT = "AUTO"
+
+        /** U2.9: the sides a one-handed keyboard docks to; right by default (most people are right-handed). */
+        val ONE_HANDED_SIDES = setOf("LEFT", "RIGHT")
+        const val ONE_HANDED_SIDE_DEFAULT = "RIGHT"
+
+        /** U2.10: the floating keyboard's default place: centred left to right, at the bottom of the free space. */
+        const val FLOATING_X_DEFAULT = 0.5f
+        const val FLOATING_Y_DEFAULT = 1f
+
+        /** A stored floating fraction kept to 0..1; not a number is the default. */
+        fun floatingFraction(v: Float, default: Float): Float = if (v.isNaN()) default else v.coerceIn(0f, 1f)
 
         /**
          * ADR 0044 (reverses ADR 0043's default): am/ti typed natively put Western digits on the keys and Ethiopic numerals
@@ -344,8 +351,8 @@ data class KeyboardSettings(
         private val PROFILE_CODE = Regex("[A-Za-z0-9_]{1,100}")
         private val MODE_TOKEN = Regex("[A-Z_]{1,24}")
 
-        /** The custom-theme spec as the IME encodes it (`v1,` + four AARRGGBB lowercase hex colors); anything else is dropped. */
-        private val CUSTOM_THEME_SPEC = Regex("v1(?:,[0-9a-f]{8}){4}")
+        /** The custom-theme spec as the IME encodes it (`v1,` + four AARRGGBB lowercase hex colors; `v2,` adds the key style 0-2 and the photo id); anything else is dropped. */
+        private val CUSTOM_THEME_SPEC = Regex("v1(?:,[0-9a-f]{8}){4}|v2(?:,[0-9a-f]{8}){4},[0-2],[0-9a-f]{8}")
 
         /** A destination id as the AI client makes them: `lang:en` or a destination profile's local id. */
         private val DESTINATION_ID = Regex("[A-Za-z0-9:_-]{1,80}")
@@ -355,9 +362,8 @@ data class KeyboardSettings(
         private val INSERT_LANGUAGE = Regex("[a-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}")
         private val LANGUAGE_TAG = Regex("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,4}")
 
-        /** First run: am, ti, om, en enabled in this order (A1.4's default), then Arabic switched off (opt-in, ADR 0034). */
-        fun defaultLanguages(): List<TypingLanguageSetting> =
-            LanguageRules.KNOWN.map { TypingLanguageSetting(it, enabled = it !in LanguageRules.OPT_IN) }
+        /** First run: every known language enabled, in [LanguageRules.KNOWN] order (am, ti, om, en, ar; ADR 0034). */
+        fun defaultLanguages(): List<TypingLanguageSetting> = LanguageRules.KNOWN.map { TypingLanguageSetting(it) }
 
         val DEFAULT: KeyboardSettings = KeyboardSettings()
     }

@@ -14,7 +14,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,9 +27,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -40,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +52,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
@@ -58,6 +64,7 @@ import com.qalsmartkeyboard.app.auth.AccountStatus
 import com.qalsmartkeyboard.app.autofill.AutofillEnablement
 import com.qalsmartkeyboard.app.autofill.RequesterVerifier
 import com.qalsmartkeyboard.app.creative.activityViewModel
+import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.data.passwordvault.CachedWebsite
 import com.qalsmartkeyboard.data.passwordvault.CredentialLinkPolicy
 import com.qalsmartkeyboard.data.passwordvault.ImportException
@@ -72,6 +79,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.qalsmartkeyboard.ime.R as ImeR
 
 /** Screens that show decrypted vault data or act on the open vault: leaving them is forced when the vault locks. */
 private val UNLOCKED_SCREENS = setOf(
@@ -106,6 +114,9 @@ private fun initialScreen(repository: PasswordVaultRepository): String = when {
  * Password Manager flow: account gate, setup/recovery/unlock, dashboard, catalogue-backed add flow, details,
  * generator and security settings. UI layer only — all cryptography, storage and sync live in the repository.
  * Navigation and busy/error state live in [VaultViewModel], so a rotation does not end a flow; no secret does.
+ *
+ * @param revealPrompt asks for the fingerprint or screen lock before a stored secret is shown once the vault has been open
+ *   for more than five minutes (U5.2); null uses the system BiometricPrompt. Tests pass a fake.
  */
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -114,6 +125,7 @@ fun PasswordManagerHost(
     account: AccountStatus,
     onSignIn: () -> Unit,
     onBack: () -> Unit,
+    revealPrompt: RevealPrompt? = null,
 ) {
     val vm = activityViewModel { VaultViewModel() }
     val scope = vm.viewModelScope
@@ -171,6 +183,21 @@ fun PasswordManagerHost(
         }
     }
 
+    // Showing a stored secret (U5.2): at once within five minutes of the unlock, else after the fingerprint or screen lock.
+    // A phone with neither asks for the master password instead (U5.2b). A cancelled prompt says nothing; one that failed
+    // says the value stays hidden.
+    val passwordReveal = remember(repository) {
+        MasterPasswordReveal(verify = repository::verifyMasterPassword, throttle = repository.revealPasswordThrottle)
+    }
+    val revealGate = remember(context, repository, revealPrompt, passwordReveal) {
+        val prompt = revealPrompt
+            ?: (context as? FragmentActivity)?.let(::biometricRevealPrompt)
+            ?: RevealPrompt { _, onFailure -> onFailure(RevealPromptFailure.UNAVAILABLE) }
+        FreshUnlockRevealGate(repository.unlockMoment, prompt.orWhenUnavailable(passwordReveal)) { failure ->
+            if (failure != RevealPromptFailure.CANCELLED) notice(resources.getString(R.string.pm_reveal_failed))
+        }
+    }
+
     // Vault screens never appear in screenshots, screen recordings, casts or the Recents thumbnail.
     val activity = remember(context) { context.findActivity() }
     DisposableEffect(activity) {
@@ -218,6 +245,8 @@ fun PasswordManagerHost(
     // A lock from anywhere (auto-lock, sign-out, the lock button) drops every decrypted value held by this screen. The
     // form draft stays sealed in the repository; the next unlock offers it again (R3-04).
     LaunchedEffect(unlocked, screen) {
+        // A lock ends the master-password step too: its answer would no longer count.
+        if (!unlocked) passwordReveal.cancel()
         if (!unlocked && screen in UNLOCKED_SCREENS) {
             entries = emptyList(); entriesState = LoadState.LOADING; vaultDevices = null; deletedItems = emptyList()
             vm.onLocked()
@@ -353,10 +382,17 @@ fun PasswordManagerHost(
             repository.clearDraft(ENTRY_DRAFT_NAME)
             return
         }
-        vm.editor = restored
-        vm.editingId = restored.initial?.id
-        vm.go("add")
-        notice(resources.getString(R.string.pm_draft_restored))
+        fun openRestored() {
+            // A grant that arrives after the person moved on (or the vault locked) does not pull them into the form.
+            if (vm.screen != "dashboard" || vm.editor != null || !repository.isUnlocked()) return
+            vm.editor = restored
+            vm.editingId = restored.initial?.id
+            vm.go("add")
+            notice(resources.getString(R.string.pm_draft_restored))
+        }
+        // The form shows notes and a secure note as text: a draft of a saved entry with either goes through the reveal gate
+        // (U5.2). Refused, the sealed draft stays and the next unlock offers it again.
+        if (EditorReveal.draftShowsSecret(restored)) revealGate.request(::openRestored) else openRestored()
     }
     LaunchedEffect(screen, unlocked, entriesState) {
         if (screen == "dashboard" && unlocked && entriesState == LoadState.LOADED && !vm.draftChecked && vm.editor == null) {
@@ -746,27 +782,37 @@ fun PasswordManagerHost(
     }
 
     val recoveryUnconfirmed = remember(screen, recoveryTick, syncState) { repository.recoveryKeyUnconfirmed }
+    // The vault follows the app's own light or dark choice (U5.1).
+    val appDark = ZekeyTheme.colors.isDark
 
     CompositionLocalProvider(LocalCopyNotice provides onCopied) {
-    VaultBackdrop {
+    VaultBackdrop(dark = appDark) {
     Scaffold(
         containerColor = Color.Transparent,
         modifier = Modifier.fillMaxSize(),
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
+            // A pill with the plus and "Add password". A plain FloatingActionButton with a Row (not the extended variant) so the text is
+            // part of the button's own merged semantics and a screen reader announces it.
             if (screen == "dashboard" && !vm.needsSignIn && entries.isNotEmpty()) FloatingActionButton(
                 onClick = { startEditor(null) },
                 shape = CircleShape,
                 containerColor = VaultColors.Primary,
                 contentColor = Color.White,
-            ) { Icon(painterResource(R.drawable.ic_settings_add), stringResource(R.string.pm_add_password)) }
+            ) {
+                Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(painterResource(ImeR.drawable.zk_ic_plus), null)
+                    Text(stringResource(R.string.pm_add_password), style = MaterialTheme.typography.labelLarge)
+                }
+            }
         },
     ) { padding ->
         // The soft keyboard pushes the content up instead of covering the lower fields and the Save button (R3-16): the
         // Scaffold's own insets are marked as used, so the keyboard's inset is added once and not on top of the bars'.
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = VaultColors.Primary, trackColor = VaultColors.PrimarySoft)
-            vm.error?.let { VaultErrorBanner(stringResource(it)) }
+            // A wrong master password is shown in the unlock screen's own field, not in a banner above it.
+            vm.error?.takeUnless { screen == "unlock" && it == R.string.pm_err_wrong_password }?.let { VaultErrorBanner(stringResource(it)) }
             if (unlocked && screen in BANNER_SCREENS && !vm.needsSignIn) {
                 VaultStatusBanners(
                     state = syncState,
@@ -861,6 +907,7 @@ fun PasswordManagerHost(
                     onUnlock = { password -> run { handle(repository.unlockVault(password.toCharArray())) } },
                     onRecover = { key, password -> run { handle(repository.recoverVault(key, password.toCharArray())) } },
                     onReset = { run { wipeVault() } },
+                    passwordError = vm.error?.takeIf { it == R.string.pm_err_wrong_password }?.let { stringResource(it) },
                 )
                 screen == "add" -> {
                     val editor = vm.editor
@@ -893,6 +940,7 @@ fun PasswordManagerHost(
                             }
                         },
                         saveBlockedReason = if (syncState.readOnly) stringResource(R.string.pm_ro_save_blocked) else null,
+                        revealGate = revealGate,
                     )
                 }
                 screen == "quickaccess" -> {
@@ -1116,6 +1164,7 @@ fun PasswordManagerHost(
                             reloadEntries()
                         }
                     },
+                    revealGate = revealGate,
                 )
                 screen == "detail" -> Unit
                 else -> VaultDashboard(
@@ -1208,6 +1257,7 @@ fun PasswordManagerHost(
                     onDismiss = { discardPrompt = null },
                 )
             }
+            MasterPasswordRevealDialog(passwordReveal, onSubmit = { uiScope.launch { passwordReveal.submit() } })
             if (reuploadDialog) {
                 VaultConfirmDialog(
                     title = stringResource(R.string.pm_key_changed_title),

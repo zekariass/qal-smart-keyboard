@@ -80,9 +80,10 @@ class VaultScreenPiecesTest {
 
     // ------------------------------------------------------------------ unlock screen: reset
 
-    @Test fun resetVaultIsOnTheUnlockScreenAndNeedsThePhrase() {
+    @Test fun resetVaultIsBehindForgotAndNeedsThePhrase() {
         var reset = 0
         compose.setContent { UnlockVaultScreen(false, false, false, 0, {}, {}, {}, { _, _ -> }, { reset++ }) }
+        compose.onNodeWithText(str(R.string.pm_forgot_password)).performClick()
         compose.onNodeWithText(str(R.string.pm_reset_vault)).performClick()
         compose.onNodeWithText(str(R.string.pm_reset_vault_confirm)).assertIsNotEnabled()
         field(0).performTextReplacement("nope")
@@ -95,11 +96,12 @@ class VaultScreenPiecesTest {
     @Test fun cancellingTheResetScreenDoesNothingAndReturnsToUnlock() {
         var reset = 0
         compose.setContent { UnlockVaultScreen(false, false, false, 0, {}, {}, {}, { _, _ -> }, { reset++ }) }
+        compose.onNodeWithText(str(R.string.pm_forgot_password)).performClick()
         compose.onNodeWithText(str(R.string.pm_reset_vault)).performClick()
         field(0).performTextReplacement(str(R.string.pm_reset_phrase))
         compose.onNodeWithText(str(R.string.pm_cancel)).performClick()
         assertEquals(0, reset)
-        assertTrue("back on the unlock screen", exists(str(R.string.pm_unlock)))
+        assertTrue("back behind Forgot, where Reset vault is", exists(str(R.string.pm_reset_vault)))
     }
 
     // ------------------------------------------------------------------ re-authentication dialog

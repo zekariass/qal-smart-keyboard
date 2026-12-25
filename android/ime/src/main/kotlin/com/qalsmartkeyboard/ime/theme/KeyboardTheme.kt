@@ -34,6 +34,7 @@ enum class ThemeTier { FREE, PREMIUM, REWARDED_AD }
  * @property popupBg long-press popup panel
  * @property popupText popup item text
  * @property popupBorder popup panel edge
+ * @property backgroundImageId id of the photo drawn behind the keys (custom theme only), 0 for none
  */
 class KeyboardTheme(
     val id: String,
@@ -71,6 +72,11 @@ class KeyboardTheme(
     val rewardEnabled: Boolean = false,
     /** Backend configuration allows Premium subscribers to use this rewarded theme without watching an ad. */
     val premiumAccessEnabled: Boolean = false,
+    /**
+     * The custom theme's photo background: 0 for none, else the id of the processed picture in [ThemeBackgrounds].
+     * [bgTop] and [bgBottom] still hold its average colors for every surface that does not draw the picture.
+     */
+    val backgroundImageId: Int = 0,
 ) {
     /** True when the background is a vertical gradient from [bgTop] to [bgBottom]. */
     val isGradient: Boolean get() = bgTop != bgBottom

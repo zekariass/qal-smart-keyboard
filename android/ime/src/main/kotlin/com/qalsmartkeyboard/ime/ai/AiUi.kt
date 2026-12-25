@@ -1,11 +1,6 @@
 package com.qalsmartkeyboard.ime.ai
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -19,39 +14,45 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.graphics.PathParser
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
+import com.qalsmartkeyboard.ime.toolbar.EmptyStateAction
+import com.qalsmartkeyboard.ime.toolbar.KeyboardEmptyState
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
+import com.qalsmartkeyboard.ime.toolbar.ToolIconDrawable
 
-/** Material-style 24×24 icon outlines used by the AI panels (drawn with the theme's colours, no image resources). */
+/**
+ * The icons of the AI panels, as [ToolIcon]s of the keyboard's own family (ADR 0053), so a panel's icons match the bar and
+ * the tools grid and take the theme's colours at draw time.
+ */
 object AiIcons {
-    const val TRANSLATE = "M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53L17,6L17,4h-7L10,2L8,2v2L1,4v1.99h11.17C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.33L19.12,17h-3.24z"
-    const val EXPLAIN = "M9,21c0,0.55 0.45,1 1,1h4c0.55,0 1,-0.45 1,-1v-1L9,20v1zM12,2C8.14,2 5,5.14 5,9c0,2.38 1.19,4.47 3,5.74L8,17c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1v-2.26c1.81,-1.27 3,-3.36 3,-5.74 0,-3.86 -3.14,-7 -7,-7z"
-    const val GRAMMAR = "M12.45,16h2.09L9.43,3L7.57,3L2.46,16h2.09l1.12,-3h5.64l1.14,3zM6.43,11L8.5,5.48 10.57,11L6.43,11zM21.59,11.59l-8.09,8.09L9.83,16l-1.41,1.41 5.09,5.09L23,13l-1.41,-1.41z"
-    const val REWRITE = "M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z"
-    const val PROFESSIONAL = "M20,6h-4L16,4c0,-1.11 -0.89,-2 -2,-2h-4c-1.11,0 -2,0.89 -2,2v2L4,6c-1.11,0 -1.99,0.89 -1.99,2L2,19c0,1.11 0.89,2 2,2h16c1.11,0 2,-0.89 2,-2L22,8c0,-1.11 -0.89,-2 -2,-2zM14,6h-4L10,4h4v2z"
-    const val SIMPLIFY = "M4,9h16v2H4zM4,13h10v2H4z"
-    const val REPLY = "M10,9V5l-7,7 7,7v-4.1c5,0 8.5,1.6 11,5.1 -1,-5 -4,-10 -11,-11z"
-    const val SUMMARIZE = "M14,17H4v2h10v-2zM20,9H4v2h16V9zM4,15h16v-2H4v2zM4,5v2h16V5H4z"
-    const val FORMAT = "M4,10.5c-0.83,0 -1.5,0.67 -1.5,1.5s0.67,1.5 1.5,1.5 1.5,-0.67 1.5,-1.5 -0.67,-1.5 -1.5,-1.5zM4,4.5c-0.83,0 -1.5,0.67 -1.5,1.5S3.17,7.5 4,7.5 5.5,6.83 5.5,6 4.83,4.5 4,4.5zM4,16.5c-0.83,0 -1.5,0.68 -1.5,1.5s0.68,1.5 1.5,1.5 1.5,-0.68 1.5,-1.5 -0.67,-1.5 -1.5,-1.5zM7,19h14v-2L7,17v2zM7,13h14v-2L7,11v2zM7,5v2h14L21,5L7,5z"
-    const val PASTE = "M19,2h-4.18C14.4,0.84 13.3,0 12,0c-1.3,0 -2.4,0.84 -2.82,2L5,2c-1.1,0 -2,0.9 -2,2v16c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2L21,4c0,-1.1 -0.9,-2 -2,-2zM12,2c0.55,0 1,0.45 1,1s-0.45,1 -1,1 -1,-0.45 -1,-1 0.45,-1 1,-1zM19,20L5,20L5,4h2v3h10L17,4h2v16z"
-    const val COPY = "M16,1L4,1c-1.1,0 -2,0.9 -2,2v14h2L4,3h12L16,1zM19,5L8,5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2L21,7c0,-1.1 -0.9,-2 -2,-2zM19,21L8,21L8,7h11v14z"
-    const val EMAIL = "M20,4L4,4c-1.1,0 -1.99,0.9 -1.99,2L2,18c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2L22,6c0,-1.1 -0.9,-2 -2,-2zM20,8l-8,5 -8,-5L4,6l8,5 8,-5v2z"
-    const val REFRESH = "M17.65,6.35C16.2,4.9 14.21,4 12,4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08c-0.82,2.33 -3.04,4 -5.65,4 -3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7L20,4l-2.35,2.35z"
-    const val BACK = "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z"
-    const val SWAP = "M6.99,11L3,15l3.99,4v-3H14v-2H6.99v-3zM21,9l-3.99,-4v3H10v2h7.01v3L21,9z"
-    const val INSERT = "M19,7v4H5.83l3.58,-3.59L8,6l-6,6 6,6 1.41,-1.41L5.83,13H21V7z"
-    const val CLOSE = "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"
-    const val OPEN = "M19,19H5V5h7V3H5c-1.11,0 -2,0.9 -2,2v14c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2v-7h-2v7zM14,3v2h3.59l-9.83,9.83 1.41,1.41L19,6.41V10h2V3h-7z"
-    const val LOCK = "M18,8h-1V6c0,-2.76 -2.24,-5 -5,-5S7,3.24 7,6v2H6c-1.1,0 -2,0.9 -2,2v10c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V10c0,-1.1 -0.9,-2 -2,-2zM12,17c-1.1,0 -2,-0.9 -2,-2s0.9,-2 2,-2 2,0.9 2,2 -0.9,2 -2,2zM15.1,8H8.9V6c0,-1.71 1.39,-3.1 3.1,-3.1 1.71,0 3.1,1.39 3.1,3.1v2z"
-    const val ASSIST = "M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4 6.5,9.5 1,12l5.5,2.5L9,20l2.5,-5.5L17,12l-5.5,-2.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"
-    const val EDIT = REWRITE
-    const val KEYBOARD = "M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM11,8h2v2h-2V8zM11,11h2v2h-2v-2zM8,8h2v2H8V8zM8,11h2v2H8v-2zM7,13H5v-2h2v2zM7,10H5V8h2v2zM16,17H8v-2h8v2zM16,13h-2v-2h2v2zM16,10h-2V8h2v2zM19,13h-2v-2h2v2zM19,10h-2V8h2v2z"
-    const val CHECK = "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"
+    val TRANSLATE = ToolIcon.TRANSLATE
+    val EXPLAIN = ToolIcon.EXPLAIN
+    val GRAMMAR = ToolIcon.GRAMMAR
+    val REWRITE = ToolIcon.REWRITE
+    val PROFESSIONAL = ToolIcon.PROFESSIONAL
+    val SIMPLIFY = ToolIcon.SIMPLIFY
+    val REPLY = ToolIcon.REPLY
+    val SUMMARIZE = ToolIcon.SUMMARIZE
+    val FORMAT = ToolIcon.FORMAT
+    val PASTE = ToolIcon.CLIPBOARD
+    val COPY = ToolIcon.COPY
+    val EMAIL = ToolIcon.EMAIL
+    val REFRESH = ToolIcon.REFRESH
+    val BACK = ToolIcon.BACK
+    val SWAP = ToolIcon.SWAP
+    val INSERT = ToolIcon.ENTER
+    val CLOSE = ToolIcon.CLOSE
+    val OPEN = ToolIcon.EXTERNAL
+    val LOCK = ToolIcon.LOCK
+    val ASSIST = ToolIcon.ASSIST
+    val EDIT = ToolIcon.REWRITE
+    val KEYBOARD = ToolIcon.KEYBOARD
+    val CHECK = ToolIcon.CHECK
 
-    fun of(action: AiAssistAction): String = when (action) {
+    fun of(action: AiAssistAction): ToolIcon = when (action) {
         AiAssistAction.TRANSLATE -> TRANSLATE
         AiAssistAction.EXPLAIN -> EXPLAIN
         AiAssistAction.GRAMMAR -> GRAMMAR
@@ -62,28 +63,6 @@ object AiIcons {
         AiAssistAction.SUMMARIZE -> SUMMARIZE
         AiAssistAction.FORMAT -> FORMAT
     }
-}
-
-/** A 24×24 path icon scaled to the drawable's bounds, in one colour. Cheap: the path is parsed once per drawable. */
-class AiIconDrawable(pathData: String, color: Int, private val sizePx: Int) : Drawable() {
-    private val path: Path = try { PathParser.createPathFromPathData(pathData) } catch (e: RuntimeException) { Path() }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
-
-    override fun draw(canvas: Canvas) {
-        val b = bounds
-        canvas.save()
-        canvas.translate(b.left.toFloat(), b.top.toFloat())
-        canvas.scale(b.width() / 24f, b.height() / 24f)
-        canvas.drawPath(path, paint)
-        canvas.restore()
-    }
-
-    override fun getIntrinsicWidth() = sizePx
-    override fun getIntrinsicHeight() = sizePx
-    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
-    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter }
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
 /**
@@ -97,8 +76,8 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
 
     private val chipStroke get() = if (theme.hasBorder) theme.border else theme.special
 
-    fun icon(pathData: String, color: Int, sizeDp: Float = 18f): Drawable =
-        AiIconDrawable(pathData, color, dp(sizeDp)).also { it.setBounds(0, 0, dp(sizeDp), dp(sizeDp)) }
+    fun icon(glyph: ToolIcon, color: Int, sizeDp: Float = 18f): Drawable =
+        ToolIconDrawable(context, glyph, color, dp(sizeDp)).also { it.setBounds(0, 0, dp(sizeDp), dp(sizeDp)) }
 
     fun column(padH: Float = 0f, padV: Float = 0f) = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -151,7 +130,7 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
     /** A chip (40 dp): optional icon, selected state, a lock for plan-gated actions. */
     fun chip(
         text: CharSequence,
-        iconPath: String? = null,
+        glyph: ToolIcon? = null,
         selected: Boolean = false,
         enabled: Boolean = true,
         locked: Boolean = false,
@@ -174,7 +153,7 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         minimumHeight = dp(40f)
         setPadding(dp(12f), 0, dp(14f), 0)
         compoundDrawablePadding = dp(6f)
-        val start = iconPath?.let { icon(it, fg, 18f) }
+        val start = glyph?.let { icon(it, fg, 18f) }
         val end = if (locked) icon(AiIcons.LOCK, theme.hintText, 14f) else null
         setCompoundDrawables(start, null, end, null)
         background = GradientDrawable().apply {
@@ -199,7 +178,7 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
     /** A 48 dp button: [primary] on the accent fill, else on the key fill. */
     fun button(
         text: CharSequence,
-        iconPath: String? = null,
+        glyph: ToolIcon? = null,
         primary: Boolean = false,
         enabled: Boolean = true,
         description: CharSequence? = null,
@@ -220,7 +199,7 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         minimumHeight = dp(48f)
         setPadding(dp(16f), 0, dp(16f), 0)
         compoundDrawablePadding = dp(8f)
-        setCompoundDrawables(iconPath?.let { icon(it, fg, 20f) }, null, null, null)
+        setCompoundDrawables(glyph?.let { icon(it, fg, 20f) }, null, null, null)
         background = GradientDrawable().apply {
             cornerRadius = 24f * d
             setColor(if (primary && enabled) theme.accent else theme.key)
@@ -237,12 +216,12 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
     }
 
     /** A 48 dp round icon button on the panel background. [enabled] dims the icon and disables tapping. */
-    fun iconButton(pathData: String, description: CharSequence, enabled: Boolean = true, click: () -> Unit): View = TextView(context).apply {
+    fun iconButton(glyph: ToolIcon, description: CharSequence, enabled: Boolean = true, click: () -> Unit): View = TextView(context).apply {
         val size = dp(48f)
         minWidth = size
         minHeight = size
         gravity = Gravity.CENTER
-        setCompoundDrawables(icon(pathData, if (enabled) theme.stripText else theme.hintText, 22f), null, null, null)
+        setCompoundDrawables(icon(glyph, if (enabled) theme.stripText else theme.hintText, 22f), null, null, null)
         setPadding(dp(13f), 0, dp(13f), 0)
         contentDescription = description
         isEnabled = enabled
@@ -305,6 +284,113 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
             },
         )
     }
+
+    /**
+     * An action chip of the Write with AI panel (U2.1 A): the label, a gold crown after it when the plan does not include
+     * the action ([pro], the tools hub's Pro marker) and an accent dot before it when its task holds a kept session
+     * ([live], ADR 0052). TalkBack hears "…, Pro" and "…, in progress".
+     */
+    fun actionChip(text: CharSequence, description: CharSequence, pro: Boolean, live: Boolean, click: () -> Unit): TextView =
+        chip(text, description = description, click = click).apply {
+            val dot = if (live) DotDrawable(theme.accent, dp(8f)).also { it.setBounds(0, 0, dp(8f), dp(8f)) } else null
+            val crown = if (pro) ProCrownDrawable(context, theme.key, dp(18f)).also { it.setBounds(0, 0, dp(18f), dp(18f)) } else null
+            setCompoundDrawables(dot, null, crown, null)
+            var name = description.toString()
+            if (live) name = context.getString(com.qalsmartkeyboard.ime.R.string.ai_tile_in_progress, name)
+            if (pro) name = context.getString(com.qalsmartkeyboard.ime.R.string.tool_pro, name)
+            contentDescription = name
+        }
+
+    /** The usage pill ("18 left today"): accent text on the key fill, a rounded capsule; read as plain text. */
+    fun pill(text: CharSequence, warn: Boolean = false): TextView = TextView(context).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(if (warn) theme.keyText else theme.accentText)
+        gravity = Gravity.CENTER
+        maxLines = 1
+        setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
+        background = GradientDrawable().apply {
+            cornerRadius = 12f * d
+            setColor(theme.key)
+            if (warn) setStroke(dp(1f), theme.keyText) else if (theme.hasBorder) setStroke(dp(1f), theme.border)
+        }
+        ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
+    }
+
+    /** The header's AI mark: the gradient disc with sparkles (decorative). */
+    fun sparkle(sizeDp: Float = 28f): View = View(context).apply {
+        background = SparkleBadgeDrawable(context, dp(sizeDp))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply { marginEnd = dp(8f) }
+    }
+
+    /** A row label above a chip row ("FIX TEXT"): small caps in the hint colour, a heading for TalkBack. */
+    fun rowLabel(text: CharSequence): TextView = TextView(context).apply {
+        this.text = text
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        setTextColor(theme.hintText)
+        typeface = Typeface.DEFAULT_BOLD
+        isAllCaps = true
+        letterSpacing = 0.06f
+        setPadding(dp(4f), dp(6f), dp(4f), 0)
+        ViewCompat.setAccessibilityHeading(this, true)
+    }
+
+    /** The original, quoted (U2.1 B): a thin bar at the start and the text in the hint colour, at most [lines] lines. */
+    fun quote(text: CharSequence, lines: Int = 2): LinearLayout = row(Gravity.TOP).apply {
+        addView(View(context).apply { setBackgroundColor(theme.hintText) }, LinearLayout.LayoutParams(dp(2f), ViewGroup.LayoutParams.MATCH_PARENT))
+        addView(
+            label(text, 13f, secondary = true).apply {
+                maxLines = lines
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(10f), 0, 0, 0)
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
+    }
+
+    /**
+     * A two-way switch (Result | Show changes, U2.1 C): two chips side by side, the chosen one selected; each says its
+     * state to TalkBack (checkable). [onSelect] gets the index tapped.
+     */
+    fun segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit): LinearLayout = row().apply {
+        labels.forEachIndexed { i, l -> addView(chip(l, selected = i == selected) { if (i != selected) onSelect(i) }) }
+    }
+
+    /**
+     * A full-panel state's message (U2.1 E): the AI mark, [title] in bold and [body] under it, centred. The buttons go in
+     * the panel's fixed footer.
+     */
+    fun stateMessage(title: CharSequence, body: CharSequence?, compact: Boolean = false): LinearLayout = column(8f, if (compact) 4f else 10f).apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        if (!compact) addView(sparkle(36f).apply { (layoutParams as LinearLayout.LayoutParams).apply { marginEnd = 0; bottomMargin = dp(8f) } })
+        addView(
+            label(title, 16f, bold = true).apply {
+                gravity = Gravity.CENTER
+                ViewCompat.setAccessibilityHeading(this, true)
+                ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE)
+            },
+        )
+        if (body != null) addView(label(body, 13f, secondary = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(4f), 0, 0) })
+    }
+
+    /**
+     * An [AiStateCopy] with [AiStateCopy.emptyStyle] (signed out, offline) as the keyboard's empty state (U5.3): the glyph in
+     * a circle, the title, the body and the state's buttons in the view itself. [onAction] gets the button tapped (the
+     * panel opens the app, retries or closes). The first action is the filled one, a second one is the quiet "Not now".
+     */
+    fun emptyState(state: AiStateCopy, compact: Boolean = false, haptics: () -> Boolean = { false }, onAction: (AiStateAction) -> Unit): KeyboardEmptyState =
+        KeyboardEmptyState(context).apply {
+            this.haptics = haptics
+            fun button(a: AiStateAction) = EmptyStateAction(a.label, tag = if (a.dismiss) "ai:dismiss" else if (a.retry) "ai:retry" else "ai:link") { onAction(a) }
+            bind(
+                theme, state.icon, state.title, state.body,
+                primary = state.actions.firstOrNull()?.let(::button),
+                secondary = state.actions.getOrNull(1)?.let(::button),
+                compact = compact,
+            )
+        }
 
     /** A vertical scroll view whose content fills the width. */
     fun scroll(content: View): ScrollView = ScrollView(context).apply {

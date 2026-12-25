@@ -12,11 +12,15 @@
     <string name="top_bar_candidate_add">ናብ መዝገበ ቃላትኩም ወስኹ</string>
     <string name="top_bar_candidate_autocorrect">%1$s፣ ባዕላዊ መአረሚ</string>
     <string name="top_bar_back_to_tools">ናብ መሳርሒታት ተመለስ</string>
+    <string name="top_bar_write">ጽሓፍ</string>
+    <string name="top_bar_write_with_ai">ብAI ጽሓፍ</string>
+    <string name="top_bar_candidate_insert">%1$s፣ ምስ ባዶ ቦታ ይኣቱ</string>
+    <string name="top_bar_candidate_keep_typed">ዝጸሓፍኩሞ ሕዱግ: %1$s</string>
     <string name="monetisation_credits_message">%1$d ናይ AI ክረዲት ተሪፉ · ፕሪሚየም ተወሳኺ ይህብ</string>
     <string name="monetisation_no_credits_message">ናይ AI ክረዲት የለን · ፕሪሚየም ግዝኡ ወይ ክረዲት ወስኹ</string>
     <string name="monetisation_banner_description">%1$s። %2$s</string>
     <!-- Accessibility: keys -->
-    <string name="key_globe_long_action">ሰሌዳ ቀይሩ</string>
+    <string name="key_globe_long_action">ቋንቋን ኣጻሕፋን</string>
     <string name="key_emoji_description">ኢሞጂ</string>
     <!-- Emoji panel -->
     <string name="emoji_back_to_keys">ናብ ኪቦርድ ተመለሱ</string>
@@ -146,13 +150,8 @@
     <string name="ai_direction_swap">ቋንቋታት ቀያይሩ</string>
     <string name="translate_detect">ፍለጥ</string>
     <string name="translate_detect_language">ቋንቋ ፍለጥ</string>
-    <string name="translate_hint">ንምትርጓም ጽሓፉ</string>
-    <string name="translate_use_sentence">ናይ መወዳእታ ሓረግ</string>
-    <string name="translate_source_sentence">ናይ መወዳእታ ሓረግ</string>
-    <string name="translate_settings">ቅጥዕታት ትርጉም</string>
     <string name="translate_from_title">መበገሲ ቋንቋ</string>
     <string name="translate_into_title">መዕለቢ ቋንቋ</string>
-    <string name="translate_input_spoken">ዝትርጎም ጽሑፍ፡ %1$s</string>
     <string name="translate_direction_spoken">ካብ %1$s ናብ %2$s</string>
     <string name="ai_assist_title">ሓገዝ AI</string>
     <string name="ai_panel_back">ተመለሱ</string>
@@ -347,7 +346,6 @@
     <string name="voice_mic_stop">ብድምጺ ምጽሓፍ ኣቋሪጽኩም ጽሑፍ ኣእትዉ</string>
     <string name="voice_language_chip">ቋንቋ ብድምጺ ምጽሓፍ: %1$s። ቀይሩ</string>
     <string name="voice_back">ናብ ኪቦርድ ተመለሱ</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">ኣቋሪጽኩም ጽሑፍ ኣእትዉ</string>
     <string name="voice_start">ብድምጺ ምጽሓፍ ጀምሩ</string>
     <string name="voice_retry">ደጊምኩም ፈትኑ</string>
@@ -368,7 +366,6 @@
     <string name="voice_selected">ተመሪጹ</string>
     <string name="voice_err_language">ብድምጺ ምጽሓፍ ብ%1$s ኣብ ኣገልግሎት ዘረባ እዚ ስልኪ ኣይርከብን። እንግሊዝኛ ፈትኑ፣ ወይ ኣገልግሎታት ዘረባ Google ኣውርዱ ወይ ኣሐድሱ።</string>
     <string name="voice_err_language_other">ብድምጺ ምጽሓፍ ብ%1$s ኣብ ኣገልግሎት ዘረባ እዚ ስልኪ ኣይርከብን። ካልእ ቋንቋ ፈትኑ፣ ወይ ኣገልግሎታት ዘረባ Google ኣውርዱ ወይ ኣሐድሱ።</string>
-    <string name="voice_err_language_maybe">ብድምጺ ምጽሓፍ ብ%1$s ኣብ ኣገልግሎት ዘረባ እዚ ስልኪ ዘይርከብ ክኸውን ይኽእል። ደጊምኩም ፈትኑ፣ እንግሊዝኛ ፈትኑ፣ ወይ ኣገልግሎታት ዘረባ Google ኣውርዱ ወይ ኣሐድሱ።</string>
     <string name="voice_err_language_download">ብድምጺ ምጽሓፍ ብ%1$s ኣብዚ ስልኪ ምውራድ ቋንቋ ወይ ምትእስሳር ኢንተርነት የድልዮ። ምስ ኢንተርነት ተራኸቡ፣ ወይ ኣብ ቅጥዕታት ብድምጺ ምጽሓፍ ስልክኹም ነቲ ቋንቋ ኣውርድዎ።</string>
     <string name="voice_err_network">ብድምጺ ምጽሓፍ ሕጂ ምትእስሳር ኢንተርነት የድልዮ። ምትእስሳርኩም ተቖጻጺርኩም ደጊምኩም ፈትኑ።</string>
     <string name="voice_err_audio">ማይክሮፎን ኣይርከብን። ካልእ ኣፕ ይጥቀመሉ ክኸውን ይኽእል፣ ወይ ኣብ ቅጥዕታት ስልክኹም ፍቓድ ማይክሮፎን ዕጹው ክኸውን ይኽእል።</string>
@@ -414,6 +411,8 @@
     <string name="kb_key_switch_to_abc">ናብ ABC ላቲን መጠወቕታት ቀይሩ</string>
     <string name="kb_key_numbers_symbols">ቁጽርታትን ምልክታትን</string>
     <string name="kb_key_more_symbols">ተወሰኽቲ ምልክታት</string>
+    <string name="kb_key_birr">ብር</string>
+    <string name="kb_key_ethiopic_numerals_toggle">ቁጽርታት ግእዝ</string>
     <string name="kb_key_letters">ፊደላት</string>
     <string name="kb_key_switch_language">ቋንቋ ቀይሩ</string>
     <string name="kb_key_shift">Shift</string>
@@ -613,6 +612,12 @@
     <string name="tool_password_manager">ፓስዎርዳት</string>
     <string name="tool_settings">ቅጥዕታት</string>
     <string name="tool_locked">%1$s፣ ተዓጽዩ</string>
+    <string name="tool_group_write">ጽሓፍ</string>
+    <string name="tool_group_insert">ኣእቱ</string>
+    <string name="tool_group_utilities">መሳርሒታት</string>
+    <string name="tool_group_keyboard">ኪቦርድን ብሕታውነትን</string>
+    <string name="tool_pro">%1$s፣ Pro</string>
+    <string name="tool_on_bar">%1$s፣ ኣብ ባር</string>
     <string name="clip_clear_all">ኩሉ ደምስሱ</string>
     <string name="clip_empty">እትቐድሕዎ ጽሑፍ ኣብዚ ክርአ እዩ</string>
     <string name="clip_history_off">ታሪኽ ሰሌዳ ቅዳሕ ጠፊኡ ኣሎ</string>
@@ -634,6 +639,14 @@
     <string name="ai_output_more_languages">ተወሰኽቲ ቋንቋታት</string>
     <!-- Key layouts and the Layout panel (ADR 0043). DRAFT (N9). -->
     <string name="tool_layout">ኣቀማምጣ</string>
+    <!-- U1.2 language & typing sheet (globe long-press) -->
+    <string name="lang_sheet_title">ቋንቋን ኣጻሕፋን</string>
+    <string name="lang_sheet_manage">ኣመሓድር</string>
+    <string name="lang_mode_phonetic">ፎነቲክ</string>
+    <string name="lang_desc_abc">ፊደላት ላቲን ከም ዝተጻሕፋ</string>
+    <string name="lang_desc_autocorrect_on">%1$s · ባዕላዊ መአረሚ ተወሊዑ</string>
+    <string name="lang_desc_autocorrect_off">%1$s · ባዕላዊ መአረሚ ጠፊኡ</string>
+    <string name="lang_row_spoken">%1$s፣ %2$s</string>
     <string name="layout_panel_title">ኣቀማምጣ · %1$s</string>
     <string name="layout_fidel_two_key">ብኽልተ መጠወቂ</string>
     <string name="layout_fidel_long_press">ብነዊሕ ምጽቃጥ</string>
@@ -1000,4 +1013,71 @@
     <string name="ai_replace_refused">ጽሑፍ ኣብዚ ስለ ዝተቐየረ ዝተተክአ የለን። ኣእትዉ ወይ ቕዳሑ ተጠቐሙ።</string>
     <string name="ai_source_before_cursor">እቲ ቅድሚ ጠቋሚ ዘሎ ጽሑፍ</string>
     <string name="ai_using_cue">ይጥቀም ኣሎ፦ %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">ናይ ሎሚ %1$d ናይ AI ተግባራት ተጠቒምኩም</string>
+    <string name="ai_limit_body_reset">ናይ AI ተግባራትኩም %1$s ይሕደሱ። ምጽሓፍ፣ ምኽርታትን ካልእ ናይ መተኣኻኸቢ ፊደላትን ከም ልሙድ ይሰርሑ።</string>
+    <string name="ai_state_typing_works">ምጽሓፍ፣ ምኽርታትን ካልእ ናይ መተኣኻኸቢ ፊደላትን ከም ልሙድ ይሰርሑ።</string>
+    <string name="ai_limit_watch_ad">ሓጺር መወዓውዒ ርኣዩ · +%1$d ክረዲት</string>
+    <string name="ai_limit_get_pro">Pro ርኸቡ</string>
+    <string name="ai_link_earn_credits">ናጻ ክረዲት ርኸቡ</string>
+    <string name="ai_changes_desc">ለውጥታት፦ %1$d ቃላት ተኣልዮም፣ %2$d ተወሲኾም።</string>
+    <string name="ai_prompt_hint">AI እንታይ ክገብር ከም ዘለዎ ንገርዎ…</string>
+    <string name="ai_prompt_desc">%1$s። %2$s</string>
+    <string name="ai_working_simpler">ቀሊል ይገብሮ ኣሎ…</string>
+    <string name="ai_working_shorter">የሕጽሮ ኣሎ…</string>
+    <string name="ai_working_longer">የንውሖ ኣሎ…</string>
+    <string name="ai_working_clearer">ግልጺ ይገብሮ ኣሎ…</string>
+    <string name="ai_working_tone">ቃና ናብ %1$s ይቕይር ኣሎ…</string>
+    <string name="ai_cancel_not_counted">ኣብ ዝኾነ ግዜ ክትሰርዙ ትኽእሉ። መልሱ ገና እንተዘይተዳለወ ኣይቑጸርን።</string>
+    <string name="ai_replace_text">ጽሑፍ ተክኡ</string>
+    <string name="ai_insert_at_cursor">ኣብ ምልክት ኣእትዉ</string>
+    <string name="ai_show_changes">ለውጥታት ኣርኢ</string>
+    <!-- U2.4 Clipboard and U2.7 Passwords panels (non-English: DRAFT until the G0 panel) -->
+    <string name="clip_note">ን1 ሰዓት ይጸንሑ፣ ክሳብ %1$d ኣቕሑ። ይለፍ ቃላት ፈጺሙ ኣይዕቀቡን።</string>
+    <string name="clip_empty_note">ዝተቐድሐ ጽሑፍ ን1 ሰዓት ይጸንሕ፣ ክሳብ %1$d ኣቕሑ። ይለፍ ቃላት ፈጺሙ ኣይዕቀቡን። ንምስካል ቅንጥብ ሰኪልካ ሓዝ።</string>
+    <string name="clip_age_now">ሕጂ</string>
+    <string name="clip_age_minutes">ቅድሚ %1$d ደቒቕ</string>
+    <string name="clip_pinned_meta">ተሰኪሉ · ንምልጣፍ ጥዓዮ</string>
+    <string name="clip_paste_pinned_item">ለጥፉ: %1$s፣ ተሰኪሉ</string>
+    <string name="clip_pin_item">ሰኪል</string>
+    <string name="clip_unpin_item">ሰኪል ኣልግስ</string>
+    <string name="clip_pin_limit">ክሳብ %1$d ቅንጥባት ክትሰክሉ ትኽእሉ። ቐዳማይ ሓደ ኣልግሱ።</string>
+    <string name="vault_filling_for">ንዓ %1$s ይምልእ ኣሎ</string>
+    <string name="vault_from_play">%1$s · ካብ Google Play</string>
+    <string name="vault_never_shown">ይለፍ ቃላት ይምለኡ እምበር ኣብዚ ኣይርአዩን።</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel (non-English: DRAFT until the G0 panel) -->
+    <string name="emoji_tab_role">ታብ</string>
+    <string name="emoji_search_active">ድለያ፣ ሕጂ ዘሎ ጽሑፍ፦ %1$s</string>
+    <string name="sticker_search">ተለጣፊታት ድለዩ</string>
+    <string name="sticker_no_results">ዋላ ሓደ ተለጣፊ ኣይተረኽበን</string>
+    <!-- U2.8 Layout & size panel (non-English: DRAFT until the G0 panel; full width, key height, number row and the soon note mirror the app's Keys & layout draft) -->
+    <string name="layout_section_mode">ኣገባብ</string>
+    <string name="layout_section_arrangement">ኣደራርባ</string>
+    <string name="layout_mode_full">ምሉእ ስፍሓት</string>
+    <string name="layout_mode_one_handed">ሓደ-ኢድ</string>
+    <string name="layout_mode_floating">ተንሳፋፍ</string>
+    <string name="layout_mode_split">ዝተኸፈለ</string>
+    <string name="layout_badge_new">ሓድሽ</string>
+    <string name="layout_badge_soon">ኣብ ቀረባ</string>
+    <string name="layout_mode_soon_desc">%1$s፣ ኣብ ቀረባ ይመጽእ</string>
+    <string name="layout_key_height">ቁመት መጠወቒ</string>
+    <string name="layout_key_height_value">%1$d%%</string>
+    <string name="layout_number_row">መስርዕ ቁጽሪ</string>
+    <!-- U2.9 one-handed rail -->
+    <string name="one_handed_move_left">ኪቦርድ ናብ ጸጋማይ ጎኒ ኣግዕዝ</string>
+    <string name="one_handed_move_right">ኪቦርድ ናብ የማናይ ጎኒ ኣግዕዝ</string>
+    <string name="one_handed_full_width">ምሉእ ስፍሓት ኪቦርድ</string>
+    <string name="one_handed_on_left">ኪቦርድ ኣብ ጸጋማይ ጎኒ ኣሎ</string>
+    <string name="one_handed_on_right">ኪቦርድ ኣብ የማናይ ጎኒ ኣሎ</string>
+    <!-- U2.10 floating keyboard: the handle row (TalkBack moves) -->
+    <string name="floating_move_keyboard">ኪቦርድ ኣግዕዝ</string>
+    <string name="floating_move_up">ናብ ላዕሊ ኣግዕዝ</string>
+    <string name="floating_move_down">ናብ ታሕቲ ኣግዕዝ</string>
+    <string name="floating_move_left">ናብ ጸጋም ኣግዕዝ</string>
+    <string name="floating_move_right">ናብ የማን ኣግዕዝ</string>
+    <string name="floating_moved_up">ኪቦርድ ናብ ላዕሊ ተጓዒዙ</string>
+    <string name="floating_moved_down">ኪቦርድ ናብ ታሕቲ ተጓዒዙ</string>
+    <string name="floating_moved_left">ኪቦርድ ናብ ጸጋም ተጓዒዙ</string>
+    <string name="floating_moved_right">ኪቦርድ ናብ የማን ተጓዒዙ</string>
+    <string name="floating_at_edge">ኪቦርድ ኣብ ወሰን ስክሪን ኣሎ</string>
 </resources>

@@ -34,6 +34,12 @@ sealed interface VoiceState {
 
     /** The session failed; the panel explains [kind] for [tag] and offers Try again. */
     data class Failed(val kind: VoiceErrorKind, val tag: String) : VoiceState
+
+    /**
+     * The panel is open but the app holds no microphone permission (U5.3): it says so and offers Allow, which opens the
+     * app's permission screen ([VoiceController.allowMicrophone]). Nothing listens in this state.
+     */
+    data object NeedsPermission : VoiceState
 }
 
 /** What the voice controller needs from the keyboard. Main thread. */
@@ -128,7 +134,8 @@ data class VoiceLanguageOption(val tag: String, val label: String, val support: 
  * Tapping stop (or the mic again) while listening stops and inserts what was recognised: the final result, or the
  * last partial one when the recogniser returns nothing final.
  *
- * Without the microphone permission the mic opens the app's permission screen instead ([VoiceHost.requestPermission]).
+ * Without the microphone permission the mic opens the panel in [VoiceState.NeedsPermission]: it says so, and its Allow button
+ * ([allowMicrophone]) opens the app's permission screen ([VoiceHost.requestPermission]).
  * Recognised text is only held in [state] until it is inserted; it is never logged or stored (N2).
  */
 class VoiceController(
@@ -482,7 +489,31 @@ class VoiceController(
             VoiceState.Preparing, is VoiceState.Listening -> stop()
             is VoiceState.Processing -> Unit
             VoiceState.Ready, is VoiceState.Failed -> retry()
+            VoiceState.NeedsPermission -> allowMicrophone()
         }
+    }
+
+    /**
+     * The panel says the microphone is not allowed: either it opened for that ([VoiceState.NeedsPermission]) or a session
+     * failed for want of the permission. The panel then shows the Allow state instead of the mic button.
+     */
+    val needsPermission: Boolean
+        get() = state == VoiceState.NeedsPermission || (state as? VoiceState.Failed)?.kind == VoiceErrorKind.PERMISSION
+
+    /**
+     * The Allow button (U5.3): opens the app's microphone-permission screen (an IME cannot show the system dialog). If the
+     * permission was granted meanwhile (the phone's settings), voice typing simply starts. The panel stays as it is;
+     * the keyboard hiding behind the app's screen closes it like any other panel.
+     */
+    fun allowMicrophone() {
+        if (!needsPermission) return
+        if (host.hasPermission()) {
+            state = VoiceState.Idle
+            begin()
+            if (state == VoiceState.Idle) onChanged()
+            return
+        }
+        host.requestPermission()
     }
 
     /** The big button of the panel: stop while listening, start when ready or failed. */
@@ -491,7 +522,13 @@ class VoiceController(
     private fun begin() {
         if (!micVisible) return
         if (!host.hasPermission()) {
-            host.requestPermission()
+            // The panel opens to say so (U5.3); Allow asks.
+            host.beforeVoice()
+            showNotice = false
+            pickerOpen = false
+            moreOpen = false
+            state = VoiceState.NeedsPermission
+            onChanged()
             return
         }
         host.beforeVoice()
@@ -505,8 +542,15 @@ class VoiceController(
     fun retry() {
         if (!isOpen) return
         if (!host.hasPermission()) {
-            cancel()
-            host.requestPermission()
+            sessionId++
+            session?.cancel()
+            session = null
+            cancelTranslation()
+            level = 0f
+            pickerOpen = false
+            moreOpen = false
+            state = VoiceState.NeedsPermission
+            onChanged()
             return
         }
         pickerOpen = false
@@ -750,14 +794,7 @@ class VoiceController(
                     return
                 }
             }
-            val shown = if ((kind == VoiceErrorKind.CLIENT || kind == VoiceErrorKind.SERVER) && c.support == SupportLevel.UNKNOWN &&
-                !VoiceText.isEnglish(c.tag) && !support.cache.isConfirmed(c.recognizer, c.tag)
-            ) {
-                VoiceErrorKind.LANGUAGE_MAYBE_UNSUPPORTED
-            } else {
-                kind
-            }
-            fail(shown, c.tag)
+            fail(kind, c.tag)
         }
     }
 

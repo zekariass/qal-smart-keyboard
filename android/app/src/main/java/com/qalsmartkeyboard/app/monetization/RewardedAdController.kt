@@ -14,6 +14,7 @@ import com.google.android.gms.ads.OnUserEarnedRewardListener
 import com.google.android.gms.ads.rewarded.RewardedAd
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.ads.rewarded.ServerSideVerificationOptions
+import com.qalsmartkeyboard.ime.ai.AiRewardedCredits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -69,8 +70,13 @@ class RewardedAdController(
                     unavailableReason = c.unavailableReason,
                     message = if (!c.enabled) c.unavailableReason else state.message,
                 )
+                // U2.1 E: the keyboard's daily-limit state offers the ad only while the placement is on (a hint; the
+                // server still decides every grant). Unknown or off: no ad button.
+                val offer = if (c.enabled && c.remainingToday > 0 && c.credits > 0) AiRewardedCredits.Offer(c.credits) else null
+                AiRewardedCredits.offer = { offer }
             } catch (_: Exception) {
                 state = state.copy(loading = false, enabled = false, error = "ADS_UNAVAILABLE")
+                AiRewardedCredits.offer = { null }
             }
         }
     }

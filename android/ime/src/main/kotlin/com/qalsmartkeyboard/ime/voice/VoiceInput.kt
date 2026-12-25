@@ -52,11 +52,6 @@ enum class VoiceErrorKind {
     /** The recogniser supports the language but its data is not available (not downloaded, offline). */
     LANGUAGE_UNAVAILABLE,
 
-    /**
-     * A generic failure for a language the recogniser has never handled here (old Android versions cannot ask
-     * beforehand): most likely the language is not supported, but that cannot be told for sure.
-     */
-    LANGUAGE_MAYBE_UNSUPPORTED,
     NETWORK,
     AUDIO,
     NO_MATCH,

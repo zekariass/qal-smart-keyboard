@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  U3.7: Settings search. The index (SettingsSearchIndex.kt) takes every row's title from the string the row itself
+  uses; the sk_* strings below are the extra words a setting is found by (comma separated). They are matched without
+  regard to case or accents, but only the title is ever highlighted.
+-->
+<resources>
+    <plurals name="settings_search_results">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="settings_search_none_title">No settings found</string>
+    <string name="settings_search_none_body">Try another word, for example keys, voice or language.</string>
+    <string name="settings_search_hint_body">Find a setting by its name or by what it does.</string>
+    <string name="settings_search_try_header">Try</string>
+    <string name="settings_search_open_label">Open this setting</string>
+    <string name="settings_search_row_description" translatable="false">%1$s, %2$s</string>
+    <string name="settings_search_title_language" translatable="false">%1$s · %2$s</string>
+    <string name="settings_search_path_separator" translatable="false">›</string>
+
+    <string name="sk_hub_languages">languages, add language, remove language, reorder, order, default language, switch language, layouts, keyboards</string>
+    <string name="sk_hub_typing">typing, suggestions, autocorrect, auto-correct, spelling, spell check, predictions, learning</string>
+    <string name="sk_hub_keys">keys, layout, key height, size, number row, haptics, vibration, key preview, popup</string>
+    <string name="sk_hub_voice">voice, dictation, speech, microphone, mic, speak, voice typing</string>
+    <string name="sk_hub_dictionary">dictionary, words, learned words, my words, custom words, vocabulary</string>
+    <string name="sk_hub_translate">translate, translation, target language, destination, language, automatic</string>
+    <string name="sk_hub_clipboard">clipboard, copy, paste, history, copied text</string>
+    <string name="sk_hub_account">account, sign in, sign out, login, profile, plan, premium, guest</string>
+    <string name="sk_hub_privacy">privacy, data, consent, export, delete account, history, permissions</string>
+    <string name="sk_hub_passwords">passwords, vault, password manager, logins, autofill, fingerprint, secure</string>
+    <string name="sk_hub_app_language">app language, interface language, display language, locale, english, amharic, tigrinya, oromo</string>
+    <string name="sk_hub_setup">setup, enable keyboard, select keyboard, input method, activate, install</string>
+    <string name="sk_hub_advanced">advanced, reset, language packs, mobile data, defaults</string>
+    <string name="sk_hub_about">about, version, build, core, privacy notice, info</string>
+    <string name="sk_languages_add">add, enable, turn on, more languages, new language, remove</string>
+    <string name="sk_languages_switch">globe key, switch language, change language, language sheet, long-press, mode</string>
+    <string name="sk_packs_mobile_data">language packs, updates, mobile data, cellular, wi-fi, download, data saver</string>
+    <string name="sk_language_row">language, keyboard language, reorder, order, drag, default, layout</string>
+    <string name="sk_lang_mode">typing mode, phonetic, two-key, long-press, fidel, grid, abc, latin, layout</string>
+    <string name="sk_lang_numerals">numerals, numbers, digits, western, ethiopic, ge\'ez numbers, 123</string>
+    <string name="sk_lang_suggestions">suggestions, candidates, word choices, suggestion strip, predictions, transliteration</string>
+    <string name="sk_lang_autocorrect">autocorrect, auto-correct, auto correct, spelling, fix typos, correction</string>
+    <string name="sk_lang_key_layout">key layout, qwerty, qwertz, azerty, dvorak, arrangement, latin keys</string>
+    <string name="sk_lang_remove">remove, delete, turn off, disable, language</string>
+    <string name="sk_voice_enable">voice typing, dictation, microphone, speech, mic on, turn off voice</string>
+    <string name="sk_voice_follow_ups">follow-ups, fix grammar, translate after dictation, offers, suggestions after speaking</string>
+    <string name="sk_voice_insert_in">dictation language, insert language, translate dictation, as spoken, speech language</string>
+    <string name="sk_account_sign_in">sign in, log in, login, phone number, google account, register</string>
+    <string name="sk_account_sign_out">sign out, log out, logout, leave account</string>
+    <string name="sk_account_plans">plans, premium, subscription, upgrade, pricing, buy, credits</string>
+    <string name="sk_dict_add">add word, new word, custom word, my words, dictionary</string>
+    <string name="sk_dict_clear">clear learned words, forget words, erase, delete learned, reset learning</string>
+    <string name="sk_dict_sync">sync dictionary, backup words, cloud, devices, account</string>
+    <string name="sk_keys_height">key height, keyboard height, size, taller, shorter, bigger keys</string>
+    <string name="sk_keys_number_row">number row, digits, numbers above letters, top row</string>
+    <string name="sk_keys_preview">key preview, popup, bubble, magnify, press preview</string>
+    <string name="sk_keys_mode">keyboard mode, one-handed, floating, full width, split, tablet</string>
+    <string name="sk_keys_haptics">haptic feedback, vibration, vibrate, buzz, touch feedback</string>
+    <string name="sk_typing_next_word">next word, next-word, prediction, predict, suggest after space</string>
+    <string name="sk_typing_learn">learn words, learning, remember words, personal words, adapt</string>
+    <string name="sk_advanced_reset">reset, defaults, restore, factory, clear settings</string>
+    <string name="sk_about_version">version, app version, build, release</string>
+    <string name="sk_about_core">core engine, native core, engine version, library</string>
+    <string name="sk_about_privacy">privacy notice, privacy policy, terms, legal</string>
+</resources>

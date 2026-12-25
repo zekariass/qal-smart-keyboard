@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U4.4: Sign in and Account. DRAFT (rule N9): Amharic, not yet reviewed by the native-speaker panel. -->
+<resources>
+    <string name="si_chooser_title">ወደ ዜኪ ይግቡ</string>
+    <string name="si_chooser_body">እቅድዎን፣ የ AI ክሬዲቶችዎን እና የይለፍ ቃል ምትኬዎን በማንኛውም ስልክ ላይ ያቆዩ። መተየብ ያለ መለያ ይሰራል።</string>
+    <string name="si_continue_phone">በስልክ ይቀጥሉ</string>
+    <string name="si_continue_email">በኢሜይል ይቀጥሉ</string>
+    <string name="si_terms">በመቀጠልዎ %1$s እና %2$s ይቀበላሉ።</string>
+    <string name="si_terms_link">የአጠቃቀም ደንቦችን</string>
+    <string name="si_privacy_link">የግላዊነት ማስታወቂያውን</string>
+    <string name="si_not_now">አሁን አይደለም</string>
+    <string name="si_close">ዝጋ</string>
+    <string name="acct_plan_label">የእርስዎ እቅድ</string>
+    <string name="acct_get_premium">ፕሪሚየም ያግኙ</string>
+    <string name="acct_ai_today">የ AI እርምጃዎች ዛሬ</string>
+    <string name="acct_ai_credits">የ AI ክሬዲቶች</string>
+    <string name="acct_profile_signed_in">ገብተዋል</string>
+    <string name="acct_menu_plans">እቅዶች እና ክፍያ</string>
+    <string name="acct_menu_history">የክሬዲት ታሪክ</string>
+    <string name="acct_menu_history_summary">የገዙት፣ ያገኙት እና የተጠቀሙበት ክሬዲት</string>
+    <string name="acct_menu_backup">የይለፍ ቃል ምትኬ</string>
+    <string name="acct_menu_backup_summary">ካዝናዎ፣ በምስጠራ የተመሳሰለ</string>
+</resources>

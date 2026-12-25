@@ -115,6 +115,18 @@ class DictationModelTest {
         assertNull(h.m.activeField)
     }
 
+    @Test fun tryAgainAfterThePermissionWentAwayAsksForItAgain() {
+        val h = H()
+        val f = Field(TextFieldValue("", TextRange(0)))
+        h.m.toggle("text", f)
+        h.listener.onReady()
+        h.listener.onError(VoiceErrorKind.NETWORK)
+        h.granted = false
+        h.m.retry()
+        assertTrue(h.m.permissionNeeded)
+        assertFalse("the app never shows the keyboard's Allow state", h.m.voice.isOpen)
+    }
+
     @Test fun noSpeechAndNetworkErrorsOfferTryAgain() {
         val h = H()
         val f = Field(TextFieldValue("", TextRange(0)))

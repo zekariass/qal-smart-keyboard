@@ -55,6 +55,11 @@ if [[ -f "$secrets_file" ]]; then
   fi
 fi
 
+# The dev e-mail capture endpoint only works with the capture provider: switch it off when a real provider is chosen.
+if [[ -n "${QAL_EMAIL_PROVIDER:-}" && "${QAL_EMAIL_PROVIDER,,}" != "capture" ]]; then
+  export QAL_EMAIL_CAPTURE_ENDPOINT="${QAL_EMAIL_CAPTURE_ENDPOINT:-false}"
+fi
+
 # --- KEK for the local KMS ---------------------------------------------------------------------------------------
 if [[ -z "${QAL_LOCAL_KMS_KEK:-}" ]]; then
   mkdir -p "$state_dir"

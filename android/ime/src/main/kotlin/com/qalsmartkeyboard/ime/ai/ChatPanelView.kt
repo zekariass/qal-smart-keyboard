@@ -21,6 +21,7 @@ import com.qalsmartkeyboard.ime.editor.EditorView
 import com.qalsmartkeyboard.ime.editor.KeyboardTextField
 import com.qalsmartkeyboard.ime.theme.KeyboardTheme
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.ToolIcon
 
 /**
  * The Ask AI chat panel (plan T8.5, ADR 0048), in place of the keys at exactly the key area's height ([heightProvider],
@@ -157,6 +158,36 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
         renderTranscript(ui, c)
         renderBanner(ui, c)
         renderInput(ui, c)
+    }
+
+    /**
+     * The chat ended for good (a discard): the views showing its messages go too, so nothing of them stays in the hidden
+     * panel until its next render. A new input view of the same field (rotation) keeps the chat: not called.
+     */
+    fun clear() {
+        header.removeAllViews()
+        options.removeAllViews()
+        transcript.removeAllViews()
+        banner.removeAllViews()
+        inputRow.removeAllViews()
+        assistantBubbles.clear()
+        userBubbles.clear()
+        copyButtons.clear()
+        insertButtons.clear()
+        starterChips.clear()
+        bannerLinks.clear()
+        languageChip = null
+        fieldChip = null
+        newChatButton = null
+        continueButton = null
+        retryButton = null
+        cancelButton = null
+        indicator = null
+        bannerText = null
+        sendButton = null
+        lastEntryCount = -1
+        lastSending = false
+        announcedId = 0
     }
 
     // ------------------------------------------------------------------ header and options
@@ -417,7 +448,7 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
         }
         inputRow.addView(inputBox, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         val send = ui.button(
-            context.getString(R.string.chat_send), SEND_PATH, primary = true, enabled = c.canSend,
+            context.getString(R.string.chat_send), ToolIcon.SEND, primary = true, enabled = c.canSend,
             description = context.getString(R.string.chat_send_desc),
         ) { tap { c.send() } }
         sendButton = send
@@ -464,9 +495,4 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
     internal val inputRowView: View get() = inputRow
     internal val inputEditor: EditorView get() = inputField.editor
     internal val transcriptView: ScrollView get() = transcriptScroll
-
-    companion object {
-        /** The paper-plane mark of the Send button (a 24×24 Material path). */
-        private const val SEND_PATH = "M2.01,21L23,12 2.01,3 2,10l15,2 -15,2z"
-    }
 }

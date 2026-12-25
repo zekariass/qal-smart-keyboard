@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pw43_tab_free_credits">ነጻ ክረዲት</string>
+    <string name="pw43_cta_subscribe">ተመዝገቡ · %1$s</string>
+    <string name="pw43_cta_pay_no_renew">%1$s ክፈሉ · ብባዕሉ ኣይሕደስን</string>
+    <string name="pw43_billed_six_months">ኣብ ነፍሲ ወከፍ 6 ኣዋርሕ ይኽፈል</string>
+    <string name="pw43_credits_empty">ናይ AI ክረዲት ኣብዚ ገና ኣይሽየጥን።</string>
+</resources>

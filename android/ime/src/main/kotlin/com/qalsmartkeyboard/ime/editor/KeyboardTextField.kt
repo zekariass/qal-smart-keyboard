@@ -207,7 +207,7 @@ class KeyboardTextField(context: Context) : LinearLayout(context) {
         if (p.text.toString() != text) p.text = text
         if (icons && p.compoundDrawables[0] == null) {
             val px = dp(ICON_DP)
-            p.setCompoundDrawables(ToolIconDrawable(icon(a), theme.keyText, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
+            p.setCompoundDrawables(ToolIconDrawable(context, icon(a), theme.keyText, px).also { it.setBounds(0, 0, px, px) }, null, null, null)
         } else if (!icons && p.compoundDrawables[0] != null) {
             p.setCompoundDrawables(null, null, null, null)
         }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U4.4: Sign in and Account. DRAFT (rule N9): Afaan Oromoo, not yet reviewed by the native-speaker panel. -->
+<resources>
+    <string name="si_chooser_title">Zekey itti seeni</string>
+    <string name="si_chooser_body">Karoora kee, kireeditii AI fi baackaphii jecha icciitii bilbila kamiyyuu irratti kuusi. Barreessuun akaawuntii malee ni hojjata.</string>
+    <string name="si_continue_phone">Bilbilaan itti fufi</string>
+    <string name="si_continue_email">Imeeliidhaan itti fufi</string>
+    <string name="si_terms">Itti fufuudhaan %1$s fi %2$s ni fudhatta.</string>
+    <string name="si_terms_link">Seera itti fayyadamaa</string>
+    <string name="si_privacy_link">Beeksisa dhuunfaa</string>
+    <string name="si_not_now">Amma miti</string>
+    <string name="si_close">Cufi</string>
+    <string name="acct_plan_label">Karoora kee</string>
+    <string name="acct_get_premium">Premium argadhu</string>
+    <string name="acct_ai_today">Tarkaanfiiwwan AI har\'a</string>
+    <string name="acct_ai_credits">Kireeditii AI</string>
+    <string name="acct_profile_signed_in">Seenteetta</string>
+    <string name="acct_menu_plans">Karoorota fi kaffaltii</string>
+    <string name="acct_menu_history">Seenaa kireeditii</string>
+    <string name="acct_menu_history_summary">Kireeditii bitte, argatte fi fayyadamte</string>
+    <string name="acct_menu_backup">Baackaphii jecha icciitii</string>
+    <string name="acct_menu_backup_summary">Kuusaan kee, icciitiin dhoksame</string>
+</resources>

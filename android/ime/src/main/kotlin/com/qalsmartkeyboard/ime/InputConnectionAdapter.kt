@@ -82,6 +82,12 @@ interface TextSink {
      * or does not answer. Read only when nothing is composing; never logged or stored (N2).
      */
     fun textAroundCursor(before: Int, after: Int): Pair<String, String>? = null
+
+    /**
+     * Ends an open composition where it is, as typed text (the composer starts over, so its next output must not replace
+     * it). Only the keyboard's own text boxes act on it; the host field's composition is the host's.
+     */
+    fun finishComposing() {}
 }
 
 /** How composing text reaches the editor in the current editor session. */

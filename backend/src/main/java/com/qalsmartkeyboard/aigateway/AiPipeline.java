@@ -44,6 +44,7 @@ import com.qalsmartkeyboard.aigateway.spi.DetectRequest;
 import com.qalsmartkeyboard.aigateway.spi.DetectResult;
 import com.qalsmartkeyboard.aigateway.spi.MeteredUnit;
 import com.qalsmartkeyboard.aigateway.spi.ProviderCallMetadata;
+import com.qalsmartkeyboard.aigateway.spi.ProviderException;
 import com.qalsmartkeyboard.aigateway.spi.ProviderUsage;
 import com.qalsmartkeyboard.aigateway.spi.QualityTier;
 import com.qalsmartkeyboard.aigateway.spi.ResolvedProvider;
@@ -64,6 +65,7 @@ import com.qalsmartkeyboard.privacy.ConsentGate;
 import com.qalsmartkeyboard.privacy.ConsentType;
 import com.qalsmartkeyboard.usage.Metering;
 import com.qalsmartkeyboard.usage.QuotaExceededException;
+import com.qalsmartkeyboard.usage.Release;
 import com.qalsmartkeyboard.usage.ReleaseReason;
 import com.qalsmartkeyboard.usage.Reservation;
 import com.qalsmartkeyboard.usage.ReservationClosedException;
@@ -412,35 +414,67 @@ public class AiPipeline {
 
 	/** {@link #cancel}: what became of the request (contract {@code AiCancelResponse.outcome}). */
 	public enum CancelOutcome {
-		/** It had not completed: released, never charged, its result never delivered or cached. */
+		/** It had not completed (or had failed): released, never charged, its result never delivered or cached. */
 		CANCELLED,
-		/** It had already settled (charged); a replay of its key returns the result. */
+		/**
+		 * It had already settled (charged), or it ran on uncharged and the cancel could not stop it (its reservation had
+		 * expired, or it ended with nothing to charge): a replay of its key returns the result when there is one.
+		 */
 		COMPLETED,
 		/** No reservation of this user carries the key. */
 		NOT_FOUND
 	}
 
 	/**
-	 * AI-01: requests of this instance that are inside their provider calls, by reservation id, so {@link #cancel} can
-	 * interrupt the worker. The release is what makes a cancellation hold on any instance: a request whose reservation
-	 * was released is never settled ({@link #succeed} sees the reservation closed with reason CANCELLED).
+	 * AI-01: requests of this instance that are routing, by reservation id, so {@link #cancel} can stop the worker
+	 * (interrupt its provider call, or keep it from making the next one). The release is what makes a cancellation
+	 * hold on any instance: a request whose reservation was released is never settled ({@link #succeed} sees the
+	 * reservation closed with reason CANCELLED).
 	 */
 	private final Map<UUID, InFlight> inFlight = new ConcurrentHashMap<>();
 
-	/** The worker of one reserved request while it routes; interrupted at most while {@link #finish} was not called. */
+	/**
+	 * The worker of one reserved request while it routes (prompts, router, guardrail retry and fallback). It is
+	 * interrupted only inside a provider call ({@link #beginCall} to {@link #endCall}): the template, routing-policy and
+	 * cost-store reads and writes around the calls are JDBC, and a JDBC call (or a wait for a pooled connection) fails on
+	 * an interrupted thread. A cancel outside a call only marks the ticket, and the next call is never made.
+	 */
 	private static final class InFlight {
 		private final Thread worker = Thread.currentThread();
+		private boolean inCall;
 		private boolean done;
 		private boolean cancelled;
 
-		synchronized void cancel() {
+		/** @return true when the worker had not finished routing: it drops its result whatever the providers answer */
+		synchronized boolean cancel() {
+			if (done) {
+				return false;
+			}
 			cancelled = true;
-			if (!done) {
+			if (inCall) {
 				worker.interrupt();
+			}
+			return true;
+		}
+
+		/** @return false when the request was cancelled already: the provider must not be called */
+		synchronized boolean beginCall() {
+			if (cancelled) {
+				return false;
+			}
+			inCall = true;
+			return true;
+		}
+
+		/** Ends a provider call (worker thread): clears the interrupt {@link #cancel} sent, so the JDBC work after it runs. */
+		synchronized void endCall() {
+			inCall = false;
+			if (cancelled) {
+				Thread.interrupted();
 			}
 		}
 
-		/** @return whether {@link #cancel} was called (its interrupt must then be cleared by the worker) */
+		/** @return whether {@link #cancel} took effect before the worker finished routing */
 		synchronized boolean finish() {
 			done = true;
 			return cancelled;
@@ -449,7 +483,12 @@ public class AiPipeline {
 
 	/**
 	 * AI-01 {@code cancelAiRequest}: the user abandoned the request with this key. Releases its reservation with reason
-	 * CANCELLED (unless it already settled) and interrupts its provider call when it runs on this instance. Idempotent.
+	 * CANCELLED (unless it already settled) and stops it when it is still routing on this instance (its provider call is
+	 * interrupted, its result dropped). Idempotent.
+	 *
+	 * <p>The answer follows the reservation's actual state: the release keeps an earlier reason, and a reservation the
+	 * expiry sweep released first (EXPIRED) is not cancelled by it, so a worker past its provider calls still answers,
+	 * uncharged, and caches the result. That is {@link CancelOutcome#COMPLETED} unless this instance stopped the worker.
 	 */
 	public CancelOutcome cancel(UUID user, String idempotencyKey) {
 		Objects.requireNonNull(user, "user");
@@ -460,13 +499,25 @@ public class AiPipeline {
 		}
 		Reservation reservation = found.get();
 		AiFeature feature = AiFeature.fromCode(reservation.featureCode());
-		if (metering.release(reservation.id(), ReleaseReason.CANCELLED).status() == ReservationStatus.SETTLED) {
+		Release release = metering.release(reservation.id(), ReleaseReason.CANCELLED);
+		if (release.status() == ReservationStatus.SETTLED) {
 			increment("qal.ai.cancel.completed", feature);
 			return CancelOutcome.COMPLETED;
 		}
 		InFlight running = inFlight.get(reservation.id());
-		if (running != null) {
-			running.cancel();
+		boolean stopped = running != null && running.cancel();
+		boolean ranOn = switch (release.reason()) {
+			// swept before the cancel: only a worker this instance stopped drops its result
+			case EXPIRED -> !stopped;
+			// settled with zero units: answered and cached, uncharged
+			case NOTHING_USED -> true;
+			// this cancel or an earlier one: the worker drops its result on any instance; FAILED delivered nothing
+			case CANCELLED, FAILED -> false;
+			case null -> false;
+		};
+		if (ranOn) {
+			increment("qal.ai.cancel.too-late", feature);
+			return CancelOutcome.COMPLETED;
 		}
 		increment("qal.ai.cancel.cancelled", feature);
 		return CancelOutcome.CANCELLED;
@@ -481,15 +532,39 @@ public class AiPipeline {
 		return ticket;
 	}
 
-	/** Ends the interruptible part; clears an interrupt {@link #cancel} sent, so the database work that follows runs. */
-	private void leave(Reservation reservation, InFlight ticket) {
+	/**
+	 * Ends the routing part. The interrupt of a cancel was already cleared when its provider call ended.
+	 *
+	 * @return whether the request was cancelled while it routed: its result must be dropped (on an expired reservation
+	 *         the settle could not tell)
+	 */
+	private boolean leave(Reservation reservation, InFlight ticket) {
 		if (ticket == null) {
-			return;
+			return false;
 		}
 		inFlight.remove(reservation.id(), ticket);
-		if (ticket.finish()) {
-			Thread.interrupted();
+		return ticket.finish();
+	}
+
+	/**
+	 * The route with its provider call inside the ticket's interruptible window; the call is not made (a cancellation
+	 * that was never sent, so nothing is booked) when the request was cancelled before it.
+	 */
+	private static <T> RouteRequest<T> interruptible(RouteRequest<T> request, InFlight ticket) {
+		if (ticket == null) {
+			return request;
 		}
+		RouteRequest.ProviderCall<T> call = request.call();
+		return request.withCall((adapter, timeout) -> {
+			if (!ticket.beginCall()) {
+				throw new ProviderException.Cancelled(adapter.code(), false);
+			}
+			try {
+				return call.execute(adapter, timeout);
+			} finally {
+				ticket.endCall();
+			}
+		});
 	}
 
 	/** The reservation was closed under a finished request: by {@link #cancel} (true), or by the expiry sweep. */
@@ -1025,21 +1100,25 @@ public class AiPipeline {
 	 */
 	private AiResult run(Prepared p, Reservation reservation, MeteringUnit unit, Instant started) {
 		Routed<?> routed;
+		boolean cancelledHere = false;
 		try {
-			InFlight ticket = enter(reservation); // AI-01: cancel may interrupt only while the providers work
+			InFlight ticket = enter(reservation); // AI-01: cancel interrupts only the provider calls (ADR 0017 5.)
 			try {
 				routed = switch (p.command()) {
 					case AiCommand.Translate t -> routeWithGuardrails(p, translateRoute(p),
-							r -> r.translatedText().value());
-					case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
+							r -> r.translatedText().value(), ticket);
+					case AiCommand.Transform t -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value(),
+							ticket);
 					case AiCommand.Reply r -> routeWithGuardrails(p, transformRoute(p),
-							res -> String.join("\n\n", replies(p, res)));
-					case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res));
-					case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value());
-					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null);
+							res -> String.join("\n\n", replies(p, res)), ticket);
+					case AiCommand.Draft d -> routeWithGuardrails(p, transformRoute(p), res -> checkedEmail(p, res),
+							ticket);
+					case AiCommand.Chat c -> routeWithGuardrails(p, transformRoute(p), r -> r.resultText().value(),
+							ticket);
+					case AiCommand.Detect d -> routeWithGuardrails(p, detectRoute(p), null, ticket);
 				};
 			} finally {
-				leave(reservation, ticket);
+				cancelledHere = leave(reservation, ticket);
 			}
 		} catch (RuntimeException e) {
 			log.error("AI {} pipeline failed: {}", p.feature(), e.getClass().getSimpleName());
@@ -1048,7 +1127,9 @@ public class AiPipeline {
 			throw e;
 		}
 
-		if (routed.cancelled()) {
+		if (routed.cancelled() || cancelledHere) {
+			// cancelledHere: cancelAiRequest stopped this worker. Its release decided it, or (reservation already
+			// expired, so the release kept EXPIRED) its answer did: CANCELLED, so nothing is delivered or cached
 			boolean interrupted = Thread.interrupted(); // JDBC refuses to work on an interrupted thread
 			try {
 				closeFailed(p, reservation, unit, started, routed, null, ReleaseReason.CANCELLED,
@@ -1159,9 +1240,11 @@ public class AiPipeline {
 	 * Route, then guardrails; on a failed check one retry on the same provider, then one fallback route over the
 	 * providers not yet tried, all inside {@link Settings#deadline()}.
 	 *
-	 * @param text the output text to check; null = no output checks (language detection)
+	 * @param text   the output text to check; null = no output checks (language detection)
+	 * @param ticket the request's cancel ticket (null = not cancellable): only the provider calls are interruptible
 	 */
-	private <T> Routed<T> routeWithGuardrails(Prepared p, FeatureRoute<T> route, Function<T, String> text) {
+	private <T> Routed<T> routeWithGuardrails(Prepared p, FeatureRoute<T> route, Function<T, String> text,
+			InFlight ticket) {
 		long start = System.nanoTime();
 		Duration budget = settings.deadlineFor(p.feature());
 		Duration attempt = settings.attemptTimeoutFor(p.feature()); // null = the router's default
@@ -1169,7 +1252,7 @@ public class AiPipeline {
 		Set<Flag> flags = EnumSet.noneOf(Flag.class);
 		Set<String> tried = new LinkedHashSet<>();
 		long[] providerNanos = { 0 };
-		RouteRequest<T> base = route.request().withLimits(budget, attempt, 0);
+		RouteRequest<T> base = interruptible(route.request(), ticket).withLimits(budget, attempt, 0);
 
 		RouteResult<T> first = router.route(base);
 		account(first, tried, providerNanos);
@@ -1190,9 +1273,13 @@ public class AiPipeline {
 			return alreadyInDestination(p, flags, tried, providerNanos[0]);
 		}
 
+		// AI-08: "already in this language" needs the other provider's agreement; a fallback that could not answer (it
+		// failed, every other provider was gated, or no time was left) leaves the guardrail failure as the answer
+		boolean unconfirmed = false;
 		for (int step = unchanged ? 1 : 0; step < 2; step++) {
 			Duration left = Duration.ofNanos(deadline - (System.nanoTime() - start));
 			if (!left.isPositive()) {
+				unconfirmed = true;
 				break;
 			}
 			// step 0: one retry on the same provider; step 1: one fallback route over the providers not yet tried
@@ -1204,7 +1291,10 @@ public class AiPipeline {
 				return finish(route, r, flags, tried, providerNanos[0]);
 			}
 			if (!r.succeeded()) {
-				continue; // a provider failure on the retry or fallback leaves the guardrail failure as the answer
+				// a provider failure on the retry or fallback leaves the guardrail failure as the answer; a route with
+				// no other provider at all (no attempt, nothing skipped) leaves the first answer alone
+				unconfirmed |= !r.attempts().isEmpty() || !r.skipped().isEmpty();
+				continue;
 			}
 			Set<Flag> again = check(p, route, r, text);
 			if (again.isEmpty()) {
@@ -1214,7 +1304,7 @@ public class AiPipeline {
 			guardrailFailed(p, again);
 			unchanged &= unchangedTranslation(p, again);
 		}
-		if (unchanged) {
+		if (unchanged && !unconfirmed) {
 			return alreadyInDestination(p, flags, tried, providerNanos[0]);
 		}
 		log.warn("AI {} output failed guardrails {} on providers {}; nothing charged", p.feature(), flags, tried);
