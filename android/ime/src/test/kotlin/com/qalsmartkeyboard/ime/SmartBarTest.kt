@@ -76,10 +76,14 @@ class SmartBarTest {
             assertEquals("$w dp", slots.sortedBy { it.shape.left }, slots)
             val gaps = slots.zipWithNext { a, b -> b.shape.left - a.shape.right }
             assertTrue("$w dp: $gaps", gaps.min() >= 0f && gaps.max() - gaps.min() < 1f)
-            // Icon buttons: 44 dp wide targets; the Write pill 89 x 36 dp.
+            // Icon buttons: 44 dp wide targets; the Write pill 89 x 36 dp; the Translate pill 89 dp or more where every button
+            // fits whole with it, else a 44 dp gradient icon button (owner 2026-12-25: Translate stands out like Write).
             for (sl in slots) {
                 assertTrue("$w dp ${sl.target}", sl.hit.width() >= 44f * d - 0.5f)
-                if (sl.target != Target.Shortcut(Tool.AI)) assertEquals("$w dp ${sl.target}", 44f * d, sl.shape.width(), 0.5f)
+                if (sl.target == Target.Shortcut(Tool.TRANSLATE)) {
+                    assertTrue("$w dp translate ${sl.shape.width() / d}", abs(sl.shape.width() - 44f * d) < 0.5f || sl.shape.width() >= 89f * d - 0.5f)
+                    assertEquals("$w dp translate", 36f * d, sl.shape.height(), 0.5f)
+                } else if (sl.target != Target.Shortcut(Tool.AI)) assertEquals("$w dp ${sl.target}", 44f * d, sl.shape.width(), 0.5f)
             }
             val write = slots.single { it.target == Target.Shortcut(Tool.AI) }
             assertEquals(89f * d, write.shape.width(), 0.5f)

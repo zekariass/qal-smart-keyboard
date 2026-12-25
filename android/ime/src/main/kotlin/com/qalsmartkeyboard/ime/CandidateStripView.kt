@@ -256,6 +256,9 @@ class CandidateStripView(context: Context) : View(context) {
     /** The Write pill's gradient in the pill's own coordinates (0..width); built when the geometry is. */
     private var writeShader: Shader? = null
 
+    /** The Translate pill's gradient (U-R2, owner 2026-12-25: Translate stands out like Write); built with the geometry. */
+    private var translateShader: Shader? = null
+
     /**
      * The candidates to show (empty: the bar goes back to the tools). [autocorrect] is the index of the correction
      * Space will apply (-1: none).
@@ -454,8 +457,16 @@ class CandidateStripView(context: Context) : View(context) {
         val entries = shortcuts.filter { it.tool != Tool.EMOJI || widthDp >= EMOJI_MIN_WIDTH_DP }
         val writeText = context.getString(R.string.top_bar_write)
         val writeWidth = max(WRITE_W_DP * d, writeLabel.measureText(writeText) + (WRITE_PAD_DP * 2 + WRITE_ICON_DP + WRITE_GAP_DP) * d)
+        val translateText = toolLabel(context, Tool.TRANSLATE)
+        val translateFull = max(WRITE_W_DP * d, writeLabel.measureText(translateText) + (WRITE_PAD_DP * 2 + WRITE_ICON_DP + WRITE_GAP_DP) * d)
+        // The Translate pill keeps its label while every button still fits whole; on a narrow bar it is a gradient icon
+        // button (the 44 dp of the other icons), so nothing has to scroll.
+        val fixed = button * (1 + (if (micShown) 1 else 0) + entries.count { it.tool != Tool.AI && it.tool != Tool.TRANSLATE }) +
+            (if (entries.any { it.tool == Tool.AI }) writeWidth else 0f) + (if (modes.isNotEmpty() && !inlineShown) modeW else 0f)
+        val translateWidth = if (inlineShown || fixed + translateFull <= w - 2 * edge) translateFull else button
         fun shortcutItem(e: ToolEntry): Item =
             if (e.tool == Tool.AI) Item(Target.Shortcut(e.tool), writeWidth, WRITE_H_DP * d, context.getString(R.string.top_bar_write_with_ai), e.locked)
+            else if (e.tool == Tool.TRANSLATE) Item(Target.Shortcut(e.tool), translateWidth, WRITE_H_DP * d, translateText, e.locked)
             // U5.7 (Figma 36:948): the gear is "Keyboard settings" (the Tools hub's tile keeps its short "Settings").
             else Item(Target.Shortcut(e.tool), button, h, if (e.tool == Tool.SETTINGS) context.getString(R.string.top_bar_settings) else toolLabel(context, e.tool), e.locked)
         val gridItem = Item(Target.Tools, button, h, toolsLabel)
@@ -483,6 +494,8 @@ class CandidateStripView(context: Context) : View(context) {
                 }
                 out += Slot(m.target, hit, shapeRect, m.label, m.locked)
                 if (m.target == Target.Shortcut(Tool.AI)) writeShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
+            if (m.target == Target.Shortcut(Tool.TRANSLATE)) translateShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
+                if (m.target == Target.Shortcut(Tool.TRANSLATE)) translateShader = LinearGradient(0f, 0f, m.width, 0f, WRITE_START, WRITE_END, Shader.TileMode.CLAMP)
                 x += m.width + gap
             }
             return Geometry(w, out, lead, if (micShown) out.last().hit.left else w - edge, dividers)
@@ -538,8 +551,8 @@ class CandidateStripView(context: Context) : View(context) {
                 is Target.Shortcut -> {
                     // The scrolled middle is clipped: a half-visible icon is not drawn over the pill or the mic.
                     val save = if (scrollable) canvas.save().also { canvas.clipRect(g.middleStart, 0f, g.middleEnd, height.toFloat()) } else -1
-                    if (t.tool == Tool.AI) {
-                        drawWrite(canvas, s, down, active = t.tool in activeTools)
+                    if (t.tool == Tool.AI || t.tool == Tool.TRANSLATE) {
+                        drawWrite(canvas, s, down, active = t.tool in activeTools, tool = t.tool)
                     } else {
                         drawIcon(canvas, s, t.tool.icon, active = t.tool in activeTools, down)
                         if (t.tool in keptTools && t.tool !in activeTools) drawKeptDot(canvas, s.shape.centerX() + ICON_DP * d / 2 - 2f * d, s.shape.centerY() - ICON_DP * d / 2 + 2f * d)
@@ -669,13 +682,13 @@ class CandidateStripView(context: Context) : View(context) {
      * The Write pill (the AI entry): the brand gradient with a white sparkles mark and the "Write" label, the same in
      * every theme. Pressed = darkened; open (the AI panel or a kept session's result) = a ring in the strip text colour.
      */
-    private fun drawWrite(canvas: Canvas, s: Slot, down: Boolean, active: Boolean) {
+    private fun drawWrite(canvas: Canvas, s: Slot, down: Boolean, active: Boolean, tool: Tool = Tool.AI) {
         val r = s.shape
         val radius = r.height() / 2
         canvas.save()
         canvas.translate(r.left, r.top)
         shape.style = Paint.Style.FILL
-        shape.shader = writeShader
+        shape.shader = if (tool == Tool.TRANSLATE) translateShader else writeShader
         shape.color = WRITE_TEXT
         canvas.drawRoundRect(0f, 0f, r.width(), r.height(), radius, radius, shape)
         shape.shader = null
@@ -691,15 +704,21 @@ class CandidateStripView(context: Context) : View(context) {
             shape.style = Paint.Style.FILL
         }
         val iconSize = WRITE_ICON_DP * d
-        val label = context.getString(R.string.top_bar_write)
-        val content = iconSize + WRITE_GAP_DP * d + writeLabel.measureText(label)
-        val x0 = (r.width() - content) / 2
+        val label = if (tool == Tool.TRANSLATE) toolLabel(context, Tool.TRANSLATE) else context.getString(R.string.top_bar_write)
+        val icon = if (tool == Tool.TRANSLATE) ToolIcon.TRANSLATE else ToolIcon.SPARKLES
         val cy = r.height() / 2
-        ToolIcons.draw(context, canvas, ToolIcon.SPARKLES, x0 + iconSize / 2, cy, iconSize, WRITE_TEXT, iconPaint)
-        canvas.drawText(label, x0 + iconSize + WRITE_GAP_DP * d, cy - (writeLabel.descent() + writeLabel.ascent()) / 2, writeLabel)
+        if (r.width() < WRITE_W_DP * d - 0.5f) {
+            // The compact Translate button of a narrow bar: the gradient with the icon only.
+            ToolIcons.draw(context, canvas, icon, r.width() / 2, cy, iconSize, WRITE_TEXT, iconPaint)
+        } else {
+            val content = iconSize + WRITE_GAP_DP * d + writeLabel.measureText(label)
+            val x0 = (r.width() - content) / 2
+            ToolIcons.draw(context, canvas, icon, x0 + iconSize / 2, cy, iconSize, WRITE_TEXT, iconPaint)
+            canvas.drawText(label, x0 + iconSize + WRITE_GAP_DP * d, cy - (writeLabel.descent() + writeLabel.ascent()) / 2, writeLabel)
+        }
         canvas.restore()
         if (s.locked) drawLock(canvas, r.right - 6f * d, r.bottom - 5f * d)
-        if (Tool.AI in keptTools && !active) drawKeptDot(canvas, r.right - 3f * d, r.top + 3f * d)
+        if (tool in keptTools && !active) drawKeptDot(canvas, r.right - 3f * d, r.top + 3f * d)
     }
 
     // ------------------------------------------------------------------ touch and actions

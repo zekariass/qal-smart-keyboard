@@ -57,7 +57,7 @@ class ToolsPanelView(context: Context) : TileGridView<Tool>(context) {
                     description = if (ai) context.getString(R.string.top_bar_write_with_ai) else toolLabel(context, it.tool),
                     pro = it.pro,
                     pinned = it.tool in onBar,
-                    gradient = ai,
+                    gradient = ai || it.tool == Tool.TRANSLATE, // Translate stands out like Write (owner, 2026-12-25)
                 )
             }
         }

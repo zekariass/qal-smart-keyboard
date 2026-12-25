@@ -285,7 +285,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
                 r.addView(line(hint, if (block == AiFailure.Offline) theme.warn else theme.hintText).apply { maxLines = 2 }, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
         }
-        val t = action(context.getString(R.string.ai_translate), primary = true, enabled = c.canTranslate, icon = ToolIcon.TRANSLATE) { onTranslate() }
+        val t = action(context.getString(R.string.ai_translate), primary = true, enabled = c.canTranslate, icon = ToolIcon.TRANSLATE, brand = true) { onTranslate() }
         t.contentDescription = context.getString(R.string.ai_translate_to, c.destination.label)
         translateButtonView = t
         r.addView(t)
@@ -356,7 +356,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         val main = row()
         main.addView(textCol, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val button = when {
-            stale -> action(context.getString(R.string.translate_again), primary = true, icon = ToolIcon.TRANSLATE) { onTranslate() }.also { translateButtonView = it }
+            stale -> action(context.getString(R.string.translate_again), primary = true, icon = ToolIcon.TRANSLATE, brand = true) { onTranslate() }.also { translateButtonView = it }
             fromClip -> {
                 val copied = c.notice == AiNotice.COPIED
                 action(context.getString(if (copied) R.string.ai_copied else R.string.ai_copy), primary = true, icon = if (copied) ToolIcon.CHECK else ToolIcon.COPY) { c.copy() }
@@ -402,7 +402,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
                 buttons.addView(action(context.getString(R.string.ai_retry), primary = s.failure.link == null) { c.retry() })
             s.failure.link == null ->
                 // A local failure (an empty field): type the message, then Translate again.
-                buttons.addView(action(context.getString(R.string.ai_translate), primary = true, enabled = c.canTranslate, icon = ToolIcon.TRANSLATE) { onTranslate() }.also { translateButtonView = it })
+                buttons.addView(action(context.getString(R.string.ai_translate), primary = true, enabled = c.canTranslate, icon = ToolIcon.TRANSLATE, brand = true) { onTranslate() }.also { translateButtonView = it })
         }
         card.addView(buttons, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return msg
@@ -458,14 +458,18 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
         ellipsize = TextUtils.TruncateAt.END
     }
 
-    /** The card's button: a 40 dp pill in a 48 dp target; [primary] on the accent, else on the strip fill. */
-    private fun action(label: String, primary: Boolean, enabled: Boolean = true, icon: ToolIcon? = null, click: () -> Unit): TextView =
+    /**
+     * The card's button: a 40 dp pill in a 48 dp target; [primary] on the accent, else on the strip fill. [brand]: the AI
+     * gradient with white text, like the bar's Write and Translate pills (the Translate action, owner 2026-12-25).
+     */
+    private fun action(label: String, primary: Boolean, enabled: Boolean = true, icon: ToolIcon? = null, brand: Boolean = false, click: () -> Unit): TextView =
         TextView(context).apply {
             text = label
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTypeface(typeface, Typeface.BOLD)
             val fg = when {
                 !enabled -> theme.hintText
+                brand -> AiBrand.ON_GRADIENT
                 primary -> theme.onAccent
                 else -> theme.keyText
             }
@@ -484,9 +488,9 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
             // The pill is drawn 40 dp tall inside the 48 dp touch target. DrawnInset: a plain inset drawable's insets
             // would replace the side padding above, and the label would touch the pill's ends.
             background = com.qalsmartkeyboard.ime.toolbar.DrawnInset(
-                GradientDrawable().apply {
+                (if (brand && enabled) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(AiBrand.START, AiBrand.END)) else GradientDrawable()).apply {
                     cornerRadius = 20f * d
-                    setColor(if (primary && enabled) theme.accent else theme.pressed)
+                    if (!(brand && enabled)) setColor(if (primary && enabled) theme.accent else theme.pressed)
                 },
                 0, dp(4f), 0, dp(4f),
             )
