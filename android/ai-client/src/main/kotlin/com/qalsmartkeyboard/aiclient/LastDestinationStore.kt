@@ -6,7 +6,7 @@ import com.qalsmartkeyboard.sync.RuleKeyStore
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
-import java.util.Base64
+import kotlin.io.encoding.Base64
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -44,7 +44,7 @@ class LastDestinationStore(
         val r = files.read(name) as? StoreRead.Ok ?: return
         try {
             val o = Json.parseToJsonElement(String(r.bytes, Charsets.UTF_8)) as? JsonObject ?: return
-            key = (o["key"] as? JsonPrimitive)?.contentOrNull?.let { Base64.getDecoder().decode(it) }?.takeIf { it.size == RuleKeyStore.KEY_BYTES }
+            key = (o["key"] as? JsonPrimitive)?.contentOrNull?.let { B64.decode(it) }?.takeIf { it.size == RuleKeyStore.KEY_BYTES }
             val apps = o["apps"] as? JsonObject ?: return
             if (key != null) for ((h, v) in apps) (v as? JsonPrimitive)?.takeIf { it.isString }?.let { byHash[h] = it.content }
         } catch (_: Exception) {
@@ -73,7 +73,7 @@ class LastDestinationStore(
     private fun persist(k: ByteArray) {
         val o = JsonObject(
             mapOf(
-                "key" to JsonPrimitive(Base64.getEncoder().encodeToString(k)),
+                "key" to JsonPrimitive(B64.encode(k)),
                 "apps" to JsonObject(byHash.mapValues { JsonPrimitive(it.value) }),
             ),
         )
@@ -90,3 +90,6 @@ class LastDestinationStore(
         const val MAX_APPS = 200
     }
 }
+
+/** Standard base64 like `java.util.Base64.getDecoder()` (padding optional), without its API 26 floor (minSdk 24). */
+private val B64 = Base64.Default.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL)

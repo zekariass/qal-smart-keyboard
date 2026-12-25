@@ -144,7 +144,7 @@ jobs:
           key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}-${{ github.run_id }}
       # Lint errors catch calls to APIs newer than minSdk that unit tests on a recent JVM cannot.
       - name: Android lint
-        run: ./gradlew --no-daemon --continue :app:lintPlayDebug :ime:lintDebug :data:lintDebug
+        run: ./gradlew --no-daemon --continue :app:lintPlayDebug :ime:lintDebug :data:lintDebug :sync:lintDebug :ai-client:lintDebug :packs-sync:lintDebug :billing-play:lintDebug :billing-direct:lintDebug
       # Job logs need a GitHub login; annotations do not. On failure, surface failing tests and compile
       # errors as annotations (test names and assertion messages only; tests never carry user data).
       - name: Report failures as annotations
