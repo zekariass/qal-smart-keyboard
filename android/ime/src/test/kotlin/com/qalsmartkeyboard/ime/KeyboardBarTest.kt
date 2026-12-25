@@ -98,9 +98,13 @@ class KeyboardBarTest {
             assertTrue("${s.target} ${s.hit.width() / d} dp", s.hit.width() >= 44f * d - 0.5f)
             assertEquals("${s.target} height", barPx.toFloat(), s.hit.height(), 1f)
         }
-        // The icon buttons are 44 dp wide; the Write pill is 89 x 36 dp.
+        // The icon buttons are 44 dp wide; the Write pill is 89 x 36 dp; Translate is a pill (89 dp or more) or, on a
+        // narrow bar, a 44 dp gradient icon button.
         val shortcuts = h.strip.slots().filter { it.target is Target.Shortcut && it.target != Target.Shortcut(Tool.AI) }
-        for (s in shortcuts) assertEquals("${s.target}", 44f * d, s.shape.width(), 0.5f)
+        for (s in shortcuts) {
+            if (s.target == Target.Shortcut(Tool.TRANSLATE)) assertTrue("${s.target} ${s.shape.width() / d}", kotlin.math.abs(s.shape.width() - 44f * d) < 0.5f || s.shape.width() >= 89f * d - 0.5f)
+            else assertEquals("${s.target}", 44f * d, s.shape.width(), 0.5f)
+        }
         val write = h.strip.slots().single { it.target == Target.Shortcut(Tool.AI) }
         assertEquals(89f * d, write.shape.width(), 0.5f)
         assertEquals(36f * d, write.shape.height(), 0.5f)

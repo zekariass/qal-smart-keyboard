@@ -459,11 +459,15 @@ class CandidateStripView(context: Context) : View(context) {
         val writeWidth = max(WRITE_W_DP * d, writeLabel.measureText(writeText) + (WRITE_PAD_DP * 2 + WRITE_ICON_DP + WRITE_GAP_DP) * d)
         val translateText = toolLabel(context, Tool.TRANSLATE)
         val translateFull = max(WRITE_W_DP * d, writeLabel.measureText(translateText) + (WRITE_PAD_DP * 2 + WRITE_ICON_DP + WRITE_GAP_DP) * d)
-        // The Translate pill keeps its label while every button still fits whole; on a narrow bar it is a gradient icon
-        // button (the 44 dp of the other icons), so nothing has to scroll.
+        // The Translate pill keeps its label while every button still fits whole with room to spare (each icon's touch
+        // target stays 48 dp wide); on a narrower bar it is a gradient icon button (the 44 dp of the other icons), so
+        // nothing has to scroll.
+        val withMode = modes.isNotEmpty() && !inlineShown
         val fixed = button * (1 + (if (micShown) 1 else 0) + entries.count { it.tool != Tool.AI && it.tool != Tool.TRANSLATE }) +
-            (if (entries.any { it.tool == Tool.AI }) writeWidth else 0f) + (if (modes.isNotEmpty() && !inlineShown) modeW else 0f)
-        val translateWidth = if (inlineShown || fixed + translateFull <= w - 2 * edge) translateFull else button
+            (if (entries.any { it.tool == Tool.AI }) writeWidth else 0f) + (if (withMode) modeW else 0f)
+        val count = 1 + (if (micShown) 1 else 0) + (if (withMode) 1 else 0) + entries.size
+        val roomyGap = count < 2 || (w - 2 * edge - fixed - translateFull) / (count - 1) >= TRANSLATE_PILL_MIN_GAP_DP * d
+        val translateWidth = if (inlineShown || roomyGap) translateFull else button
         fun shortcutItem(e: ToolEntry): Item =
             if (e.tool == Tool.AI) Item(Target.Shortcut(e.tool), writeWidth, WRITE_H_DP * d, context.getString(R.string.top_bar_write_with_ai), e.locked)
             else if (e.tool == Tool.TRANSLATE) Item(Target.Shortcut(e.tool), translateWidth, WRITE_H_DP * d, translateText, e.locked)
@@ -999,6 +1003,8 @@ class CandidateStripView(context: Context) : View(context) {
         /** The Write pill: 89 x 36 dp (wider when its label needs it), a sparkles mark of 18 dp and its label. */
         const val WRITE_W_DP = 89f
         const val WRITE_H_DP = 36f
+        /** The smallest gap between bar buttons that still lets the Translate pill show its label (48 dp icon targets). */
+        private const val TRANSLATE_PILL_MIN_GAP_DP = 4f
         private const val WRITE_ICON_DP = 18f
         private const val WRITE_GAP_DP = 4f
         private const val WRITE_PAD_DP = 12f

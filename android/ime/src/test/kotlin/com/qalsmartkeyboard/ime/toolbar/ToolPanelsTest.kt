@@ -118,7 +118,7 @@ class ToolPanelsTest {
         assertTrue("content ${content.height} taller than the panel ${p.height}: it scrolls", content.height > p.height)
     }
 
-    @Test fun writeIsTheOneGradientTileWithTheSparklesMark() {
+    @Test fun writeAndTranslateAreTheGradientTilesWriteWithTheSparklesMark() {
         val (p, _) = toolsPanel(richField)
         val tile = p.tileFor(Tool.AI) as ViewGroup
         val icon = tile.getChildAt(0)
@@ -129,7 +129,7 @@ class ToolPanelsTest {
             val t = p.tileFor(tool) as ViewGroup
             (t.getChildAt(0) as TileGridView.IconTile).let { it.isGradient }
         }
-        assertEquals(listOf(Tool.AI), gradientTiles)
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE), gradientTiles) // Translate stands out like Write (owner, 2026-12-25)
     }
 
     @Test fun thePinMarksTheBarsToolsAndSaysSoToTalkBack() {
