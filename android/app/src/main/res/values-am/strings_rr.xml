@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Amharic, not yet reviewed by native speakers. -->
+<resources>
+    <!-- Redesign review fix 2: the custom design's photo was gone when its verified reward arrived; the reward is kept. -->
+    <string name="rr_custom_photo_missing_reward_kept">ፎቶዎ ሊቀመጥ አልቻለም። እንደገና ይምረጡት፤ ያዩት ማስታወቂያ ይቆጠራል፣ ለማስቀመጥ አዲስ ማስታወቂያ አያስፈልግም።</string>
+</resources>

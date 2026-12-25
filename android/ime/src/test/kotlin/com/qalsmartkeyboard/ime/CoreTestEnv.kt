@@ -38,11 +38,10 @@ object CoreTestEnv {
         packDir.listFiles { f -> f.name.endsWith(".pack") }!!.sortedBy { it.name }
             .map { f -> PackFile(f.name, PackOrigin.BUNDLED, { f.readBytes() }) }
     /**
-     * The pre-ADR-0007 starting point (Fidel grid first, Ethiopic numerals offered) that the A1.4
-     * layout tests were written against; the first-run defaults are tested in SettingsPreferencesTest.
+     * The pre-ADR-0007 starting point (Fidel grid picked in Amharic, Ethiopic numerals offered) that the A1.4 layout tests
+     * were written against; the first-run defaults are tested in SettingsPreferencesTest.
      */
     class FidelFirst : InMemoryModePreferences() {
-        override fun preferredKind(language: String) = if (LanguageCatalog.isEthiopic(language)) LayoutKind.FIDEL else null
         override val ethiopicNumerals get() = true
     }
 
@@ -64,6 +63,7 @@ object CoreTestEnv {
             adapter.startSession(type == InputType.TYPE_NULL, 0, 0)
             c.composer = CoreComposer(engine)
             c.startField(InputProfile.from(type, imeOptions, false, 0))
+            if (prefs is FidelFirst) c.selectWritingMode(LayoutKind.FIDEL)
         }
 
         fun key(kind: KeyKind) = c.layout.rows.flatten().first { it.kind == kind }
@@ -92,12 +92,15 @@ object CoreTestEnv {
             ed.deliver(adapter)
         }
 
-        /** Switches to [m] with the real controls: the space-bar picker for the language, the globe long-press for the layout. */
+        /**
+         * Switches to [m] with the real controls: the space-bar picker for the language, then the controller's layout cycle
+         * (the globe's long press until U1.2; it now opens the language & typing sheet, whose chip covers am/ti only).
+         */
         fun mode(m: TypingMode) {
             if (c.language != m.language) pick(key(KeyKind.SPACE).popup.first { it.language == m.language })
             var guard = 0
             while (c.effectiveMode != m && guard++ < 6) {
-                c.onLongPress(key(KeyKind.GLOBE))
+                c.cycleLayout()
                 ed.deliver(adapter)
             }
             assertEquals(m, c.effectiveMode)

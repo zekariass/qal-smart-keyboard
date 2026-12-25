@@ -70,6 +70,8 @@ class EmojiControllerTest {
     private class MemoryStore : EmojiStore {
         override var recents: List<String> = emptyList()
         override var tones: Map<String, String> = emptyMap()
+        override var tab: String = "EMOJI"
+        override fun saveTab(tab: String) { this.tab = tab }
         override fun saveRecents(recents: List<String>) { this.recents = recents }
         override fun saveTones(tones: Map<String, String>) { this.tones = tones }
     }
@@ -155,6 +157,124 @@ class EmojiControllerTest {
         assertEquals(EmojiMode.PANEL, s.c.emoji.mode)
         assertTrue(s.c.emoji.back())
         assertEquals(EmojiMode.CLOSED, s.c.emoji.mode)
+    }
+
+    // ------------------------------------------------------------------ the three tabs (U2.5)
+
+    @Test fun thePanelOpensOnTheTabUsedLastAndRemembersEachChoice() {
+        val s = setup()
+        s.c.press(KeyKind.EMOJI)
+        assertEquals(EmojiMode.PANEL, s.c.emoji.mode)
+        assertEquals(EmojiTab.EMOJI, s.c.emoji.tab)
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        assertEquals(EmojiMode.STICKERS, s.c.emoji.mode)
+        assertEquals("STICKERS", s.store.tab)
+        s.c.emoji.close()
+        assertEquals("closed: the tab it will open on", EmojiTab.STICKERS, s.c.emoji.tab)
+        // The next opening, and a new session on the same store, start on it.
+        s.c.press(KeyKind.EMOJI)
+        assertEquals(EmojiMode.STICKERS, s.c.emoji.mode)
+        s.c.emoji.selectTab(EmojiTab.WORD_ART)
+        s.c.emoji.close()
+        val again = setup(store = s.store)
+        again.c.press(KeyKind.EMOJI)
+        assertEquals(EmojiMode.WORD_ART, again.c.emoji.mode)
+        assertEquals(EmojiTab.WORD_ART, again.c.emoji.tab)
+        // A saved name that is not a tab (an older or newer app) opens the first one.
+        s.store.tab = "GIFS"
+        val unknown = setup(store = s.store)
+        unknown.c.press(KeyKind.EMOJI)
+        assertEquals(EmojiMode.PANEL, unknown.c.emoji.mode)
+    }
+
+    @Test fun switchingTabsKeepsTheWordArtTextAndTheSearchTextUntilThePanelCloses() {
+        val sink = Fake()
+        val s = setup(sink)
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.selectTab(EmojiTab.WORD_ART)
+        s.c.emoji.wordArt.buffer.setText("Selam")
+        s.c.emoji.selectTab(EmojiTab.EMOJI)
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        s.c.emoji.selectTab(EmojiTab.WORD_ART)
+        assertEquals("Selam", s.c.emoji.wordArt.text)
+        s.c.emoji.close()
+        assertEquals("closing drops the text", "", s.c.emoji.wordArt.text)
+        assertEquals("", sink.out.toString()) // none of it reached the host field
+    }
+
+    @Test fun aTabCannotBeSelectedWhileTypingIntoTheSearchOrIntoWordArt() {
+        val s = setup()
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.openSearch()
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        assertEquals(EmojiMode.SEARCH, s.c.emoji.mode)
+        s.c.emoji.closeSearch()
+        s.c.emoji.selectTab(EmojiTab.WORD_ART)
+        s.c.emoji.startWordArtTyping()
+        s.c.emoji.selectTab(EmojiTab.EMOJI)
+        assertEquals(EmojiMode.WORD_ART_TYPING, s.c.emoji.mode)
+        // Not while closed either.
+        s.c.emoji.close()
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        assertEquals(EmojiMode.CLOSED, s.c.emoji.mode)
+    }
+
+    @Test fun theSearchOpensOnEmojiAndStickersAndReturnsToTheTabItCameFromButNotOnWordArt() {
+        val s = setup()
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.selectTab(EmojiTab.WORD_ART)
+        s.c.emoji.openSearch()
+        assertEquals("Word Art's text field is the typed thing: no search there", EmojiMode.WORD_ART, s.c.emoji.mode)
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        s.c.emoji.openSearch()
+        assertEquals(EmojiMode.SEARCH, s.c.emoji.mode)
+        assertEquals(EmojiTab.STICKERS, s.c.emoji.tab)
+        s.c.emoji.closeSearch()
+        assertEquals(EmojiMode.STICKERS, s.c.emoji.mode)
+        s.c.emoji.selectTab(EmojiTab.EMOJI)
+        s.c.emoji.openSearch()
+        assertTrue(s.c.emoji.back())
+        assertEquals(EmojiMode.PANEL, s.c.emoji.mode)
+    }
+
+    @Test fun theSearchFromTheStickersTabFindsBundledStickersByCaptionAndKeepsTheTextForTheEmojiTab() {
+        val s = setup()
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        s.c.emoji.openSearch()
+        assertTrue("a blank query shows no stickers", s.c.emoji.stickerResults.isEmpty())
+        s.c.emoji.querySink.apply(ComposerUpdate(commit = "love"))
+        assertTrue(s.c.emoji.results.isEmpty())
+        val captions = s.c.emoji.stickerResults.map { it.sticker.label.lowercase() }
+        assertTrue(captions.toString(), captions.any { "i love you" in it } && captions.any { "love it" in it })
+        s.c.emoji.closeSearch()
+        s.c.emoji.selectTab(EmojiTab.EMOJI)
+        s.c.emoji.openSearch()
+        assertEquals("love", s.c.emoji.query)
+        assertTrue("the same text finds emoji on the Emoji tab", s.c.emoji.results.isNotEmpty())
+        assertTrue(s.c.emoji.stickerResults.isEmpty())
+    }
+
+    @Test fun backClosesThePanelFromEveryTab() {
+        for (tab in EmojiTab.entries) {
+            val s = setup()
+            s.c.press(KeyKind.EMOJI)
+            s.c.emoji.selectTab(tab)
+            assertTrue("$tab", s.c.emoji.back())
+            assertEquals("$tab", EmojiMode.CLOSED, s.c.emoji.mode)
+        }
+    }
+
+    @Test fun emojiInsertAndRecentsWorkTheSameOnTheEmojiTabAfterVisitingAnother() {
+        val sink = Fake()
+        val s = setup(sink)
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        s.c.emoji.selectTab(EmojiTab.EMOJI)
+        s.c.emoji.insert(grin)
+        assertEquals(grin, sink.out.toString())
+        assertEquals(listOf(grin), s.c.emoji.recentTexts)
+        assertEquals(EmojiMode.PANEL, s.c.emoji.mode) // the panel stays for another one
     }
 
     // ------------------------------------------------------------------ insertion
@@ -310,13 +430,35 @@ class EmojiControllerTest {
         s.c.type("sm")
         s.c.press(KeyKind.EMOJI) // the emoji key returns to the panel
         assertEquals(EmojiMode.PANEL, s.c.emoji.mode)
-        assertEquals("", s.c.emoji.query)
+        assertEquals("", s.c.emoji.query) // only the half-typed word was in it: that is dropped, never committed
         assertEquals("", sink.out.toString())
         assertEquals("", sink.composing)
         // Typing again after returning to the keyboard reaches the host as usual.
         s.c.emoji.close()
         s.c.type("ok")
         assertEquals("ok", sink.composing)
+    }
+
+    @Test fun theCommittedSearchTextStaysWhileThePanelIsOpenAndIsDroppedWhenItCloses() {
+        // U2.5: one search text for the three tabs; leaving the search (Back, the arrow) keeps it, closing the panel drops it.
+        val s = setup()
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.openSearch()
+        s.c.emoji.querySink.apply(ComposerUpdate(commit = "grin"))
+        s.c.emoji.closeSearch()
+        assertEquals("grin", s.c.emoji.query)
+        s.c.emoji.selectTab(EmojiTab.WORD_ART)
+        s.c.emoji.selectTab(EmojiTab.STICKERS)
+        assertEquals("grin", s.c.emoji.query)
+        s.c.emoji.selectTab(EmojiTab.EMOJI)
+        s.c.emoji.openSearch()
+        assertEquals("grin", s.c.emoji.query)
+        assertTrue(s.c.emoji.results.any { it.entry.name == "grinning face" })
+        s.c.emoji.close()
+        assertEquals("", s.c.emoji.query)
+        s.c.press(KeyKind.EMOJI)
+        s.c.emoji.openSearch()
+        assertEquals("", s.c.emoji.query)
     }
 
     @Test fun blankQueryShowsTheRecents() {

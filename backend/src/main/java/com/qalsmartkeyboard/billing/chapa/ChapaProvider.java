@@ -164,7 +164,7 @@ public final class ChapaProvider implements PaymentProvider {
 		}
 		ObjectNode customization = body.putObject("customization");
 		customization.put("title", plain(properties.title(), 16));
-		String description = plain((request.itemName() == null ? "Qal subscription" : request.itemName())
+		String description = plain((request.itemName() == null ? "Zekey subscription" : request.itemName())
 				+ (request.orderReference() == null ? "" : " " + request.orderReference()), 50);
 		customization.put("description", description);
 

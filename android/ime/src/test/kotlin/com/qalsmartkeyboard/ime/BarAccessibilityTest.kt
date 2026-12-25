@@ -42,10 +42,9 @@ class BarAccessibilityTest {
         init {
             ai.controller = controller
             controller.onFieldStarted(InputProfile.DEFAULT, "com.example.chat")
-            strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
             strip.onSelect = { events += "select $it" }
             strip.onLongSelect = { events += "add $it" }
-            strip.onModeSelected = { events += "mode $it" }
+            strip.onPanelAction = { events += "action" }
             strip.onTools = { events += "tools" }
             val open = bar.onTool
             bar.onTool = { events += "tool $it"; open(it) }
@@ -70,33 +69,39 @@ class BarAccessibilityTest {
         val h = H()
         val host = h.provider.createAccessibilityNodeInfo(View.NO_ID)!!
         assertEquals(h.strip.slots().size, host.childCount)
-        // Tools button, pill and the shortcuts that fit at 411 dp without a mic: all six.
+        // Tools button and the shortcuts that fit at 411 dp without a mic: the whole Figma bar (no writing-mode pill since U1.2).
         assertEquals(
-            listOf(Target.Tools, Target.Pill) + listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI).map { Target.Shortcut(it) },
+            listOf(Target.Tools) + listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS).map { Target.Shortcut(it) },
             h.strip.slots().map { it.target },
         )
     }
 
-    @Test fun pillIsAButtonNamingTheModeAndCyclingIt() {
-        // The pill is a toggle (no dropdown): an accessibility click picks the next mode.
+    @Test fun aPanelActionIsAButtonAfterTheHeading() {
+        // U1.2: the language sheet's "Manage" sits at the bar's right end, after the back button and the title.
         val h = H()
-        val n = h.node(Target.Pill)
+        h.strip.panelTitle = "Language & typing"
+        h.strip.panelAction = "Manage"
+        h.layout()
+        assertEquals(listOf(Target.Tools, Target.Title, Target.Action), h.strip.slots().map { it.target })
+        val n = h.node(Target.Action)
         assertEquals(button, n.className)
-        assertEquals("Writing mode: phonetic Latin keys", n.contentDescription.toString())
+        assertEquals("Manage", n.contentDescription.toString())
         assertTrue(n.isClickable)
-        assertEquals("Change writing mode", n.actionLabel(AccessibilityNodeInfo.ACTION_CLICK))
-        assertTrue(h.click(Target.Pill))
-        assertEquals(listOf("mode FIDEL"), h.events) // Phonetic → Fidel → English → Phonetic
-        // No option buttons open in the middle: the shortcuts stay.
-        assertTrue(h.strip.slots().any { it.target is Target.Shortcut })
+        val r = android.graphics.Rect()
+        n.getBoundsInParent(r)
+        assertTrue("48 dp target", r.width() >= (48 * ctx.resources.displayMetrics.density).toInt() && r.height() >= (44 * ctx.resources.displayMetrics.density).toInt())
+        assertTrue(h.click(Target.Action))
+        assertEquals(listOf("action"), h.events)
+        // The title ends before the action.
+        assertTrue(h.strip.slots().first { it.target == Target.Title }.hit.right <= h.strip.slots().first { it.target == Target.Action }.hit.left)
     }
 
-    @Test fun theAiMarkIsAButtonNamedAiToolsThatOpensTheGrid() {
-        // ADR 0041: the shortcut is drawn as an "AI" mark; TalkBack reads its name, not the letters.
+    @Test fun theWritePillIsAButtonNamedWriteWithAiThatOpensTheGrid() {
+        // ADR 0041: the shortcut is the Write pill; TalkBack reads "Write with AI".
         val h = H()
         val n = h.node(Target.Shortcut(Tool.AI))
         assertEquals(button, n.className)
-        assertEquals("AI tools", n.contentDescription.toString())
+        assertEquals("Write with AI", n.contentDescription.toString())
         assertTrue(n.hasAction(AccessibilityNodeInfo.ACTION_CLICK))
         assertFalse(n.isSelected)
         assertTrue(h.click(Target.Shortcut(Tool.AI)))
@@ -112,22 +117,24 @@ class BarAccessibilityTest {
         val h = H()
         h.strip.show(listOf(Suggestion("ሰላም", SuggestionKind.TRANSLITERATION), Suggestion("ሰላማ", SuggestionKind.COMPLETION)))
         h.layout()
-        // While composing, a back chevron takes the left end: a named button back to the tools bar.
-        val back = h.node(Target.Back)
-        assertEquals(button, back.className)
-        assertEquals("Back to tools", back.contentDescription.toString())
-        assertTrue(back.hasAction(AccessibilityNodeInfo.ACTION_CLICK))
+        // While composing the grid keeps the left end: still the named Tools button.
+        val tools = h.node(Target.Tools)
+        assertEquals(button, tools.className)
+        assertEquals("Tools", tools.contentDescription.toString())
+        // The middle slot is the word Space inserts, and says so; the others announce the word.
         val c0 = h.node(Target.Candidate(0))
         assertEquals(button, c0.className)
         assertEquals("ሰላም", c0.text.toString())
+        assertEquals("Suggestion 2 of 2, ሰላም, will be inserted with space", c0.contentDescription.toString())
         assertTrue(c0.hasAction(AccessibilityNodeInfo.ACTION_CLICK))
         assertEquals("Add to your dictionary", c0.actionLabel(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+        assertEquals("Suggestion 1 of 2, ሰላማ", h.node(Target.Candidate(1)).contentDescription.toString())
         assertTrue(h.provider.performAction(h.strip.idOf(Target.Candidate(1)), AccessibilityNodeInfo.ACTION_CLICK, null))
         assertTrue(h.provider.performAction(h.strip.idOf(Target.Candidate(0)), AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
         assertEquals(listOf("select 1", "add 0"), h.events)
-        // The chevron's accessibility click switches the bar back to the tools view.
-        assertTrue(h.click(Target.Back))
-        assertEquals(Target.Tools, h.strip.slots().first().target)
+        // The grid's accessibility click opens the tools hub.
+        assertTrue(h.click(Target.Tools))
+        assertEquals("tools", h.events.last())
     }
 
     @Test fun toolsButtonAndShortcutsAreNamedButtons() {
@@ -138,7 +145,7 @@ class BarAccessibilityTest {
         assertTrue(h.click(Target.Tools))
         val settings = h.node(Target.Shortcut(Tool.SETTINGS))
         assertEquals(button, settings.className)
-        assertEquals("Settings", settings.contentDescription.toString())
+        assertEquals("Keyboard settings", settings.contentDescription.toString())
         assertTrue(h.click(Target.Shortcut(Tool.SETTINGS)))
         assertEquals("Translate", h.node(Target.Shortcut(Tool.TRANSLATE)).contentDescription.toString())
         assertEquals("Clipboard", h.node(Target.Shortcut(Tool.CLIPBOARD)).contentDescription.toString())
@@ -160,7 +167,7 @@ class BarAccessibilityTest {
         h.ai.render()
         h.layout()
         assertEquals("Translate, locked", h.node(Target.Shortcut(Tool.TRANSLATE)).contentDescription.toString())
-        assertEquals("AI tools, locked", h.node(Target.Shortcut(Tool.AI)).contentDescription.toString())
+        assertEquals("Write with AI, locked", h.node(Target.Shortcut(Tool.AI)).contentDescription.toString())
         assertEquals("Clipboard", h.node(Target.Shortcut(Tool.CLIPBOARD)).contentDescription.toString())
     }
 
@@ -233,8 +240,13 @@ class BarAccessibilityTest {
         assertEquals("q ", sink.out.toString())
         val delete = nodes.first { it.second.contentDescription.toString() == "Delete" }
         assertEquals(button, delete.second.className)
-        nodes.firstOrNull { it.second.contentDescription.toString() == "Switch language" }?.let { (_, globe) ->
-            assertEquals("Change layout", globe.actionLabel(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+        // U1.2: the globe's long press opens the language & typing sheet; TalkBack users get it as a named action.
+        var sheets = 0
+        controller.onLanguageSheet = { sheets++ }
+        nodes.firstOrNull { it.second.contentDescription.toString() == "Switch language" }?.let { (globeId, globe) ->
+            assertEquals("Language and typing", globe.actionLabel(AccessibilityNodeInfo.ACTION_LONG_CLICK))
+            assertTrue(provider.performAction(globeId, AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+            assertEquals(1, sheets)
         }
         assertTrue(nodes.any { it.second.contentDescription.toString() == "Enter" })
     }

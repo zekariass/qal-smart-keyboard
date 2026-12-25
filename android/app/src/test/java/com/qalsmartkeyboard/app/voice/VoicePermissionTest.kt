@@ -39,6 +39,13 @@ class VoicePermissionTest {
         assertTrue(requested.contains(Manifest.permission.RECORD_AUDIO))
     }
 
+    @Test fun openingThePermissionScreenRecordsTheAttemptLocally() {
+        assertEquals(false, VoicePermissionAttempts.happened(ctx))
+        val controller = org.robolectric.Robolectric.buildActivity(VoicePermissionActivity::class.java).create()
+        assertEquals(true, VoicePermissionAttempts.happened(ctx))
+        controller.destroy()
+    }
+
     @Test fun theStateFollowsWhatAndroidReports() {
         val m = VoicePermissionModel
         assertEquals(VoicePermissionState.GRANTED, m.state(granted = true, askedBefore = true, rationale = false))
@@ -70,7 +77,7 @@ class VoicePermissionTest {
 
     @Test fun thePrivacyDashboardExplainsVoiceTyping() {
         compose.setContent { PrivacyDashboardScreen(AccountStatus.Registered, ConsentsState(), DeletionState(), false, {}, {}, {}) }
-        compose.onNodeWithText("Voice typing").assertExists()
+        compose.onNodeWithText("VOICE TYPING").assertExists()
         compose.onNodeWithText("Zekey doesn't record, store or send your voice", substring = true).assertExists()
     }
 }

@@ -6,6 +6,10 @@ mode (its patterns, not its colours or branding) · **Builds on:** ADR 0007 (D40
 strings), ADR 0034 (Arabic), ADR 0035 (toolbar, `ToolHost.openTranslate`), ADR 0036 ("Translate into" page) ·
 **Contract:** `/ai/translate` (no change)
 
+> **Amended by U2.2 "tap to translate" (2026-12-24, owner decision; see the amendment at the end):** translate mode
+> has no text box any more. The language row and a result card sit above the keys, the keys type into the app's field,
+> and one tap on Translate reads the message (the selection, else the field's text) and sends it once.
+>
 > **Amended by ADR 0052 (2026-12-06):** the panel no longer sits above the keys. It replaces them at exactly the key
 > area's height; the box's keys come up under a one-line strip, the language lists keep the full height, and leaving the
 > panel parks the text and result in memory (cleared on a field change or after 2 minutes hidden).
@@ -161,3 +165,48 @@ Copied, Insert, Replace, Cancel, Retry, the status lines and failure messages). 
   the emoji key, Back through the lists, the selection prefill and Replace in real apps (chat, mail, browser), RTL
   output, TalkBack order and announcements, the reveal and swap motion and "Remove animations", the panel's height in
   landscape, and the "Translate into" link returning to the app.
+
+## Amendment: tap to translate (U2.2, 2026-12-24)
+The Figma redesign (`19:541`) showed a live preview. The owner decided against live previews: they would send the
+person's typing to the server while they type (against "stays on your phone") and spend a provider call per pause.
+Translate mode is now **tap to translate**:
+- **Layout.** The bar stays (suggestions, the active Translate shortcut). Under it, above the keys: the language row
+  `[✕] [Detect(ed) · አማርኛ ▾] ⇄ [English ▾]` (chips name the languages in their own script) and a result card with an
+  accent outline. From 600 dp wide the row and the card share one line. The language lists: see the U2.3 amendment.
+  `TranslateFieldBar` now only carries the language search; the in-keyboard box, "Use last sentence", Insert, the ⚙
+  "Translation settings" link and the back arrow are gone (the app's settings keep the "Translate into" page).
+- **Typing.** The keys type into the app's field as normal (`fieldTyping()` is only the language search); Enter is the
+  app's. Voice dictation goes into the app's field; T8.12's follow-up Translate is unchanged.
+- **Reading and sending.** Nothing is read from the field and nothing is sent until **Translate** is tapped. Then the
+  open composition is finished and the message is read once: the selection, else the field's whole text (before + after
+  the cursor, at most 20,000 characters each side; whitespace around it left out), capped at 5,000 characters (cut at a
+  space near the limit, "Only the first 5,000 characters were translated."). One `/ai/translate` request, metered as one
+  TRANSLATE action, through `AiActions`; retry and idempotency as before (a same-key retry after the field changed reads
+  it again with a new key). The blocked, offline, signed-out and plan-locked states are unchanged.
+- **Out of date.** While a field result is shown or its request runs, each `onUpdateSelection` reads the field back and
+  compares it with what was read on the tap (only until it differs; nothing is read while idle). An edit, the app
+  clearing the field after Send, a new language or a swap marks the result out of date: the card says so and offers
+  **Translate again**. Nothing is re-sent by itself; a running request is not cancelled.
+- **Replace** selects exactly the sent range by offsets, reads it back and commits the translation in one batch edit
+  (one undo step); if the field no longer holds what was sent there, nothing is written and the result is out of date.
+  It never presses Send; translate mode stays open and the card goes idle for the next message.
+- **Copied message** (T8.13) stays as the idle card's chip: on its tap the clip is read and translated; the result
+  offers Copy (a sensitive clip) and × instead of Replace, and typing does not make it out of date.
+- **Privacy.** What was read and the result live in memory only (parked with ADR 0052's rules); ✕ drops them. Password,
+  hidden-password, incognito and other no-AI fields never open translate mode (`InputProfile.allowsAi`, unchanged).
+
+## Amendment: language picker (U2.3, 2026-12-24)
+Figma `19:722`. The picker takes the bar's place and the key area (the keyboard keeps its height):
+- **Header:** ← back (nothing changes) and the search field "Translate to… search N languages" ("Translate from…" for
+  the source); N is the catalogue's count of destinations (or sources), never a fixed number.
+- **RECENT:** chips, the current choice first and checked, then the languages picked in the lists since the keyboard
+  started (in memory), then the device-local recent pairs (ADR 0040), most recent first; at most six. The source
+  picker keeps a Detect chip.
+- **ALL LANGUAGES:** every language of the catalogue by its name in the UI language (collator order), its own name in
+  grey beside it (right to left for RTL languages); the current one checked. The source list starts with "Detect
+  language"; the destination list leaves the source language out and ends with the destination profiles.
+- **Search** matches the UI name, the English name, the own name (any word's start) and the code, case and accents
+  ignored; names that start with the query come first. No match: "No language found" and a hint. A tap on the field
+  lets the keys type into it (ADR 0052): the keys come back under the compact strip in the bar's place, with one row of
+  matching languages above it; Enter or Done shows the filtered list again.
+- A pick sets the source or destination, records it among the recent ones and returns to translate mode.

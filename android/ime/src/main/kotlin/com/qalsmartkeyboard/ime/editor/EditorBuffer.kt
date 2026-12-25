@@ -106,6 +106,7 @@ class EditorBuffer(val capacity: Int = DEFAULT_CAPACITY) {
         override fun sendEnterKey() {}
         override fun performEditorAction(actionId: Int) {}
         override fun wantsAutoCapital(capsFlags: Int) = false
+        override fun finishComposing() = this@EditorBuffer.finishComposing()
     }
 
     /** Applies one composer update at the cursor (see the class rules). */

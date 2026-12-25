@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Tigrinya, not yet reviewed by native speakers. -->
+<resources>
+    <string name="custom_mode_color">ሕብሪ</string>
+    <string name="custom_mode_photo">ፎቶ</string>
+    <string name="custom_section_key_style">ዓይነት ፋድላት</string>
+    <string name="custom_style_filled">ዝመልአ</string>
+    <string name="custom_style_outline">መስመር ዙርያ</string>
+    <string name="custom_style_flat">ብዘይ ዶባ</string>
+    <string name="custom_save_apply">ዕቅብን ተጠቐምን</string>
+    <string name="custom_save_apply_cost">ዕቅብን ተጠቐምን · %1$s</string>
+    <string name="custom_footer_note">ብጁ ገጽታኹም ኣብ ጋለሪ ይጸንሕ።</string>
+    <string name="custom_photo_choose">ፎቶ ምረጹ</string>
+    <string name="custom_photo_change">ፎቶ ቀይሩ</string>
+    <string name="custom_photo_hint">ፋድላት ንንባብ ቀሊል ክኾኑ፡ ፎቶኹም ቀዳምነት ይቕረጽን ይደብዝዝን።</string>
+    <string name="custom_photo_load_failed">እቲ ፎቶ ክኽፈት ኣይከኣለን። ካልእ ፈትኑ።</string>
+    <string name="custom_photo_missing">ፎቶኹም ክዕቀብ ኣይከኣለን። ዳግማይ ምረጽዎ።</string>
+    <string name="custom_crop_title">ቀርጽን ኣደብዝዝን</string>
+    <string name="custom_crop_hint">ፎቶ ንምንቅስቓስ ስሓብዎ። ንምዕባይ ጨቕጭቑ ወይ ተንሸራታቲ ተጠቐሙ።</string>
+    <string name="custom_crop_zoom">ምዕባይ</string>
+    <string name="custom_crop_dim">ምድባዝ</string>
+    <string name="custom_crop_use">ፎቶ ተጠቐም</string>
+    <string name="custom_crop_frame_description">ፍሬም ምቕራጽ ፎቶ። ንምንቅስቓስ ስሓቡ።</string>
+    <string name="custom_preset_color">ሕብሪ %1$d</string>
+    <string name="custom_preset_gradient">ቅልመት %1$d</string>
+    <string name="custom_preset_key">ሕብሪ ፋድላት %1$d</string>
+</resources>

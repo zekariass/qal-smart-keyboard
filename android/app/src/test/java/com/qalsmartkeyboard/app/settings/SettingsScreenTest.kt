@@ -3,8 +3,8 @@ package com.qalsmartkeyboard.app.settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
@@ -12,28 +12,30 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performScrollToNode
-import com.qalsmartkeyboard.app.themes.THEME_STRIP_TAG
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.okio.OkioStorage
 import androidx.datastore.preferences.core.PreferencesSerializer
+import com.qalsmartkeyboard.app.FakePersonalWords
 import com.qalsmartkeyboard.app.SettingsScreen
 import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
+import com.qalsmartkeyboard.data.NumeralStyle
 import com.qalsmartkeyboard.data.SettingsRepository
-import com.qalsmartkeyboard.ime.theme.PremiumThemeAccess
+import com.qalsmartkeyboard.ime.FidelVariant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +44,9 @@ import kotlinx.coroutines.runBlocking
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.junit.After
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,9 +57,9 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * The redesigned settings (ADR 0036) on the JVM (Robolectric), backed by a real [SettingsRepository]: the theme strip
- * at the top, navigation and Back, the language pages (enable / disable with the last-language rule, reorder, layout,
- * search) and the keyboard-gear return.
+ * The redesigned settings (ADR 0036, U3.4) on the JVM (Robolectric), backed by a real [SettingsRepository]: the hub with
+ * its grouped rows and search field, navigation and Back, the Languages & layouts page (order, drag, Default badge,
+ * packs switch, "Add a language") and the language page (mode cards, numerals, suggestions, Remove with its guard).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h3000dp")
@@ -73,9 +77,10 @@ class SettingsScreenTest {
         ),
     )
 
-    private val themesOpened = ArrayList<String?>()
     private var backToTyping = 0
     private var setupRuns = 0
+    private var privacyOpens = 0
+    private var passwordOpens = 0
 
     @After fun tearDown() {
         scope.cancel()
@@ -83,20 +88,22 @@ class SettingsScreenTest {
     }
 
     private fun show(
-        access: PremiumThemeAccess = PremiumThemeAccess.NOT_ON_PLAN,
         keyboardReady: Boolean = true,
         fromKeyboard: Boolean = false,
+        dictionaryWords: Int? = null,
     ) = compose.setContent {
         val settings by repository.settings.collectAsState(initial = KeyboardSettings.DEFAULT)
         SettingsScreen(
             settings, repository,
-            themeAccess = access,
             keyboardReady = keyboardReady,
             fromKeyboard = fromKeyboard,
             onBackToTyping = { backToTyping++ },
             onRunSetup = { setupRuns++ },
-            onOpenThemes = { themesOpened += it },
-            dictionaryContent = {}, // no native core on the JVM
+            onOpenPrivacy = { privacyOpens++ },
+            onOpenPasswordManager = { passwordOpens++ },
+            personalWords = FakePersonalWords(), // no native core on the JVM
+            accountContent = { androidx.compose.material3.Text("Account page") },
+            dictionaryWordCount = { dictionaryWords },
             appVersion = "1.0",
             coreVersion = "0.1.0",
         )
@@ -106,139 +113,149 @@ class SettingsScreenTest {
 
     private fun waitFor(condition: (KeyboardSettings) -> Boolean) = compose.waitUntil(5_000) { condition(stored()) }
 
-    /** The strip is a lazy row: a tile far along is not composed until the row is scrolled to it. */
-    private fun stripTile(description: String) = compose.onNodeWithTag(THEME_STRIP_TAG).performScrollToNode(hasContentDescription(description)).let {
-        compose.onNodeWithContentDescription(description)
-    }
-
     private fun systemBack() = compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
-    // ---------------------------------------------------------------- home and theme strip
+    private fun hasTextOrChild(text: String) = hasText(text) or hasAnyDescendant(hasText(text))
 
-    @Test fun theThemeSectionComesFirstWithMiniaturesAndViewMore() {
+    /** Runs a TalkBack custom action (Move up / Move down) of the node tagged [tag]. */
+    private fun customAction(tag: String, label: String) {
+        val actions = compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnUiThread { assertTrue(actions.first { it.label == label }.action()) }
+    }
+
+    private fun customActionLabels(tag: String) =
+        compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+
+    private fun openLanguages() = compose.onNodeWithText("Languages & layouts").performClick()
+
+    private fun openLanguage(code: String) {
+        openLanguages()
+        compose.onNodeWithTag(languageRowTag(code)).performClick()
+    }
+
+    private fun home() = compose.onNodeWithTag(SETTINGS_SEARCH_TAG).assertExists()
+
+    // ---------------------------------------------------------------- hub
+
+    @Test fun theHubShowsLargeTitleSearchAndFourGroups() {
         show()
-        val theme = compose.onNodeWithText("Theme").getUnclippedBoundsInRoot()
-        val languages = compose.onNodeWithText("Languages").getUnclippedBoundsInRoot()
-        assertTrue("Theme heading above the rows", theme.bottom <= languages.top)
-        compose.onNodeWithText("Theme").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-        // The applied theme first and marked; free themes after it.
-        compose.onNodeWithContentDescription("System, Selected").assertIsSelected()
-        compose.onAllNodesWithContentDescription("Selected", substring = true).assertCountEquals(1)
-        stripTile("Midnight").assertExists()
-        compose.onNodeWithText("View more").performClick()
-        assertEquals(listOf<String?>(null), themesOpened)
+        compose.onAllNodesWithText("Settings").assertCountEquals(1) // the large bar's title only
+        home()
+        compose.onNodeWithText("Search settings").assertExists()
+        for (header in listOf("KEYBOARD", "AI AND TOOLS", "ACCOUNT AND PRIVACY", "APP")) compose.onNodeWithText(header).assertExists()
+        // The theme strip moved to the Themes tab.
+        compose.onAllNodesWithText("View more").assertCountEquals(0)
     }
 
-    @Test fun theStripScrollsToEveryTheme() {
-        show(access = PremiumThemeAccess.ALLOWED)
-        // The last gradient addition is far along the row; it is reachable, and premium applies it in place.
-        stripTile("Meadow").performClick()
-        waitFor { it.theme == "meadow" }
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription("Meadow, Selected").assertIsSelected()
+    @Test fun hubRowsSummariseTheirRealValues() {
+        show(dictionaryWords = 128)
+        compose.onNodeWithText("አማርኛ, ትግርኛ, Afaan Oromoo, English, العربية").assertExists()
+        compose.onNodeWithText("Suggestions, autocorrect, learning").assertExists()
+        compose.onNodeWithText("Height, number row, haptics").assertExists()
+        compose.onNodeWithText("On · insert as spoken").assertExists()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("128 words").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Automatic").assertExists() // Translate into
+        compose.onNodeWithText("Sign in").assertExists() // signed out
+        compose.onNodeWithText("Consents, history, export, delete").assertExists()
     }
 
-    @Test fun tappingAClassicAppliesItForAnyone() {
+    @Test fun theVoiceSummaryFollowsTheSettings() {
+        runBlocking { repository.update { it.copy(voiceInsertLanguage = "ti") } }
         show()
-        stripTile("Classic Dark").performClick()
-        waitFor { it.theme == "classic_dark" }
+        compose.onNodeWithText("On · insert in Tigrinya").assertExists()
+        runBlocking { repository.update { it.copy(voiceTypingEnabled = false) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Off").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun clipboardHistoryIsAnInlineSwitchOnTheHub() {
+        show()
+        compose.onNodeWithText("Clipboard history").assertIsOn().performClick()
+        waitFor { !it.clipboardHistoryEnabled }
         compose.waitForIdle()
-        // The applied theme moves to the front and carries the mark.
-        compose.onNodeWithContentDescription("Classic Dark, Selected").assertIsSelected()
-        assertTrue(themesOpened.isEmpty())
+        compose.onNodeWithText("Clipboard history").assertIsOff()
     }
 
-    @Test fun premiumAppliesAnyThemeStraightFromTheStrip() {
-        show(access = PremiumThemeAccess.ALLOWED)
-        stripTile("Midnight").performClick()
-        waitFor { it.theme == "midnight" }
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription("Midnight, Selected").assertIsSelected()
-        assertTrue(themesOpened.isEmpty())
+    /** Every entry of the old home is still reachable: here, or in the Create tab / Themes tab (see SettingsHome). */
+    @Test fun everyHubRowOpensItsPage() {
+        show()
+        compose.onNodeWithText("Typing & autocorrect").performClick()
+        compose.onNodeWithText("Next-word suggestions").assertIsOn()
+        systemBack()
+        compose.onNodeWithText("Keys & layout").performClick()
+        compose.onNodeWithText("Haptic feedback").assertIsOn()
+        systemBack()
+        compose.onNodeWithText("Voice typing").performClick()
+        compose.onNodeWithText("Use voice typing").assertExists()
+        systemBack()
+        compose.onNodeWithText("Personal dictionary").performClick()
+        compose.onNodeWithText("Add a word").assertExists() // the personal dictionary page (its app bar action)
+        systemBack()
+        compose.onNodeWithText("Translate into").performClick()
+        compose.onNodeWithText("The default language for Translate in the keyboard.").assertExists()
+        systemBack()
+        compose.onNodeWithText("Account").performClick()
+        compose.onNodeWithText("Account page").assertExists()
+        systemBack()
+        compose.onNodeWithText("App language").performClick()
+        compose.onNodeWithText("System default").assertExists()
+        systemBack()
+        compose.onNodeWithText("Advanced").performClick()
+        compose.onNodeWithText("Reset to defaults").assertExists()
+        systemBack()
+        compose.onNodeWithText("About").performClick()
+        compose.onNodeWithText("0.1.0").assertExists()
+        systemBack()
+        home()
+        compose.onNodeWithText("Privacy & data").performClick()
+        compose.onNodeWithText("Zekey Password Manager").performClick()
+        compose.onNodeWithText("Keyboard setup").performClick()
+        assertEquals(listOf(1, 1, 1), listOf(privacyOpens, passwordOpens, setupRuns))
     }
 
-    @Test fun anAdGatedThemeOpensThePickerInsteadOfApplying() {
-        runBlocking { repository.update { it.copy(theme = "aurora") } }
-        show(access = PremiumThemeAccess.NOT_ON_PLAN)
-        // Without premium every non-classic change goes through the picker, where the rewarded ad plays.
-        compose.onNodeWithContentDescription("Aurora, Selected").performClick()
-        assertEquals(listOf<String?>("aurora"), themesOpened)
-        stripTile("Midnight").performClick()
-        assertEquals(listOf<String?>("aurora", "midnight"), themesOpened) // ad-gated taps open the picker, nothing applies
+    @Test fun theSearchFieldOpensTheSearchPage() { // the page itself is tested in SettingsSearchPageTest
+        show()
+        compose.onNodeWithTag(SETTINGS_SEARCH_TAG).performClick()
+        compose.onNodeWithTag(SETTINGS_SEARCH_FIELD_TAG).assertExists()
+        systemBack()
+        home()
     }
 
-    @Test fun aClassicThemeAppliesStraightFromTheStrip() {
-        show(access = PremiumThemeAccess.NOT_ON_PLAN)
-        stripTile("Classic Dark").performClick()
-        waitFor { it.theme == "classic_dark" }
-        assertTrue(themesOpened.isEmpty())
-    }
-
-    @Test fun anEntitledAccountAppliesItsPremiumThemeFromTheStrip() {
-        runBlocking { repository.update { it.copy(theme = "midnight") } }
-        show(access = PremiumThemeAccess.ALLOWED)
-        compose.onNodeWithContentDescription("Midnight, Selected").assertExists()
-        compose.onNodeWithContentDescription("System").performClick()
-        waitFor { it.theme == "system" }
-        assertTrue(themesOpened.isEmpty())
-    }
-
-    @Test fun theSetupPromptShowsOnlyWhenTheKeyboardIsNotReady() {
+    @Test fun theSetupRowSaysSoOnlyWhileTheKeyboardIsNotReady() {
         show(keyboardReady = false)
-        compose.onNodeWithText("Finish setting up the keyboard").performClick()
+        compose.onNodeWithText("Finish setting up the keyboard").assertExists()
+        compose.onNodeWithText("Keyboard setup").performClick()
         assertEquals(1, setupRuns)
-        compose.onAllNodesWithText("Keyboard setup").assertCountEquals(0)
     }
 
-    @Test fun whenReadySetupIsAnOrdinaryRow() {
+    @Test fun whenReadyTheSetupRowHasNoWarning() {
         show(keyboardReady = true)
         compose.onAllNodesWithText("Finish setting up the keyboard").assertCountEquals(0)
         compose.onNodeWithText("Keyboard setup").performClick()
         assertEquals(1, setupRuns)
     }
 
-    @Test fun homeRowsSummariseTheirValues() {
-        show()
-        compose.onNodeWithText("Amharic, Tigrinya, Afaan Oromoo, English").assertExists()
-        compose.onNodeWithText("Not signed in").assertExists()
-        compose.onNodeWithText("Automatic").assertExists()
-    }
-
     // ---------------------------------------------------------------- navigation
 
     @Test fun subPagesOpenAndBackReturnsHome() {
         show()
-        compose.onNodeWithText("Preferences").performClick()
+        compose.onNodeWithText("Keys & layout").performClick()
         compose.onNodeWithText("Haptic feedback").assertIsOn()
         compose.onNodeWithText("Haptic feedback").performClick() // the whole row toggles
         waitFor { !it.hapticsEnabled }
         systemBack()
-        compose.onNodeWithText("View more").assertExists()
+        home()
 
         compose.onNodeWithText("Advanced").performClick()
         compose.onNodeWithText("Update language packs on mobile data").assertIsOff()
         compose.onNodeWithContentDescription("Back").performClick() // the bar's arrow
-        compose.onNodeWithText("View more").assertExists()
+        home()
 
-        compose.onNodeWithText("About").performClick()
-        compose.onNodeWithText("0.1.0").assertExists()
-        systemBack()
         compose.onNodeWithText("Translate into").performClick()
         compose.onNodeWithText("English, or Amharic for English text").assertExists()
         compose.onNodeWithText("ትግርኛ").performClick()
         waitFor { it.aiPreferredTarget == "ti" }
         systemBack()
         compose.onNodeWithText("Tigrinya").assertExists() // the row's summary
-    }
-
-    /** ADR 0035: the keyboard's clipboard history is a Preferences switch, on by default. */
-    @Test fun clipboardHistorySwitchIsOnByDefaultAndToggles() {
-        show()
-        compose.onNodeWithText("Preferences").performClick()
-        compose.onNodeWithText("Clipboard history").performScrollTo().assertIsOn()
-        compose.onNodeWithText("Recent copies, kept for 1 hour in memory only").assertExists()
-        compose.onNodeWithText("Clipboard history").performClick()
-        waitFor { !it.clipboardHistoryEnabled }
     }
 
     /** ADR 0049 D6: the dictation follow-up switch and the "Insert dictation in" language live on the Voice typing page. */
@@ -278,8 +295,8 @@ class SettingsScreenTest {
         show(fromKeyboard = true)
         compose.onNodeWithContentDescription("Back to typing").performClick()
         assertEquals(1, backToTyping)
-        compose.onNodeWithText("Languages").performClick()
-        systemBack() // a page first goes back to the home page
+        openLanguages()
+        systemBack() // a page first goes back to the hub
         assertEquals(1, backToTyping)
         systemBack()
         assertEquals(2, backToTyping)
@@ -298,48 +315,117 @@ class SettingsScreenTest {
         assertEquals(false, stored().crashReports) // a privacy decision survives the reset
     }
 
-    // ---------------------------------------------------------------- languages
+    // ---------------------------------------------------------------- account row
 
-    @Test fun languagesListsTheEnabledLanguagesWithSelfNames() {
-        show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("አማርኛ").assertExists()
-        compose.onNodeWithText("ትግርኛ").assertExists()
-        compose.onNodeWithText("Amharic · Phonetic QWERTY").assertExists()
-        compose.onNodeWithText("Tigrinya · Phonetic QWERTY").assertExists()
-        compose.onNodeWithText("Afaan Oromoo").assertExists()
-        compose.onNodeWithContentDescription("Move Amharic up").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Move English down").assertIsNotEnabled()
+    @Test fun signedOutFromTheKeyboardTheAccountRowSignsIn() {
+        var signIns = 0
+        compose.setContent {
+            SettingsScreen(
+                KeyboardSettings.DEFAULT, repository,
+                fromKeyboard = true,
+                onSignIn = { signIns++ },
+                personalWords = FakePersonalWords(),
+                appVersion = "1.0",
+            )
+        }
+        compose.onNodeWithText("Not signed in").assertDoesNotExist()
+        compose.onNodeWithText("Account").performClick() // summary "Sign in"; straight to the sign-in screen
+        assertEquals(1, signIns)
+        compose.onNodeWithText("You are not signed in. Typing works without an account.").assertDoesNotExist()
     }
 
-    @Test fun reorderMovesBetweenEnabledLanguages() {
+    @Test fun signedInTheAccountRowNamesWhoAndOpensTheAccountPage() {
+        compose.setContent {
+            SettingsScreen(
+                KeyboardSettings.DEFAULT, repository,
+                account = com.qalsmartkeyboard.app.auth.AccountStatus.Registered,
+                accountLabel = "z•••@example.com",
+                personalWords = FakePersonalWords(),
+                accountContent = { androidx.compose.material3.Text("Sign out") },
+                appVersion = "1.0",
+            )
+        }
+        compose.onNodeWithText("z•••@example.com").performClick()
+        compose.onNodeWithText("Sign out").assertExists() // the account page
+    }
+
+    // ---------------------------------------------------------------- Languages & layouts
+
+    @Test fun languagesListsTheActiveLanguagesWithNamesAndHowTheyType() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithContentDescription("Move Tigrinya up").performClick()
-        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en") }
+        openLanguages()
+        compose.onNodeWithText("ACTIVE · DRAG TO REORDER").assertExists()
+        compose.onNodeWithText("አማርኛ · Amharic").assertExists()
+        compose.onNodeWithText("ትግርኛ · Tigrinya").assertExists()
+        compose.onNodeWithText("Afaan Oromoo · Oromo").assertExists()
+        compose.onNodeWithText("English").assertExists() // no repeated English name
+        compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("Phonetic · selam → ሰላም"))
+        compose.onNodeWithTag(languageRowTag("en")).assert(hasTextOrChild("QWERTY · autocorrect on"))
+        compose.onNodeWithTag(languageRowTag("om")).assert(hasTextOrChild("QWERTY · autocorrect off"))
+        compose.onNodeWithTag(languageRowTag("ar")).assertExists() // on by default, last
+        compose.onAllNodesWithTag(languageHandleTag("am"), useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithText("Add a language").assertExists()
+        compose.onNodeWithText("Long-press 🌐 for language & mode").assertExists()
+    }
+
+    @Test fun theDefaultBadgeSitsOnTheFirstLanguageAndFollowsReorder() {
+        show()
+        openLanguages()
+        compose.onAllNodesWithTag(LANGUAGE_DEFAULT_BADGE_TAG, useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("Default"))
+        customAction(languageRowTag("ti"), "Move Tigrinya up")
+        waitFor { it.enabledLanguages.first() == "ti" }
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Move Tigrinya up").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Move Amharic down").performClick()
-        waitFor { it.enabledLanguages == listOf("ti", "om", "am", "en") }
+        compose.onNodeWithTag(languageRowTag("ti")).assert(hasTextOrChild("Default"))
+        compose.onAllNodesWithTag(LANGUAGE_DEFAULT_BADGE_TAG, useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test fun reorderByTalkBackActionsMovesBetweenEnabledLanguagesAndPersists() {
+        show()
+        openLanguages()
+        assertFalse("Move Amharic up" in customActionLabels(languageRowTag("am")))
+        assertFalse("Move Arabic down" in customActionLabels(languageRowTag("ar")))
+        customAction(languageRowTag("ti"), "Move Tigrinya up")
+        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en", "ar") }
+        compose.waitForIdle()
+        assertFalse("Move Tigrinya up" in customActionLabels(languageRowTag("ti")))
+        customAction(languageRowTag("am"), "Move Amharic down")
+        waitFor { it.enabledLanguages == listOf("ti", "om", "am", "en", "ar") }
     }
 
     @Test fun reorderSkipsADisabledLanguage() {
         runBlocking { repository.setLanguageEnabled("ti", false) }
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onAllNodesWithText("ትግርኛ").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Move Afaan Oromoo up").performClick()
-        waitFor { it.enabledLanguages == listOf("om", "am", "en") }
+        openLanguages()
+        compose.onAllNodesWithTag(languageRowTag("ti")).assertCountEquals(0)
+        customAction(languageRowTag("om"), "Move Afaan Oromoo up")
+        waitFor { it.enabledLanguages == listOf("om", "am", "en", "ar") }
     }
 
-    @Test fun enableAndDisableKeepAtLeastOneLanguage() {
+    @Test fun draggingTheHandleReordersAndPersists() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("Add or remove languages").performClick()
+        openLanguages()
+        val rowHeight = compose.onNodeWithTag(languageRowTag("am")).fetchSemanticsNode().size.height.toFloat()
+        compose.onNodeWithTag(languageHandleTag("am"), useUnmergedTree = true).performTouchInput {
+            down(center)
+            repeat(12) { moveBy(Offset(0f, rowHeight * 0.1f)) }
+            up()
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500) // the row settles for 180 ms, then the order is saved
+        waitFor { it.enabledLanguages == listOf("ti", "am", "om", "en", "ar") }
+        assertEquals("am", stored().languages.first { it.languageCode == "am" }.languageCode)
+    }
+
+    @Test fun addALanguageOpensTheListWhereTheLastLanguageCannotBeTurnedOff() {
+        show()
+        openLanguages()
+        compose.onNodeWithText("Add a language").performClick()
         compose.onNodeWithText("All languages").assertExists()
         compose.onNodeWithText("አማርኛ").assertIsOn().performClick()
         compose.onNodeWithText("ትግርኛ").performClick()
         compose.onNodeWithText("Afaan Oromoo").performClick()
+        compose.onNodeWithText("العربية").performScrollTo().performClick()
         waitFor { it.enabledLanguages == listOf("en") }
         compose.waitForIdle()
         compose.onNodeWithText("At least one language stays on").assertExists()
@@ -348,14 +434,14 @@ class SettingsScreenTest {
         compose.onNodeWithText("ትግርኛ").assertIsOff().performClick()
         waitFor { it.enabledLanguages == listOf("ti", "en") }
         systemBack()
-        compose.onNodeWithText("ትግርኛ").assertExists()
-        compose.onAllNodesWithText("አማርኛ").assertCountEquals(0)
+        compose.onNodeWithTag(languageRowTag("ti")).assertExists()
+        compose.onAllNodesWithTag(languageRowTag("am")).assertCountEquals(0)
     }
 
     @Test fun searchFiltersTheLanguages() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("Add or remove languages").performClick()
+        openLanguages()
+        compose.onNodeWithText("Add a language").performClick()
         compose.onNodeWithText("Search languages").performTextInput("tig")
         compose.onNodeWithText("ትግርኛ").assertExists()
         compose.onAllNodesWithText("አማርኛ").assertCountEquals(0)
@@ -368,62 +454,108 @@ class SettingsScreenTest {
         compose.onNodeWithText("English").assertExists()
     }
 
-    @Test fun aLanguagePageChoosesTheLayout() {
+    @Test fun thePackSwitchIsTheMobileDataSetting() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("አማርኛ").performClick()
-        compose.onNodeWithText("Layout").assertExists()
-        compose.onNodeWithText("Phonetic QWERTY").assertIsSelected()
-        compose.onNodeWithText("Show suggestions").assertIsOn().performClick()
-        waitFor { it.language("am")?.showTransliterationCandidates == false }
-        compose.onNodeWithText("Fidel grid").performClick()
-        waitFor { it.language("am")?.inputMode == InputMode.DIRECT_SCRIPT_LAYOUT }
-        compose.waitForIdle()
-        compose.onNodeWithText("Fidel grid").assertIsSelected()
-        compose.onAllNodesWithText("Show suggestions").assertCountEquals(0) // phonetic only
-        systemBack()
-        compose.onNodeWithText("Amharic · Fidel grid").assertExists()
+        openLanguages()
+        compose.onNodeWithTag(LANGUAGE_MOBILE_DATA_TAG).assertIsOff().performClick()
+        waitFor { it.packUpdatesOnMobileData }
+        compose.onNodeWithText("Packs update in the background, on Wi-Fi unless you allow mobile data.").assertExists()
     }
 
-    /**
-     * ADR 0044: the page shows the layout the keyboard opens in (a layout picked on the keyboard is remembered and wins
-     * over the setting), and picking Phonetic there replaces that memory, so Amharic opens in Phonetic again.
-     */
-    @Test fun aLanguagePageShowsTheKeyboardsLayoutAndItsPickWins() {
-        runBlocking { repository.update { it.copy(writingModes = mapOf("am" to "FIDEL"), lastModes = mapOf("am" to "FIDEL")) } }
+    // ---------------------------------------------------------------- language detail
+
+    @Test fun aLanguagePageShowsPhoneticAndChoosesTheGrid() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("Amharic · Fidel grid").assertExists()
-        compose.onNodeWithText("አማርኛ").performClick()
-        compose.onNodeWithText("Fidel grid").assertIsSelected() // was: Phonetic, the stale setting
-        compose.onNodeWithText("Phonetic QWERTY").performClick()
-        waitFor { it.modeInForce("am") == InputMode.PHONETIC_LATIN_TO_NATIVE && it.writingModes["am"] == null && it.lastModes["am"] == null }
+        openLanguage("am")
+        compose.onNodeWithText("HOW YOU TYPE").assertExists()
+        compose.onNodeWithText("Phonetic · selam → ሰላም").assertExists() // always what Amharic opens in: no card for it
+        compose.onNodeWithText("ABC").assertDoesNotExist()
+        compose.onNodeWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertIsSelected()
+        compose.onNodeWithText("ሰ + ሁ → ሱ").assertExists() // each card shows a real example
+        compose.onNodeWithText("Show suggestions").assertIsOn().performClick()
+        waitFor { it.language("am")?.showTransliterationCandidates == false }
+
+        compose.onNodeWithTag(modeCardTag(TypingModeCard.LONG_PRESS)).performClick()
+        waitFor { it.fidelLayouts["am"] == FidelVariant.LONG_PRESS.name }
         compose.waitForIdle()
-        compose.onNodeWithText("Phonetic QWERTY").assertIsSelected()
+        compose.onNodeWithTag(modeCardTag(TypingModeCard.LONG_PRESS)).assertIsSelected()
+        assertEquals(InputMode.PHONETIC_LATIN_TO_NATIVE, stored().language("am")?.inputMode)
+        systemBack()
+        compose.onNodeWithTag(languageRowTag("am")).assert(hasTextOrChild("Phonetic · selam → ሰላም"))
+    }
+
+    @Test fun tigrinyaHasTheSameGridCards() {
+        show()
+        openLanguage("ti")
+        for (card in TypingModeCard.entries) compose.onNodeWithTag(modeCardTag(card)).assertExists()
+        compose.onNodeWithTag(modeCardTag(TypingModeCard.LONG_PRESS)).performClick()
+        waitFor { it.fidelLayouts["ti"] == FidelVariant.LONG_PRESS.name }
+        assertNull(stored().fidelLayouts["am"]) // only Tigrinya changed
+    }
+
+    @Test fun numeralsAreASegmentedControlOnTheLanguagePage() {
+        show()
+        openLanguage("am")
+        compose.onNodeWithText("123 Western").assertIsSelected()
+        compose.onNodeWithText("፩፪፫ Ethiopic").performClick()
+        waitFor { it.numeralStyle == NumeralStyle.ETHIOPIC && it.numeralStyleChosen }
+        compose.waitForIdle()
+        compose.onNodeWithText("፩፪፫ Ethiopic").assertIsSelected()
+        compose.onNodeWithText("123 Western").performClick()
+        waitFor { it.numeralStyle == NumeralStyle.WESTERN && it.effectiveNumeralStyle == NumeralStyle.WESTERN }
     }
 
     @Test fun aSingleLayoutLanguageNamesItsOwnLayoutNotLatin() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("Qubee").assertExists() // Afaan Oromoo's row
-        compose.onNodeWithText("QWERTY").assertExists() // English's row
-        compose.onNodeWithText("Afaan Oromoo").performClick()
-        compose.onNodeWithText("Layout").assertExists()
+        openLanguages()
+        compose.onNodeWithText("Afaan Oromoo · Oromo").performClick()
         compose.onNodeWithText("Qubee").assertExists()
+        compose.onAllNodesWithTag(modeCardTag(TypingModeCard.TWO_KEY)).assertCountEquals(0)
         compose.onAllNodesWithText("Latin").assertCountEquals(0)
-        compose.onAllNodesWithText("Fidel grid").assertCountEquals(0)
+        compose.onAllNodesWithText("Numerals").assertCountEquals(0) // am/ti only
     }
 
-    @Test fun arabicIsOptInAndShownWithItsOwnLayout() {
-        assertTrue(stored().languages.any { it.languageCode == "ar" && !it.enabled })
-        runBlocking { repository.setLanguageEnabled("ar", true) }
+    @Test fun englishChoosesItsKeyArrangement() {
         show()
-        compose.onNodeWithText("Languages").performClick()
-        compose.onNodeWithText("العربية").assertExists()
-        compose.onNodeWithText("Arabic").assertExists() // UI-language name; the layout name is not repeated
+        openLanguage("en")
+        compose.onNode(isSelectable() and hasText("QWERTY")).assertIsSelected()
+        compose.onNodeWithText("Dvorak").performClick()
+        waitFor { it.latinLayouts["en"] == "DVORAK" }
+    }
+
+    @Test fun arabicIsOnByDefaultAndShownWithItsOwnLayout() {
+        assertEquals("ar", stored().enabledLanguages.last())
+        show()
+        openLanguages()
+        compose.onNodeWithText("العربية · Arabic").assertExists()
         compose.onAllNodesWithText("Arabic · Latin").assertCountEquals(0)
-        compose.onNodeWithText("العربية").performClick()
-        compose.onNodeWithText("Layout").assertExists()
+        compose.onNodeWithTag(languageRowTag("ar")).performClick()
         compose.onAllNodesWithText("Latin").assertCountEquals(0)
+    }
+
+    @Test fun removingALanguageAsksFirstThenTurnsItOffAndGoesBack() {
+        show()
+        openLanguage("ti")
+        compose.onNodeWithTag(LANGUAGE_REMOVE_TAG).assert(hasTextOrChild("Remove Tigrinya")).performClick()
+        compose.onNodeWithText("Remove Tigrinya?").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        assertTrue("ti" in stored().enabledLanguages)
+        compose.onNodeWithTag(LANGUAGE_REMOVE_TAG).performClick()
+        compose.onNodeWithText("Remove").performClick()
+        waitFor { "ti" !in it.enabledLanguages }
+        compose.waitForIdle()
+        compose.onNodeWithText("Add a language").assertExists() // back on the Languages page
+        compose.onAllNodesWithTag(languageRowTag("ti")).assertCountEquals(0)
+        assertEquals(listOf("am", "om", "en", "ar"), stored().enabledLanguages)
+    }
+
+    @Test fun theLastLanguageCannotBeRemoved() {
+        runBlocking { repository.update { s -> s.copy(languages = s.languages.map { it.copy(enabled = it.languageCode == "en") }) } }
+        show()
+        openLanguage("en")
+        compose.onNodeWithTag(LANGUAGE_REMOVE_TAG).assertIsNotEnabled().performClick()
+        compose.onAllNodesWithText("Remove English?").assertCountEquals(0)
+        compose.onNodeWithText("At least one language stays on").assertExists()
+        assertEquals(listOf("en"), stored().enabledLanguages)
     }
 }

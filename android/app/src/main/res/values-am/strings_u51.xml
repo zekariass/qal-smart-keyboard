@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.1, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pmu_title">የይለፍ ቃላት</string>
+    <string name="pmu_unlock_promise">የይለፍ ቃላትዎ በዚህ ስልክ ላይ ተመስጥረዋል። እርስዎ ብቻ ሊከፍቷቸው ይችላሉ።</string>
+    <string name="pmu_or">ወይም</string>
+    <plurals name="pmu_search_logins">
+        <item quantity="one">%1$d መግቢያ ፈልግ</item>
+        <item quantity="other">%1$d መግቢያዎችን ፈልግ</item>
+    </plurals>
+    <plurals name="pmu_search_items">
+        <item quantity="one">%1$d ንጥል ፈልግ</item>
+        <item quantity="other">%1$d ንጥሎችን ፈልግ</item>
+    </plurals>
+    <plurals name="pmu_health_weak">
+        <item quantity="one">%1$d ደካማ የይለፍ ቃል</item>
+        <item quantity="other">%1$d ደካማ የይለፍ ቃላት</item>
+    </plurals>
+    <plurals name="pmu_health_reused">
+        <item quantity="one">%1$d ደግሞ ጥቅም ላይ የዋለ የይለፍ ቃል</item>
+        <item quantity="other">%1$d ደግሞ ጥቅም ላይ የዋሉ የይለፍ ቃላት</item>
+    </plurals>
+    <plurals name="pmu_health_reused_short">
+        <item quantity="one">%1$d ደግሞ ጥቅም ላይ የዋለ</item>
+        <item quantity="other">%1$d ደግሞ ጥቅም ላይ የዋሉ</item>
+    </plurals>
+    <string name="pmu_health_both">%1$s፣ %2$s</string>
+    <string name="pmu_health_fix">በደህንነት ውስጥ ያስተካክሏቸው</string>
+    <string name="pmu_health_ok_title">የይለፍ ቃላትዎ ጤናማ ናቸው</string>
+    <string name="pmu_health_ok_body">የደህንነት እና የመጠባበቂያ ቅንብሮች</string>
+    <string name="pmu_last_changed">መጨረሻ የተቀየረው፦ %1$s</string>
+    <string name="pmu_row_more_label">የተጠቃሚ ስም ወይም ኢሜይል ቅዳ</string>
+    <string name="pmu_length">ርዝመት</string>
+    <string name="pmu_gen_uppercase">አቢይ ቁምፊዎች (A–Z)</string>
+    <string name="pmu_gen_lowercase"> ንዑስ ቁምፊዎች (a–z)</string>
+    <string name="pmu_gen_numbers">ቁጥሮች (0–9)</string>
+    <string name="pmu_gen_symbols">ምልክቶች (!@#*…)</string>
+    <string name="pmu_gen_lookalikes">የሚመሳሰሉትን አስወግድ</string>
+    <string name="pmu_gen_lookalikes_hint">0, O, l, I</string>
+</resources>

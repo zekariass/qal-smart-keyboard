@@ -579,15 +579,48 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
 - **Verifier ports** (`identity.attestation`): `PlayIntegrityVerifier`, `AppAttestVerifier`, combined by the
   `AttestationVerifier` strategy by platform (`ANDROID` uses Play Integrity, `IOS` uses App Attest). An adapter returns
   VALID (genuine, and it covers the expected nonce), REJECTED or UNAVAILABLE and never throws for a bad token; an adapter
-  that throws counts as UNAVAILABLE. **No real adapter exists yet.** A real adapter is any bean of the port type.
+  that throws counts as UNAVAILABLE. A real adapter is any bean of the port type. Android has the real
+  `GooglePlayIntegrityVerifier` (below); iOS has no real adapter yet.
 - **Mock adapters** (development and tests only): `QAL_ATTESTATION_MOCK=true` /
   `qal.identity.attestation.mock.enabled=true`; refused at startup under `prod`/`production`/`staging`. Token format
   (`MockAttestationTokens`): `mock-play-integrity.v1.<nonce>.valid` (provider `PLAY_INTEGRITY`) and
   `mock-app-attest.v1.<nonce>.valid` (provider `APP_ATTEST`, `keyId` required). The nonce in the token and the evidence's
   `nonce` must both equal the server's nonce; any other string, verdict word or part count is rejected.
-- **Fail closed:** without an adapter for a platform (the default, hence production until the real adapters exist) every
-  verdict is UNAVAILABLE: nonces are still issued, `POST /auth/guest` is always 403 `GUEST_NOT_ALLOWED`, and
-  `POST /devices/{id}/attestations` answers `UNSUPPORTED` and leaves the device unattested.
+- **Real Play Integrity verifier** (ADR 0008 amendment 2026-12-24; off by default). The app sends a classic Play
+  Integrity token over the server nonce. The server decodes it with Google
+  (`POST {api-base-url}/v1/{package}:decodeIntegrityToken`, `{"integrity_token": ...}`) using a service-account access
+  token (JWT-bearer grant, RS256 assertion signed with the key file's private key, cached until 5 min before expiry).
+  VALID only if all of these hold, and a missing field fails:
+  - the request package and nonce are ours (the nonce is compared as decoded bytes, in constant time);
+  - `timestampMillis` is no older than nonce TTL + clock skew and no further than the skew in the future;
+  - `PLAY_RECOGNIZED`, with our package and one of the allowed certificate digests;
+  - `MEETS_DEVICE_INTEGRITY`;
+  - `LICENSED`, unless `require-licensed=false`.
+
+  Google 400 or a failed check is REJECTED. 401/403/404/429/5xx, timeouts, I/O errors and token-endpoint failures are
+  UNAVAILABLE. Both give 403 `GUEST_NOT_ALLOWED`. Logs carry only outcome, reason code, HTTP status or exception class.
+  Metric: `qal.identity.attestation.play_integrity{outcome,reason}`.
+
+  | Env | Property (`qal.identity.attestation.play-integrity.`) | Default | |
+  |---|---|---|---|
+  | `QAL_PLAY_INTEGRITY_ENABLED` | `enabled` | `false` | on: startup fails on incomplete settings; refused together with `QAL_ATTESTATION_MOCK=true` |
+  | `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE` | `credentials-file` | unset | path of the service-account JSON key (`client_email`, `private_key`, `private_key_id`, `token_uri`); required; never in the repository, never logged |
+  | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | `allowed-certificate-digests` | unset | SHA-256 of the Play app-signing certificate (Play Console, App integrity), hex with or without colons, or base64url; comma separated; at least one |
+  | `QAL_PLAY_INTEGRITY_PACKAGE_NAME` | `package-name` | `com.qalsmartkeyboard.app` | |
+  | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | `require-licensed` | `true` | |
+  | `QAL_PLAY_INTEGRITY_API_BASE_URL` | `api-base-url` | `https://playintegrity.googleapis.com` | https required under prod/production/staging |
+  | `QAL_PLAY_INTEGRITY_TOKEN_URI` | `token-uri` | blank (the key file's `token_uri`, else `https://oauth2.googleapis.com/token`) | https required under prod/production/staging |
+  | `QAL_PLAY_INTEGRITY_CONNECT_TIMEOUT`, `QAL_PLAY_INTEGRITY_READ_TIMEOUT` | `connect-timeout`, `read-timeout` | `2s`, `5s` | |
+  | `QAL_PLAY_INTEGRITY_CLOCK_SKEW` | `clock-skew` | `30s` | at most `5m` |
+
+  Setup: link a Google Cloud project to the app in the Play Console, enable the Play Integrity API there, and create a
+  service account with a JSON key. The real check works only for a build installed from Play (for example the internal
+  testing track); a sideloaded APK is `UNRECOGNIZED_VERSION` and therefore refused. The `dev` profile keeps the mock; to
+  try the real verifier locally, set `QAL_ATTESTATION_MOCK=false` and `QAL_PLAY_INTEGRITY_ENABLED=true` with the two
+  settings above in `infra/scripts/.dev-secrets.env`.
+- **Fail closed:** without an adapter for a platform (the default; under production profiles the startup WARN says that
+  guests are refused) every verdict is UNAVAILABLE: nonces are still issued, `POST /auth/guest` is always 403
+  `GUEST_NOT_ALLOWED`, and `POST /devices/{id}/attestations` answers `UNSUPPORTED` and leaves the device unattested.
 - **Guest:** order is platform (`ANDROID`/`IOS`, else 400), per-IP (`guest-per-ip`, 10/h) and per-installation
   (`guest-per-installation`, 5/h) limits (429), attestation, then one transaction that creates the `GUEST` user (no
   identity rows, `ACTIVE`), registers the device with the VALID verdict and issues the session (`accountType=GUEST` and
@@ -967,17 +1000,35 @@ or `INVALID_EMAIL`.
 |---|---|---|---|
 | `QAL_EMAIL_ENABLED` | `qal.identity.email.enabled` | `true` / `true` | off: every e-mail endpoint answers 503 `EMAIL_NOT_CONFIGURED` |
 | `QAL_EMAIL_VERIFICATION_REQUIRED` | `qal.identity.email.verification-required` | `true` / `false` | on: no account until the e-mailed code is verified; off: sign-up signs in with an unverified address (loud WARN under prod/production/staging) |
-| `QAL_EMAIL_PROVIDER` | `qal.notifications.email.provider` | `none` / `capture` | `none`, `log`, `capture` (the mocks are refused under prod/production/staging); no real vendor yet |
+| `QAL_EMAIL_PROVIDER` | `qal.notifications.email.provider` | `none` / `capture` | `none`, `zeptomail` (real e-mail), `log`, `capture` (the mocks are refused under prod/production/staging) |
+| `QAL_ZEPTOMAIL_TOKEN` | `qal.notifications.email.zeptomail.token` | unset | ZeptoMail Send Mail token; required (startup fails without it) when the provider is `zeptomail`; never logged |
+| `QAL_EMAIL_FROM_ADDRESS` | `...zeptomail.from-address` | unset | sender on a domain verified in ZeptoMail; required with `zeptomail` |
+| `QAL_EMAIL_FROM_NAME` | `...zeptomail.from-name` | `Zekey` | sender display name |
+| `QAL_ZEPTOMAIL_BASE_URL` | `...zeptomail.base-url` | `https://api.zeptomail.com` | regional origin of the Mail Agent's data center (`api.zeptomail.eu`, `.in`, `.com.au`, ...); https required under prod/production/staging |
+| `QAL_ZEPTOMAIL_CONNECT_TIMEOUT`, `QAL_ZEPTOMAIL_READ_TIMEOUT` | `...zeptomail.connect-timeout`, `.read-timeout` | `2s`, `10s` | |
 | | `qal.identity.email.code-ttl`, `resend-cooldown`, `max-attempts`, `max-sends`, `challenge-max-age` | `15m`, `60s`, `5`, `5`, `24h` | |
 | | `qal.identity.email.lockout.max-failures`, `.duration` | `10`, `15m` | wrong passwords in a row, lock length |
 | | `qal.identity.email.argon2.memory-kib`, `iterations`, `parallelism`, `max-concurrent`, `max-wait` | `19456`, `2`, `1`, `0` (= 2 x CPUs), `5s` | OWASP baseline; WARN below it |
 | | `qal.identity.email.limits.<name>.capacity` / `.period` | register-per-ip 10/h, login-per-ip 60/h, login-per-device 30/h, verify-per-ip 60/h, resend-per-ip 20/h, forgot-per-ip 20/h, reset-per-ip 30/h, send-per-address 5/h, send-per-address-daily 10/day | in memory, per instance |
 
 **Startup:** enabled + verification required + provider `none` stops the application (nobody could finish a sign-up).
-Until an e-mail vendor exists, production sets `QAL_EMAIL_VERIFICATION_REQUIRED=false` (password reset and resend then
+Production sets `QAL_EMAIL_PROVIDER=zeptomail` with `QAL_ZEPTOMAIL_TOKEN` and `QAL_EMAIL_FROM_ADDRESS`; without a provider
+it must set `QAL_EMAIL_VERIFICATION_REQUIRED=false` (password reset and resend then
 answer 503 `EMAIL_NOT_CONFIGURED`, logged as a WARN at startup) or `QAL_EMAIL_ENABLED=false`. The code keys derive from
 `QAL_OTP_SECRET_KEY` (no new secret). Passwords: Argon2id (Spring Security `Argon2PasswordEncoder`, Bouncy Castle), PHC
 string in `user_password_credentials.password_hash`; e-mail codes in `email_challenges` (V22) as keyed HMACs only.
+
+**ZeptoMail (ADR 0033, chosen 2026-12-24).** `ZeptoMailEmailSender` calls `POST {base-url}/v1.1/email` with
+`Authorization: Zoho-enczapikey <token>` and a plain-text body (the 6-digit code, no links, no tracking). 2xx is success; 429,
+5xx, 408, timeouts and connection errors are *transient* failures and other statuses are *permanent* (both surface as
+`EmailDeliveryException`, `transientFailure()` tells which; there is no automatic retry, the user asks for a new code after
+the resend cooldown). Setup in ZeptoMail: create a Mail Agent, verify the sending domain (SPF + DKIM), copy the Send Mail
+token, and use the base URL of the Mail Agent's data center (a token from another region is refused). Metrics:
+`qal.notifications.email.sent{provider=zeptomail,kind,outcome}` per message and
+`qal.notifications.email.provider.responses{provider,outcome,code,alert}` with the vendor `error.code`; `alert=true`
+(bad token, wrong region, wrong path) also logs at ERROR. Neither the token, the full address, the subject nor the body is
+ever logged. Dev: put `QAL_EMAIL_PROVIDER=zeptomail`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS` in the git-ignored
+`infra/scripts/.dev-secrets.env`; `run-backend-dev.sh` then switches the capture endpoint off.
 
 **Dev e-mail capture (DEV ONLY, same rules as `/dev/sms/last`).** `provider=capture` keeps the last e-mail per address in
 memory; with `qal.notifications.email.capture.endpoint-enabled=true` (default off; on in the `dev` profile) the app serves

@@ -1,7 +1,6 @@
 package com.qalsmartkeyboard.ime.ai
 
 import android.text.InputType as T
-import com.qalsmartkeyboard.ime.ComposerUpdate
 import com.qalsmartkeyboard.ime.DefaultEnabledLanguages
 import com.qalsmartkeyboard.ime.FakeEditor
 import com.qalsmartkeyboard.ime.InMemoryModePreferences
@@ -18,7 +17,10 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The translate panel's state machine (ADR 0037): open, languages, swap, the box, translate, insert, errors, retry, cancel. */
+/**
+ * Translate mode's state (U2.2 "tap to translate"): nothing read or sent without the tap, what one tap reads and sends,
+ * Replace over exactly the sent range as one edit, out-of-date results, languages, the clipboard, errors and retries.
+ */
 class TranslateControllerTest {
     private class H(
         initial: String = "",
@@ -26,17 +28,18 @@ class TranslateControllerTest {
         val prefs: AiLanguagePrefs = AiLanguagePrefs.InMemory(),
         var keyboard: String = "en",
         val clip: FakeClipboard = FakeClipboard(),
+        profile: InputProfile = InputProfile.DEFAULT,
     ) {
         val ed = FakeEditor(initial)
         val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, initial.length, initial.length) }
         var changes = 0
-        var inputChanges = 0
         var refreshes = 0
+        var commits = 0
         val clipboard = ArrayList<String>()
         private var n = 0
         val c = TranslateController(
             actions = actions,
-            editor = EditorAiAccess(adapter) { adapter.finishComposition() },
+            editor = EditorAiAccess(adapter) { commits++; adapter.finishComposition() },
             post = { it() },
             copyToClipboard = { clipboard += it },
             keyboardLanguage = { keyboard },
@@ -45,150 +48,317 @@ class TranslateControllerTest {
             refresh = { refreshes++ },
             newKey = { "key-${++n}" },
             onChanged = { changes++ },
-            onInputChanged = { inputChanges++ },
-        ).also { it.onFieldStarted(InputProfile.DEFAULT, "com.example.chat") }
+        ).also { it.onFieldStarted(profile, "com.example.chat") }
 
-        fun type(text: String) = c.input.sink.apply(ComposerUpdate(commit = text))
-        fun backspace() = c.input.sink.apply(ComposerUpdate(deleteBefore = 1))
+        /** The person types into the app's field (as the keys do) and the editor reports it. */
+        fun typeInField(text: String) {
+            ed.commitText(text)
+            report()
+        }
+
+        /** The editor reports its state (an `onUpdateSelection`). */
+        fun report() {
+            ed.deliver(adapter)
+            c.onFieldChanged()
+        }
+
+        fun select(start: Int, end: Int) {
+            ed.selStart = start
+            ed.selEnd = end
+            adapter.onSelectionUpdate(start, end, -1, -1)
+        }
+
         fun sent() = actions.submitted.last().request
         fun result() = c.step as TranslateStep.Result
         fun failure() = (c.step as TranslateStep.Failed).failure
+        fun reads() = ed.calls.count { it == "getSelectedText" || it == "getTextBeforeCursor" || it == "getTextAfterCursor" || it == "getAllText" }
+        fun answer(text: String, i: Int = actions.submitted.size - 1) = actions.answer(i, FakeAiActions.ok(text))
     }
 
     private val mum = AiDestination("p1", "Mum", "am", isProfile = true, formality = "HONORIFIC")
 
-    // ------------------------------------------------------------ open and close
+    // ------------------------------------------------------------ nothing without the tap
 
-    @Test fun openingReadsOnlyTheSelectionAndSendsNothing() {
-        val h = H("Hello there. How are you")
+    @Test fun openingReadsNothingFromTheFieldAndSendsNothing() {
+        val h = H("ሰላም ነህ? ነገ እንገናኝ")
+        h.select(0, 4)
         h.c.open()
         assertTrue(h.c.isOpen)
-        assertEquals(TranslateSource.NONE, h.c.source)
-        assertEquals("", h.c.input.text)
-        assertTrue("the last sentence is offered", h.c.sentenceAvailable)
+        assertEquals("not even the selection is read on open", 0, h.reads())
         assertTrue(h.actions.submitted.isEmpty())
         assertEquals("the plan state is refreshed (throttled by the toolbar)", 1, h.refreshes)
-        // ADR 0052: the panel takes the key area; the keys type into the box only after a tap on it.
-        assertFalse(h.c.typing)
-        assertNull(h.c.fieldTyping())
-        h.c.startTyping()
-        assertTrue(h.c.fieldTyping() != null)
+        assertTrue(h.c.step is TranslateStep.Idle)
+        assertNull("the keys type into the app's field, not into the keyboard", h.c.fieldTyping())
     }
 
-    @Test fun anEmptyFieldOffersNoSentence() {
+    @Test fun typingLanguagesAndSwapInTranslateModeSendNothingAndReadNothing() {
         val h = H("")
         h.c.open()
-        assertFalse(h.c.sentenceAvailable)
+        h.typeInField("Hello ")
+        h.typeInField("there")
+        h.c.chooseDestination(AiLanguages.plain("ti"))
+        h.c.swap()
+        h.c.chooseSource(null)
+        h.c.openPicker(TranslatePicker.DESTINATION)
+        h.c.closePicker()
+        h.c.onKeyboardLanguageChanged()
+        assertTrue(h.actions.submitted.isEmpty())
+        assertEquals("only a tap reads the field", 0, h.reads())
     }
 
-    @Test fun aSelectionPrefillsTheBoxAndReplaceReplacesIt() {
-        val h = H("Keep this. Fix me please. After")
-        h.ed.selStart = 11
-        h.ed.selEnd = 24
+    /** The real key path: with translate mode open the keys type into the app's field and no key sends anything. */
+    @Test fun theKeysTypeIntoTheFieldAndNoKeySends() {
+        val ed = FakeEditor("")
+        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 0, 0) }
+        val actions = FakeAiActions()
+        lateinit var kc: KeyboardController
+        val tc = TranslateController(actions, EditorAiAccess(adapter) { kc.commitComposition() }, { it() }, {}, { "en" })
+        kc = KeyboardController(adapter, DefaultEnabledLanguages, InMemoryModePreferences(), WordLearningSink.None) {}
+        kc.fieldTyping = { tc.fieldTyping() }
+        adapter.onCompositionAbandoned = { kc.onCompositionAbandoned() }
+        kc.startField(InputProfile.DEFAULT)
+        tc.onFieldStarted(InputProfile.DEFAULT, "x")
+        tc.open()
+        val keys = kc.layout.rows.flatten()
+        fun key(ch: Char) {
+            kc.onKey(keys.first { it.kind == KeyKind.CHAR && it.text.equals(ch.toString(), ignoreCase = true) })
+            ed.deliver(adapter)
+            tc.onFieldChanged()
+        }
+        key('h')
+        key('i')
+        kc.onKey(keys.first { it.kind == KeyKind.SPACE })
+        ed.deliver(adapter)
+        key('y')
+        key('o')
+        assertTrue("typing never sends", actions.submitted.isEmpty())
+        assertTrue("the field holds what the keys typed", ed.text.toString().lowercase().startsWith("hi "))
+        // The tap: the word still being typed is finished first and is part of the message.
+        tc.translate()
+        assertEquals(1, actions.submitted.size)
+        assertEquals(ed.text.toString().trim(), actions.submitted.single().request.text)
+        assertEquals("", ed.composing)
+        kc.onKey(keys.first { it.kind == KeyKind.ENTER })
+        assertEquals("Enter is the app's (Send / new line), never a translate request", 1, actions.submitted.size)
+    }
+
+    // ------------------------------------------------------------ what one tap sends
+
+    @Test fun aTapSendsTheWholeFieldOnceWithoutTheSpaceAround() {
+        val h = H("  Hello there. How are you?  ")
+        h.ed.selStart = 9 // the cursor in the middle: text after it is part of the message
+        h.ed.selEnd = 9
         h.c.open()
-        assertEquals(TranslateSource.SELECTION, h.c.source)
-        assertEquals("Fix me please", h.c.input.text)
-        assertTrue(h.c.replacesFieldText)
+        h.c.translate()
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals("Hello there. How are you?", h.sent().text)
+        assertEquals(AiTask.Translate(AiLanguages.plain("am"), null), h.sent().task)
+        assertEquals("key-1", h.sent().requestId)
+        assertTrue(h.c.step is TranslateStep.Working)
+        h.c.translate() // one at a time
+        assertEquals(1, h.actions.submitted.size)
+        h.answer("ሰላም")
+        assertEquals("ሰላም", h.result().shownText)
+        assertEquals("nothing is written without Replace", "  Hello there. How are you?  ", h.ed.text.toString())
+    }
+
+    @Test fun aSelectionIsSentInsteadOfTheField() {
+        val h = H("Keep this. Fix me please. After")
+        h.select(11, 24)
+        h.c.open()
         h.c.translate()
         assertEquals("Fix me please", h.sent().text)
-        h.actions.answer(0, FakeAiActions.ok("እባክህ አስተካክለኝ"))
+        assertTrue((h.c.target as TranslateTarget.Field).selection)
+    }
+
+    @Test fun theOpenCompositionIsFinishedBeforeTheRead() {
+        val h = H("Good morning")
+        h.c.open()
+        val before = h.commits
+        h.c.translate()
+        assertEquals("the word being typed is finished first", before + 1, h.commits)
+    }
+
+    @Test fun aLongMessageIsCappedAtTheLimitFromItsStartAndSaysSo() {
+        val word = "word "
+        val long = word.repeat(TranslateController.MAX_TEXT / word.length + 200).trim()
+        val h = H(long) // the cursor at its end
+        h.c.open()
+        h.c.translate()
+        val sent = h.sent().text
+        assertTrue(sent.length <= TranslateController.MAX_TEXT)
+        assertTrue("cut at a space near the limit", sent.length > TranslateController.MAX_TEXT * 9 / 10)
+        assertFalse(sent.endsWith(" "))
+        assertTrue("from the message's own start", long.startsWith(sent))
+        assertTrue(h.c.target!!.capped)
+        // Replace puts the translation over exactly the part that was sent; the rest stays.
+        h.answer("T")
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("T" + long.substring(sent.length), h.ed.text.toString())
+    }
+
+    @Test fun aShortMessageIsNotCapped() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        assertFalse(h.c.target!!.capped)
+    }
+
+    @Test fun anEmptyFieldIsALocalFailureAndSendsNothing() {
+        for (text in listOf("", "   \n ")) {
+            val h = H(text)
+            h.c.open()
+            h.c.translate()
+            assertEquals(AiFailure.NothingToProcess, h.failure())
+            assertTrue(h.actions.submitted.isEmpty())
+            // Type the message, then Translate again.
+            h.typeInField("Hi")
+            h.c.translate()
+            assertEquals("Hi", h.sent().text)
+        }
+    }
+
+    @Test fun anEditorThatDoesNotAnswerSendsNothing() {
+        val h = H("Hello")
+        h.ed.answersTextQueries = false
+        h.c.open()
+        h.c.translate()
+        assertEquals(AiFailure.NothingToProcess, h.failure())
+        assertTrue(h.actions.submitted.isEmpty())
+    }
+
+    // ------------------------------------------------------------ Replace
+
+    @Test fun replaceIsOneUndoableEditOverExactlyTheSentRangeAndKeepsTranslateMode() {
+        val h = H("ሰላም ነህ? ነገ እንገናኝ")
+        h.c.open()
+        h.c.translate()
+        h.answer("Hi, how are you? See you tomorrow")
+        val batches = h.ed.batchEdits
+        val unbatched = h.ed.unbatchedChanges
+        val writes = h.ed.calls.count { it == "commitText" }
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("Hi, how are you? See you tomorrow", h.ed.text.toString())
+        assertEquals("one batch edit (one undo step)", batches + 1, h.ed.batchEdits)
+        assertEquals("nothing written outside it", unbatched, h.ed.unbatchedChanges)
+        assertEquals(writes + 1, h.ed.calls.count { it == "commitText" })
+        assertTrue("nothing pressed the app's Send or Enter", h.ed.actions.isEmpty() && h.ed.keys.isEmpty())
+        assertTrue("translate mode stays on", h.c.isOpen)
+        assertTrue("the card is ready for the next message", h.c.step is TranslateStep.Idle)
+        assertNull(h.c.target)
+    }
+
+    @Test fun replaceOfASelectionKeepsTheTextAroundIt() {
+        val h = H("Keep this. Fix me please. After")
+        h.select(11, 24)
+        h.c.open()
+        h.c.translate()
+        h.answer("እባክህ አስተካክለኝ")
         assertEquals(AiApplied.REPLACED, h.c.replace())
         assertEquals("Keep this. እባክህ አስተካክለኝ. After", h.ed.text.toString())
-        // The panel stays open (translate mode) with an empty box for the next one.
-        assertTrue(h.c.isOpen)
-        assertEquals("", h.c.input.text)
-        assertTrue(h.c.step is TranslateStep.Idle)
-        assertEquals(TranslateSource.NONE, h.c.source)
     }
 
-    @Test fun insertAppendsAtTheCursorAndNeverReplacesTheSource() {
-        val h = H("Keep this. Fix me please. After")
-        h.ed.selStart = 11
-        h.ed.selEnd = 24
-        h.adapter.onSelectionUpdate(11, 24, -1, -1)
+    @Test fun replaceStillFindsTheRangeAfterTheCursorMoved() {
+        val h = H("  Hello there  ")
         h.c.open()
         h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("እባክህ አስተካክለኝ"))
-        assertEquals(AiApplied.INSERTED, h.c.insert())
-        assertEquals("the selection is kept; the translation lands after it", "Keep this. Fix me please እባክህ አስተካክለኝ. After", h.ed.text.toString())
-    }
-
-    @Test fun editingTheSelectionTurnsItIntoTypedTextThatIsInserted() {
-        val h = H("abc def ghi")
-        h.ed.selStart = 4
-        h.ed.selEnd = 7
-        h.adapter.onSelectionUpdate(4, 7, -1, -1)
-        h.c.open()
-        h.type("!")
-        assertEquals(TranslateSource.TYPED, h.c.source)
-        assertFalse(h.c.replacesFieldText)
-        h.c.translate()
-        assertEquals("def!", h.sent().text)
-        h.actions.answer(0, FakeAiActions.ok("DEF!"))
-        assertEquals(AiApplied.INSERTED, h.c.insert())
-        assertEquals("abc def DEF! ghi", h.ed.text.toString())
-    }
-
-    @Test fun useLastSentenceFillsTheBoxAndReplaceReplacesTheSentence() {
-        val h = H("One. Two three ")
-        h.c.open()
-        assertEquals(0, h.ed.calls.count { it == "deleteSurroundingText" })
-        h.c.useLastSentence()
-        assertEquals(TranslateSource.SENTENCE, h.c.source)
-        assertEquals("Two three", h.c.input.text)
-        h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("ሁለት ሦስት"))
+        h.answer("ሰላም")
+        h.ed.userMovesCursor(1) // a tap elsewhere: the text is the same
+        h.report()
+        assertFalse(h.c.outOfDate)
         assertEquals(AiApplied.REPLACED, h.c.replace())
-        assertEquals("One. ሁለት ሦስት ", h.ed.text.toString())
+        assertEquals("  ሰላም  ", h.ed.text.toString())
     }
 
-    @Test fun replaceFailsWhenTheFieldChangedButInsertStillLands() {
-        val h = H("Hello. How are you")
+    @Test fun anEditAfterTheTapMakesTheResultOutOfDateAndReplaceDoesNothing() {
+        val h = H("Hello")
         h.c.open()
-        h.c.useLastSentence()
         h.c.translate()
-        h.ed.commitText("?") // the field changed meanwhile (another input method, the app)
-        h.actions.answer(0, FakeAiActions.ok("እንዴት ነህ"))
-        assertEquals(AiApplied.FAILED, h.c.replace())
-        assertEquals(AiNotice.INSERT_FAILED, h.c.notice)
-        assertEquals("nothing was inserted silently", "Hello. How are you?", h.ed.text.toString())
-        assertEquals(AiApplied.INSERTED, h.c.insert())
-        assertEquals("Hello. How are you? እንዴት ነህ", h.ed.text.toString())
-    }
-
-    @Test fun closingDropsTheTextAndCancelsTheCall() {
-        val h = H()
-        h.c.open()
-        h.type("Good morning")
+        h.answer("ሰላም")
+        assertTrue(h.c.canReplace)
+        h.typeInField(" there")
+        assertTrue(h.c.outOfDate)
+        assertFalse(h.c.canReplace)
+        val writes = h.ed.calls.count { it == "commitText" }
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("the newer text stays", "Hello there", h.ed.text.toString())
+        assertEquals(writes, h.ed.calls.count { it == "commitText" })
+        assertEquals("never re-sent by itself", 1, h.actions.submitted.size)
+        // Translate again reads what the field holds now.
         h.c.translate()
-        h.c.close()
-        assertFalse(h.c.isOpen)
-        assertTrue(h.actions.submitted.single().cancelled)
-        assertEquals("", h.c.input.text)
-        assertNull(h.c.fieldTyping())
-        h.actions.answer(0, FakeAiActions.ok("late"))
-        assertTrue(h.c.step is TranslateStep.Idle)
+        assertEquals("Hello there", h.sent().text)
+        assertFalse(h.c.outOfDate)
     }
 
-    @Test fun aNewFieldClosesThePanelAndRestartsTheDirection() {
-        val h = H()
+    @Test fun anEditWhileTheRequestRunsMarksTheResultOutOfDateWhenItArrives() {
+        val h = H("Hello")
         h.c.open()
-        h.c.chooseSource("am")
-        h.type("x")
-        h.c.onFieldStarted(InputProfile.DEFAULT, "com.other")
-        assertFalse(h.c.isOpen)
-        assertTrue(h.c.direction.isAuto)
-        h.c.open()
-        assertEquals("", h.c.input.text)
+        h.c.translate()
+        h.typeInField("!")
+        assertTrue(h.c.outOfDate)
+        assertFalse("the request is not cancelled", h.actions.submitted.single().cancelled)
+        h.answer("ሰላም")
+        assertTrue(h.c.step is TranslateStep.Result)
+        assertTrue(h.c.outOfDate)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("Hello!", h.ed.text.toString())
+        assertEquals(1, h.actions.submitted.size)
     }
 
-    @Test fun sensitiveFieldsNeverOpenIt() {
-        val h = H("secret")
-        h.c.onFieldStarted(InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD, 0, false, 0), "x")
+    /** Without an onUpdateSelection (an editor that does not report), Replace still reads the range back and refuses. */
+    @Test fun replaceReadsTheRangeBackEvenWithoutAReport() {
+        val h = H("Hello")
         h.c.open()
-        assertFalse(h.c.isOpen)
-        assertFalse(h.ed.calls.any { it == "getSelectedText" || it == "getTextBeforeCursor" })
-        assertEquals(0, h.refreshes)
+        h.c.translate()
+        h.answer("ሰላም")
+        h.ed.text.replace(0, 5, "Help!") // the app changed it; no report reached the keyboard
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("Help!", h.ed.text.toString())
+        assertTrue(h.c.outOfDate)
+    }
+
+    @Test fun theAppClearingTheFieldAfterSendMakesItOutOfDate() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.answer("ሰላም")
+        h.ed.text.setLength(0)
+        h.ed.userMovesCursor(0)
+        h.report()
+        assertTrue(h.c.outOfDate)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("", h.ed.text.toString())
+    }
+
+    @Test fun anEditorThatSelectsSomethingElseIsRefusedAndTheCursorGoesBack() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.answer("ሰላም")
+        h.ed.selectsShort = true
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("Hello", h.ed.text.toString())
+        assertEquals(5, h.ed.selStart)
+        assertEquals(5, h.ed.selEnd)
+        assertTrue(h.c.outOfDate)
+    }
+
+    @Test fun cursorMovesDoNotMakeItOutOfDateAndReportsReadOnlyWhileAResultIsShown() {
+        val h = H("Hello")
+        h.c.open()
+        h.ed.userMovesCursor(2)
+        h.report()
+        assertEquals("idle: nothing is read on a report", 0, h.reads())
+        h.c.translate()
+        h.answer("ሰላም")
+        h.ed.userMovesCursor(1)
+        h.report()
+        assertFalse(h.c.outOfDate)
+        h.typeInField("x")
+        assertTrue(h.c.outOfDate)
+        val reads = h.reads()
+        h.typeInField("y")
+        assertEquals("once out of date, reports read nothing", reads, h.reads())
     }
 
     // ------------------------------------------------------------ languages
@@ -204,79 +374,80 @@ class TranslateControllerTest {
         assertEquals("Detect · Tigrinya", h.c.sourceLabel("Detect"))
     }
 
-    @Test fun pickingLanguagesClosesTheListAndExplicitSourceIsSent() {
-        val h = H()
+    @Test fun pickedLanguagesAreSentAndRemembered() {
+        val h = H("Akkam")
         h.c.open()
         h.c.openPicker(TranslatePicker.SOURCE)
         assertEquals(TranslatePicker.SOURCE, h.c.picker)
-        assertNull("the keys are hidden while a list is shown", h.c.fieldTyping())
         h.c.chooseSource("om")
         assertEquals(TranslatePicker.NONE, h.c.picker)
         h.c.openPicker(TranslatePicker.DESTINATION)
         h.c.chooseDestination(mum)
         assertEquals(mapOf("om" to "p1"), (h.prefs as AiLanguagePrefs.InMemory).pairs)
-        h.type("Akkam")
         h.c.translate()
         assertEquals(AiTask.Translate(mum, "om"), h.sent().task)
     }
 
-    @Test fun tappingTheOpenSideAgainClosesItsList() {
+    @Test fun tappingTheOpenSideAgainClosesItsListAndBackStepsOut() {
         val h = H()
         h.c.open()
         h.c.openPicker(TranslatePicker.DESTINATION)
         h.c.openPicker(TranslatePicker.DESTINATION)
         assertEquals(TranslatePicker.NONE, h.c.picker)
         h.c.openPicker(TranslatePicker.SOURCE)
+        h.c.startSearch()
+        assertTrue(h.c.fieldTyping() != null)
+        assertTrue(h.c.back())
+        assertFalse(h.c.searching)
         assertTrue(h.c.back())
         assertEquals(TranslatePicker.NONE, h.c.picker)
+        assertFalse("translate mode itself: the service parks it", h.c.back())
         assertTrue(h.c.isOpen)
-        // Typing ends first; at the panel's top level back() returns false and the service parks it (ADR 0052).
-        h.c.startTyping()
-        assertTrue(h.c.back())
-        assertFalse(h.c.typing)
-        assertFalse("the top level: the service moves on", h.c.back())
-        assertTrue("and the panel itself is left open for it to park", h.c.isOpen)
-        h.c.close()
-        assertFalse(h.c.back())
     }
 
     @Test fun swapTurnsTheDirectionAroundAndRemembersIt() {
-        val h = H(keyboard = "am")
+        val h = H("Hello", keyboard = "am")
         h.c.open()
         h.c.swap()
         assertEquals("en", h.c.direction.source)
         assertEquals("am", h.c.destination.language)
         assertEquals("lang:am", (h.prefs as AiLanguagePrefs.InMemory).pairs["en"])
-        h.type("Hello")
         h.c.translate()
         assertEquals(AiTask.Translate(AiLanguages.plain("am"), "en"), h.sent().task)
     }
 
-    @Test fun swapAfterADetectedSourceUsesTheDetectedLanguage() {
-        val h = H(keyboard = "en")
+    @Test fun swapAfterADetectedSourceUsesTheDetectedLanguageAndMarksTheResultOutOfDate() {
+        val h = H("ሰላም ነህ", keyboard = "en")
         h.c.open()
-        h.type("ሰላም ነህ")
         h.c.translate()
         assertEquals(AiTask.Translate(AiLanguages.plain("am"), null), h.sent().task)
-        // The keyboard said English; the server detected Tigrinya. The header and the direction line follow the server.
         h.actions.answer(0, AiOutcome.Success(AiResult("ሰላም", language = "am", sourceLanguage = "ti")))
         assertEquals("ti", h.c.detected)
         assertEquals("Detect · Tigrinya", h.c.sourceLabel("Detect"))
         h.c.swap()
         assertEquals("the destination becomes the source", "am", h.c.direction.source)
         assertEquals("the detected source becomes the destination", "ti", h.c.destination.language)
-        assertTrue("a new direction resets the output", h.c.step is TranslateStep.Idle)
-        assertNull(h.c.detected)
+        assertTrue(h.c.step is TranslateStep.Result)
+        assertTrue("a new direction makes the result out of date", h.c.outOfDate)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+        assertEquals("ሰላም ነህ", h.ed.text.toString())
+        assertEquals(1, h.actions.submitted.size)
     }
 
-    @Test fun changingALanguageResetsTheOutputAndCancelsARunningCall() {
-        val h = H()
+    @Test fun aNewDestinationOrSourceMarksTheResultOutOfDate() {
+        val h = H("Hello")
         h.c.open()
-        h.type("Hello")
         h.c.translate()
+        h.answer("ሰላም")
         h.c.chooseDestination(AiLanguages.plain("ti"))
-        assertTrue(h.actions.submitted.single().cancelled)
-        assertTrue(h.c.step is TranslateStep.Idle)
+        assertTrue(h.c.outOfDate)
+        assertFalse(h.c.canReplace)
+        h.c.translate()
+        assertEquals(AiLanguages.plain("ti"), (h.sent().task as AiTask.Translate).destination)
+        h.answer("ሰላም")
+        assertFalse(h.c.outOfDate)
+        h.c.chooseSource("en")
+        assertTrue(h.c.outOfDate)
     }
 
     @Test fun anAppRuleIsTheDefaultDestination() {
@@ -287,268 +458,161 @@ class TranslateControllerTest {
         assertEquals("Amharic", h.c.destination.label)
     }
 
-    // ------------------------------------------------------------ the box
-
-    @Test fun typingFillsTheBoxCheaplyAndClearEmptiesIt() {
-        val h = H()
-        h.c.open()
-        val before = h.changes
-        h.type("Sel")
-        h.type("am")
-        assertEquals("Selam", h.c.input.text)
-        assertEquals(TranslateSource.TYPED, h.c.source)
-        assertEquals("keys only repaint the box", before, h.changes)
-        assertEquals(2, h.inputChanges)
-        assertTrue(h.c.canTranslate)
-        h.backspace()
-        assertEquals("Sela", h.c.input.text)
-        h.c.clearInput()
-        assertEquals("", h.c.input.text)
-        assertEquals(TranslateSource.NONE, h.c.source)
-        assertFalse(h.c.canTranslate)
-        assertTrue(h.actions.submitted.isEmpty())
-    }
-
-    @Test fun anEditAfterAResultResetsTheOutput() {
-        val h = H()
-        h.c.open()
-        h.type("Hello")
-        h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        assertTrue(h.c.step is TranslateStep.Result)
-        h.type("!")
-        assertTrue(h.c.step is TranslateStep.Idle)
-        assertEquals(1, h.actions.submitted.size)
-    }
-
-    @Test fun theKeysComeUpOnATapAndGiveWayWhenTranslateIsSent() {
-        val h = H()
-        h.c.open()
-        assertFalse("the panel is shown first, the keys are not", h.c.typing)
-        h.c.startTyping()
-        assertTrue(h.c.typing)
-        h.type("Hello")
-        h.c.translate()
-        assertFalse("sent: the keys give way to the output", h.c.typing)
-        assertNull(h.c.fieldTyping())
-        h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        h.c.startTyping()
-        assertTrue("a tap in the box brings them back", h.c.typing)
-        h.type("!") // an edit drops the stale output
-        assertTrue(h.c.step is TranslateStep.Idle)
-        h.c.translate()
-        assertFalse("a new send hides them again", h.c.typing)
-        h.c.cancel()
-        h.c.startTyping()
-        h.c.endTyping()
-        assertFalse(h.c.typing)
-        h.c.close()
-        assertFalse(h.c.typing)
-    }
-
-    @Test fun enterOnTheKeysTranslatesAndHidesTheKeys() {
-        val h = H()
-        h.c.open()
-        h.c.startTyping()
-        h.type("Hello")
-        h.c.fieldTyping()!!.submit()
-        assertEquals(1, h.actions.submitted.size)
-        assertFalse(h.c.typing)
-    }
-
-    @Test fun parkingKeepsTheBoxTheDirectionAndTheOutputAndOpenResumesWithoutReadingAgain() {
-        val h = H("Draft text")
-        h.c.open()
-        h.c.chooseDestination(h.c.destinationChoices().first { it.language == "om" })
-        h.c.startTyping()
-        h.type("Hello")
-        h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("Akkam"))
-        assertTrue(h.c.hasSession)
-        h.ed.selStart = 0
-        h.ed.selEnd = 5 // the host changed meanwhile: resuming must not read the field again
-        h.c.park()
-        assertFalse(h.c.isOpen)
-        assertTrue(h.c.parked)
-        assertNull("parked: the keys are not routed to the box", h.c.fieldTyping())
-        h.c.open()
-        assertTrue(h.c.isOpen)
-        assertFalse(h.c.parked)
-        assertEquals("Hello", h.c.input.text)
-        assertEquals(TranslateSource.TYPED, h.c.source)
-        assertEquals("om", h.c.destination.language)
-        assertTrue("the result is as it was", (h.c.step as TranslateStep.Result).shownText == "Akkam")
-        assertEquals("the host's text was not touched or re-sent", 1, h.actions.submitted.size)
-    }
-
-    @Test fun parkingWithNothingToKeepJustCloses() {
-        val h = H()
-        h.c.open()
-        h.c.park()
-        assertFalse(h.c.isOpen)
-        assertFalse(h.c.parked)
-        assertFalse(h.c.hasSession)
-    }
-
-    @Test fun aRequestKeepsRunningWhileParkedAndItsAnswerIsWaitingOnReturn() {
-        val h = H()
-        h.c.open()
-        h.c.startTyping()
-        h.type("Hello")
-        h.c.translate()
-        assertTrue(h.c.busy)
-        h.c.park()
-        assertTrue("not silently dropped", h.c.busy)
-        h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        h.c.open()
-        assertEquals("ሰላም", (h.c.step as TranslateStep.Result).shownText)
-    }
-
-    @Test fun hidingTheKeyboardCancelsTheRunningCallButKeepsTheBox() {
-        val h = H()
-        h.c.open()
-        h.c.startTyping()
-        h.type("Hello")
-        h.c.translate()
-        h.c.park()
-        h.c.onKeyboardHidden()
-        assertFalse(h.c.busy)
-        assertTrue(h.c.step is TranslateStep.Idle)
-        assertEquals("Hello", h.c.input.text)
-        assertTrue(h.c.parked)
-        h.c.discard()
-        assertEquals("", h.c.input.text)
-        assertFalse(h.c.parked)
-        assertFalse(h.c.hasSession)
-    }
-
-    @Test fun aNewFieldDropsTheParkedSession() {
-        val h = H()
-        h.c.open()
-        h.c.startTyping()
-        h.type("Hello")
-        h.c.park()
-        h.c.onFieldStarted(InputProfile.DEFAULT, "com.example.other")
-        assertFalse(h.c.parked)
-        h.c.open()
-        assertEquals("", h.c.input.text)
-    }
-
-    @Test fun anEmptyCommitIsNotAnEdit() {
-        val h = H()
-        h.c.open()
-        h.type("Hello")
-        h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("ሰላም"))
-        h.c.input.sink.apply(ComposerUpdate()) // the composer's commit of an empty composition
-        assertTrue(h.c.step is TranslateStep.Result)
-    }
-
-    // ------------------------------------------------------------ translate
-
-    @Test fun translateSendsTheBoxAndShowsTheResultWithoutInserting() {
-        val h = H("Field text")
-        h.c.open()
-        h.type("Good morning")
-        h.c.translate()
-        assertTrue(h.c.step is TranslateStep.Working)
-        assertTrue(h.c.busy)
-        val sent = h.sent()
-        assertEquals("Good morning", sent.text)
-        assertEquals(AiTask.Translate(AiLanguages.plain("am"), null), sent.task)
-        assertEquals("key-1", sent.requestId)
-        h.c.translate() // one at a time
-        assertEquals(1, h.actions.submitted.size)
-        h.actions.answer(0, FakeAiActions.ok("እንደምን አደርክ"))
-        assertEquals("እንደምን አደርክ", h.result().shownText)
-        assertEquals("Field text", h.ed.text.toString())
-        assertFalse(h.ed.calls.any { it.startsWith("commitText") })
-    }
-
-    @Test fun nothingInTheBoxIsALocalFailure() {
-        val h = H()
-        h.c.open()
-        h.c.translate()
-        assertEquals(AiFailure.NothingToProcess, h.failure())
-        h.type(" ")
-        h.c.translate()
-        assertEquals(AiFailure.NothingToProcess, h.failure())
-        assertTrue(h.actions.submitted.isEmpty())
-    }
-
-    @Test fun tooLongIsRefusedLocally() {
-        val h = H()
-        h.c.open()
-        h.type("x".repeat(TranslateController.MAX_TEXT + 1))
-        assertFalse(h.c.canTranslate)
-        h.c.translate()
-        assertEquals(AiFailure.TooLong, h.failure())
-        assertTrue(h.actions.submitted.isEmpty())
-    }
-
-    @Test fun enterTranslatesThenInserts() {
-        val h = H("")
-        h.c.open()
-        h.c.onEnter() // empty: nothing
-        assertTrue(h.actions.submitted.isEmpty())
-        h.c.startTyping()
-        h.type("Thanks")
-        h.c.fieldTyping()!!.submit()
-        assertEquals("Thanks", h.sent().text)
-        h.c.onEnter() // working: ignored
-        assertEquals(1, h.actions.submitted.size)
-        h.actions.answer(0, FakeAiActions.ok("አመሰግናለሁ"))
-        h.c.onEnter()
-        assertEquals("አመሰግናለሁ", h.ed.text.toString())
-        assertTrue(h.ed.actions.isEmpty() && h.ed.keys.isEmpty()) // nothing pressed the host's Enter or Send
-    }
-
-    @Test fun alternativesCanBePickedCopiedAndInserted() {
-        val h = H("")
-        h.c.open()
-        h.type("Send it")
-        h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("main", AiAlternative("to a woman", "alt-f")))
-        h.c.selectAlternative(0)
-        assertEquals("alt-f", h.result().shownText)
-        h.c.copy()
-        assertEquals(listOf("alt-f"), h.clipboard)
-        assertEquals(AiNotice.COPIED, h.c.notice)
-        h.c.insert()
-        assertEquals("alt-f", h.ed.text.toString())
-    }
-
     @Test fun theResultKeepsTheServersLanguageForItsDirection() {
-        val h = H()
+        val h = H("Hello")
         h.c.open()
         h.c.chooseDestination(AiLanguages.plain("ar"))
-        h.type("Hello")
         h.c.translate()
         h.actions.answer(0, AiOutcome.Success(AiResult("مرحبا", language = "ar")))
         assertEquals("ar", h.result().language)
         assertTrue(AiLanguages.isRtl(h.result().language))
     }
 
-    // ------------------------------------------------------------ cancel, errors, retry
+    @Test fun alternativesCanBePickedAndTheChosenOneReplaces() {
+        val h = H("Send it")
+        h.c.open()
+        h.c.translate()
+        h.actions.answer(0, FakeAiActions.ok("main", AiAlternative("to a woman", "alt-f")))
+        h.c.selectAlternative(0)
+        assertEquals("alt-f", h.result().shownText)
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("alt-f", h.ed.text.toString())
+    }
 
-    @Test fun cancelAbortsAndKeepsTheText() {
+    // ------------------------------------------------------------ closing, parking, fields
+
+    @Test fun closeDropsTheResultAndCancelsTheCall() {
+        val h = H("Good morning")
+        h.c.open()
+        h.c.translate()
+        h.c.close()
+        assertFalse(h.c.isOpen)
+        assertTrue(h.actions.submitted.single().cancelled)
+        assertNull(h.c.target)
+        h.answer("late")
+        assertTrue(h.c.step is TranslateStep.Idle)
+        h.c.open()
+        assertTrue("opens fresh", h.c.step is TranslateStep.Idle)
+        assertFalse(h.c.hasSession)
+    }
+
+    @Test fun closeAfterAResultForgetsIt() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.answer("ሰላም")
+        h.c.close()
+        assertTrue(h.c.step is TranslateStep.Idle)
+        assertNull(h.c.target)
+        assertFalse(h.c.parked)
+        assertFalse(h.c.hasSession)
+    }
+
+    @Test fun sensitiveAndNoAiFieldsNeverOpenIt() {
+        val profiles = listOf(
+            InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD, 0, false, 0),
+            InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_WEB_PASSWORD, 0, false, 0),
+            InputProfile.from(T.TYPE_CLASS_NUMBER or T.TYPE_NUMBER_VARIATION_PASSWORD, 0, false, 0),
+            // A "hidden" password field: a visible-password field the app names as a password.
+            InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0, false, 0, "Password"),
+            // Incognito (no personalised learning): AI is off.
+            InputProfile.from(T.TYPE_CLASS_TEXT, android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING, false, 0),
+            InputProfile.from(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, 0, false, 0),
+        )
+        for (p in profiles) {
+            val h = H("secret", profile = p, clip = FakeClipboard(ClipAvailability.TEXT, "x"))
+            assertFalse(p.allowsAi)
+            h.c.open()
+            assertFalse(h.c.isOpen)
+            h.c.translate()
+            h.c.pasteCopiedMessage()
+            assertTrue(h.actions.submitted.isEmpty())
+            assertEquals(0, h.reads())
+            assertEquals(0, h.refreshes)
+            assertEquals(0, h.clip.descriptionReads)
+        }
+    }
+
+    @Test fun aNewFieldClosesTranslateAndRestartsTheDirection() {
+        val h = H("x")
+        h.c.open()
+        h.c.chooseSource("am")
+        h.c.translate()
+        h.c.onFieldStarted(InputProfile.DEFAULT, "com.other")
+        assertFalse(h.c.isOpen)
+        assertTrue(h.c.direction.isAuto)
+        assertTrue(h.actions.submitted.single().cancelled)
+        h.answer("late")
+        assertTrue("a late answer never lands", h.c.step is TranslateStep.Idle)
+    }
+
+    @Test fun parkingKeepsTheResultAndOpenResumesWithoutSending() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.answer("ሰላም")
+        h.c.park()
+        assertFalse(h.c.isOpen)
+        assertTrue(h.c.parked)
+        assertTrue(h.c.hasSession)
+        h.c.open()
+        assertTrue(h.c.isOpen)
+        assertEquals("ሰላም", h.result().shownText)
+        assertEquals(1, h.actions.submitted.size)
+        assertEquals(AiApplied.REPLACED, h.c.replace())
+        assertEquals("ሰላም", h.ed.text.toString())
+    }
+
+    @Test fun anEditWhileParkedIsSeenOnReturn() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.answer("ሰላም")
+        h.c.park()
+        h.ed.commitText(" 😀") // the emoji panel typed into the field; no report reached translate
+        h.c.open()
+        assertTrue(h.c.outOfDate)
+        assertEquals(AiApplied.ORIGINAL_CHANGED, h.c.replace())
+    }
+
+    @Test fun parkingWithNothingToKeepJustCloses() {
         val h = H()
         h.c.open()
-        h.type("Hello")
+        h.c.park()
+        assertFalse(h.c.parked)
+        assertFalse(h.c.isOpen)
+    }
+
+    @Test fun aRequestKeepsRunningWhileParkedAndHidingTheKeyboardCancelsIt() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.c.park()
+        assertFalse(h.actions.submitted.single().cancelled)
+        h.c.open()
+        assertTrue(h.c.step is TranslateStep.Working)
+        h.c.onKeyboardHidden()
+        assertTrue(h.actions.submitted.single().cancelled)
+        assertTrue(h.c.step is TranslateStep.Idle)
+    }
+
+    // ------------------------------------------------------------ cancel, errors, retry
+
+    @Test fun cancelAbortsAndTheCardIsIdleAgain() {
+        val h = H("Hello")
+        h.c.open()
         h.c.translate()
         h.c.cancel()
         assertTrue(h.actions.submitted.single().cancelled)
         assertTrue(h.c.step is TranslateStep.Idle)
-        assertEquals("Hello", h.c.input.text)
-        h.actions.answer(0, FakeAiActions.ok("late"))
+        h.answer("late")
         assertTrue(h.c.step is TranslateStep.Idle)
     }
 
     @Test fun retryAfterANetworkErrorReusesTheKeyAndText() {
         for (f in listOf(AiFailure.Timeout, AiFailure.Offline, AiFailure.Busy())) {
-            val h = H()
+            val h = H("Hello")
             h.c.open()
-            h.type("Hello")
             h.c.translate()
             h.actions.answer(0, FakeAiActions.fail(f))
             assertSame(f, h.failure())
@@ -561,27 +625,45 @@ class TranslateControllerTest {
         }
     }
 
+    @Test fun retryAfterTheFieldChangedReadsItAgainWithANewKey() {
+        val h = H("Hello")
+        h.c.open()
+        h.c.translate()
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.Timeout))
+        h.typeInField(" there")
+        h.c.retry()
+        assertEquals("Hello there", h.sent().text)
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+    }
+
     @Test fun retryAfterOtherFailuresUsesANewKey() {
         for (f in listOf(AiFailure.ServiceUnavailable, AiFailure.GuardrailFailed)) {
-            val other = H()
-            other.c.open()
-            other.type("Hello")
-            other.c.translate()
-            other.actions.answer(0, FakeAiActions.fail(f))
-            other.c.retry()
-            assertNotEquals(other.actions.submitted[0].request.requestId, other.actions.submitted[1].request.requestId)
+            val h = H("Hello")
+            h.c.open()
+            h.c.translate()
+            h.actions.answer(0, FakeAiActions.fail(f))
+            h.c.retry()
+            assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
         }
-        val h = H()
+    }
+
+    @Test fun aRetryBlockedOfflineKeepsTheKeyDecisionOfTheSentRequest() {
+        val h = H("Hello")
         h.c.open()
-        h.type("Hello")
         h.c.translate()
-        h.actions.answer(0, FakeAiActions.fail(AiFailure.GuardrailFailed))
+        h.actions.answer(0, FakeAiActions.fail(AiFailure.ServiceUnavailable))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
         h.c.retry()
-        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
-        h.actions.answer(1, FakeAiActions.ok("ሰላም"))
-        h.c.translate() // Translate again after a result: another request, a new key
-        assertEquals(3, h.actions.submitted.size)
-        assertNotEquals(h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
+        assertEquals(AiFailure.Offline, h.failure())
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertNotEquals("the server would replay its failure", h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
+        h.actions.answer(1, FakeAiActions.fail(AiFailure.Timeout))
+        h.actions.availability = AiAvailability(block = AiBlock.OFFLINE)
+        h.c.retry()
+        h.actions.availability = AiAvailability()
+        h.c.retry()
+        assertEquals("an unanswered request keeps its key", h.actions.submitted[1].request.requestId, h.actions.submitted[2].request.requestId)
     }
 
     @Test fun everyServerFailureIsShownAndKeepsTheFieldUntouched() {
@@ -593,7 +675,6 @@ class TranslateControllerTest {
         for (f in failures) {
             val h = H("Field")
             h.c.open()
-            h.type("Hello")
             h.c.translate()
             h.actions.answer(0, FakeAiActions.fail(f))
             assertSame(f, h.failure())
@@ -601,7 +682,7 @@ class TranslateControllerTest {
         }
     }
 
-    @Test fun blockedStatesShowBeforeAnythingIsSentAndMakeNoCall() {
+    @Test fun blockedStatesShowBeforeAnythingIsReadOrSent() {
         val cases = mapOf(
             AiBlock.OFFLINE to AiFailure.Offline,
             AiBlock.SIGNED_OUT to AiFailure.SignInRequired,
@@ -609,15 +690,14 @@ class TranslateControllerTest {
         )
         for ((block, failure) in cases) {
             val a = FakeAiActions().apply { availability = AiAvailability(block = block) }
-            val h = H(actions = a)
+            val h = H("Hello", actions = a)
             h.c.open()
             assertEquals(failure, h.c.blocker)
-            h.type("Hello")
             assertEquals("offline may be retried", block == AiBlock.OFFLINE, h.c.canTranslate)
             h.c.translate()
             assertEquals(failure, h.failure())
             assertTrue(a.submitted.isEmpty())
-            // Back online / signed in: Retry goes through.
+            assertEquals("a blocked tap reads nothing", 0, h.reads())
             a.availability = AiAvailability()
             h.c.retry()
             assertEquals(1, a.submitted.size)
@@ -626,203 +706,90 @@ class TranslateControllerTest {
 
     @Test fun aPlanWithoutTranslationShowsTheUpgradeLinkAndSendsNothing() {
         val a = FakeAiActions().apply { availability = AiAvailability(entitled = setOf(AiTaskKind.GRAMMAR)) }
-        val h = H(actions = a)
+        val h = H("Hello", actions = a)
         h.c.open()
         assertEquals(AiFailure.NotEntitled, h.c.blocker)
         assertEquals(AiLink.UPGRADE, h.c.blocker!!.link)
-        h.type("Hello")
         assertFalse(h.c.canTranslate)
         h.c.translate()
         assertEquals(AiFailure.NotEntitled, h.failure())
         assertTrue(a.submitted.isEmpty())
     }
 
-    @Test fun aLateAnswerAfterTheFieldChangedNeverLands() {
-        val h = H()
+    @Test fun eachTapIsOneRequestOfOneTranslateAction() {
+        val h = H("Hello")
         h.c.open()
-        h.type("Hello")
         h.c.translate()
-        h.c.onFieldStarted(InputProfile.DEFAULT, "other.app")
-        h.actions.answer(0, FakeAiActions.ok("late"))
-        assertFalse(h.c.isOpen)
-        assertTrue(h.c.step is TranslateStep.Idle)
+        h.answer("ሰላም")
+        h.typeInField("!")
+        h.c.translate()
+        h.answer("ሰላም!")
+        assertEquals(2, h.actions.submitted.size)
+        assertTrue(h.actions.submitted.all { it.request.task is AiTask.Translate })
+        assertNotEquals(h.actions.submitted[0].request.requestId, h.actions.submitted[1].request.requestId)
     }
 
-    // ------------------------------------------------------------ the keys type into the box
+    // ------------------------------------------------------------ the copied message (T8.13)
 
-    @Test fun theKeysTypeIntoTheBoxNotTheFieldAndNeverSend() {
-        val ed = FakeEditor("Field")
-        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 5, 5) }
-        val actions = FakeAiActions()
-        lateinit var kc: KeyboardController
-        val tc = TranslateController(actions, EditorAiAccess(adapter) { kc.commitComposition() }, { it() }, {}, { "en" })
-        kc = KeyboardController(adapter, DefaultEnabledLanguages, InMemoryModePreferences(), WordLearningSink.None) {}
-        kc.fieldTyping = { tc.fieldTyping() }
-        adapter.onCompositionAbandoned = { kc.onCompositionAbandoned() }
-        kc.startField(InputProfile.DEFAULT)
-        tc.onFieldStarted(InputProfile.DEFAULT, "x")
-        tc.open()
-        tc.startTyping()
-        val keys = kc.layout.rows.flatten()
-        for (ch in "hi") kc.onKey(keys.first { it.kind == KeyKind.CHAR && it.text.equals(ch.toString(), ignoreCase = true) })
-        kc.onKey(keys.first { it.kind == KeyKind.SPACE })
-        ed.deliver(adapter)
-        assertEquals("hi ", tc.input.text.lowercase())
-        assertEquals("Field", ed.text.toString())
-        assertTrue("typing never sends", actions.submitted.isEmpty())
-        kc.onKey(keys.first { it.kind == KeyKind.ENTER })
-        assertEquals("Enter translates", 1, actions.submitted.size)
-        assertEquals("Field", ed.text.toString())
-        tc.close()
-        kc.onKey(keys.first { it.kind == KeyKind.CHAR && it.isLetter })
-        ed.deliver(adapter)
-        assertNotEquals("after close the keys type into the field again", "Field", ed.text.toString())
-    }
-
-    // ------------------------------------------------------------ T8.13 paste copied message
-
-    @Test fun theClipboardIsProbedByDescriptionOnOpenAndNeverReadUntilTheTap() {
-        val h = H("", clip = FakeClipboard(ClipAvailability.TEXT, "Are you coming tonight?"))
+    @Test fun theClipboardIsProbedByDescriptionOnOpenAndReadOnlyOnTheTap() {
+        val h = H(clip = FakeClipboard(ClipAvailability.TEXT, "ሰላም ነህ"))
         h.c.open()
         assertEquals(ClipAvailability.TEXT, h.c.clip)
-        assertEquals(1, h.clip.descriptionReads)
         assertEquals(0, h.clip.contentReads)
-        assertEquals("", h.c.input.text)
-        assertTrue(h.actions.submitted.isEmpty())
-    }
-
-    @Test fun pastingFillsTheBoxAndTranslatesAtOnce() {
-        val h = H("", clip = FakeClipboard(ClipAvailability.TEXT, "Are you coming tonight?"))
-        h.c.open()
         h.c.pasteCopiedMessage()
         assertEquals(1, h.clip.contentReads)
-        assertEquals("Are you coming tonight?", h.c.input.text)
-        assertTrue(h.c.step is TranslateStep.Working)
-        assertEquals("Are you coming tonight?", h.sent().text)
-        h.actions.answer(0, FakeAiActions.ok("ዛሬ ማታ ትመጣለህ?"))
-        assertEquals("ዛሬ ማታ ትመጣለህ?", h.result().shownText)
-        assertEquals("nothing was inserted into the field", "", h.ed.text.toString())
+        assertEquals("ሰላም ነህ", h.sent().text)
+        assertEquals("the field is not read for a copied message", 0, h.reads())
+        h.answer("Hi")
+        assertTrue(h.result().target is TranslateTarget.Clipboard)
+        assertFalse("a copied message is copied, never replaced", h.c.canReplace)
+        assertEquals(AiApplied.FAILED, h.c.replace())
+        h.c.copy()
+        assertEquals(listOf("Hi"), h.clipboard)
+        assertEquals(AiNotice.COPIED, h.c.notice)
+        // Typing a reply does not make it out of date.
+        h.typeInField("ok")
+        assertFalse(h.c.outOfDate)
+        h.c.dismissResult()
+        assertTrue(h.c.step is TranslateStep.Idle)
     }
 
     @Test fun aSensitiveOrEmptyClipIsNeverRead() {
         for (state in listOf(ClipAvailability.SENSITIVE, ClipAvailability.NONE)) {
-            val h = H("", clip = FakeClipboard(state, "123456"))
+            val h = H(clip = FakeClipboard(state, "x"))
             h.c.open()
             h.c.pasteCopiedMessage()
-            assertEquals(state, h.c.clip)
             assertEquals(0, h.clip.contentReads)
-            assertEquals("", h.c.input.text)
             assertTrue(h.actions.submitted.isEmpty())
         }
     }
 
-    @Test fun aClipThatTurnedSensitiveBetweenProbeAndTapReadsNothing() {
-        val h = H("", clip = FakeClipboard(ClipAvailability.TEXT, "secret"))
+    @Test fun aClipThatTurnedEmptyReadsNothingAndProbesAgain() {
+        val clip = FakeClipboard(ClipAvailability.TEXT, null)
+        val h = H(clip = clip)
         h.c.open()
-        h.clip.state = ClipAvailability.SENSITIVE
-        h.c.pasteCopiedMessage() // the fake returns null for a sensitive clip, as the system implementation does
-        assertEquals("", h.c.input.text)
-        assertEquals(ClipAvailability.SENSITIVE, h.c.clip)
+        h.c.pasteCopiedMessage()
+        assertTrue(h.actions.submitted.isEmpty())
+        clip.state = ClipAvailability.NONE
+        h.c.pasteCopiedMessage()
         assertTrue(h.actions.submitted.isEmpty())
     }
 
-    @Test fun pasteIsIgnoredWhileTheBoxHasText() {
-        val h = H("", clip = FakeClipboard(ClipAvailability.TEXT, "copied"))
-        h.c.open()
-        h.type("mine")
-        h.c.pasteCopiedMessage()
-        assertEquals("mine", h.c.input.text)
-        assertEquals(0, h.clip.contentReads)
-    }
-
-    @Test fun pastingWhileOfflineShowsTheBlockerAndSendsNothing() {
-        val h = H("", clip = FakeClipboard(ClipAvailability.TEXT, "copied"))
-        h.actions.availability = h.actions.availability.copy(block = AiBlock.OFFLINE)
+    @Test fun pastingWhileOfflineShowsTheBlockerAndReadsNothing() {
+        val a = FakeAiActions().apply { availability = AiAvailability(block = AiBlock.OFFLINE) }
+        val h = H(actions = a, clip = FakeClipboard(ClipAvailability.TEXT, "x"))
         h.c.open()
         h.c.pasteCopiedMessage()
-        assertEquals("copied", h.c.input.text)
         assertEquals(AiFailure.Offline, h.failure())
-        assertTrue(h.actions.submitted.isEmpty())
-    }
-
-    @Test fun clearingTheBoxProbesTheClipboardAgain() {
-        val h = H("", clip = FakeClipboard(ClipAvailability.NONE))
-        h.c.open()
-        h.clip.state = ClipAvailability.TEXT
-        h.type("x")
-        h.c.clearInput()
-        assertEquals(ClipAvailability.TEXT, h.c.clip)
         assertEquals(0, h.clip.contentReads)
+        assertTrue(a.submitted.isEmpty())
     }
 
-    // ------------------------------------------------------------ ADR 0052: park and resume
-
-    @Test fun parkingKeepsTheTextTheDirectionAndTheResultForTheReturn() {
-        val h = H("Field")
+    @Test fun aLongCopiedMessageIsCapped() {
+        val h = H(clip = FakeClipboard(ClipAvailability.TEXT, "x".repeat(TranslateController.MAX_TEXT + 50)))
         h.c.open()
-        h.c.startTyping()
-        h.type("Thanks")
-        h.c.chooseDestination(AiDestination("lang:am", "Amharic", "am"))
-        assertTrue(h.c.hasSession)
-        h.c.park()
-        assertFalse(h.c.isOpen)
-        assertFalse("typing ends when the panel leaves", h.c.typing)
-        assertNull("the keys type into the host again", h.c.fieldTyping())
-        h.c.open()
-        assertTrue(h.c.isOpen)
-        assertEquals("Thanks", h.c.input.text)
-        assertEquals("am", h.c.destination.language)
-        h.c.translate()
-        h.actions.answer(0, FakeAiActions.ok("አመሰግናለሁ"))
-        h.c.park()
-        h.c.open()
-        assertEquals("the result is still there", "አመሰግናለሁ", h.result().result.text)
-    }
-
-    @Test fun anEmptyPanelHasNothingToKeepAndOpensFresh() {
-        val h = H("Field")
-        h.c.open()
-        assertFalse(h.c.hasSession)
-        h.c.park()
-        h.c.open()
-        assertTrue(h.c.isOpen)
-    }
-
-    @Test fun aRunningTranslationKeepsRunningWhileParkedAndShowsOnReturn() {
-        val h = H("Field")
-        h.c.open()
-        h.c.startTyping()
-        h.type("Good morning")
-        h.c.translate()
-        h.c.park()
-        assertTrue("a pending request is not dropped by leaving", h.c.hasSession)
-        assertFalse(h.actions.submitted[0].cancelled)
-        h.actions.answer(0, FakeAiActions.ok("እንደምን አደርክ"))
-        h.c.open()
-        assertEquals("እንደምን አደርክ", h.result().result.text)
-    }
-
-    @Test fun hidingTheKeyboardCancelsTheCallButKeepsTheText() {
-        val h = H("Field")
-        h.c.open()
-        h.c.startTyping()
-        h.type("Good morning")
-        h.c.translate()
-        h.c.onKeyboardHidden()
-        assertTrue(h.actions.submitted[0].cancelled)
-        assertEquals("Good morning", h.c.input.text)
-        assertTrue(h.c.step is TranslateStep.Idle)
-        h.c.discard()
-        assertEquals("", h.c.input.text)
-        assertFalse(h.c.hasSession)
-    }
-
-    @Test fun backStepsFromTypingToThePanelThenLeaves() {
-        val h = H("Field")
-        h.c.open()
-        h.c.startTyping()
-        assertTrue(h.c.back())
-        assertFalse(h.c.typing)
-        assertFalse("the panel's own back is the service's (it parks the task)", h.c.back())
+        h.c.pasteCopiedMessage()
+        assertEquals(TranslateController.MAX_TEXT, h.sent().text.length)
+        assertTrue(h.c.target!!.capped)
     }
 }

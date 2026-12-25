@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U4.4: Sign in and Account. DRAFT (rule N9): Tigrinya, not yet reviewed by the native-speaker panel. -->
+<resources>
+    <string name="si_chooser_title">ናብ ዜኪ እተው</string>
+    <string name="si_chooser_body">መደብካ፣ ናይ AI ክረዲትካን ናይ ምስጢራዊ ቃል ባክአፕካን ኣብ ዝኾነ ተሌፎን ሓድግ። ምጽሓፍ ብዘይ ኣካውንት ይሰርሕ።</string>
+    <string name="si_continue_phone">ብተሌፎን ቀጽል</string>
+    <string name="si_continue_email">ብኢሜይል ቀጽል</string>
+    <string name="si_terms">ብምቕጻልካ %1$s ከምኡ %2$s ትቕበል።</string>
+    <string name="si_terms_link">ውዕል ኣጠቓቕማ</string>
+    <string name="si_privacy_link">መብርሂ ግላዊነት</string>
+    <string name="si_not_now">ሕጂ ኣይኮነን</string>
+    <string name="si_close">ዕጾ</string>
+    <string name="acct_plan_label">ዕቅድኻ</string>
+    <string name="acct_get_premium">ፕሪሚየም ርከብ</string>
+    <string name="acct_ai_today">ናይ AI ተግባራት ሎሚ</string>
+    <string name="acct_ai_credits">ናይ AI ክረዲት</string>
+    <string name="acct_profile_signed_in">ኣትኻ</string>
+    <string name="acct_menu_plans">መደባትን ክፍሊትን</string>
+    <string name="acct_menu_history">ታሪኽ ክረዲት</string>
+    <string name="acct_menu_history_summary">ዝገዛእካዮ፣ ዝረኸብካዮን ዝተጠቀምካዮን ክረዲት</string>
+    <string name="acct_menu_backup">ባክአፕ ናይ ምስጢራዊ ቃል</string>
+    <string name="acct_menu_backup_summary">ካዝናኻ፣ ብምስጢር ዝተሰማምዐ</string>
+</resources>

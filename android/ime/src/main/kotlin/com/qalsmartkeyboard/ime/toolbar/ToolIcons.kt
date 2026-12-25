@@ -1,5 +1,7 @@
 package com.qalsmartkeyboard.ime.toolbar
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Paint
@@ -7,14 +9,21 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import androidx.annotation.DrawableRes
 import androidx.core.graphics.PathParser
-import kotlin.math.cos
-import kotlin.math.sin
+import com.qalsmartkeyboard.ime.R
+import java.util.EnumMap
+import org.xmlpull.v1.XmlPullParser
 
 /**
- * The keyboard's one icon family (ADR 0035): outline icons on a 24-unit grid with a 2-unit stroke and round caps, drawn
- * with whatever colour the caller passes (the theme's strip or key tokens). No image resources, no icon library: each
- * icon is a few `Path`s built once and scaled on the canvas, so drawing allocates nothing.
+ * The keyboard's one icon family (ADR 0035, ADR 0053): outline icons on a 24-unit grid with round caps, drawn with
+ * whatever colour the caller passes (the theme's strip or key tokens), so every icon is tinted at runtime.
+ *
+ * Most icons are the `zk_ic_*` vector drawables of the Zekey set (paths from Lucide, ISC licence; see
+ * `THIRD_PARTY_NOTICES.md`). [ToolIcons] reads a drawable's `<path>` elements once into a [Path] and paints it on the
+ * canvas with the caller's colour, exactly as the older hand-built glyphs were, so drawing allocates nothing and `:app`
+ * can use the same files through `painterResource`. A few icons have no equal in the set and keep their hand-built
+ * outline ([ToolIcons.LEGACY]); [ToolIcons.VECTORS] maps the rest. Every [ToolIcon] is in exactly one of the two.
  *
  * The bar's shortcuts, the tools and AI tools grids, the clipboard panel, the AI panels and the special keys (shift, delete,
  * Enter actions, globe, emoji) all use these, so stroke weight and proportions match everywhere.
@@ -56,14 +65,110 @@ enum class ToolIcon {
 
     // Special keys.
     SHIFT, SHIFT_ON, SHIFT_LOCKED, BACKSPACE, ENTER, SEARCH, SEND, GO, NEXT, PREVIOUS,
+
+    // Icons the AI panels and the app share with the bar (ADR 0053 set).
+    REFRESH, EXTERNAL,
+
+    /** The Write pill's mark (U1.1): the Zekey sparkles. */
+    SPARKLES,
+
+    /** The tools hub's markers (U1.3): the Pro crown and the "on the bar" pin. */
+    CROWN, PIN,
+
+    /** The clipboard and passwords panels (U2.4, U2.7): the kept-for-an-hour clock, a link clip, the verified-app shield, the Fill key. */
+    CLOCK, LINK, SHIELD, KEY,
+
+    /** The one-handed rail (U2.9): switch side and back to full width. */
+    MOVE_X, MAXIMIZE,
+
+    /** The empty and error states (U5.3): a person (signed out) and a fingerprint (the vault's Unlock). */
+    PERSON, FINGERPRINT,
 }
 
 object ToolIcons {
-    /** Stroke width in grid units (of 24). */
+    /** Stroke width in grid units (of 24) of the hand-built glyphs. The vector icons carry their own (1.75). */
     const val STROKE = 2f
 
     /** Stroke width (grid units) of the bold parts of a glyph: the letters of the AI wordmark. */
     const val BOLD_STROKE = 2.2f
+
+    /** The icons drawn from a `zk_ic_*` vector drawable. */
+    val VECTORS: Map<ToolIcon, Int> = EnumMap<ToolIcon, Int>(ToolIcon::class.java).apply {
+        put(ToolIcon.TOOLS, R.drawable.zk_ic_grid)
+        put(ToolIcon.BACK, R.drawable.zk_ic_arrow_left)
+        put(ToolIcon.CLOSE, R.drawable.zk_ic_x)
+        put(ToolIcon.TRANSLATE, R.drawable.zk_ic_translate)
+        put(ToolIcon.CLIPBOARD, R.drawable.zk_ic_clipboard)
+        put(ToolIcon.EMOJI, R.drawable.zk_ic_smile)
+        put(ToolIcon.MIC, R.drawable.zk_ic_mic)
+        put(ToolIcon.SETTINGS, R.drawable.zk_ic_settings)
+        put(ToolIcon.THEME, R.drawable.zk_ic_palette)
+        put(ToolIcon.LANGUAGES, R.drawable.zk_ic_globe)
+        put(ToolIcon.EMAIL, R.drawable.zk_ic_mail)
+        put(ToolIcon.WORD_ART, R.drawable.zk_ic_type)
+        put(ToolIcon.WRITING_MODE, R.drawable.zk_ic_keyboard)
+        put(ToolIcon.KEYBOARD, R.drawable.zk_ic_keyboard)
+        put(ToolIcon.LAYOUT, R.drawable.zk_ic_layout)
+        put(ToolIcon.CALCULATOR, R.drawable.zk_ic_calculator)
+        put(ToolIcon.UNITS, R.drawable.zk_ic_ruler)
+        put(ToolIcon.CURRENCY, R.drawable.zk_ic_currency)
+        put(ToolIcon.CALENDAR, R.drawable.zk_ic_calendar)
+        put(ToolIcon.QR, R.drawable.zk_ic_qr)
+        put(ToolIcon.DRAW, R.drawable.zk_ic_brush)
+        put(ToolIcon.PEN, R.drawable.zk_ic_pencil)
+        put(ToolIcon.UNDO, R.drawable.zk_ic_undo)
+        put(ToolIcon.TRASH, R.drawable.zk_ic_trash)
+        put(ToolIcon.IMAGE_INSERT, R.drawable.zk_ic_image)
+        put(ToolIcon.GALLERY, R.drawable.zk_ic_grid)
+        put(ToolIcon.PLUS, R.drawable.zk_ic_plus)
+        put(ToolIcon.TEXT, R.drawable.zk_ic_type)
+        put(ToolIcon.LOCK, R.drawable.zk_ic_lock)
+        put(ToolIcon.CHECK, R.drawable.zk_ic_check)
+        put(ToolIcon.GRAMMAR, R.drawable.zk_ic_spell_check)
+        put(ToolIcon.REWRITE, R.drawable.zk_ic_pencil)
+        put(ToolIcon.STICKER, R.drawable.zk_ic_sticker)
+        put(ToolIcon.ASSIST, R.drawable.zk_ic_wand)
+        put(ToolIcon.CHAT, R.drawable.zk_ic_chat_sparkle)
+        put(ToolIcon.FRIENDLY, R.drawable.zk_ic_smile)
+        put(ToolIcon.HONORIFIC, R.drawable.zk_ic_crown)
+        put(ToolIcon.CONFIDENT, R.drawable.zk_ic_shield)
+        put(ToolIcon.SWAP, R.drawable.zk_ic_swap)
+        put(ToolIcon.EXPAND, R.drawable.zk_ic_chevron_down)
+        put(ToolIcon.COPY, R.drawable.zk_ic_copy)
+        put(ToolIcon.SHIFT, R.drawable.zk_ic_shift)
+        put(ToolIcon.SHIFT_ON, R.drawable.zk_ic_shift) // the same arrow, filled (see [FILLED])
+        put(ToolIcon.SHIFT_LOCKED, R.drawable.zk_ic_shift_filled)
+        put(ToolIcon.BACKSPACE, R.drawable.zk_ic_backspace)
+        put(ToolIcon.ENTER, R.drawable.zk_ic_enter)
+        put(ToolIcon.SEARCH, R.drawable.zk_ic_search)
+        put(ToolIcon.SEND, R.drawable.zk_ic_send)
+        put(ToolIcon.GO, R.drawable.zk_ic_arrow_right)
+        put(ToolIcon.REFRESH, R.drawable.zk_ic_refresh)
+        put(ToolIcon.EXTERNAL, R.drawable.zk_ic_external)
+        put(ToolIcon.SPARKLES, R.drawable.zk_ic_sparkles)
+        put(ToolIcon.CROWN, R.drawable.zk_ic_crown)
+        put(ToolIcon.PIN, R.drawable.zk_ic_pin)
+        put(ToolIcon.CLOCK, R.drawable.zk_ic_clock)
+        put(ToolIcon.LINK, R.drawable.zk_ic_link)
+        put(ToolIcon.SHIELD, R.drawable.zk_ic_shield)
+        put(ToolIcon.KEY, R.drawable.zk_ic_key)
+        put(ToolIcon.MOVE_X, R.drawable.zk_ic_move_x)
+        put(ToolIcon.MAXIMIZE, R.drawable.zk_ic_maximize)
+        put(ToolIcon.PERSON, R.drawable.zk_ic_user)
+        put(ToolIcon.FINGERPRINT, R.drawable.zk_ic_fingerprint)
+    }
+
+    /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */
+    val LEGACY: Set<ToolIcon> = setOf(
+        ToolIcon.AI, ToolIcon.SIMPLIFY, ToolIcon.EXPLAIN, ToolIcon.SUMMARIZE, ToolIcon.REPLY, ToolIcon.PROFESSIONAL,
+        ToolIcon.POLITE, ToolIcon.CONCISE, ToolIcon.APOLOGETIC, ToolIcon.FORMAT, ToolIcon.SHORTEN, ToolIcon.EXPAND_TEXT,
+        ToolIcon.CLARIFY, ToolIcon.ROMANTIC, ToolIcon.FUNNY, ToolIcon.PERSUASIVE, ToolIcon.CUT, ToolIcon.SELECT_ALL,
+        ToolIcon.HIGHLIGHTER, ToolIcon.ERASER, ToolIcon.REDO, ToolIcon.PAPER, ToolIcon.SAVE, ToolIcon.SHARE,
+        ToolIcon.SHAPES, ToolIcon.SELECT, ToolIcon.FILL, ToolIcon.NEXT, ToolIcon.PREVIOUS,
+    )
+
+    /** Vector icons drawn filled as well as stroked (the shift key when on). */
+    private val FILLED: Set<ToolIcon> = setOf(ToolIcon.SHIFT_ON)
 
     /**
      * One icon: [stroke] is outlined ([strokeUnits] wide), [fill] filled (small dots, the sparkle's star, a filled shift
@@ -73,14 +178,26 @@ object ToolIcons {
 
     private val glyphs = HashMap<ToolIcon, Glyph>()
 
-    private fun glyph(icon: ToolIcon): Glyph = glyphs.getOrPut(icon) { build(icon) }
+    private fun glyph(context: Context, icon: ToolIcon): Glyph = glyphs.getOrPut(icon) {
+        val res = VECTORS[icon]
+        if (res != null) fromVector(context, res, icon in FILLED) else build(icon)
+    }
+
+    /** The outline of [icon] in grid units, for tests and layout code. Empty when a vector failed to parse. */
+    internal fun outline(context: Context, icon: ToolIcon): RectF {
+        val g = glyph(context, icon)
+        val b = RectF()
+        Path().apply { addPath(g.stroke); g.fill?.let { addPath(it) }; g.bold?.let { addPath(it) } }.computeBounds(b, true)
+        return b
+    }
 
     /**
      * Draws [icon] centred on ([cx], [cy]), [size] px square, in [color]. [paint] is the caller's scratch paint (its
      * style, colour and stroke are overwritten; nothing is allocated). [strokeScale] thickens small icons (badges).
+     * [context] is only used the first time an icon is drawn, to read its vector drawable.
      */
-    fun draw(canvas: Canvas, icon: ToolIcon, cx: Float, cy: Float, size: Float, color: Int, paint: Paint, strokeScale: Float = 1f) {
-        val g = glyph(icon)
+    fun draw(context: Context, canvas: Canvas, icon: ToolIcon, cx: Float, cy: Float, size: Float, color: Int, paint: Paint, strokeScale: Float = 1f) {
+        val g = glyph(context, icon)
         val s = size / 24f
         canvas.save()
         canvas.translate(cx - size / 2f, cy - size / 2f)
@@ -104,7 +221,49 @@ object ToolIcons {
         paint.style = Paint.Style.FILL
     }
 
-    // ------------------------------------------------------------------ the glyphs (24 × 24 grid)
+    // ------------------------------------------------------------------ the vector icons
+
+    private const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
+    private const val VECTOR_STROKE = 1.75f
+
+    /**
+     * Reads the `<path>` elements of a `zk_ic_*` vector drawable (24 x 24 viewport, no groups): a path with a
+     * `strokeColor` is outlined, one with a `fillColor` is filled. The colours in the file are black placeholders: the
+     * caller's colour replaces them, which is what "tinted at runtime" means for this set.
+     */
+    private fun fromVector(context: Context, @DrawableRes res: Int, alsoFill: Boolean): Glyph {
+        val stroke = Path()
+        val fill = Path()
+        var width = VECTOR_STROKE
+        // A vector drawable is compiled XML; its <path> elements are read directly (the id is a drawable on purpose).
+        @SuppressLint("ResourceType")
+        val parser = context.resources.getXml(res)
+        try {
+            var event = parser.eventType
+            while (event != XmlPullParser.END_DOCUMENT) {
+                if (event == XmlPullParser.START_TAG && parser.name == "path") {
+                    val path = parse(parser.getAttributeValue(ANDROID_NS, "pathData"))
+                    if (parser.getAttributeValue(ANDROID_NS, "strokeColor") != null) {
+                        stroke.addPath(path)
+                        width = parser.getAttributeFloatValue(ANDROID_NS, "strokeWidth", width)
+                    }
+                    if (alsoFill || parser.getAttributeValue(ANDROID_NS, "fillColor") != null) fill.addPath(path)
+                }
+                event = parser.next()
+            }
+        } finally {
+            parser.close()
+        }
+        return Glyph(stroke, fill.takeUnless { it.isEmpty }, strokeUnits = width)
+    }
+
+    private fun parse(data: String?): Path = try {
+        if (data == null) Path() else PathParser.createPathFromPathData(data)
+    } catch (e: RuntimeException) {
+        Path()
+    }
+
+    // ------------------------------------------------------------------ the hand-built glyphs (24 x 24 grid)
 
     private fun Path.rect(l: Float, t: Float, r: Float, b: Float, radius: Float) =
         addRoundRect(RectF(l, t, r, b), radius, radius, Path.Direction.CW)
@@ -132,38 +291,7 @@ object ToolIcons {
         close()
     }
 
-    /** The globe: a circle, one meridian ellipse, the equator and two parallels. */
-    private fun Path.globe() {
-        circle(12f, 12f, 9f)
-        addOval(RectF(8f, 3f, 16f, 21f), Path.Direction.CW)
-        poly(3f, 12f, 21f, 12f)
-        poly(4.6f, 7.5f, 19.4f, 7.5f)
-        poly(4.6f, 16.5f, 19.4f, 16.5f)
-    }
-
-    private fun shiftArrow(bodyBottom: Float) = Path().apply {
-        poly(12f, 3.5f, 20.5f, 12.5f, 15.5f, 12.5f, 15.5f, bodyBottom, 8.5f, bodyBottom, 8.5f, 12.5f, 3.5f, 12.5f, close = true)
-    }
-
-    private fun parse(data: String): Path = try {
-        PathParser.createPathFromPathData(data)
-    } catch (e: RuntimeException) {
-        Path()
-    }
-
     private fun build(icon: ToolIcon): Glyph = when (icon) {
-        ToolIcon.TOOLS -> Glyph(
-            Path().apply {
-                rect(3.5f, 3.5f, 10.5f, 10.5f, 2f)
-                rect(13.5f, 3.5f, 20.5f, 10.5f, 2f)
-                rect(3.5f, 13.5f, 10.5f, 20.5f, 2f)
-                rect(13.5f, 13.5f, 20.5f, 20.5f, 2f)
-            },
-        )
-        ToolIcon.BACK -> Glyph(Path().apply { poly(19.5f, 12f, 4.5f, 12f); poly(11f, 5.5f, 4.5f, 12f, 11f, 18.5f) })
-        ToolIcon.CLOSE -> Glyph(Path().apply { poly(6f, 6f, 18f, 18f); poly(18f, 6f, 6f, 18f) })
-        // The Material "translate" mark is drawn as a filled outline of 2-unit strokes, the same weight as the rest.
-        ToolIcon.TRANSLATE -> Glyph(Path(), parse(TRANSLATE_PATH))
         // A subtle rounded outline (so it reads as a tool, not as text) around a bold "A" and a serifed "I".
         ToolIcon.AI -> Glyph(
             Path().apply { rect(2.5f, 4f, 21.5f, 20f, 4.5f) },
@@ -175,16 +303,6 @@ object ToolIcons {
                 poly(15.3f, 16f, 18.3f, 16f)
             },
             strokeUnits = 1.6f,
-        )
-        // A wand with sparkles: AI Assist, the free-form panel.
-        ToolIcon.ASSIST -> Glyph(
-            Path().apply { poly(3.5f, 20.5f, 14f, 10f) },
-            Path().apply { sparkle(17.5f, 6.5f, 4f); sparkle(8f, 5f, 2.2f); sparkle(19.5f, 16f, 2.2f) },
-        )
-        // A speech bubble with a sparkle: Ask AI, the in-keyboard chat (T8.5).
-        ToolIcon.CHAT -> Glyph(
-            Path().apply { rect(3f, 3.5f, 21f, 16f, 3.5f); poly(8f, 16f, 8f, 20.5f, 12.5f, 16f) },
-            Path().apply { sparkle(12f, 9.75f, 3.4f) },
         )
         // A tangled line, an arrow down, a straight line.
         ToolIcon.SIMPLIFY -> Glyph(
@@ -220,15 +338,6 @@ object ToolIcons {
                 rect(3f, 7.5f, 21f, 20f, 2.5f)
                 poly(9f, 7.5f, 9f, 4.5f, 15f, 4.5f, 15f, 7.5f)
                 poly(3f, 13f, 21f, 13f)
-            },
-        )
-        // A face with smiling eyes.
-        ToolIcon.FRIENDLY -> Glyph(
-            Path().apply {
-                circle(12f, 12f, 9f)
-                addArc(RectF(7f, 8.5f, 11f, 12f), 200f, 140f)
-                addArc(RectF(13f, 8.5f, 17f, 12f), 200f, 140f)
-                addArc(RectF(7.5f, 9f, 16.5f, 16.5f), 25f, 130f)
             },
         )
         // A speech bubble with a heart: kind words.
@@ -275,13 +384,6 @@ object ToolIcons {
             },
             Path().apply { circle(9f, 11.6f, 1.2f); circle(15f, 11.6f, 1.2f) },
         )
-        // A crown: respectful forms.
-        ToolIcon.HONORIFIC -> Glyph(
-            Path().apply {
-                poly(3.5f, 18f, 3f, 7.5f, 8f, 12f, 12f, 5f, 16f, 12f, 21f, 7.5f, 20.5f, 18f, close = true)
-                poly(4f, 21f, 20f, 21f)
-            },
-        )
         // A bulleted list: three dots, three lines.
         ToolIcon.FORMAT -> Glyph(
             Path().apply { poly(9.5f, 6f, 21f, 6f); poly(9.5f, 12f, 21f, 12f); poly(9.5f, 18f, 21f, 18f) },
@@ -319,19 +421,6 @@ object ToolIcons {
                 cubicTo(12.5f, 6.9f, 14.3f, 5.6f, 16.5f, 6.6f)
                 cubicTo(21f, 8.8f, 19f, 15.5f, 12f, 20f)
                 close()
-            },
-        )
-        // A shield with a check: assured wording.
-        ToolIcon.CONFIDENT -> Glyph(
-            Path().apply {
-                moveTo(12f, 2.8f)
-                lineTo(19.5f, 5.8f)
-                lineTo(19.5f, 11f)
-                cubicTo(19.5f, 16.5f, 16f, 20f, 12f, 21.3f)
-                cubicTo(8f, 20f, 4.5f, 16.5f, 4.5f, 11f)
-                lineTo(4.5f, 5.8f)
-                close()
-                poly(8f, 11.8f, 10.8f, 14.6f, 16.5f, 8.8f)
             },
         )
         // A laughing face: squinted eyes, a wide open mouth.
@@ -377,151 +466,6 @@ object ToolIcons {
                 rect(8f, 8f, 16f, 16f, 1.5f)
             },
         )
-        ToolIcon.CLIPBOARD -> Glyph(
-            Path().apply {
-                rect(5f, 4.5f, 19f, 21f, 2.5f)
-                rect(8.5f, 2.5f, 15.5f, 6.5f, 1.5f)
-                poly(8.5f, 11f, 15.5f, 11f)
-                poly(8.5f, 15f, 13f, 15f)
-            },
-        )
-        ToolIcon.EMOJI -> Glyph(
-            Path().apply {
-                circle(12f, 12f, 9f)
-                addArc(RectF(7.5f, 9f, 16.5f, 16.5f), 25f, 130f)
-            },
-            Path().apply { circle(9f, 9.75f, 1.3f); circle(15f, 9.75f, 1.3f) },
-        )
-        ToolIcon.MIC -> Glyph(
-            Path().apply {
-                rect(9f, 3f, 15f, 14f, 3f)
-                addArc(RectF(5.5f, 5f, 18.5f, 17.5f), 0f, 180f)
-                poly(12f, 17.5f, 12f, 21f)
-            },
-        )
-        ToolIcon.SETTINGS -> Glyph(
-            Path().apply {
-                val ro = 10f
-                val ri = 7.6f
-                fun pt(r: Float, deg: Float) = floatArrayOf(12f + r * cos(Math.toRadians(deg.toDouble())).toFloat(), 12f + r * sin(Math.toRadians(deg.toDouble())).toFloat())
-                for (i in 0 until 8) {
-                    val a = i * 45f
-                    val p1 = pt(ri, a - 17f)
-                    val p2 = pt(ro, a - 9f)
-                    val p3 = pt(ro, a + 9f)
-                    val p4 = pt(ri, a + 17f)
-                    if (i == 0) moveTo(p1[0], p1[1]) else lineTo(p1[0], p1[1])
-                    lineTo(p2[0], p2[1]); lineTo(p3[0], p3[1]); lineTo(p4[0], p4[1])
-                }
-                close()
-                circle(12f, 12f, 3f)
-            },
-        )
-        ToolIcon.THEME -> Glyph(
-            Path().apply {
-                // A palette: a round board with a thumb notch, four paint dots.
-                moveTo(12f, 3f)
-                cubicTo(7f, 3f, 3f, 7f, 3f, 12f)
-                cubicTo(3f, 17f, 7f, 21f, 12f, 21f)
-                cubicTo(13.4f, 21f, 14.2f, 20f, 13.8f, 18.8f)
-                cubicTo(13.4f, 17.4f, 14.4f, 16f, 15.9f, 16f)
-                lineTo(17.5f, 16f)
-                cubicTo(19.5f, 16f, 21f, 14.5f, 21f, 12.5f)
-                cubicTo(21f, 7.2f, 17f, 3f, 12f, 3f)
-                close()
-            },
-            Path().apply { circle(7.5f, 12f, 1.4f); circle(9.5f, 7.8f, 1.4f); circle(14.5f, 7.8f, 1.4f); circle(17f, 11.5f, 1.4f) },
-        )
-        ToolIcon.LANGUAGES -> Glyph(Path().apply { globe() })
-        ToolIcon.EMAIL -> Glyph(Path().apply { rect(3f, 5f, 21f, 19f, 2.5f); poly(3.8f, 7f, 12f, 13f, 20.2f, 7f) })
-        ToolIcon.WORD_ART -> Glyph(
-            Path().apply { poly(3.5f, 20f, 9.5f, 5f, 15.5f, 20f); poly(5.7f, 14.5f, 13.3f, 14.5f) },
-            Path().apply { sparkle(19f, 6f, 3.5f) },
-        )
-        ToolIcon.WRITING_MODE, ToolIcon.KEYBOARD -> Glyph(
-            Path().apply {
-                rect(2.5f, 5.5f, 21.5f, 18.5f, 2.5f)
-                poly(8f, 15f, 16f, 15f)
-            },
-            Path().apply {
-                for (x in floatArrayOf(6.5f, 9.75f, 13f, 16.25f)) circle(x + 0.75f, 9.25f, 0.95f)
-                for (x in floatArrayOf(6.5f, 17.5f)) circle(x, 12.25f, 0.95f)
-                for (x in floatArrayOf(9.75f, 12f, 14.25f)) circle(x, 12.25f, 0.95f)
-            },
-        )
-        ToolIcon.LAYOUT -> Glyph(
-            Path().apply { poly(7f, 20f, 17f, 20f) },
-            // Filled keys (outlines would merge at icon size): three, then two offset like a keyboard's rows.
-            Path().apply {
-                for (x in floatArrayOf(2.75f, 9.75f, 16.75f)) rect(x, 4.5f, x + 4.5f, 9.5f, 1.2f)
-                for (x in floatArrayOf(6.25f, 13.25f)) rect(x, 11.5f, x + 4.5f, 16.5f, 1.2f)
-            },
-        )
-        ToolIcon.CALCULATOR -> Glyph(
-            Path().apply {
-                rect(4.5f, 2.5f, 19.5f, 21.5f, 2.5f)
-                poly(8f, 7.5f, 16f, 7.5f)
-            },
-            Path().apply {
-                for (x in floatArrayOf(8.5f, 12f, 15.5f)) for (y in floatArrayOf(12f, 15.2f, 18.4f)) circle(x, y, 1f)
-            },
-        )
-        // A ruler with ticks.
-        ToolIcon.UNITS -> Glyph(
-            Path().apply {
-                rect(2.5f, 7.5f, 21.5f, 16.5f, 1.8f)
-                poly(7f, 7.5f, 7f, 12f); poly(11f, 7.5f, 11f, 10.5f); poly(15f, 7.5f, 15f, 12f); poly(19f, 7.5f, 19f, 10.5f)
-            },
-        )
-        // A coin with an S stroke.
-        ToolIcon.CURRENCY -> Glyph(
-            Path().apply {
-                circle(12f, 12f, 9f)
-                moveTo(15f, 9f)
-                cubicTo(15f, 7.2f, 9f, 7.2f, 9f, 10f)
-                cubicTo(9f, 12.6f, 15f, 11.4f, 15f, 14f)
-                cubicTo(15f, 16.8f, 9f, 16.8f, 9f, 15f)
-                poly(12f, 5.8f, 12f, 7.4f); poly(12f, 16.6f, 12f, 18.2f)
-            },
-        )
-        ToolIcon.CALENDAR -> Glyph(
-            Path().apply {
-                rect(3.5f, 5f, 20.5f, 20.5f, 2.5f)
-                poly(3.5f, 10f, 20.5f, 10f)
-                poly(8f, 3f, 8f, 7f); poly(16f, 3f, 16f, 7f)
-            },
-            Path().apply {
-                for (x in floatArrayOf(8f, 12f, 16f)) circle(x, 14f, 0.95f)
-                for (x in floatArrayOf(8f, 12f)) circle(x, 17.3f, 0.95f)
-            },
-        )
-        // Three finder squares and a few data modules.
-        ToolIcon.QR -> Glyph(
-            Path().apply {
-                rect(3.5f, 3.5f, 10f, 10f, 1.2f); rect(14f, 3.5f, 20.5f, 10f, 1.2f); rect(3.5f, 14f, 10f, 20.5f, 1.2f)
-            },
-            Path().apply {
-                rect(5.5f, 5.5f, 8f, 8f, 0.3f); rect(16f, 5.5f, 18.5f, 8f, 0.3f); rect(5.5f, 16f, 8f, 18.5f, 0.3f)
-                rect(14f, 14f, 16.2f, 16.2f, 0.3f); rect(18.3f, 14f, 20.5f, 16.2f, 0.3f)
-                rect(14f, 18.3f, 16.2f, 20.5f, 0.3f); rect(18.3f, 18.3f, 20.5f, 20.5f, 0.3f)
-            },
-        )
-        // T8.4 Draw & Sketch. The tile: a pencil over a squiggle.
-        ToolIcon.DRAW -> Glyph(
-            Path().apply {
-                poly(6f, 16f, 7f, 12f, 16f, 3.5f, 19.5f, 7f, 10.5f, 16f, close = true)
-                poly(14f, 5.5f, 17.5f, 9f)
-                moveTo(3f, 21f)
-                cubicTo(6f, 18.5f, 8f, 23.5f, 11.5f, 20.5f)
-                cubicTo(14.5f, 18f, 16.5f, 22.5f, 21f, 20f)
-            },
-        )
-        ToolIcon.PEN -> Glyph(
-            Path().apply {
-                poly(4f, 20f, 4f, 16.5f, 15.5f, 5f, 19f, 8.5f, 7.5f, 20f, close = true)
-                poly(13f, 7.5f, 16.5f, 11f)
-            },
-        )
         // A chisel marker with a bar of colour under it.
         ToolIcon.HIGHLIGHTER -> Glyph(
             Path().apply {
@@ -537,16 +481,6 @@ object ToolIcons {
                 poly(8.2f, 9.8f, 15.2f, 16.8f)
             },
         )
-        ToolIcon.UNDO -> Glyph(
-            Path().apply {
-                poly(9f, 5f, 4.5f, 9.5f, 9f, 14f)
-                moveTo(4.5f, 9.5f)
-                lineTo(14.5f, 9.5f)
-                cubicTo(18.5f, 9.5f, 20f, 12f, 20f, 14.5f)
-                cubicTo(20f, 17.5f, 18f, 19.5f, 14.5f, 19.5f)
-                lineTo(10f, 19.5f)
-            },
-        )
         ToolIcon.REDO -> Glyph(
             Path().apply {
                 poly(15f, 5f, 19.5f, 9.5f, 15f, 14f)
@@ -555,14 +489,6 @@ object ToolIcons {
                 cubicTo(5.5f, 9.5f, 4f, 12f, 4f, 14.5f)
                 cubicTo(4f, 17.5f, 6f, 19.5f, 9.5f, 19.5f)
                 lineTo(14f, 19.5f)
-            },
-        )
-        ToolIcon.TRASH -> Glyph(
-            Path().apply {
-                poly(4.5f, 7f, 19.5f, 7f)
-                poly(9.5f, 7f, 9.5f, 4.5f, 14.5f, 4.5f, 14.5f, 7f)
-                rect(6.5f, 7f, 17.5f, 20.5f, 2f)
-                poly(10f, 11f, 10f, 16.5f); poly(14f, 11f, 14f, 16.5f)
             },
         )
         // A page with a checkerboard: the canvas background.
@@ -579,26 +505,12 @@ object ToolIcons {
                 poly(7.5f, 10.5f, 12f, 15f, 16.5f, 10.5f)
             },
         )
-        ToolIcon.IMAGE_INSERT -> Glyph(
-            Path().apply {
-                rect(3.5f, 5f, 20.5f, 19f, 2.5f)
-                poly(5f, 17f, 10f, 11.5f, 14f, 15.5f, 16.5f, 13f, 19.5f, 17f)
-            },
-            Path().apply { circle(8f, 9.2f, 1.3f) },
-        )
         ToolIcon.SHARE -> Glyph(
             Path().apply {
                 circle(6f, 12f, 2.5f); circle(18f, 6f, 2.5f); circle(18f, 18f, 2.5f)
                 poly(8.2f, 10.8f, 15.8f, 7.2f); poly(8.2f, 13.2f, 15.8f, 16.8f)
             },
         )
-        ToolIcon.GALLERY -> Glyph(
-            Path().apply {
-                rect(4f, 4f, 10.5f, 10.5f, 1.5f); rect(13.5f, 4f, 20f, 10.5f, 1.5f)
-                rect(4f, 13.5f, 10.5f, 20f, 1.5f); rect(13.5f, 13.5f, 20f, 20f, 1.5f)
-            },
-        )
-        ToolIcon.PLUS -> Glyph(Path().apply { poly(12f, 5f, 12f, 19f); poly(5f, 12f, 19f, 12f) })
         // A square and a circle: the shapes.
         ToolIcon.SHAPES -> Glyph(
             Path().apply {
@@ -606,8 +518,6 @@ object ToolIcons {
                 circle(16f, 8f, 4.5f)
             },
         )
-        // A "T": the text tool.
-        ToolIcon.TEXT -> Glyph(Path().apply { poly(5f, 6f, 19f, 6f); poly(12f, 6f, 12f, 19f); poly(8.5f, 19f, 15.5f, 19f) })
         // A pointer arrow: select and move.
         ToolIcon.SELECT -> Glyph(
             Path().apply { poly(6f, 3.5f, 6f, 18f, 9.8f, 14.2f, 12.8f, 20.5f, 15.2f, 19.4f, 12.3f, 13.3f, 17.5f, 13.3f, close = true) },
@@ -624,98 +534,23 @@ object ToolIcons {
                 poly(19.4f, 14f, 18.1f, 17.9f, 20.7f, 17.9f, close = true)
             },
         )
-        ToolIcon.LOCK -> Glyph(
-            Path().apply {
-                moveTo(8f, 10.5f)
-                lineTo(8f, 7.5f)
-                addArc(RectF(8f, 3.5f, 16f, 11.5f), 180f, 180f)
-                lineTo(16f, 10.5f)
-            },
-            Path().apply { rect(5f, 10f, 19f, 21f, 2f) },
-        )
-        // T8.7 Sticker maker. A square sticker with a peeled bottom-right corner, a smile and two eyes.
-        ToolIcon.STICKER -> Glyph(
-            Path().apply {
-                moveTo(7f, 3.5f)
-                lineTo(17f, 3.5f)
-                cubicTo(19f, 3.5f, 20.5f, 5f, 20.5f, 7f)
-                lineTo(20.5f, 14f)
-                lineTo(14f, 20.5f)
-                lineTo(7f, 20.5f)
-                cubicTo(5f, 20.5f, 3.5f, 19f, 3.5f, 17f)
-                lineTo(3.5f, 7f)
-                cubicTo(3.5f, 5f, 5f, 3.5f, 7f, 3.5f)
-                close()
-                moveTo(20.5f, 14f)
-                lineTo(16.5f, 14f)
-                cubicTo(15.1f, 14f, 14f, 15.1f, 14f, 16.5f)
-                lineTo(14f, 20.5f)
-                moveTo(8.2f, 13f)
-                cubicTo(9.4f, 15.2f, 11.6f, 15.2f, 12.8f, 13f)
-            },
-            Path().apply { circle(9f, 9.2f, 1.1f); circle(15f, 9.2f, 1.1f) },
-        )
-        ToolIcon.CHECK -> Glyph(Path().apply { poly(4.5f, 12.5f, 9.5f, 17.5f, 19.5f, 7f) })
-        ToolIcon.GRAMMAR -> Glyph(Path().apply { poly(3f, 15f, 7.5f, 4f, 12f, 15f); poly(4.6f, 11f, 10.4f, 11f); poly(11.5f, 17f, 15f, 20.5f, 21f, 12.5f) })
-        ToolIcon.REWRITE -> Glyph(
-            Path().apply {
-                poly(4f, 20f, 4f, 16.5f, 15.5f, 5f, 19f, 8.5f, 7.5f, 20f, close = true)
-                poly(13f, 7.5f, 16.5f, 11f)
-            },
-        )
-        ToolIcon.SWAP -> Glyph(
-            Path().apply {
-                poly(4f, 8f, 19.5f, 8f); poly(15.5f, 4f, 19.5f, 8f, 15.5f, 12f)
-                poly(20f, 16f, 4.5f, 16f); poly(8.5f, 12f, 4.5f, 16f, 8.5f, 20f)
-            },
-        )
-        ToolIcon.EXPAND -> Glyph(Path().apply { poly(6.5f, 9.5f, 12f, 15f, 17.5f, 9.5f) })
-        ToolIcon.COPY -> Glyph(
-            Path().apply {
-                rect(8.5f, 8.5f, 20f, 20f, 2f)
-                moveTo(15.5f, 4f)
-                lineTo(6f, 4f)
-                quadTo(4f, 4f, 4f, 6f)
-                lineTo(4f, 15.5f)
-            },
-        )
-        ToolIcon.SHIFT -> Glyph(shiftArrow(20f))
-        ToolIcon.SHIFT_ON -> Glyph(shiftArrow(20f), shiftArrow(20f))
-        ToolIcon.SHIFT_LOCKED -> Glyph(shiftArrow(17f), Path().apply { addPath(shiftArrow(17f)); rect(8.5f, 19f, 15.5f, 21f, 0.6f) })
-        ToolIcon.BACKSPACE -> Glyph(
-            Path().apply {
-                moveTo(8.2f, 5f)
-                lineTo(19.5f, 5f)
-                quadTo(21.5f, 5f, 21.5f, 7f)
-                lineTo(21.5f, 17f)
-                quadTo(21.5f, 19f, 19.5f, 19f)
-                lineTo(8.2f, 19f)
-                lineTo(2.5f, 12f)
-                close()
-                poly(11.5f, 9f, 17.5f, 15f)
-                poly(17.5f, 9f, 11.5f, 15f)
-            },
-        )
-        ToolIcon.ENTER -> Glyph(Path().apply { poly(19.5f, 5.5f, 19.5f, 13.5f, 5f, 13.5f); poly(9.5f, 9f, 5f, 13.5f, 9.5f, 18f) })
-        ToolIcon.SEARCH -> Glyph(Path().apply { circle(10.5f, 10.5f, 6.5f); poly(15.3f, 15.3f, 20.5f, 20.5f) })
-        ToolIcon.SEND -> Glyph(Path().apply { poly(3.5f, 4f, 21f, 12f, 3.5f, 20f, 6f, 12f, close = true); poly(6f, 12f, 12.5f, 12f) })
-        ToolIcon.GO -> Glyph(Path().apply { poly(4.5f, 12f, 19.5f, 12f); poly(13f, 5.5f, 19.5f, 12f, 13f, 18.5f) })
         ToolIcon.NEXT -> Glyph(Path().apply { poly(3.5f, 12f, 16f, 12f); poly(10.5f, 6.5f, 16f, 12f, 10.5f, 17.5f); poly(20.5f, 6f, 20.5f, 18f) })
         ToolIcon.PREVIOUS -> Glyph(Path().apply { poly(20.5f, 12f, 8f, 12f); poly(13.5f, 6.5f, 8f, 12f, 13.5f, 17.5f); poly(3.5f, 6f, 3.5f, 18f) })
+        else -> error("$icon has neither a vector drawable nor a hand-built glyph")
     }
-
-    /** Material "translate" (Apache 2.0), the same mark the AI chips used before. */
-    private const val TRANSLATE_PATH =
-        "M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53L17,6L17,4h-7L10,2L8,2v2L1,4v1.99h11.17C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.33L19.12,17h-3.24z"
 }
 
-/** A [ToolIcon] as a drawable (compound drawables of the AI chips), [sizePx] square, in one colour. */
-class ToolIconDrawable(private val icon: ToolIcon, private val color: Int, private val sizePx: Int) : Drawable() {
+/**
+ * A [ToolIcon] as a drawable (compound drawables of the AI chips and panels), [sizePx] square, in one colour. [context]
+ * is only used to read the icon's vector drawable the first time it is drawn.
+ */
+class ToolIconDrawable(context: Context, private val icon: ToolIcon, private val color: Int, private val sizePx: Int) : Drawable() {
+    private val context = context.applicationContext ?: context
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        ToolIcons.draw(canvas, icon, b.exactCenterX(), b.exactCenterY(), b.width().toFloat(), color, paint)
+        ToolIcons.draw(context, canvas, icon, b.exactCenterX(), b.exactCenterY(), b.width().toFloat(), color, paint)
     }
 
     override fun getIntrinsicWidth() = sizePx

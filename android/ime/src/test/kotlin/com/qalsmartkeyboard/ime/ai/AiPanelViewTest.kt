@@ -172,9 +172,9 @@ class AiPanelViewTest {
         assertTrue(h.ws.assist.step is AiAssistStep.Working)
         assertEquals(listOf("Cancel"), h.footer())
         h.actions.answer(0, FakeAiActions.ok("the cat"))
-        assertEquals(listOf("Replace selection", "Insert after", "Copy", "Regenerate", "Edit"), h.footer())
+        assertEquals(listOf("Replace text", "Insert at cursor", "Copy", "Regenerate", "Edit"), h.footer())
         assertTrue(h.texts().contains("the cat"))
-        h.clickFooter("Replace selection")
+        h.clickFooter("Replace text")
         assertEquals(listOf(AiApplied.REPLACED), h.applied)
     }
 
@@ -242,10 +242,10 @@ class AiPanelViewTest {
         assertEquals("the placeholder is highlighted", 1, spans.size)
         assertTrue(h.texts().contains("Fill in before sending: [date], [name]"))
         assertTrue(h.texts().contains("Copy subject"))
-        assertEquals(listOf("Insert", "Copy", "Regenerate", "Edit text", "Edit"), h.footer())
+        assertEquals(listOf("Insert at cursor", "Copy", "Regenerate", "Edit text", "Edit"), h.footer())
         h.click("Copy subject")
         assertEquals(listOf("Day off on [date]"), h.clipboard.copies)
-        h.clickFooter("Insert")
+        h.clickFooter("Insert at cursor")
         assertEquals(listOf("Dear [name],\nI would like Friday off."), h.editor.inserted)
         assertEquals(listOf(AiApplied.INSERTED), h.applied)
     }

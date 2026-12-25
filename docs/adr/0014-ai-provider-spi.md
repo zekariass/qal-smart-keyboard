@@ -175,7 +175,8 @@ static sets apply (fail open: the larger harm is refusing all AI because the dat
 V12 adds `ai_provider_prices` (micro-USD per unit: request, input/output character, input/output token, audio second;
 feature-specific rows override NULL-feature rows), `ai_provider_budgets` (daily soft and hard limit per provider) and
 `ai_provider_daily_spend` (estimated spend per provider and UTC day, fractional micros). The estimate of a successful call
-is the sum of `units x price` and is added to the day's total; failed calls cost nothing. Soft limit crossed: one WARN log
+is the sum of `units x price` and is added to the day's total; failed calls cost nothing (superseded: see
+Amendment 2026-12 below). Soft limit crossed: one WARN log
 and `qal.ai.cost.alerts{level=SOFT}` per provider and day (SD 19 cost anomaly alert); hard limit reached: the provider is
 skipped (`COST_CAP`) until the next UTC day or until the limit is raised, and `...{level=HARD}` fires once. The total is
 the database value at the last refresh (`cost-cache-ttl`, 10 s) plus this node's additions since, so the cap can be
@@ -191,3 +192,22 @@ unbudgeted is uncapped. Circuit state is not persisted (no health table).
   delivery beyond log and metric; per-model routing (a policy row names a model but the adapter chooses); cost for voice
   features (ASR/TTS) when V5 lands; real prices after G0.
 
+## Amendment 2026-12: failed calls the vendor may bill are booked
+
+"Failed calls cost nothing" (Cost cap above) left the spend cap blind to calls the vendor bills although they failed: a
+request cancelled while the model runs, a timeout after the request was sent, and an answer cut at the output cap (up to
+8192 tokens for the long-form features). A user could start and cancel requests within the cancel rate limit
+(60/min) at zero recorded spend. Now:
+
+- `ProviderException.Kind.billable()` marks the failures a vendor may bill: TIMEOUT, CANCELLED, CONTENT_REJECTED,
+  INVALID_RESPONSE, OUTPUT_TRUNCATED. Not billable: UNAVAILABLE (unreachable or 5xx), AUTHENTICATION_FAILED,
+  QUOTA_EXHAUSTED_AT_PROVIDER (refused at the vendor's front door) and UNSUPPORTED_LANGUAGE_PAIR.
+- `ProviderException.dispatched()` is false when the adapter knows nothing was sent (an interrupt before the send, a
+  connect timeout); a cancel or gate before the attempt is no attempt at all. Neither books anything.
+- A billable, dispatched failure books the usage the vendor reported with it (`reportedUsage()`: OpenAI and the HTTP
+  stub attach the token counts of a truncated or refused answer), else a conservative estimate: the measured input
+  characters, input tokens at four characters per token, and `qal.ai.routing.aborted-call-output-share` (default 0.5)
+  of the adapter's output-token cap for the feature (`AiProvider.maxOutputTokens`); an adapter without a cap is assumed
+  to answer as long as the input.
+- This is the internal spend cap only. User metering is unchanged: a cancelled or failed request is released and never
+  charged (ADR 0017).

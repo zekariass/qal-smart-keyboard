@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Afaan Oromoo, not yet reviewed by native speakers. -->
+<resources>
+    <!-- Redesign review fix 2: the custom design's photo was gone when its verified reward arrived; the reward is kept. -->
+    <string name="rr_custom_photo_missing_reward_kept">Suuraan keessan olkaa\'amuu hin dandeenye. Irra deebi\'ee filadhaa: beeksisni ilaaltan ni lakkaa\'ama, olkaa\'uuf beeksisa haaraa hin barbaachisu.</string>
+</resources>

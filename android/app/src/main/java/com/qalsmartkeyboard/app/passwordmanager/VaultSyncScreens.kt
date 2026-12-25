@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import androidx.compose.foundation.layout.Arrangement
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -223,10 +224,10 @@ internal fun RecentlyDeletedScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         VaultLetterIcon(item.payload.websiteName)
                         Column(Modifier.weight(1f)) {
-                            Text(item.payload.websiteName, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary, maxLines = 1)
+                            Text(item.payload.websiteName, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary, maxLines = linesFor(1))
                             Text(
                                 item.payload.username.ifBlank { item.payload.email },
-                                style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = 1,
+                                style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = linesFor(1),
                             )
                             Text(stringResource(R.string.pm_deleted_on, formatTime(item.deletedAt)), style = MaterialTheme.typography.labelSmall, color = VaultColors.TextSecondary)
                         }

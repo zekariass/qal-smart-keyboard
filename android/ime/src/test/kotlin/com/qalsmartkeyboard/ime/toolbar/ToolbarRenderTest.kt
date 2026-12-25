@@ -115,107 +115,93 @@ class ToolbarRenderTest {
         ai.controller = controller
         controller.onFieldStarted(InputProfile.DEFAULT, "x")
         val bar = KeyboardBar(ui, strip, ai)
-        strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
         strip.micShown = true
         setup(strip, bar)
         return bar
     }
 
-    /** The translate panel (ADR 0037): empty, typed, working, a result (Arabic too), an error, signed out, and a list. */
-    private fun translate(theme: KeyboardTheme, initial: String = "Hello there. How are you", setup: (TranslateController, FakeAiActions) -> Unit): TranslatePanelView {
+    /** Translate mode above the keys (U2.2, `19:541`): idle, the paste chip, working, a result, out of date, errors, a list. */
+    private fun translate(
+        theme: KeyboardTheme,
+        initial: String = "ሰላም ነህ? ነገ እንገናኝ",
+        clip: com.qalsmartkeyboard.ime.ai.ClipAvailability = com.qalsmartkeyboard.ime.ai.ClipAvailability.NONE,
+        setup: (TranslateController, FakeAiActions, FakeEditor) -> Unit,
+    ): TranslatePanelView {
         val actions = FakeAiActions()
         val ed = FakeEditor(initial)
         val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, initial.length, initial.length) }
-        val view = TranslatePanelView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keyAreaPx } } // ADR 0052: in place of the keys
-        val c = TranslateController(actions, EditorAiAccess(adapter) {}, { it() }, {}, { "am" }, onChanged = { view.render() }, onInputChanged = { view.renderInput() })
+        val view = TranslatePanelView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE }
+        val c = TranslateController(
+            actions, EditorAiAccess(adapter) {}, { it() }, {}, { "am" },
+            clipboard = com.qalsmartkeyboard.ime.ai.FakeClipboard(clip, "Are you coming tonight?"),
+            onChanged = { view.render() },
+        )
         view.controller = c
         c.onFieldStarted(InputProfile.DEFAULT, "x")
         c.open()
-        setup(c, actions)
+        setup(c, actions, ed)
         view.render()
         return view
     }
 
-    /** The key area's height (ADR 0052: every AI surface is exactly this tall). */
-    private val keyAreaPx: Int by lazy {
-        val c = KeyboardController(Sink()) {}
-        c.startField(InputProfile.DEFAULT)
-        KeyboardSurface(ctx).also { it.controller = c }.preferredHeightPx()
-    }
-
-    private fun type(c: TranslateController, t: String) = c.input.sink.apply(ComposerUpdate(commit = t))
-
     private fun renderTranslate(theme: KeyboardTheme, keys: KeyboardSurface, out: File) {
         val active = { s: CandidateStripView, _: KeyboardBar -> s.setActiveTools(setOf(Tool.TRANSLATE)) }
-        shoot(listOf(bar(theme, setup = active), translate(theme) { _, _ -> }), File(out, "translate-empty-${theme.id}.png"))
+        val result = { c: TranslateController, a: FakeAiActions, _: FakeEditor ->
+            c.translate()
+            a.answer(0, AiOutcome.Success(AiResult("Yes, I'm coming. See you there!", sourceLanguage = "am", language = "en")))
+        }
+        shoot(listOf(bar(theme, setup = active), translate(theme, setup = result), keys), File(out, "translate-result-${theme.id}.png"))
         shoot(
             listOf(
-                bar(theme, setup = active),
-                translate(theme) { c, _ -> type(c, "ሰላም ነህ? ነገ እንገናኝ") },
-                translate(theme) { c, _ -> type(c, "ሰላም ነህ?"); c.translate() },
-                translate(theme) { c, a ->
-                    type(c, "ሰላም ነህ? ነገ እንገናኝ")
+                translate(theme) { _, _, _ -> },
+                translate(theme, clip = com.qalsmartkeyboard.ime.ai.ClipAvailability.TEXT) { _, _, _ -> },
+                translate(theme) { c, _, _ -> c.translate() },
+                translate(theme) { c, a, _ ->
                     c.translate()
                     a.answer(0, AiOutcome.Success(AiResult("Hi, how are you? See you tomorrow.", listOf(AiAlternative("formal", "Hello, how are you? I will see you tomorrow.")), sourceLanguage = "am")))
+                },
+                translate(theme) { c, a, ed ->
+                    result(c, a, ed)
+                    ed.commitText(" ነገ")
+                    c.onFieldChanged()
                 },
             ),
             File(out, "translate-states-${theme.id}.png"),
         )
         shoot(
             listOf(
-                bar(theme, setup = active),
-                translate(theme, initial = "") { c, a ->
+                translate(theme, initial = "Good morning, my friend") { c, a, _ ->
                     c.chooseDestination(AiLanguages.plain("ar"))
-                    type(c, "Good morning, my friend")
                     c.translate()
                     a.answer(0, AiOutcome.Success(AiResult("صباح الخير يا صديقي", language = "ar")))
                 },
-                translate(theme) { c, a -> type(c, "Hello"); c.translate(); a.answer(0, AiOutcome.Failure(AiFailure.Timeout)) },
-                translate(theme) { _, a -> a.availability = AiAvailability(block = AiBlock.SIGNED_OUT) },
+                translate(theme, clip = com.qalsmartkeyboard.ime.ai.ClipAvailability.TEXT) { c, a, _ ->
+                    c.pasteCopiedMessage()
+                    a.answer(0, AiOutcome.Success(AiResult("ዛሬ ማታ ትመጣለህ?", language = "am")))
+                },
+                translate(theme) { c, a, _ -> c.translate(); a.answer(0, AiOutcome.Failure(AiFailure.Timeout)) },
+                translate(theme, initial = "") { c, _, _ -> c.translate() },
+                translate(theme) { _, a, _ -> a.availability = AiAvailability(block = AiBlock.SIGNED_OUT) },
             ),
             File(out, "translate-more-${theme.id}.png"),
         )
-        // ADR 0038: the box as an editor: a caret mid-text, a selection with the action row, a composition, Arabic.
-        val clip = com.qalsmartkeyboard.ime.ai.FakeClipboard(com.qalsmartkeyboard.ime.ai.ClipAvailability.TEXT, "x").forEditor()
-        val selecting = translate(theme) { c, _ ->
-            type(c, "ሰላም ነህ? ነገ እንገናኝ")
-            c.input.buffer.setSelection(9, 11)
-        }.also {
-            it.clipboard = clip
-            it.inputEditor.setActions(true)
-        }
-        val strip = com.qalsmartkeyboard.ime.editor.EditorStrip(ctx).also {
-            it.theme = theme
-            it.micShown = true
-            it.field.label = "Your text · 42 / 5,000"
-            it.field.editor.buffer = com.qalsmartkeyboard.ime.editor.EditorBuffer().apply {
-                setText("Please send me the report before Friday so I can review it.")
-                setSelection(23)
-                apply(ComposerUpdate(composing = "fin"))
-            }
-        }
-        shoot(
-            listOf(
-                translate(theme) { c, _ -> type(c, "ሰላም ነህ? ነገ እንገናኝ"); c.input.buffer.setSelection(4) },
-                selecting,
-                translate(theme) { c, _ -> type(c, "Good "); c.input.buffer.apply(ComposerUpdate(composing = "ሰላ")) },
-                translate(theme) { c, _ -> type(c, "مرحبا بالعالم"); c.input.buffer.setSelection(5) },
-                bar(theme, setup = active),
-                strip,
-                keys,
-            ),
-            File(out, "translate-editing-${theme.id}.png"),
-        )
-        // ADR 0052: typing into the box: the bar, a one-line strip at the bar's height, the keys; then back to the panel.
-        val fieldBar = TranslateFieldBar(ctx).also { it.theme = theme; it.micShown = true }
-        val typing = translate(theme) { c, _ -> type(c, "ሰላም ነህ? ነገ እንገናኝ"); c.startTyping() }
-        fieldBar.controller = typing.controller
-        fieldBar.render()
-        shoot(listOf(bar(theme, setup = active), fieldBar, keys), File(out, "translate-typing-${theme.id}.png"))
-        val list = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keys.preferredHeightPx() } }
-        translate(theme) { c, _ -> list.controller = c; c.openPicker(TranslatePicker.SOURCE) }
+        // Wide (landscape, tablets): the row and the card share one line above the keys.
+        shoot(listOf(translate(theme, setup = result)), File(out, "translate-wide-${theme.id}.png"), (720 * d).toInt())
+        // U2.3 (`19:722`): the picker takes the bar's place and the key area: back, search, RECENT, ALL LANGUAGES.
+        val list = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE; it.heightProvider = { keys.preferredHeightPx() + (48 * d).toInt() } }
+        translate(theme) { c, _, _ -> list.controller = c; c.openPicker(TranslatePicker.DESTINATION) }
         list.render()
-        shoot(listOf(bar(theme) { s, _ -> s.panelTitle = "Translate from" }, list), File(out, "translate-list-${theme.id}.png"))
+        shoot(listOf(list), File(out, "translate-list-${theme.id}.png"))
+        // The language search: the keys type into it under a one-line strip at the bar's height, the matches above.
+        val fieldBar = TranslateFieldBar(ctx).also { it.theme = theme }
+        val matches = TranslateLanguagesView(ctx).also { it.theme = theme; it.visibility = View.VISIBLE }
+        translate(theme) { c, _, _ ->
+            c.openPicker(TranslatePicker.DESTINATION); c.startSearch(); fieldBar.controller = c; matches.controller = c
+            c.search.sink.apply(com.qalsmartkeyboard.ime.ComposerUpdate(commit = "a"))
+        }
+        fieldBar.render()
+        matches.render()
+        shoot(listOf(matches, fieldBar, keys), File(out, "translate-search-${theme.id}.png"))
     }
 
     private fun localized(lang: String): android.content.Context =
@@ -255,22 +241,11 @@ class ToolbarRenderTest {
         }
     }
 
-    /** The text field's action row at 360 dp in Oromo (the longest labels): the translate box and a typing strip. */
+    /** The text field's action row at 360 dp in Oromo (the longest labels): a typing strip. */
     private fun renderEditorRow(theme: KeyboardTheme, out: File) {
         val narrow = (360 * d).toInt()
         val ui = localized("om")
         val clip = com.qalsmartkeyboard.ime.ai.FakeClipboard(com.qalsmartkeyboard.ime.ai.ClipAvailability.TEXT, "x").forEditor()
-        val ed = FakeEditor("")
-        val adapter = InputConnectionAdapter { ed }.also { it.startSession(false, 0, 0) }
-        val view = TranslatePanelView(ui).also { it.theme = theme; it.visibility = View.VISIBLE; it.clipboard = clip }
-        val c = TranslateController(FakeAiActions(), EditorAiAccess(adapter) {}, { it() }, {}, { "om" }, onChanged = { view.render() }, onInputChanged = { view.renderInput() })
-        view.controller = c
-        c.onFieldStarted(InputProfile.DEFAULT, "x")
-        c.open()
-        type(c, "Akkam jirta? Boru wal argina")
-        c.input.buffer.setSelection(6, 12)
-        view.render()
-        view.inputEditor.setActions(true)
         val strip = com.qalsmartkeyboard.ime.editor.EditorStrip(ui).also {
             it.theme = theme
             it.micShown = true
@@ -281,7 +256,7 @@ class ToolbarRenderTest {
             }
             it.field.editor.setActions(true)
         }
-        shoot(listOf(view, strip), File(out, "editor-row-om-360-${theme.id}.png"), narrow)
+        shoot(listOf(strip), File(out, "editor-row-om-360-${theme.id}.png"), narrow)
     }
 
     /**
@@ -320,7 +295,7 @@ class ToolbarRenderTest {
         val tools = ToolsPanelView(ctx).also {
             it.theme = theme
             it.heightProvider = { keys(am).preferredHeightPx() }
-            it.tiles = { ToolSet.tiles(ToolContext(InputProfile.DEFAULT, aiReady = true, voiceOffered = true, writingModes = true, layouts = true)) }
+            it.sections = { ToolSet.sections(ToolContext(InputProfile.DEFAULT, aiReady = true, voiceOffered = true, writingModes = true, layouts = true)) }
             it.render()
         }
         shoot(listOf(bar(theme) { st, _ -> st.panelTitle = "Tools" }, tools), File(out, "tools-layout-${theme.id}.png"))
@@ -452,7 +427,7 @@ class ToolbarRenderTest {
             val tools = ToolsPanelView(ctx).also {
                 it.theme = theme
                 it.heightProvider = { keys.preferredHeightPx() }
-                it.tiles = { ToolSet.tiles(ToolContext(InputProfile.DEFAULT, aiReady = true, aiBlocked = true, voiceOffered = true, writingModes = true)) }
+                it.sections = { ToolSet.sections(ToolContext(InputProfile.DEFAULT, aiReady = true, aiBlocked = true, voiceOffered = true, writingModes = true)) }
                 it.render()
             }
             val history = ClipboardHistory().apply { add("https://example.com/a/long/link"); add("ሰላም ነው? ነገ እንገናኝ።"); add("Meeting at 3pm") }
@@ -468,7 +443,7 @@ class ToolbarRenderTest {
                     bar(theme) { s, _ -> s.show(listOf(Suggestion("ሰላም", SuggestionKind.TRANSLITERATION), Suggestion("ሰላማ", SuggestionKind.COMPLETION))) },
                     bar(theme) { s, _ -> s.setActiveTools(setOf(Tool.AI)) },
                     bar(theme, AiAvailability(block = AiBlock.SIGNED_OUT)) { _, _ -> },
-                    bar(theme) { s, _ -> s.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.FIDEL) },
+                    bar(theme) { s, _ -> s.panelTitle = "Language & typing"; s.panelAction = "Manage" },
                     keys,
                 ),
                 File(out, "keys-${theme.id}.png"),

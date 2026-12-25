@@ -37,6 +37,15 @@ public interface AiProvider {
 		throw new UnsupportedOperationException(code() + " does not implement detectLanguage");
 	}
 
+	/**
+	 * The output-token cap this adapter asks the vendor for on {@code feature} (OpenAI {@code max_completion_tokens}),
+	 * or null when it sends none or is not token-based. The router uses it to estimate the provider cost of a call
+	 * that was sent but ended without a usage report (cancelled, timed out); nothing else depends on it.
+	 */
+	default Integer maxOutputTokens(AiFeature feature) {
+		return null;
+	}
+
 	/** Shared precondition for adapters. */
 	static void requirePositive(Duration timeout) {
 		if (timeout == null || timeout.isZero() || timeout.isNegative()) {

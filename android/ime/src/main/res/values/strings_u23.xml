@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.3 translate language picker (Figma 19:722). -->
+<resources>
+    <string name="translate_section_recent">Recent</string>
+    <string name="translate_section_all">All languages</string>
+    <string name="translate_no_languages_hint">Try another spelling, the language\'s own name or its code.</string>
+    <plurals name="translate_search_into">
+        <item quantity="one">Translate to… search %d language</item>
+        <item quantity="other">Translate to… search %d languages</item>
+    </plurals>
+    <plurals name="translate_search_from">
+        <item quantity="one">Translate from… search %d language</item>
+        <item quantity="other">Translate from… search %d languages</item>
+    </plurals>
+</resources>

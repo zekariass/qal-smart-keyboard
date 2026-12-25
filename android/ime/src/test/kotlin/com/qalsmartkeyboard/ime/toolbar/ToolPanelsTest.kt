@@ -49,11 +49,12 @@ class ToolPanelsTest {
 
     // ---------------------------------------------------------------- tools panel
 
-    private fun toolsPanel(c: ToolContext): Pair<ToolsPanelView, MutableList<Tool>> {
+    private fun toolsPanel(c: ToolContext, widthDp: Float = 411f): Pair<ToolsPanelView, MutableList<Tool>> {
         val picked = ArrayList<Tool>()
         val p = ToolsPanelView(ctx).also {
             it.heightProvider = { keysPx }
-            it.tiles = { ToolSet.tiles(c) }
+            it.sections = { ToolSet.sections(c) }
+            it.pinned = { ToolSet.pinned(c, widthDp) }
             it.onTool = { t -> picked += t }
             it.render()
             it.measureAndLayout()
@@ -63,55 +64,127 @@ class ToolPanelsTest {
 
     private val text = InputProfile.from(InputType.TYPE_CLASS_TEXT, 0, false, 0)
 
+    private val richField get() = ToolContext(text, aiReady = true, voiceOffered = true, writingModes = true, layouts = true)
+
     @Test fun theToolsPanelTakesTheKeyAreaHeightAndShowsLabelledTiles() {
-        val (p, picked) = toolsPanel(ToolContext(text, aiReady = true, voiceOffered = true, writingModes = true))
+        val (p, picked) = toolsPanel(richField)
         assertEquals("same height as the keys it replaces", keysPx, p.measuredHeight)
         val labels = texts(p)
-        for (l in listOf("Translate", "AI tools", "Clipboard", "Emoji", "Voice typing", "Word Art", "Writing mode", "Languages", "Theme", "Settings", "Calculator", "Units", "Currency", "Calendar", "QR code", "Draw", "Stickers")) {
+        for (l in listOf("Write", "Translate", "Ask AI", "Voice typing", "Write Email", "Emoji", "Clipboard", "Draw", "Calculator", "Units", "Currency", "Calendar", "QR code", "Passwords", "Languages", "Writing mode", "Layout", "Theme", "Settings")) {
             assertTrue("$l in $labels", l in labels)
         }
-        // ADR 0041: one AI entry (Assist and Write Email are tiles of the AI tools grid).
-        assertEquals(18, p.shown.size) // the ten tools, the five T8.3 utilities, Draw (T8.4), Stickers (T8.7), Password manager
-        assertEquals("AI tools", p.tileFor(Tool.AI)!!.contentDescription.toString())
+        // Every Tool entry has a tile in a field that offers them all.
+        assertEquals(Tool.entries.size, p.shown.size)
+        assertEquals("Write with AI", p.tileFor(Tool.AI)!!.contentDescription.toString().substringBefore(", "))
         // Every tile is one Button node with its name; a tap reports the tool.
-        val tile = p.tileFor(Tool.CLIPBOARD)!!
+        val tile = p.tileFor(Tool.CALCULATOR)!!
         assertEquals(button, tile.createAccessibilityNodeInfo().className)
-        assertEquals("Clipboard", tile.contentDescription.toString())
+        assertEquals("Calculator", tile.contentDescription.toString())
         assertTrue(tile.performClick())
-        assertEquals(listOf(Tool.CLIPBOARD), picked)
+        assertEquals(listOf(Tool.CALCULATOR), picked)
         p.drawOnce()
     }
 
-    @Test fun tilesAreFourPerRowAndAtLeast48dpTall() {
-        val (p, _) = toolsPanel(ToolContext(text, aiReady = true, voiceOffered = true, writingModes = true))
-        val first = p.tileFor(Tool.TRANSLATE)!!
-        val fifth = p.tileFor(Tool.VOICE)!!
-        assertTrue(first.width >= (411 * d / 4 - 8 * d).toInt())
-        assertTrue(first.height >= (48 * d).toInt())
-        assertTrue("row 2 below row 1", (fifth.parent as View).top > (first.parent as View).top)
-        // The first three rows fit a portrait phone's key area without scrolling; the utilities' row below them is reached by
-        // scrolling (the grid fades its bottom edge).
-        val last = p.tileFor(p.shown[11].tool)!!
-        assertTrue("last row ends ${(last.parent as View).bottom} <= $keysPx", (last.parent as View).bottom <= keysPx)
+    @Test fun groupHeadersAreHeadingsInOrderAndTilesAreButtons() {
+        val (p, _) = toolsPanel(richField)
+        val headers = headers(p)
+        assertEquals(listOf("Write", "Insert", "Utilities", "Keyboard & privacy"), headers.map { it.text.toString() })
+        assertEquals(listOf(ToolGroup.WRITE, ToolGroup.INSERT, ToolGroup.UTILITIES, ToolGroup.KEYBOARD), p.shownGroups)
+        for (h in headers) assertTrue("${h.text} is a heading", androidx.core.view.ViewCompat.isAccessibilityHeading(h))
+        for (e in p.shown) assertEquals(button, p.tileFor(e.tool)!!.createAccessibilityNodeInfo().className)
     }
 
-    @Test fun lockedTilesSayTheyAreLocked() {
+    @Test fun tilesAreFivePerRowAndAGroupNeverSharesARow() {
+        val (p, _) = toolsPanel(richField)
+        val rows = p.shown.map { it.tool }.let { tools -> tools.groupBy { it.group } }
+        // Write, Insert and Utilities hold five tools each: exactly one row. Keyboard holds six: a row of five and one.
+        val rowTops = p.shown.map { (p.tileFor(it.tool)!!.parent as View).top }.distinct()
+        assertEquals(5, rows.getValue(ToolGroup.WRITE).size)
+        assertEquals(5, rowTops.size)
+        // Five tiles share a row at 411 dp: each is about a fifth of the panel wide.
+        val first = p.tileFor(Tool.AI)!!
+        val fifth = p.tileFor(Tool.EMAIL)!!
+        assertEquals(first.parent, fifth.parent)
+        assertTrue(first.width >= (411 * d / 5 - 8 * d).toInt() - 1)
+        assertTrue("tile rows are about 74 dp tall", first.height >= (74 * d).toInt() && first.height <= (100 * d).toInt())
+        val sixth = p.tileFor(Tool.EMOJI)!!
+        assertTrue("a new group starts a new row", (sixth.parent as View).top > (first.parent as View).top)
+    }
+
+    @Test fun thePanelScrollsSoTheLastRowIsReachable() {
+        val (p, _) = toolsPanel(richField)
+        val scroll = p.getChildAt(0) as android.widget.ScrollView
+        val content = scroll.getChildAt(0)
+        assertTrue("content ${content.height} taller than the panel ${p.height}: it scrolls", content.height > p.height)
+    }
+
+    @Test fun writeAndTranslateAreTheGradientTilesWriteWithTheSparklesMark() {
+        val (p, _) = toolsPanel(richField)
+        val tile = p.tileFor(Tool.AI) as ViewGroup
+        val icon = tile.getChildAt(0)
+        p.drawOnce() // the gradient shader is built when the tile is sized
+        assertNotNull(icon)
+        assertEquals("Write", texts(tile).single())
+        val gradientTiles = p.shown.map { it.tool }.filter { tool ->
+            val t = p.tileFor(tool) as ViewGroup
+            (t.getChildAt(0) as TileGridView.IconTile).let { it.isGradient }
+        }
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE), gradientTiles) // Translate stands out like Write (owner, 2026-12-25)
+    }
+
+    @Test fun thePinMarksTheBarsToolsAndSaysSoToTalkBack() {
+        val (p, _) = toolsPanel(richField)
+        val pinned = p.shown.map { it.tool }.filter { (p.tileFor(it)!!.getChildAt0() as TileGridView.IconTile).isPinned }.toSet()
+        assertEquals(setOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS, Tool.VOICE), pinned)
+        assertEquals("Clipboard, on the bar", p.tileFor(Tool.CLIPBOARD)!!.contentDescription.toString())
+        assertEquals("Calculator", p.tileFor(Tool.CALCULATOR)!!.contentDescription.toString())
+        // A narrow bar drops Emoji, and so does the pin.
+        val (narrow, _) = toolsPanel(richField, widthDp = 360f)
+        assertEquals("Emoji", narrow.tileFor(Tool.EMOJI)!!.contentDescription.toString())
+        assertEquals("Emoji, on the bar", p.tileFor(Tool.EMOJI)!!.contentDescription.toString())
+    }
+
+    @Test fun theCrownShowsBeforeTheTapForPlanGatedToolsOnly() {
+        val (p, picked) = toolsPanel(richField.copy(translateLocked = true, chatLocked = true))
+        val crowned = p.shown.filter { it.pro }.map { it.tool }
+        assertEquals(listOf(Tool.TRANSLATE, Tool.ASK_AI), crowned)
+        for (t in crowned) assertTrue((p.tileFor(t)!!.getChildAt0() as TileGridView.IconTile).isPro)
+        assertEquals("Translate, Pro, on the bar", p.tileFor(Tool.TRANSLATE)!!.contentDescription.toString())
+        assertEquals("Ask AI, Pro", p.tileFor(Tool.ASK_AI)!!.contentDescription.toString())
+        assertFalse((p.tileFor(Tool.CLIPBOARD)!!.getChildAt0() as TileGridView.IconTile).isPro)
+        // Keep the current behaviour when tapped: a Pro tile still reports its tool (it opens and says why).
+        assertTrue(p.tileFor(Tool.ASK_AI)!!.performClick())
+        assertEquals(listOf(Tool.ASK_AI), picked)
+        p.drawOnce()
+    }
+
+    @Test fun aToolLockedForAnotherReasonKeepsTheLockAndNoCrown() {
         val (p, _) = toolsPanel(ToolContext(text, aiReady = true, aiBlocked = true))
-        assertEquals("Translate, locked", p.tileFor(Tool.TRANSLATE)!!.contentDescription.toString())
-        assertEquals("Clipboard", p.tileFor(Tool.CLIPBOARD)!!.contentDescription.toString())
+        assertEquals("Translate, locked, on the bar", p.tileFor(Tool.TRANSLATE)!!.contentDescription.toString())
+        assertFalse((p.tileFor(Tool.TRANSLATE)!!.getChildAt0() as TileGridView.IconTile).isPro)
+        assertEquals("Calculator", p.tileFor(Tool.CALCULATOR)!!.contentDescription.toString())
     }
 
     @Test fun aPasswordFieldsPanelOnlyHasTheKeyboardsOwnTools() {
         val password = InputProfile.from(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, 0, false, 0)
         val (p, _) = toolsPanel(ToolContext(password))
-        assertEquals(listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), p.shown.map { it.tool })
+        assertEquals(listOf(Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), p.shown.map { it.tool })
+        assertEquals(listOf("Keyboard & privacy"), headers(p).map { it.text.toString() })
         assertNull(p.tileFor(Tool.CLIPBOARD))
+    }
+
+    private fun View.getChildAt0(): View = (this as ViewGroup).getChildAt(0)
+
+    private fun headers(v: View): List<TextView> = when {
+        v is TextView && v.isAllCaps -> listOf(v)
+        v is ViewGroup -> (0 until v.childCount).flatMap { headers(v.getChildAt(it)) }
+        else -> emptyList()
     }
 
     @Test fun everyThemeDrawsBothPanels() {
         val clips = ClipboardHistory().apply { add("hello"); add("ሰላም") }
         for (t in ThemeCatalog.all) {
-            val (tp, _) = toolsPanel(ToolContext(text, aiReady = true, aiBlocked = true, voiceOffered = true, writingModes = true))
+            val (tp, _) = toolsPanel(richField.copy(aiBlocked = true))
             tp.theme = t
             tp.measureAndLayout()
             tp.drawOnce()
@@ -182,7 +255,7 @@ class ToolPanelsTest {
 
     @Test fun anEmptyHistoryShowsOneShortLine() {
         val (p, _) = clipPanel(ClipboardHistory())
-        assertTrue("Text you copy will appear here" in texts(p))
+        assertTrue("Nothing copied yet" in texts(p))
     }
 
     @Test fun withTheHistoryOffOnlyTheCurrentClipIsOfferedWithoutDelete() {

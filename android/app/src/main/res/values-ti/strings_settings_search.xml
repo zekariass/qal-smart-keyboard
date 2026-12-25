@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U3.7: Settings search. DRAFT (rule N9): Tigrinya, not yet reviewed by the native-speaker panel. -->
+<resources>
+    <plurals name="settings_search_results">
+        <item quantity="one">%1$d ውጽኢት</item>
+        <item quantity="other">%1$d ውጽኢታት</item>
+    </plurals>
+    <string name="settings_search_none_title">ዝተረኽበ ቅጥዕ የለን</string>
+    <string name="settings_search_none_body">ካልእ ቃል ፈትኑ፣ ንኣብነት መጠወቂታት፣ ድምጺ ወይ ቋንቋ።</string>
+    <string name="settings_search_hint_body">ቅጥዕ ብስሙ ወይ ብዝገብሮ ስራሕ ርኸቡ።</string>
+    <string name="settings_search_try_header">ፈትኑ</string>
+    <string name="settings_search_open_label">እዚ ቅጥዕ ክፈት</string>
+
+    <string name="sk_hub_languages">ቋንቋታት፣ ቋንቋ ወስኽ፣ ቋንቋ ኣልግስ፣ ቅደም ተኸተል፣ ቀዳማይ ቋንቋ፣ ቋንቋ ቀይር፣ ኣሰራርዓ፣ ኪቦርድ</string>
+    <string name="sk_hub_typing">ምጽሓፍ፣ እማመታት፣ ርእሰ-ምምሕያሽ፣ ሆሄ ምእራም፣ ትንበያ፣ ምምሃር፣ autocorrect</string>
+    <string name="sk_hub_keys">መጠወቂታት፣ ኣሰራርዓ፣ ሓቢ መጠወቒ፣ ዓቐን፣ መስርዕ ቁጽሪ፣ ንዕዘዕ፣ ቅድመ-ርእይቶ መጠወቒ</string>
+    <string name="sk_hub_voice">ድምጺ፣ ምዝራብ፣ ማይክሮፎን፣ ብድምጺ ምጽሓፍ፣ ዘረባ</string>
+    <string name="sk_hub_dictionary">መዝገበ ቃላት፣ ቃላት፣ ዝተመሃሩ ቃላት፣ ናተይ ቃላት፣ ውልቃዊ ቃላት</string>
+    <string name="sk_hub_translate">ትርጉም፣ ምትርጓም፣ ዝትርጐም ቋንቋ፣ ቋንቋ፣ ባዕላዊ</string>
+    <string name="sk_hub_clipboard">ሰሌዳ ቅዳሕ፣ ምቅዳሕ፣ ምልጣፍ፣ ታሪኽ፣ ዝተቐድሑ ጽሑፋት</string>
+    <string name="sk_hub_account">ኣካውንት፣ እተዉ፣ ውጹ፣ ፕሮፋይል፣ ጥቕሊ፣ ጋሻ</string>
+    <string name="sk_hub_privacy">ብሕታውነት፣ ዳታ፣ ፍቓድ፣ ምውጻእ፣ ኣካውንት ምድምሳስ፣ ታሪኽ</string>
+    <string name="sk_hub_passwords">ቃል ምስጢር፣ ቃላት ምስጢር፣ መኽዘን፣ መእተዊታት፣ ባዕላዊ ምምላእ፣ ጽዕዶ ኢድ</string>
+    <string name="sk_hub_app_language">ቋንቋ ኣፕ፣ ቋንቋ ስልኪ፣ ዝርአ ቋንቋ፣ ኣምሓርኛ፣ ትግርኛ፣ ኦሮምኛ፣ English</string>
+    <string name="sk_hub_setup">ምድላው፣ ኪቦርድ ምኽፋት፣ ኪቦርድ ምምራጽ፣ ኣገባብ ምእታው</string>
+    <string name="sk_hub_advanced">ዝማዕበለ፣ ዳግመ-ምጅማር፣ ጥቕላል ቋንቋ፣ ሞባይል ዳታ፣ ቀዳማይ</string>
+    <string name="sk_hub_about">ብዛዕባ ኣፕ፣ ሕታም፣ ሓበሬታ፣ መግለጺ ብሕታውነት</string>
+    <string name="sk_languages_add">ወስኽ፣ ኣንቅፍ፣ ዝያዳ ቋንቋታት፣ ሓድሽ ቋንቋ፣ ኣልግስ</string>
+    <string name="sk_languages_switch">መጠወቒ ሉል፣ ቋንቋ ቀይር፣ ዝርዝር ቋንቋ፣ ጸቒጥኩም ሓዙ፣ ኣገባብ</string>
+    <string name="sk_packs_mobile_data">ጥቕላል ቋንቋ፣ ምሕዳስ፣ ሞባይል ዳታ፣ ዋይፋይ፣ ምውራድ</string>
+    <string name="sk_language_row">ቋንቋ፣ ቋንቋ ኪቦርድ፣ ቅደም ተኸተል፣ ስሓብ፣ ቀዳማይ፣ ኣሰራርዓ</string>
+    <string name="sk_lang_mode">ኣገባብ ጽሕፈት፣ ፎነቲክ፣ ክልተ መጠወቒ፣ ጸቒጥካ ምሓዝ፣ ፊደል፣ ሰሌዳ፣ abc፣ ላቲን፣ ኣሰራርዓ</string>
+    <string name="sk_lang_numerals">ቁጽርታት፣ ኣሃዛት፣ ምዕራባዊ፣ ናይ ግእዝ ቁጽርታት፣ 123</string>
+    <string name="sk_lang_suggestions">እማመታት፣ ምርጫ ቃላት፣ ትንበያ፣ ፎነቲክ እማመ</string>
+    <string name="sk_lang_autocorrect">ርእሰ-ምምሕያሽ፣ ሆሄ ምእራም፣ ጌጋ ምዕራይ፣ autocorrect</string>
+    <string name="sk_lang_key_layout">ኣሰራርዓ መጠወቂታት፣ qwerty፣ qwertz፣ azerty፣ dvorak፣ ላቲን መጠወቂታት</string>
+    <string name="sk_lang_remove">ኣልግስ፣ ደምስስ፣ ኣጥፍእ፣ ቋንቋ</string>
+    <string name="sk_voice_enable">ብድምጺ ምጽሓፍ፣ ዘረባ፣ ማይክሮፎን፣ ድምጺ ኣጥፍእ</string>
+    <string name="sk_voice_follow_ups">ቀጻሊ ምርጫታት፣ ሰዋሰው ኣስተኻኽል፣ ድሕሪ ዘረባ ምትርጓም</string>
+    <string name="sk_voice_insert_in">ቋንቋ ዘረባ፣ ዝኣቱ ቋንቋ፣ ዘረባ ምትርጓም፣ ከምዝተዛረብካዮ</string>
+    <string name="sk_account_sign_in">እተዉ፣ ምእታው፣ ቁጽሪ ስልኪ፣ ኣካውንት ጉግል፣ ምዝገባ</string>
+    <string name="sk_account_sign_out">ውጹ፣ ምውጻእ፣ ካብ ኣካውንት ምውጻእ</string>
+    <string name="sk_account_plans">ጥቕላል፣ Premium፣ ደንበኛነት፣ ምምሕያሽ፣ ዋጋ፣ ዕዳጋ</string>
+    <string name="sk_dict_add">ቃል ወስኽ፣ ሓድሽ ቃል፣ ውልቃዊ ቃል፣ ናተይ ቃላት፣ መዝገበ ቃላት</string>
+    <string name="sk_dict_clear">ዝተመሃሩ ቃላት ኣጽሪ፣ ቃላት ኣወግድ፣ ደምስስ፣ ምምሃር ዳግም ጀምር</string>
+    <string name="sk_dict_sync">መዝገበ ቃላት ምምስላል፣ ደገፍ፣ ደበና፣ መሳርሒታት፣ ኣካውንት</string>
+    <string name="sk_keys_height">ሓቢ መጠወቒ፣ ሓቢ ኪቦርድ፣ ዓቐን፣ ነዊሕ፣ ሓጺር፣ ዓበይቲ መጠወቂታት</string>
+    <string name="sk_keys_number_row">መስርዕ ቁጽሪ፣ ኣሃዛት፣ ኣብ ልዕሊ ፊደላት ዘለዉ ቁጽርታት፣ ላዕለዋይ መስርዕ</string>
+    <string name="sk_keys_preview">ቅድመ-ርእይቶ መጠወቒ፣ ዝወጽእ መጠወቒ፣ ምዕባይ</string>
+    <string name="sk_keys_mode">ኣገባብ ኪቦርድ፣ ብሓንቲ ኢድ፣ ዝሳፈፍ፣ ምሉእ ወርድን፣ ታብሌት</string>
+    <string name="sk_keys_haptics">ንዕዘዕ፣ ምንዝናዝ፣ ምላሽ ተንኪ፣ haptic</string>
+    <string name="sk_typing_next_word">ዝቕጽል ቃል፣ ትንበያ፣ ድሕሪ ባዶ ቦታ ምምካር</string>
+    <string name="sk_typing_learn">ቃላት ምምሃር፣ ምምሃር፣ ቃላት ምዝካር፣ ውልቃዊ ቃላት</string>
+    <string name="sk_advanced_reset">ዳግም ጀምር፣ ቀዳማይ፣ ምምላስ፣ ቅጥዕታት ኣጽሪ</string>
+    <string name="sk_about_version">ሕታም፣ ሕታም ኣፕ፣ ህንጻ</string>
+    <string name="sk_about_core">ቀንዲ ሞተር፣ ሕታም ሞተር፣ ቤት መጽሓፍቲ</string>
+    <string name="sk_about_privacy">መግለጺ ብሕታውነት፣ ፖሊሲ ብሕታውነት፣ ሕጋዊ</string>
+</resources>

@@ -60,6 +60,16 @@ class DictationFollowUpViewTest {
     private fun text(v: TextView) = v.text.toString()
     private fun s(id: Int, vararg a: Any) = ctx.getString(id, *a)
 
+    @Test fun theChipsKeepTheirSidePaddingAfterARestyle() {
+        show(FollowUpPhase.Offer)
+        view.theme = ThemeCatalog.classic(false)
+        view.theme = ThemeCatalog.classic(true)
+        // A plain InsetDrawable background used to replace the chips' side padding with its (zero) side insets.
+        assertEquals((14 * d).toInt(), view.fix.paddingLeft)
+        assertEquals((14 * d).toInt(), view.translate.paddingRight)
+        assertEquals((13 * d).toInt(), view.dismiss.paddingLeft)
+    }
+
     @Test fun noFollowUpMeansTheStripIsGone() {
         show(FollowUpPhase.Offer)
         assertEquals(View.VISIBLE, view.visibility)

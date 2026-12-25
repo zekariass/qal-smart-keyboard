@@ -69,6 +69,7 @@ object AiMessages {
             AiLink.AI_SETTINGS, AiLink.SETTINGS, AiLink.LANGUAGES, AiLink.THEMES, AiLink.TRANSLATION, AiLink.PASSWORD_MANAGER -> R.string.ai_link_settings
             AiLink.UPGRADE -> R.string.ai_link_upgrade
             AiLink.BUY_CREDITS -> R.string.ai_link_buy_credits
+            AiLink.EARN_CREDITS -> R.string.ai_link_earn_credits
             AiLink.UPDATE_APP -> R.string.ai_link_update
             AiLink.EMAIL_WRITER -> R.string.ai_email_open_full
         },
@@ -322,6 +323,45 @@ object AiMessages {
         }?.let { c.getString(it) }
         val base = if (limit != null) c.getString(R.string.ai_quota_of, left, limit) else c.getString(R.string.ai_quota_left, left)
         return if (period != null) "$base $period" else base
+    }
+
+    /**
+     * The Write panel's usage pill (U2.1: "18 left today"): the main daily allowance ([AiUsage.daily]), else the largest
+     * allowance of another period; the credit balance after it when known and above 0. Null when nothing is known.
+     */
+    fun usage(c: Context, a: AiAvailability?): String? {
+        val hint = AiUsage.daily(a) ?: a?.quota.orEmpty().values
+            .filter { it.remaining != null && (it.limit ?: 0) > 0 }
+            .maxByOrNull { it.limit!! }
+        val allowance = hint?.let { q ->
+            val left = c.getString(R.string.ai_quota_left, q.remaining!!.coerceAtLeast(0))
+            periodName(c, q.period)?.let { "$left $it" } ?: left
+        }
+        val credits = a?.creditBalance?.takeIf { it > 0 }?.let { c.getString(R.string.ai_grid_credits, it) }
+        return listOfNotNull(allowance, credits).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    }
+
+    private fun periodName(c: Context, p: AiPeriod): String? = when (p) {
+        AiPeriod.DAILY -> R.string.ai_period_daily
+        AiPeriod.WEEKLY -> R.string.ai_period_weekly
+        AiPeriod.MONTHLY -> R.string.ai_period_monthly
+        AiPeriod.YEARLY -> R.string.ai_period_yearly
+        AiPeriod.NONE -> null
+    }?.let { c.getString(it) }
+
+    /** The quick actions' working line, per action (U2.1 B: "Making it clearer…"). */
+    fun workingQuick(c: Context, task: AiTask?): String = when (task) {
+        is AiTask.Grammar -> c.getString(R.string.ai_working_grammar)
+        is AiTask.Simplify -> c.getString(R.string.ai_working_simpler)
+        is AiTask.Rewrite -> when {
+            task.tone != null -> c.getString(R.string.ai_working_tone, tone(c, task.tone))
+            task.mode == AiRewriteMode.SHORTEN -> c.getString(R.string.ai_working_shorter)
+            task.mode == AiRewriteMode.EXPAND -> c.getString(R.string.ai_working_longer)
+            task.mode == AiRewriteMode.CLARIFY -> c.getString(R.string.ai_working_clearer)
+            task.mode == AiRewriteMode.SIMPLIFY -> c.getString(R.string.ai_working_simpler)
+            else -> c.getString(R.string.ai_working_rewrite)
+        }
+        else -> c.getString(R.string.ai_working)
     }
 
     /** "1,234 / 5,000". */

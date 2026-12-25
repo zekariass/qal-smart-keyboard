@@ -94,6 +94,12 @@ class AiEmailController(
     /** [fieldDraft] is the host's selection, not the whole field: Insert replaces the selection. */
     private var draftIsSelection = false
     private var lastRequest: AiRequest? = null
+
+    /**
+     * [lastRequest] was sent and its failure allows the same `Idempotency-Key` again (no final answer arrived). False for a
+     * request that never went out, and kept when a Retry is blocked, so the key follows the request actually sent.
+     */
+    private var retrySameKey = false
     private var sessionLocked = false
 
     /** The account [sessionLocked] was learned for ([AiAvailability.accountGeneration]); another account forgets it. */
@@ -157,6 +163,7 @@ class AiEmailController(
         selection = null
         fieldDraft = null
         lastRequest = null
+        retrySameKey = false
         result = null
         showDetails = false
         picker = null
@@ -322,7 +329,10 @@ class AiEmailController(
     fun generate() {
         if (busy || typing != null) return
         if (isLocked) return fail(AiFailure.NotEntitled)
-        AiGate.block(availability)?.let { return fail(it) }
+        AiGate.block(availability)?.let {
+            lastRequest = null // nothing went out: Retry generates from the inputs as they are then, not an older request
+            return fail(it)
+        }
         val s = spec()
         problem = AiEmailRules.validate(s)
         if (problem != null) {
@@ -341,6 +351,7 @@ class AiEmailController(
     private fun send(request: AiRequest, regenerate: Boolean = false) {
         regenerating = regenerate
         lastRequest = request
+        retrySameKey = false
         notice = AiNotice.NONE
         hold.clear()
         step = AiEmailStep.Working
@@ -356,6 +367,7 @@ class AiEmailController(
                 }
                 is AiOutcome.Failure -> {
                     hold.note(outcome.failure)
+                    retrySameKey = outcome.failure.retrySameKey
                     if (outcome.failure == AiFailure.NotEntitled) {
                         sessionLocked = true
                         lockGeneration = availability.accountGeneration
@@ -372,9 +384,16 @@ class AiEmailController(
         if (busy || step != AiEmailStep.Preview) return
         val prev = lastRequest ?: return
         val spec = (prev.task as? AiTask.Email)?.spec ?: return
-        AiGate.block(availability)?.let { return fail(it) }
+        // The new request (a new key, the next variation) is made first: when it cannot go out now, a later Retry sends
+        // it, never the answered request again (the server would replay the same e-mail for that key).
         val next = spec.copy(variation = AiEmailRules.nextVariation(spec.variation))
-        send(AiRequest(runner.key(), AiTask.Email(next), next.mainText), regenerate = true)
+        val request = AiRequest(runner.key(), AiTask.Email(next), next.mainText)
+        AiGate.block(availability)?.let {
+            lastRequest = request
+            retrySameKey = false
+            return fail(it)
+        }
+        send(request, regenerate = true)
     }
 
     fun retry() {
@@ -388,7 +407,7 @@ class AiEmailController(
         }
         AiGate.block(availability)?.let { return fail(it) }
         hold.early(f.failure)?.let { return fail(it) } // Retry-After is not over yet
-        send(AiRequest(if (f.failure.retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
+        send(AiRequest(if (retrySameKey) prev.requestId else runner.key(), prev.task, prev.text))
     }
 
     fun cancel() {
@@ -425,15 +444,25 @@ class AiEmailController(
     // ------------------------------------------------------------------ applying
 
     /**
-     * Inserts the e-mail into the host field, replacing the draft there (the whole field, or the selection it came from)
-     * when it came from the field and is unchanged.
+     * The result may replace the draft in the host field: an improved draft taken from the field (the whole field or the
+     * selection) and unchanged in the panel. Then the panel offers "Replace text" and "Insert at cursor" (U2.1, like
+     * Assist); otherwise "Insert at cursor" only.
      */
-    fun insert(): AiApplied {
+    val canReplace: Boolean
+        get() = mode == AiEmailMode.IMPROVE && fieldDraft != null && draft.text == fieldDraft
+
+    /**
+     * Puts the e-mail into the host field. With [replace] (and [canReplace]) it replaces the draft there (the whole field,
+     * or the selection it came from) when the field still reads the same; if it does not, nothing is changed and
+     * [AiApplied.ORIGINAL_CHANGED] says so, never a second copy (AI-02). Without [replace] it is inserted at the cursor, so
+     * after a refused Replace "Insert at cursor" really inserts.
+     */
+    fun insert(replace: Boolean = true): AiApplied {
         if (step != AiEmailStep.Preview) return AiApplied.FAILED
         val text = AiEmailRules.insertText(subject.text, body.text, insertSubject)
         editor.commitComposition()
         val from = fieldDraft
-        val replaces = mode == AiEmailMode.IMPROVE && from != null && draft.text == from
+        val replaces = replace && canReplace
         // Replace only what was proven; when it no longer reads the same nothing is changed (never a second copy, AI-02).
         val applied = when {
             replaces && draftIsSelection ->

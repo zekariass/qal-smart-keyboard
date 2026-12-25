@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.settings
 
 import androidx.annotation.DrawableRes
+import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.ime.R as ImeR
 
 internal data class SettingsPalette(
     val backgroundTop: Color,
@@ -124,7 +126,7 @@ fun SettingsScaffold(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         if (onBack != null) {
-                            IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_settings_arrow_back), contentDescription = backDescription) }
+                            IconButton(onClick = onBack) { Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = backDescription) }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -186,7 +188,7 @@ private fun RowIcon(@DrawableRes icon: Int) {
 
 @Composable
 private fun Summary(text: String) {
-    Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text(text, maxLines = linesFor(2), overflow = TextOverflow.Ellipsis)
 }
 
 /** A row that opens a page or a tool: optional leading [icon], [title] and a one-line value [summary]. */

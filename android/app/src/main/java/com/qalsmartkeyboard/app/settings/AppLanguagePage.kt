@@ -24,24 +24,33 @@ import com.qalsmartkeyboard.ime.AppLanguage
  */
 @Composable
 fun AppLanguagePage(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var chosen by remember { mutableStateOf(AppLanguage.get(context)) }
     SettingsScaffold(stringResource(R.string.settings_app_language_title), onBack, modifier) {
         SettingsNote(stringResource(R.string.settings_app_language_body))
-        Column(Modifier.selectableGroup()) {
-            (listOf("") + AppLanguage.SUPPORTED).forEach { tag ->
-                SettingsRadioRow(
-                    title = appLanguageLabel(tag),
-                    selected = chosen == tag,
-                    onSelect = {
-                        if (chosen != tag) {
-                            chosen = tag
-                            AppLanguage.set(context, tag)
-                            if (Build.VERSION.SDK_INT < 33) context.findActivity()?.recreate()
-                        }
-                    },
-                )
-            }
+        AppLanguageChoices()
+    }
+}
+
+/**
+ * The single choice itself: "System default" and each supported language in its own name. Also shown by the setup's
+ * welcome screen, so both places change the language the same way.
+ */
+@Composable
+fun AppLanguageChoices(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var chosen by remember { mutableStateOf(AppLanguage.get(context)) }
+    Column(modifier.selectableGroup()) {
+        (listOf("") + AppLanguage.SUPPORTED).forEach { tag ->
+            SettingsRadioRow(
+                title = appLanguageLabel(tag),
+                selected = chosen == tag,
+                onSelect = {
+                    if (chosen != tag) {
+                        chosen = tag
+                        AppLanguage.set(context, tag)
+                        if (Build.VERSION.SDK_INT < 33) context.findActivity()?.recreate()
+                    }
+                },
+            )
         }
     }
 }

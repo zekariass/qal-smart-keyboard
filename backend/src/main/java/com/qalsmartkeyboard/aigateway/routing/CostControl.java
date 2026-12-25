@@ -22,8 +22,9 @@ import com.qalsmartkeyboard.aigateway.spi.AiFeature;
 import com.qalsmartkeyboard.aigateway.spi.ProviderUsage;
 
 /**
- * Per-provider daily spend cap (B5.2, SD 19 cost anomaly alerts). The cost of a successful call is estimated as
- * usage x price per unit from {@code ai_provider_prices}, added to the provider's UTC-day total
+ * Per-provider daily spend cap (B5.2, SD 19 cost anomaly alerts). The cost of a call the vendor may bill (a success,
+ * and since the 2026-12 amendment of ADR 0014 also a call cancelled, timed out, refused or truncated after it was sent;
+ * the router decides and supplies the usage) is estimated as usage x price per unit from {@code ai_provider_prices}, added to the provider's UTC-day total
  * ({@code ai_provider_daily_spend}) and compared with {@code ai_provider_budgets}: crossing the soft limit raises an
  * alert once per day (log + metric via the listener), reaching the hard limit makes {@link #status} return
  * {@code HARD_EXCEEDED} so the router skips the provider until the next UTC day or until the limit is raised.
@@ -113,7 +114,7 @@ public class CostControl {
 		return total.setScale(6, RoundingMode.HALF_UP);
 	}
 
-	/** Books the estimated cost of a successful call and raises the soft or hard alert when a limit is crossed. */
+	/** Books the estimated cost of one billable call and raises the soft or hard alert when a limit is crossed. */
 	public synchronized BigDecimal record(String providerCode, AiFeature feature, ProviderUsage usage) {
 		BigDecimal cost = estimate(providerCode, feature, usage);
 		if (cost.signum() > 0) {

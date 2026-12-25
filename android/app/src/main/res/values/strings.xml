@@ -4,71 +4,47 @@
     <!-- Onboarding (A1.7). English now; keep every user-visible string here so am/ti/om can be added as values-xx. -->
     <string name="privacy_notice_url" translatable="false">https://zekeysmartkeyboard.example/privacy</string>
 
+    <string name="onb_skip_short">Skip</string>
+    <string name="onb_get_started">Get started</string>
+    <string name="onb_hero_title">Type in your language, faster</string>
+    <string name="onb_hero_body">A keyboard for አማርኛ, ትግርኛ, Afaan Oromoo and English, with phonetic typing, smart suggestions and AI help when you want it.</string>
+    <string name="onb_promise_offline">Works offline</string>
+    <string name="onb_promise_private">Stays on your phone</string>
+    <string name="onb_promise_no_account">No account needed</string>
+    <string name="onb_turn_on_body">Two quick switches in Android settings. We\'ll bring you straight back here.</string>
+    <string name="onb_check_enable_title">Enable Zekey</string>
+    <string name="onb_check_enable_subtitle">In the list of keyboards</string>
+    <string name="onb_check_switch_title">Switch to Zekey</string>
+    <string name="onb_check_switch_subtitle">Make it the keyboard you type with</string>
+    <string name="onb_system_warning_note">Android shows the same warning for every keyboard. Zekey keeps what you type on your phone.</string>
+    <string name="onb_step_done">Done</string>
+    <string name="onb_lang_default_badge">Default</string>
+    <string name="onb_lang_footer">Change languages and their order anytime in Settings.</string>
+    <string name="onb_try_body">Type the sound in Latin letters. Zekey writes it in Ge\'ez.</string>
+    <string name="onb_try_prompt">Try typing \"selam\".</string>
+    <string name="onb_try_salam">Nice! You typed ሰላም. Now try \"ameseginalehu\".</string>
+    <string name="onb_try_thanks">Wonderful! You typed አመሰግናለሁ. Zekey is ready.</string>
+    <string name="onb_chip_longpress">su → ሱ · si → ሲ · sa → ሳ</string>
+    <string name="onb_chip_globe">🌐 switches language</string>
+    <string name="onb_chip_space">Hold space for the language list</string>
     <string name="onb_step_progress">Step %1$d of %2$d</string>
     <string name="onb_progress_description">Setup progress: step %1$d of %2$d</string>
-    <string name="onb_skip">Skip setup</string>
     <string name="onb_skip_description">Skip setup. You can run it again from Settings.</string>
     <string name="onb_back">Back</string>
     <string name="onb_continue">Continue</string>
 
-    <string name="onb_welcome_title">Welcome to Zekey Smart Keyboard</string>
-    <string name="onb_welcome_intro">A smarter keyboard for Amharic, Tigrinya, Afaan Oromoo and English. Setup takes about a minute.</string>
-    <string name="onb_privacy_title">Your privacy</string>
-    <string name="onb_privacy_offline">Works offline for supported typing features.</string>
-    <string name="onb_privacy_no_account">No account required to use the keyboard.</string>
-    <string name="onb_privacy_keystrokes">Typed text stays on your device unless you choose an online feature.</string>
-    <string name="onb_privacy_ai">AI actions are optional and run only when you ask for them.</string>
-    <string name="onb_privacy_settings">Your keyboard settings are stored on this device.</string>
     <string name="onb_privacy_link">Read privacy notice</string>
     <string name="onb_privacy_link_description">Read the privacy notice in your browser</string>
 
-    <string name="onb_feature_language_title">Type every language your way</string>
-    <string name="onb_feature_language_body">Write phonetically, use Fidel layouts, translate text, and switch languages without leaving the keyboard.</string>
-    <string name="onb_feature_language_point_phonetic">Phonetic writing for supported languages</string>
-    <string name="onb_feature_language_point_translate">Translation while you type</string>
-    <string name="onb_feature_language_point_switch">Fast language and layout switching</string>
-
-    <string name="onb_feature_passwords_title">Passwords at your fingertips</string>
-    <string name="onb_feature_passwords_body">Zekey Password Manager can keep sign-in details ready for supported autofill and copying flows.</string>
-    <string name="onb_feature_passwords_point_manager">Password manager and secure vault</string>
-    <string name="onb_feature_passwords_point_private">Protected access with device authentication</string>
-
-    <string name="onb_feature_creative_title">Create inside the keyboard</string>
-    <string name="onb_feature_creative_body">Draw and send images, create QR codes, and make expressive text designs without opening another app first.</string>
-    <string name="onb_feature_creative_point_draw">Draw and send handwritten images</string>
-    <string name="onb_feature_creative_point_qr">Create QR codes for text, links and Wi-Fi</string>
-    <string name="onb_feature_creative_point_art">Word art and creative text designs</string>
-
-    <string name="onb_feature_tools_title">Everyday tools, one tap away</string>
-    <string name="onb_feature_tools_body">Use practical keyboard tools such as the calculator and unit converter while you type.</string>
-    <string name="onb_feature_tools_point_calculator">Calculate without leaving your conversation</string>
-    <string name="onb_feature_tools_point_units">Convert units directly from the keyboard</string>
-
     <string name="onb_enable_title">Turn on the keyboard</string>
-    <string name="onb_enable_body">Enable Zekey in Android\'s keyboard settings, then return here.</string>
     <string name="onb_enable_button">Open keyboard settings</string>
-    <string name="onb_enable_status_on">Enabled.</string>
-    <string name="onb_enable_status_off">Not turned on yet.</string>
-    <string name="onb_enable_warning">Android may show a keyboard access warning. This is normal for third-party keyboards.</string>
 
-    <string name="onb_select_title">Choose the keyboard</string>
-    <string name="onb_select_body">Choose Zekey as the active keyboard. This screen will detect your choice automatically when you return.</string>
     <string name="onb_select_button">Choose keyboard</string>
-    <string name="onb_select_status_on">Zekey is selected.</string>
-    <string name="onb_select_status_off">Another keyboard is selected.</string>
 
     <string name="onb_lang_title">Your languages</string>
-    <string name="onb_lang_body">Choose the languages you want and set their order. You can change this later.</string>
-    <string name="onb_lang_first_badge">First</string>
-    <string name="onb_lang_make_first">Make first</string>
-    <string name="onb_lang_make_first_description">Make %1$s the first language</string>
-    <string name="onb_lang_enabled_description">Use %1$s</string>
-    <string name="onb_lang_reorder_description">Reorder %1$s. Drag, or use the move actions.</string>
-    <string name="onb_lang_up">Up</string>
+    <string name="onb_lang_body">Pick the ones you type in. 🌐 switches between them; the first is the default.</string>
     <string name="onb_lang_up_description">Move %1$s up</string>
-    <string name="onb_lang_down">Down</string>
     <string name="onb_lang_down_description">Move %1$s down</string>
-    <string name="onb_lang_mode_title">How do you want to type %1$s?</string>
     <string name="onb_mode_phonetic">Phonetic QWERTY (recommended)</string>
     <string name="onb_mode_phonetic_hint">Type with Latin letters, for example selam, and get ሰላም.</string>
     <string name="onb_mode_fidel">Fidel grid</string>
@@ -83,21 +59,13 @@
     <string name="lang_ti_short">Tigrinya</string>
 
     <string name="onb_tutorial_title">Try it out</string>
-    <string name="onb_tutorial_body">Your keyboard is ready. Type something below to test it.</string>
     <string name="onb_tutorial_field_label">Type here to try Zekey…</string>
-    <string name="onb_tutorial_not_selected">Zekey is not your current keyboard, so the box below will use another one.</string>
     <string name="onb_tutorial_missing_enabled">Zekey is not turned on. Go back and turn it on before finishing setup.</string>
     <string name="onb_tutorial_missing_selected">Another keyboard is active. Go back and choose Zekey before finishing setup.</string>
     <string name="onb_return_to_keyboard_setup">Back to keyboard setup</string>
-    <string name="onb_tips_title">Tips</string>
     <string name="onb_tip_phonetic">Type in Latin letters, for example selam, to compose supported Ge\'ez characters.</string>
-    <string name="onb_tip_fidel">Long-press keys for additional letters and forms.</string>
-    <string name="onb_tip_globe_tap">Tap the language switch key to change languages.</string>
-    <string name="onb_tip_globe_long">Long-press the language switch key to change layouts.</string>
-    <string name="onb_tip_abc">Tap ABC for English typing.</string>
+    <string name="onb_tip_globe_long">Long-press 🌐 to switch languages and typing modes.</string>
     <string name="onb_tip_space">Long-press the space bar to pick a language from a list.</string>
-    <string name="onb_tip_punctuation">Long-press punctuation for additional options.</string>
-    <string name="onb_tip_draft">Words marked DRAFT come from language data that is still being reviewed.</string>
     <string name="onb_finish">Finish setup</string>
 
     <!-- Settings entry point -->
@@ -154,25 +122,10 @@
     <!-- Personal dictionary (A1.8) -->
     <string name="pd_title">Personal dictionary</string>
     <string name="pd_body">Words you add or the keyboard learns, stored encrypted on this phone. Nothing is learned in password fields.</string>
-    <string name="pd_empty">No words yet.</string>
     <string name="pd_loading">Loading…</string>
-    <string name="pd_show">Show words</string>
-    <string name="pd_hide">Hide words</string>
     <string name="pd_show_more">Show more</string>
     <string name="pd_delete_description">Delete %1$s from the dictionary</string>
-    <string name="pd_clear_all">Clear all</string>
-    <string name="pd_clear_title">Clear your personal dictionary?</string>
-    <string name="pd_clear_message">All added and learned words and word pairs, in every language, are deleted from this device. This cannot be undone.</string>
-    <string name="pd_clear_confirm">Clear all</string>
     <string name="pd_cancel">Cancel</string>
-
-    <!-- Onboarding account step and sign-in (A2.2) -->
-    <string name="onb_account_title">Account (optional)</string>
-    <string name="onb_account_body">You don\'t need an account to use Zekey. Sign in to access account-related features.</string>
-    <string name="onb_account_skip_hint">You can continue without signing in.</string>
-    <string name="onb_auth_email">Continue with Email</string>
-    <string name="onb_auth_phone">Continue with Phone</string>
-    <string name="onb_auth_another_method">Use another sign-in method</string>
 
     <string name="sync_dict_title">Sync personal dictionary</string>
     <string name="sync_dict_body">Keep the words you added or the keyboard learned on all your devices. Words are encrypted on our servers and decrypted only to deliver them to your devices over a secure connection. You can turn this off at any time.</string>
@@ -501,7 +454,6 @@
     <!-- Settings screen (A1.5), moved out of code for localisation (ADR 0032). -->
     <string name="settings_languages_title">Languages</string>
     <string name="settings_mode_phonetic">Phonetic QWERTY</string>
-    <string name="settings_mode_latin">Latin</string>
     <string name="settings_layout_arabic">Arabic</string>
     <string name="settings_translit_profile">Transliteration profile: newest active (automatic)</string>
     <string name="settings_show_candidates">Show suggestions</string>
@@ -583,7 +535,7 @@
     <string name="settings_translate_offline_note">More languages appear here once the app has been online.</string>
     <!-- Key layouts and the number row (ADR 0043). -->
     <string name="settings_key_layout_title">Key layout</string>
-    <string name="settings_key_layout_note">For all of this language\'s Latin keys, Phonetic and English included.</string>
+    <string name="settings_key_layout_note">For all of this language\'s Latin keys, Phonetic included.</string>
     <string name="settings_fidel_layout_title">Fidel keys</string>
     <string name="settings_number_row">Number row</string>
     <string name="settings_number_row_summary">Digits above the letters. When off, and on phones held sideways, hold a key of the top row for its digit.</string>
@@ -1227,4 +1179,148 @@
     <string name="themes_rewarded_disclosure_permanent">Watch one advertisement to permanently unlock this theme.</string>
     <string name="themes_rewarded_disclosure_temporary">Watch one advertisement to use this theme for %1$s.</string>
     <string name="themes_rewarded_premium_option">Premium subscribers can use this theme without watching an ad.</string>
+    <!-- Shared companion components (ui/components) -->
+    <string name="zk_back">Back</string>
+    <string name="zk_badge_free">Free</string>
+    <string name="zk_badge_one_ad">▶ 1 ad</string>
+    <string name="zk_badge_in_use">In use</string>
+    <string name="zk_badge_ai">AI</string>
+    <string name="zk_badge_recommended">Recommended</string>
+    <string name="zk_pro">Pro</string>
+    <string name="zk_loading">Loading</string>
+    <string name="zk_meter_value">%1$d of %2$d</string>
+    <string name="zk_status_success">Success</string>
+    <string name="zk_status_warning">Warning</string>
+    <!-- U3.1: the bottom bar's four tabs (ADR 0053). -->
+    <string name="nav_home">Home</string>
+    <string name="nav_themes">Themes</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_settings">Settings</string>
+    <!-- Home dashboard (U3.3) -->
+    <string name="home_greeting" translatable="false">ሰላም</string>
+    <string name="home_greeting_name" translatable="false">ሰላም, %1$s</string>
+    <string name="home_plan_free">Free plan</string>
+    <string name="home_plan_premium">Premium</string>
+    <string name="home_status_ready_title">Zekey is your keyboard</string>
+    <string name="home_status_not_enabled_title">Zekey is not turned on</string>
+    <string name="home_status_not_enabled_body">Turn it on in Android\'s keyboard settings.</string>
+    <string name="home_status_not_selected_title">Zekey is not your current keyboard</string>
+    <string name="home_status_not_selected_body">Choose it so everything you type uses Zekey.</string>
+    <string name="home_status_pack_title">A language pack is missing</string>
+    <string name="home_status_pack_body">%1$s needs its language data to suggest words.</string>
+    <string name="home_status_mic_title">Voice typing needs the microphone</string>
+    <string name="home_status_mic_body">Allow the microphone to type with your voice.</string>
+    <string name="home_fix">Fix</string>
+    <string name="home_try_hint">Try typing here…</string>
+    <string name="home_tile_passwords">Passwords</string>
+    <string name="home_ai_title">AI writing</string>
+    <string name="home_ai_left_today">Actions left today</string>
+    <string name="home_ai_neutral">Rewrite, translate and fix your text with AI.</string>
+    <string name="home_get_pro">Get Pro</string>
+    <string name="home_tip_format">Tip: %1$s</string>
+    <string name="home_tip_fidel">Phonetic typing: s + u → ሱ, s + i → ሲ, s + a → ሳ.</string>
+    <plurals name="home_languages_active">
+        <item quantity="one">%1$d active</item>
+        <item quantity="other">%1$d active</item>
+    </plurals>
+    <plurals name="home_logins">
+        <item quantity="one">%1$d login</item>
+        <item quantity="other">%1$d logins</item>
+    </plurals>
+    <!-- U3.4: Settings hub, Languages & layouts, language detail -->
+    <string name="settings_search_title">Search settings</string>
+    <string name="settings_languages_layouts_title">Languages &amp; layouts</string>
+    <string name="settings_typing_title">Typing &amp; autocorrect</string>
+    <string name="settings_typing_summary">Suggestions, autocorrect, learning</string>
+    <string name="settings_keys_title">Keys &amp; layout</string>
+    <string name="settings_keys_summary">Height, number row, haptics</string>
+    <string name="settings_voice_summary_spoken">On · insert as spoken</string>
+    <string name="settings_voice_summary_language">On · insert in %1$s</string>
+    <string name="settings_dictionary_summary">Words you add and learn</string>
+    <string name="settings_privacy_data_title">Privacy &amp; data</string>
+    <string name="settings_privacy_data_summary">Consents, history, export, delete</string>
+    <string name="lang_active_header">Active · drag to reorder</string>
+    <string name="lang_add">Add a language</string>
+    <string name="lang_switching_header">Switching</string>
+    <string name="lang_switch_hint_title">Long-press 🌐 for language &amp; mode</string>
+    <string name="lang_switch_hint_body">Opens the keyboard\'s list of your languages and typing modes.</string>
+    <string name="lang_packs_header">Language packs</string>
+    <string name="lang_packs_helper">Packs update in the background, on Wi-Fi unless you allow mobile data.</string>
+    <string name="lang_how_header">How you type</string>
+    <string name="lang_card_two_key">Tap a consonant, then a vowel key.</string>
+    <string name="lang_card_long_press">Hold a letter to pick its form.</string>
+    <string name="lang_numerals_western">123 Western</string>
+    <string name="lang_numerals_ethiopic">፩፪፫ Ethiopic</string>
+    <string name="lang_remove">Remove %1$s</string>
+    <string name="lang_remove_title">Remove %1$s?</string>
+    <string name="lang_remove_message">It is taken off your keyboard languages. You can add it back anytime.</string>
+    <string name="lang_remove_confirm">Remove</string>
+    <!-- U3.5: Typing &amp; autocorrect, Keys &amp; layout -->
+    <string name="typing_suggestions_header">Suggestions</string>
+    <string name="typing_suggestions_row_summary">Word choices above the keys</string>
+    <string name="typing_autocorrect_header">Autocorrect</string>
+    <string name="typing_autocorrect_row_summary">Fixes clear typos when you press space</string>
+    <string name="typing_autocorrect_om_summary">Early version: the word list is small, so it may change correct words</string>
+    <string name="typing_uses_suggestions">Uses suggestions. Autocorrect is not available.</string>
+    <string name="typing_learned_note">Learned words stay on this phone. See or clear them in Personal dictionary.</string>
+    <string name="typing_open_dictionary">Open Personal dictionary</string>
+    <string name="keys_height_title">Key height</string>
+    <string name="keys_height_short">Short</string>
+    <string name="keys_height_medium">Medium</string>
+    <string name="keys_height_tall">Tall</string>
+    <string name="keys_height_value">%1$s · %2$d%%</string>
+    <string name="keys_key_preview_summary">Show a bigger key while pressing</string>
+    <string name="keys_mode_title">Keyboard mode</string>
+    <string name="keys_mode_full">Full width</string>
+    <string name="keys_mode_one_handed">One-handed</string>
+    <string name="keys_mode_floating">Floating</string>
+    <string name="keys_mode_note_portrait">Used in portrait. Landscape remembers its own.</string>
+    <string name="keys_mode_note_landscape">Used in landscape. Portrait remembers its own.</string>
+    <string name="keys_mode_split">Split</string>
+    <string name="keys_mode_split_portrait">Split is used in landscape. Turn the tablet sideways to choose it.</string>
+    <string name="keys_mode_split_landscape">Split is on by default in landscape.</string>
+    <string name="keys_preview_header">Live preview</string>
+    <string name="keys_preview_description">Keyboard preview at key height %1$d%%</string>
+    <string name="keys_preview_description_one_handed">Keyboard preview at key height %1$d%%, one-handed</string>
+    <string name="keys_preview_description_floating">Keyboard preview at key height %1$d%%, floating</string>
+    <string name="keys_preview_description_split">Keyboard preview at key height %1$d%%, split</string>
+    <!-- U3.6: Personal dictionary -->
+    <string name="pd_tab_mine">My words · %1$d</string>
+    <string name="pd_tab_learned">Learned · %1$d</string>
+    <string name="pd_search_hint">Search words</string>
+    <string name="pd_filter_all">All</string>
+    <string name="pd_add_action">Add a word</string>
+    <string name="pd_add_title">Add a word</string>
+    <string name="pd_add_word_label">Word</string>
+    <string name="pd_add_language_label">Language</string>
+    <string name="pd_add_confirm">Add</string>
+    <string name="pd_add_error">This word cannot be added. Use one word, without spaces.</string>
+    <string name="pd_mine_empty_title">No words of your own yet</string>
+    <string name="pd_mine_empty_body">Add names and words you want the keyboard to know.</string>
+    <string name="pd_learned_empty_title">Nothing learned yet</string>
+    <string name="pd_learned_empty_body">Words you type more than once appear here.</string>
+    <string name="pd_no_match">No words match.</string>
+    <string name="pd_clear_learned_title">Clear learned words</string>
+    <string name="pd_clear_learned_question">Clear learned words?</string>
+    <plurals name="pd_clear_learned_summary">
+        <item quantity="one">Removes %1$d word learned from typing</item>
+        <item quantity="other">Removes %1$d words learned from typing</item>
+    </plurals>
+    <plurals name="pd_clear_learned_message">
+        <item quantity="one">%1$d learned word and the word pairs the keyboard learned are deleted from this phone. Words you added stay. This cannot be undone.</item>
+        <item quantity="other">%1$d learned words and the word pairs the keyboard learned are deleted from this phone. Words you added stay. This cannot be undone.</item>
+    </plurals>
+    <string name="pd_clear_learned_confirm">Clear</string>
+    <!-- U3.8: Create hub (Figma 30:1667) -->
+    <string name="create_intro">Make something to send, in any of your languages.</string>
+    <string name="create_card_title">Card maker</string>
+    <string name="create_card_summary">Holidays, birthdays, weddings</string>
+    <string name="create_make_card">Make a card</string>
+    <string name="create_preview_greeting" translatable="false">እንኳን ደስ አለዎት!</string>
+    <string name="create_preview_caption">Congratulations on the new home</string>
+    <string name="create_email_title">Email writer</string>
+    <string name="create_email_summary">Polite email from a few words</string>
+    <string name="create_wordart_summary">Styled text to paste anywhere</string>
+    <string name="create_annotate_title">Annotate</string>
+    <string name="create_annotate_summary">Mark up a screenshot</string>
 </resources>

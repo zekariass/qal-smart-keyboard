@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U2.2 tap to translate (translate mode above the keys). -->
+<resources>
+    <string name="translate_detected">Detected</string>
+    <string name="translate_close">Close translation</string>
+    <string name="translate_idle_hint">Type your message, then tap Translate.</string>
+    <string name="translate_out_of_date">Out of date</string>
+    <string name="translate_out_of_date_spoken">The translation is out of date. Tap Translate again.</string>
+    <string name="translate_again">Translate again</string>
+    <string name="translate_capped">Only the first %1$s characters were translated.</string>
+    <string name="translate_err_empty">Type a message first, then tap Translate.</string>
+    <string name="translate_label_copied_message">Copied message</string>
+    <string name="translate_dismiss">Dismiss translation</string>
+    <string name="translate_result_spoken">%1$s translation: %2$s</string>
+</resources>

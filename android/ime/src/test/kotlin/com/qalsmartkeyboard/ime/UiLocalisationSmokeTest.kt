@@ -77,7 +77,6 @@ class UiLocalisationSmokeTest {
         val ai = AiToolbarView(c)
         ai.controller = AiToolbarController(actions, EditorAiAccess(adapter) { adapter.finishComposition() }, { it() }, {}, onChanged = { ai.render() })
             .also { it.onFieldStarted(InputProfile.DEFAULT, "com.example.chat") }
-        strip.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
         KeyboardBar(c, strip, ai).measureAndDraw(w)
 
         val controller = KeyboardController(Sink(), prefs = InMemoryModePreferences(), emojiLoader = EmojiLoader(EmojiDataTest.assets)) {}
@@ -108,8 +107,23 @@ class UiLocalisationSmokeTest {
         checkUtilityStrings()
         checkChatStrings()
         checkStickerStrings()
+        checkEmojiPanelStrings()
         // The platform names other voice languages in the UI language too.
         assertNotEquals("French (France)", VoiceLanguages.displayName("fr-FR"))
+    }
+
+    /** U2.5: the one panel's tab role, search texts and the one Emoji tool label resolve in this language. */
+    private fun checkEmojiPanelStrings() {
+        val c = ctx
+        assertTrue(toolLabel(c, Tool.EMOJI).isNotBlank())
+        for (id in listOf(R.string.emoji_tab_role, R.string.sticker_search, R.string.sticker_no_results, R.string.emoji_search, R.string.wordart_tab, R.string.tool_stickers)) {
+            assertTrue(c.resources.getResourceName(id), c.getString(id).isNotBlank())
+        }
+        assertTrue(c.getString(R.string.emoji_search_active, "love").contains("love"))
+        if (c.resources.configuration.locales[0].language != "en") {
+            assertNotEquals("Search stickers", c.getString(R.string.sticker_search))
+            assertNotEquals("No stickers found", c.getString(R.string.sticker_no_results))
+        }
     }
 
     /** T8.7: every sticker string resolves in this language, formats take their arguments, and the labels are translated. */
@@ -138,7 +152,7 @@ class UiLocalisationSmokeTest {
     /** T8.3: the utilities' tiles, month arrays and format strings resolve in this language. */
     private fun checkUtilityStrings() {
         val c = ctx
-        for (t in listOf(Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS)) {
+        for (t in listOf(Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW)) {
             assertTrue("$t", toolLabel(c, t).isNotBlank())
         }
         val names = calendarNames(c)

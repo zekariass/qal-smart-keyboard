@@ -146,7 +146,7 @@ public final class ArifPayProvider implements PaymentProvider {
 		}
 		ArrayNode items = body.putArray("items");
 		ObjectNode item = items.addObject();
-		item.put("name", request.itemName() == null ? "Qal subscription" : request.itemName());
+		item.put("name", request.itemName() == null ? "Zekey subscription" : request.itemName());
 		item.put("quantity", 1);
 		item.put("price", amount.toMajor());
 		if (request.orderReference() != null) {

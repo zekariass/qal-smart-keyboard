@@ -1,6 +1,8 @@
 package com.qalsmartkeyboard.ime.ai
 
+import com.qalsmartkeyboard.ime.KeyboardLabels
 import com.qalsmartkeyboard.ime.LanguageCatalog
+import java.text.Collator
 
 /**
  * Language names and the keyboard's own languages for the AI panels. The keyboard's typing languages ([ALL]: am, ti,
@@ -151,12 +153,28 @@ class TranslationDirection(
     fun chooseSource(language: String?) {
         manualSource = language?.takeIf { catalog().isSource(it) }
         if (chosen?.language == source) chosen = null
+        manualSource?.let(::picked)
     }
 
     fun chooseDestination(d: AiDestination) {
         chosen = d
         prefs.rememberTarget(source, d.id)
+        if (!d.isProfile) picked(d.language)
     }
+
+    /**
+     * Languages picked in the lists since the keyboard started, most recent first (U2.3's RECENT chips). Kept in memory
+     * only and across fields; the device-local pairs ([AiLanguagePrefs.recentLanguages]) follow them.
+     */
+    private val picks = ArrayList<String>()
+
+    private fun picked(code: String) {
+        picks.remove(code)
+        picks.add(0, code)
+        while (picks.size > PICKS_MAX) picks.removeAt(picks.lastIndex)
+    }
+
+    private fun recentLanguages(): List<String> = (picks + prefs.recentLanguages()).distinct()
 
     /**
      * ⇄: the destination's language becomes the (explicit) source, the old source the destination. While the source is
@@ -213,5 +231,74 @@ class TranslationDirection(
         }
         val head = if (q.isEmpty()) listOf(current) else emptyList()
         return (head + plain + profiles).distinctBy { it.id }
+    }
+
+    // ------------------------------------------------------------------ U2.3 picker (Figma 19:722)
+
+    /**
+     * The source picker's RECENT chips: the current choice first (null: Detect), then Detect if it is not the current one,
+     * then the languages used recently that the catalogue offers as sources, most recent first; at most [RECENT_MAX].
+     */
+    fun recentSources(): List<String?> {
+        val cat = catalog()
+        val recent = recentLanguages().filter { cat.isSource(it) }
+        return (listOf(manualSource, null) + recent).distinct().take(RECENT_MAX)
+    }
+
+    /**
+     * The destination picker's RECENT chips: the current destination first, then the languages used recently that the
+     * catalogue offers as destinations (the source language left out), most recent first; at most [RECENT_MAX].
+     */
+    fun recentDestinations(): List<AiDestination> {
+        val cat = catalog()
+        val src = source
+        val recent = recentLanguages().filter { it != src && cat.isDestination(it) }.map(AiLanguages::plain)
+        return (listOf(destination) + recent).distinctBy { it.id }.take(RECENT_MAX)
+    }
+
+    /**
+     * The source picker's ALL LANGUAGES list: "Detect language" (null) and then every source of the catalogue by its name
+     * in the UI language. With a [query] only the matches ([TranslationLanguageSearch.matches]: UI, English and own name
+     * or code, case and accents ignored), those whose name starts with it first; no Detect.
+     */
+    fun allSources(query: String = ""): List<String?> {
+        val codes = ranked(catalog().sources, query).map { it.code }
+        return if (query.isBlank()) listOf<String?>(null) + codes else codes
+    }
+
+    /**
+     * The destination picker's ALL LANGUAGES list: every destination of the catalogue (the source language left out) by
+     * its UI-language name, then the user's destination profiles; with a [query] only the matches, as [allSources].
+     */
+    fun allDestinations(query: String = ""): List<AiDestination> {
+        val src = source
+        val plain = ranked(catalog().destinations.filter { it.code != src }, query).map { AiLanguages.plain(it.code) }
+        val q = TranslationLanguageSearch.fold(query.trim())
+        val profiles = destinations().filter { it.isProfile && it.language != src }.filter { p ->
+            q.isEmpty() || TranslationLanguageSearch.fold(p.label).contains(q) ||
+                catalog().find(p.language)?.let { TranslationLanguageSearch.matches(query, it) } == true
+        }
+        return (plain + profiles).distinctBy { it.id }
+    }
+
+    private fun ranked(all: List<TranslationLanguage>, query: String): List<TranslationLanguage> {
+        val collator = Collator.getInstance(KeyboardLabels.current.locale).apply { strength = Collator.PRIMARY }
+        val names = all.associate { it.code to TranslationLanguageSearch.uiName(it) }
+        val sorted = all.sortedWith { a, b -> collator.compare(names.getValue(a.code), names.getValue(b.code)) }
+        val q = TranslationLanguageSearch.fold(query.trim())
+        if (q.isEmpty()) return sorted
+        val hits = sorted.filter { TranslationLanguageSearch.matches(query, it, names.getValue(it.code)) }
+        // A name that starts with the query ("fr" → French) before one where only a later word or the code matches.
+        val (starts, rest) = hits.partition { l ->
+            listOf(names.getValue(l.code), l.englishName, l.nativeName).any { TranslationLanguageSearch.fold(it).startsWith(q) }
+        }
+        return starts + rest
+    }
+
+    companion object {
+        /** RECENT chips at most (the current one included). */
+        const val RECENT_MAX = 6
+
+        private const val PICKS_MAX = 12
     }
 }

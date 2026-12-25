@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.3, Amharic), to be reviewed by a native speaker. -->
+<resources>
+    <string name="empty_ai_signed_out_title">AIን ለመጠቀም ይግቡ</string>
+    <string name="empty_ai_signed_out_body">AI የሚሠራው በዜኪ አገልጋዮች ላይ ነው፣ ስለዚህ መለያ ያስፈልገዋል። መተየብ፣ ድምፅና ሌላው ሁሉ ያለ መለያ ይሠራሉ።</string>
+    <string name="empty_ai_sign_in">ይግቡ</string>
+    <string name="empty_not_now">አሁን አይደለም</string>
+    <string name="empty_offline_title">ከመስመር ውጭ ነዎት</string>
+    <string name="empty_ai_offline_body">AI ኢንተርኔት ያስፈልገዋል። ጽሑፍዎ አሁንም በመስኩ ውስጥ አለ — ሲገናኙ እንደገና ይሞክሩ።</string>
+    <string name="empty_try_again">እንደገና ይሞክሩ</string>
+    <string name="empty_clip_title">እስካሁን ምንም አልተቀዳም</string>
+    <plurals name="empty_clip_body">
+        <item quantity="one">የሚቀዱት ነገር ለ%1$d ሰዓት እዚህ ይታያል። ማቆየት የሚፈልጉትን ይሰኩ።</item>
+        <item quantity="other">የሚቀዱት ነገር ለ%1$d ሰዓታት እዚህ ይታያል። ማቆየት የሚፈልጉትን ይሰኩ።</item>
+    </plurals>
+    <string name="empty_voice_title">ማይክሮፎኑን ይፍቀዱ</string>
+    <string name="empty_voice_body">ዜኪ የሚያዳምጠው የድምፅ ፓነሉ ክፍት ሲሆን ብቻ ነው፤ ድምፅዎንም አያስቀምጥም። የስልክዎ የንግግር አገልግሎት ወደ ጽሑፍ ይቀይረዋል።</string>
+    <string name="empty_voice_allow">ፍቀድ</string>
+    <string name="empty_vault_locked_title">የይለፍ ቃሎች ተቆልፈዋል</string>
+    <string name="empty_vault_locked_body">ይህን መስክ ለመሙላት በጣት አሻራዎ ይክፈቱ።</string>
+</resources>

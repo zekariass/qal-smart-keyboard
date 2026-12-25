@@ -48,7 +48,7 @@ class CoreWritingModesTest {
     }
 
     @Test fun hintsAppearOnlyInPhoneticMode() {
-        for (kind in listOf(LayoutKind.FIDEL, LayoutKind.ABC)) {
+        for (kind in listOf(LayoutKind.FIDEL)) {
             val s = session("am", kind)
             assertTrue("$kind", s.c.layout.rows.flatten().filter { it.isLetter }.none { it.shiftHint != null })
         }
@@ -56,31 +56,40 @@ class CoreWritingModesTest {
         assertTrue(en.c.layout.rows.flatten().filter { it.isLetter }.all { it.hint.isEmpty() })
     }
 
-    @Test fun englishWritingModeTypesLatinWithoutTransliteration() {
+    @Test fun theSelectorOffersPhoneticAndFidelOnly() {
         val s = session("am", LayoutKind.PHONETIC)
-        s.c.selectWritingMode(LayoutKind.ABC)
-        s.type("selam ")
-        assertEquals("selam ", s.ed.text.toString())
-        assertEquals("", s.ed.composing)
-        assertTrue(s.c.candidates.isEmpty())
-        assertTrue(s.c.writingModeOptions.containsAll(listOf(LayoutKind.FIDEL, LayoutKind.PHONETIC, LayoutKind.ABC)))
+        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL), s.c.writingModeOptions)
     }
 
     // ---------------------------------------------------------------- Ge'ez punctuation on ?123
+
+    /** The keys' texts and the long-press texts of both symbols pages (the second page is one tap on =\\< away); starts on the first symbols page. */
+    private fun CoreTestEnv.Session.symbolTexts(): Set<String> {
+        val first = c.layout.rows.flatten()
+        tap(key(KeyKind.TO_SYMBOLS_2))
+        val second = c.layout.rows.flatten()
+        return (first + second).filter { it.kind == KeyKind.CHAR }.flatMap { listOf(it.text) + it.popup.map { p -> p.text } }.toSet()
+    }
 
     @Test fun everyGeezMarkIsOnTheSymbolsPageInFidelAndPhoneticForBothLanguages() {
         for (lang in listOf("am", "ti")) {
             for (kind in listOf(LayoutKind.FIDEL, LayoutKind.PHONETIC)) {
                 val s = session(lang, kind)
                 s.tap(s.key(KeyKind.TO_SYMBOLS))
-                val texts = s.c.layout.rows.flatten().filter { it.kind == KeyKind.CHAR }.map { it.text }
+                // U1.4 (Figma 5:571): five marks are keys of the page, ፧ is the question mark's long press, ፨ the full stop's.
+                val keys = s.c.layout.rows.flatten().filter { it.kind == KeyKind.CHAR }
+                for (m in listOf("።", "፣", "፤", "፥", "፦")) assertTrue("$lang $kind lacks key $m", keys.any { it.text == m })
+                val texts = s.symbolTexts()
                 for (m in Layouts.GEEZ_MARKS) assertTrue("$lang $kind lacks $m", m in texts)
-                for (ascii in listOf(".", ",", "?", "!", "'", "\"", ":", ";", "-", "(", ")")) {
+                for (ascii in listOf(".", ",", "?", "!", "'", "\"", ":", ";", "-", "(", ")", "$", "%", "*", "_")) {
                     assertTrue("$lang $kind lacks $ascii", ascii in texts)
                 }
-                // typing a mark from the page
-                s.tap(s.c.layout.rows.flatten().first { it.text == "፧" })
-                assertTrue(s.ed.text.endsWith("፧"))
+                // typing a mark from the page: a key, and a long-press choice
+                s.tap(s.key(KeyKind.TO_LETTERS))
+                s.tap(s.key(KeyKind.TO_SYMBOLS))
+                s.tap(s.c.layout.rows.flatten().first { it.text == "፣" })
+                s.pick(s.c.layout.rows.flatten().first { it.text == "?" }.popup.first { it.text == "፧" })
+                assertTrue(s.ed.text.endsWith("፣፧"))
             }
         }
     }
@@ -96,18 +105,13 @@ class CoreWritingModesTest {
         assertTrue(Layouts.GEEZ_MARKS.filter { it != "።" }.all { m -> period.popup.any { it.text == m } })
     }
 
-    @Test fun englishWritingModeHasNoGeezMarks() {
-        val s = session("am", LayoutKind.ABC)
-        s.tap(s.key(KeyKind.TO_SYMBOLS))
-        assertTrue(s.c.layout.rows.flatten().none { it.text in Layouts.GEEZ_MARKS })
-    }
-
     @Test fun marksMissingFromThePackAreFilledIn() {
-        // A layout pack that ships only two marks (or none: no pack) still gets all seven on ?123.
+        // A layout pack that ships only two marks (or none: no pack) still gets all seven on ?123 (five as keys, two on long-press).
         val grid = CoreComposer(engine).fidelGrid("am")!!.copy(punctuation = listOf("።", "፣"))
         for (g in listOf(grid, null)) {
             val ctx = LayoutContext(TypingMode("am", LayoutKind.PHONETIC), g)
-            val texts = Layouts.forPage(Page.SYMBOLS, InputProfile.DEFAULT, ctx).rows.flatten().map { it.text }
+            val keys = Layouts.forPage(Page.SYMBOLS, InputProfile.DEFAULT, ctx).rows.flatten()
+            val texts = keys.map { it.text } + keys.flatMap { k -> k.popup.map { it.text } }
             assertTrue(Layouts.GEEZ_MARKS.all { it in texts })
         }
     }

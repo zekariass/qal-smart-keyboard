@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): not yet reviewed by native speakers. -->
+<resources>
+    <string name="pvx_title">ግላዊነት እና ዳታ</string>
+    <string name="pvx_promise">የሚተይቡት በዚህ ስልክ ላይ ይቆያል። ከታች የፈቀዱት ብቻ ይላካል።</string>
+    <string name="pvx_group_ai">AI</string>
+    <string name="pvx_group_improve">ዜኪን ለማሻሻል እገዛ</string>
+    <string name="pvx_group_more">ተጨማሪ ምርጫዎች</string>
+    <string name="pvx_group_legal">ውሎች እና ማስታወቂያዎች</string>
+    <string name="pvx_group_handling">ዳታዎ እንዴት እንደሚያዝ</string>
+    <string name="pvx_group_data">የእርስዎ ዳታ</string>
+    <string name="pvx_short_ai">የሚያስኬዱትን የAI እርምጃ ጽሑፍ ብቻ ይልካል</string>
+    <string name="pvx_short_history">የተመሰጠረ · በነባሪ ጠፍቷል</string>
+    <string name="pvx_short_style">የAI ውጤቶች የእርስዎን ዘይቤ ይከተላሉ</string>
+    <string name="pvx_short_analytics">ጽሑፍ ሳይሆን የተጠቀሙባቸውን ባህሪያት ይቆጥራል</string>
+    <string name="pvx_short_feedback">ለAI ደረጃ የሚጽፉት አስተያየት</string>
+    <string name="pvx_short_audio">ድምፅ በነባሪ በጭራሽ አይቀመጥም</string>
+    <string name="pvx_short_community">ቋንቋዎችን ለማሻሻል ቃላትንና እርማቶችን ያጋሩ</string>
+    <string name="pvx_short_marketing">ስለ አዳዲስ ባህሪያትና ቅናሾች ዜና</string>
+    <string name="pvx_short_creative">ሥዕሎች በአገልጋያችን ላይ ይቀመጣሉ · ከጫፍ እስከ ጫፍ አልተመሰጠሩም</string>
+    <string name="pvx_short_payment">ክፍያ ሲያዘጋጁ ይሰጣል</string>
+    <string name="pvx_download">ዳታዬን አውርድ</string>
+    <string name="pvx_delete_account">መለያ ሰርዝ</string>
+    <string name="pvx_delete_account_sub">መለያዎን እና የደመና ዳታዎን ከ14 ቀናት በኋላ ያስወግዳል</string>
+    <string name="pvx_details">ዝርዝር</string>
+    <string name="pvx_hide_details">ዝርዝሩን ደብቅ</string>
+    <string name="pvx_details_for">ዝርዝር፦ %1$s</string>
+    <string name="pvx_hide_details_for">ዝርዝሩን ደብቅ፦ %1$s</string>
+    <string name="pvx_expanded">ተዘርግቷል</string>
+    <string name="pvx_collapsed">ተሰብስቧል</string>
+</resources>

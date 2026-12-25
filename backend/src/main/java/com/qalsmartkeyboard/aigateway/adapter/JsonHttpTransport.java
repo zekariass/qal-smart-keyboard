@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Map;
@@ -68,7 +69,7 @@ final class JsonHttpTransport {
 	Response post(String path, Map<String, String> headers, Object body, Duration timeout) {
 		AiProvider.requirePositive(timeout);
 		if (Thread.currentThread().isInterrupted()) {
-			throw new ProviderException.Cancelled(providerCode);
+			throw new ProviderException.Cancelled(providerCode, false); // nothing was sent: nothing to bill
 		}
 		long start = System.nanoTime();
 		JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
@@ -114,6 +115,9 @@ final class JsonHttpTransport {
 			if (t instanceof InterruptedException) {
 				Thread.currentThread().interrupt();
 				return new ProviderException.Cancelled(providerCode);
+			}
+			if (t instanceof HttpConnectTimeoutException) {
+				return new ProviderException.Timeout(providerCode, null, false); // never connected: nothing to bill
 			}
 			if (t instanceof HttpTimeoutException || t instanceof SocketTimeoutException) {
 				return new ProviderException.Timeout(providerCode, null);

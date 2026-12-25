@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.1, Oromo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pmu_title">Jechoota icitii</string>
+    <string name="pmu_unlock_promise">Jechoonni icitii kee bilbila kana irratti iccitiin kuufamaniiru. Si qofatu banuu danda\'a.</string>
+    <string name="pmu_or">ykn</string>
+    <plurals name="pmu_search_logins">
+        <item quantity="one">Seensa %1$d barbaadi</item>
+        <item quantity="other">Seensota %1$d barbaadi</item>
+    </plurals>
+    <plurals name="pmu_search_items">
+        <item quantity="one">Wanta %1$d barbaadi</item>
+        <item quantity="other">Wantoota %1$d barbaadi</item>
+    </plurals>
+    <plurals name="pmu_health_weak">
+        <item quantity="one">Jecha icitii laafaa %1$d</item>
+        <item quantity="other">Jechoota icitii laafoo %1$d</item>
+    </plurals>
+    <plurals name="pmu_health_reused">
+        <item quantity="one">Jecha icitii irra deddeebi\'ame %1$d</item>
+        <item quantity="other">Jechoota icitii irra deddeebi\'aman %1$d</item>
+    </plurals>
+    <plurals name="pmu_health_reused_short">
+        <item quantity="one">%1$d irra deddeebi\'ame</item>
+        <item quantity="other">%1$d irra deddeebi\'aman</item>
+    </plurals>
+    <string name="pmu_health_both">%1$s, %2$s</string>
+    <string name="pmu_health_fix">Nageenya keessatti sirreessi</string>
+    <string name="pmu_health_ok_title">Jechoonni icitii kee fayya qabu</string>
+    <string name="pmu_health_ok_body">Qindaa\'ina nageenyaa fi kuusaa</string>
+    <string name="pmu_last_changed">Yeroo dhumaatiif jijjiirame: %1$s</string>
+    <string name="pmu_row_more_label">Maqaa fayyadamaa ykn email kopii godhi</string>
+    <string name="pmu_length">Dheerina</string>
+    <string name="pmu_gen_uppercase">Qubee guddaa (A–Z)</string>
+    <string name="pmu_gen_lowercase">Qubee xiqqaa (a–z)</string>
+    <string name="pmu_gen_numbers">Lakkoofsota (0–9)</string>
+    <string name="pmu_gen_symbols">Mallattoolee (!@#*…)</string>
+    <string name="pmu_gen_lookalikes">Walfakkaatu dhiisi</string>
+    <string name="pmu_gen_lookalikes_hint">0, O, l, I</string>
+</resources>

@@ -20,7 +20,7 @@ import kotlinx.serialization.json.contentOrNull
  * (the schema defaults before the first sync). For each owned field: if the user changed it on this
  * device since the last sync (local != base) the local value wins, even if the server changed it
  * too; otherwise the server value wins (adopted locally); a field the server does not have keeps
- * the local value. `keyHeightPercent`, `lastModes` and the pack settings are device-local and never
+ * the local value. `keyHeightPercent` and the pack settings are device-local and never
  * sent.
  */
 class PreferencesSync internal constructor(

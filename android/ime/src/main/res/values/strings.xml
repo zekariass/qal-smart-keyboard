@@ -10,12 +10,16 @@
     <string name="top_bar_candidate_add">Add to your dictionary</string>
     <string name="top_bar_candidate_autocorrect">%1$s, auto-correction</string>
     <string name="top_bar_back_to_tools">Back to tools</string>
+    <string name="top_bar_write">Write</string>
+    <string name="top_bar_write_with_ai">Write with AI</string>
+    <string name="top_bar_candidate_insert">%1$s, will be inserted with space</string>
+    <string name="top_bar_candidate_keep_typed">Keep what you typed: %1$s</string>
     <!-- Compact monetisation strip above the tools bar; its action is the existing plans screen. -->
     <string name="monetisation_credits_message">%1$d AI credits left · Premium unlocks more</string>
     <string name="monetisation_no_credits_message">No AI credits · Get Premium or buy credits</string>
     <string name="monetisation_banner_description">%1$s. %2$s</string>
     <!-- Accessibility: keys. -->
-    <string name="key_globe_long_action">Change layout</string>
+    <string name="key_globe_long_action">Language and typing</string>
     <string name="key_emoji_description">Emoji</string>
     <!-- Emoji panel (ADR 0028). -->
     <string name="emoji_back_to_keys">Back to keyboard</string>
@@ -147,13 +151,8 @@
     <!-- Translate panel (ADR 0037). -->
     <string name="translate_detect">Detect</string>
     <string name="translate_detect_language">Detect language</string>
-    <string name="translate_hint">Type to translate</string>
-    <string name="translate_use_sentence">Use last sentence</string>
-    <string name="translate_source_sentence">Last sentence</string>
-    <string name="translate_settings">Translation settings</string>
     <string name="translate_from_title">Translate from</string>
     <string name="translate_into_title">Translate into</string>
-    <string name="translate_input_spoken">Text to translate: %1$s</string>
     <string name="translate_direction_spoken">%1$s to %2$s</string>
     <string name="ai_assist_title">AI Assist</string>
     <string name="ai_panel_back">Back</string>
@@ -348,7 +347,6 @@
     <string name="voice_mic_stop">Stop voice typing and insert the text</string>
     <string name="voice_language_chip">Voice typing language: %1$s. Change</string>
     <string name="voice_back">Back to keyboard</string>
-    <string name="voice_back_label">ABC</string>
     <string name="voice_stop">Stop and insert the text</string>
     <string name="voice_start">Start voice typing</string>
     <string name="voice_retry">Try again</string>
@@ -369,7 +367,6 @@
     <string name="voice_selected">Selected</string>
     <string name="voice_err_language">%1$s voice typing isn’t available on this phone’s speech service. Try English, or install or update Google’s speech services.</string>
     <string name="voice_err_language_other">%1$s voice typing isn’t available on this phone’s speech service. Try another language, or install or update Google’s speech services.</string>
-    <string name="voice_err_language_maybe">%1$s voice typing may not be available on this phone’s speech service. Try again, try English, or install or update Google’s speech services.</string>
     <string name="voice_err_language_download">%1$s voice typing needs a language download or an internet connection on this phone. Connect to the internet, or download the language in your phone’s voice typing settings.</string>
     <string name="voice_err_network">Voice typing needs an internet connection right now. Check your connection and try again.</string>
     <string name="voice_err_audio">The microphone isn’t available. Another app may be using it, or microphone access may be turned off in your phone’s settings.</string>
@@ -423,6 +420,8 @@
     <string name="kb_key_switch_to_abc">Switch to ABC Latin keys</string>
     <string name="kb_key_numbers_symbols">Numbers and symbols</string>
     <string name="kb_key_more_symbols">More symbols</string>
+    <string name="kb_key_birr">Birr</string>
+    <string name="kb_key_ethiopic_numerals_toggle">Ethiopic numerals</string>
     <string name="kb_key_letters">Letters</string>
     <string name="kb_key_switch_language">Switch language</string>
     <string name="kb_key_shift">Shift</string>
@@ -624,6 +623,12 @@
     <string name="tool_password_manager">Passwords</string>
     <string name="tool_settings">Settings</string>
     <string name="tool_locked">%1$s, locked</string>
+    <string name="tool_group_write">Write</string>
+    <string name="tool_group_insert">Insert</string>
+    <string name="tool_group_utilities">Utilities</string>
+    <string name="tool_group_keyboard">Keyboard &amp; privacy</string>
+    <string name="tool_pro">%1$s, Pro</string>
+    <string name="tool_on_bar">%1$s, on the bar</string>
     <string name="clip_clear_all">Clear all</string>
     <string name="clip_empty">Text you copy will appear here</string>
     <string name="clip_history_off">Clipboard history is off</string>
@@ -645,6 +650,14 @@
     <string name="ai_output_more_languages">More languages</string>
     <!-- Key layouts and the Layout panel (ADR 0043). -->
     <string name="tool_layout">Layout</string>
+    <!-- U1.2 language & typing sheet (globe long-press) -->
+    <string name="lang_sheet_title">Language &amp; typing</string>
+    <string name="lang_sheet_manage">Manage</string>
+    <string name="lang_mode_phonetic">Phonetic</string>
+    <string name="lang_desc_abc">Latin letters as typed</string>
+    <string name="lang_desc_autocorrect_on">%1$s · autocorrect on</string>
+    <string name="lang_desc_autocorrect_off">%1$s · autocorrect off</string>
+    <string name="lang_row_spoken">%1$s, %2$s</string>
     <string name="layout_panel_title">Layout · %1$s</string>
     <string name="layout_fidel_two_key">Two-key grid</string>
     <string name="layout_fidel_long_press">Long-press grid</string>
@@ -1011,4 +1024,71 @@
     <string name="ai_replace_refused">The text here changed, so nothing was replaced. Use Insert or Copy.</string>
     <string name="ai_source_before_cursor">Text before the cursor</string>
     <string name="ai_using_cue">Using: %1$s</string>
+    <!-- U2.1 Write with AI (non-English: DRAFT until the G0 panel) -->
+    <string name="ai_limit_title_daily">You\'ve used today\'s %1$d AI actions</string>
+    <string name="ai_limit_body_reset">Your AI actions renew %1$s. Typing, suggestions and the rest of the keyboard keep working.</string>
+    <string name="ai_state_typing_works">Typing, suggestions and the rest of the keyboard keep working.</string>
+    <string name="ai_limit_watch_ad">Watch a short ad · +%1$d credits</string>
+    <string name="ai_limit_get_pro">Get Pro</string>
+    <string name="ai_link_earn_credits">Earn free credits</string>
+    <string name="ai_changes_desc">Changes: %1$d words removed, %2$d added.</string>
+    <string name="ai_prompt_hint">Tell AI what to do…</string>
+    <string name="ai_prompt_desc">%1$s. %2$s</string>
+    <string name="ai_working_simpler">Making it simpler…</string>
+    <string name="ai_working_shorter">Making it shorter…</string>
+    <string name="ai_working_longer">Making it longer…</string>
+    <string name="ai_working_clearer">Making it clearer…</string>
+    <string name="ai_working_tone">Changing the tone to %1$s…</string>
+    <string name="ai_cancel_not_counted">Cancel anytime. If the answer isn\'t ready yet, it isn\'t counted.</string>
+    <string name="ai_replace_text">Replace text</string>
+    <string name="ai_insert_at_cursor">Insert at cursor</string>
+    <string name="ai_show_changes">Show changes</string>
+    <!-- U2.4 Clipboard and U2.7 Passwords panels -->
+    <string name="clip_note">Kept for 1 hour, up to %1$d items. Passwords are never kept.</string>
+    <string name="clip_empty_note">Copied text is kept for 1 hour, up to %1$d items. Passwords are never kept. Long-press a clip to pin it.</string>
+    <string name="clip_age_now">Just now</string>
+    <string name="clip_age_minutes">%1$d min ago</string>
+    <string name="clip_pinned_meta">Pinned · tap to paste</string>
+    <string name="clip_paste_pinned_item">Paste %1$s, pinned</string>
+    <string name="clip_pin_item">Pin</string>
+    <string name="clip_unpin_item">Unpin</string>
+    <string name="clip_pin_limit">You can pin up to %1$d clips. Unpin one first.</string>
+    <string name="vault_filling_for">Filling for %1$s</string>
+    <string name="vault_from_play">%1$s · from Google Play</string>
+    <string name="vault_never_shown">Passwords are filled, never shown here.</string>
+    <!-- U2.5 One Emoji, Stickers and Word Art panel -->
+    <string name="emoji_tab_role">Tab</string>
+    <string name="emoji_search_active">Search, current text: %1$s</string>
+    <string name="sticker_search">Search stickers</string>
+    <string name="sticker_no_results">No stickers found</string>
+    <!-- U2.8 Layout & size panel -->
+    <string name="layout_section_mode">Mode</string>
+    <string name="layout_section_arrangement">Arrangement</string>
+    <string name="layout_mode_full">Full width</string>
+    <string name="layout_mode_one_handed">One-handed</string>
+    <string name="layout_mode_floating">Floating</string>
+    <string name="layout_mode_split">Split</string>
+    <string name="layout_badge_new">New</string>
+    <string name="layout_badge_soon">Soon</string>
+    <string name="layout_mode_soon_desc">%1$s, coming soon</string>
+    <string name="layout_key_height">Key height</string>
+    <string name="layout_key_height_value">%1$d%%</string>
+    <string name="layout_number_row">Number row</string>
+    <!-- U2.9 one-handed rail -->
+    <string name="one_handed_move_left">Move keyboard to the left side</string>
+    <string name="one_handed_move_right">Move keyboard to the right side</string>
+    <string name="one_handed_full_width">Full-width keyboard</string>
+    <string name="one_handed_on_left">Keyboard on the left side</string>
+    <string name="one_handed_on_right">Keyboard on the right side</string>
+    <!-- U2.10 floating keyboard: the handle row (TalkBack moves) -->
+    <string name="floating_move_keyboard">Move keyboard</string>
+    <string name="floating_move_up">Move up</string>
+    <string name="floating_move_down">Move down</string>
+    <string name="floating_move_left">Move left</string>
+    <string name="floating_move_right">Move right</string>
+    <string name="floating_moved_up">Keyboard moved up</string>
+    <string name="floating_moved_down">Keyboard moved down</string>
+    <string name="floating_moved_left">Keyboard moved left</string>
+    <string name="floating_moved_right">Keyboard moved right</string>
+    <string name="floating_at_edge">The keyboard is at the edge of the screen</string>
 </resources>

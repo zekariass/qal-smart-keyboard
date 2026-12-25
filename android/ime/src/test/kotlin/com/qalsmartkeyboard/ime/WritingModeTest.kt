@@ -1,17 +1,17 @@
 package com.qalsmartkeyboard.ime
 
 import android.text.InputType as T
+import com.qalsmartkeyboard.data.InputMode
 import com.qalsmartkeyboard.data.KeyboardSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * am/ti writing modes (Fidel, Phonetic, English): the selector's options, selection, persistence per
- * language across sessions, the ABC key as the English switch, and the phonetic key hints in the
- * layout. Uses a fake composer (no core) and the real settings adapter where persistence matters.
+ * am/ti writing modes (Phonetic, Fidel): the selector's options and selection, Phonetic as the mode every time the
+ * language becomes active or a new field is started, and the phonetic key hints in the layout. Uses a fake composer
+ * (no core) and the real settings adapter.
  */
 class WritingModeTest {
     private class Sink : TextSink {
@@ -67,15 +67,15 @@ class WritingModeTest {
 
     // ---------------------------------------------------------------- selector
 
-    @Test fun amAndTiOfferPhoneticFidelAndEnglishInThatOrder() {
-        // The bar's mode toggle cycles the options in this order; Phonetic is also the default.
+    @Test fun amAndTiOfferPhoneticAndFidelOnly() {
+        // The bar's mode toggle switches between the two; Phonetic is the default.
         val c = controller()
         assertEquals("am", c.language)
-        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), c.writingModeOptions)
+        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL), c.writingModeOptions)
         assertEquals(LayoutKind.PHONETIC, c.writingMode) // ADR 0007 U3 default
         c.switchLanguage("ti")
-        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), c.writingModeOptions)
-        assertEquals(listOf("A→አ", "ሀለመ", "abc"), c.writingModeOptions.map { LanguageCatalog.writingModeLabel(it) })
+        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL), c.writingModeOptions)
+        assertEquals(listOf("A→አ", "ሀለመ"), c.writingModeOptions.map { LanguageCatalog.writingModeLabel(it) })
     }
 
     @Test fun omAndEnHaveNoSelector() {
@@ -90,8 +90,8 @@ class WritingModeTest {
         assertTrue(controller(type = T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD).writingModeOptions.isEmpty())
         assertTrue(controller(type = T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_EMAIL_ADDRESS).writingModeOptions.isEmpty())
         assertTrue(controller(composer = PassthroughComposer()).writingModeOptions.isEmpty())
-        // Fidel data not loaded: Phonetic and English only.
-        assertEquals(listOf(LayoutKind.PHONETIC, LayoutKind.ABC), controller(composer = Fake(fidel = false)).writingModeOptions)
+        // Fidel data not loaded: nothing to choose between.
+        assertTrue(controller(composer = Fake(fidel = false)).writingModeOptions.isEmpty())
     }
 
     @Test fun selectingAModeCommitsTheCompositionAndSwitchesTheLayout() {
@@ -99,118 +99,75 @@ class WritingModeTest {
         val c = controller(sink = sink)
         c.onKey(c.layout.rows.flatten().first { it.text == "s" })
         assertEquals("S", sink.composing)
-        c.selectWritingMode(LayoutKind.ABC)
+        c.selectWritingMode(LayoutKind.ABC) // not offered: ignored
+        assertEquals(LayoutKind.PHONETIC, c.writingMode)
+        c.selectWritingMode(LayoutKind.FIDEL)
         assertEquals("S", sink.out.toString()) // committed, not lost
         assertEquals("", sink.composing)
-        assertEquals(TypingMode.abc("am"), c.effectiveMode)
-        assertEquals("አማ · abc", c.indicator)
-        c.selectWritingMode(LayoutKind.FIDEL)
         assertEquals(LayoutKind.FIDEL, c.writingMode)
         c.selectWritingMode(LayoutKind.QUBEE) // not offered: ignored
         assertEquals(LayoutKind.FIDEL, c.writingMode)
     }
 
-    // ---------------------------------------------------------------- persistence
+    // ---------------------------------------------------------------- Phonetic every time
 
-    @Test fun eachLanguageRemembersItsOwnModeAcrossLanguageSwitches() {
+    @Test fun aLanguageSwitchAlwaysLandsOnPhonetic() {
         val c = controller()
-        c.selectWritingMode(LayoutKind.ABC) // am: English
+        c.selectWritingMode(LayoutKind.FIDEL) // am
         c.switchLanguage("ti")
         assertEquals(LayoutKind.PHONETIC, c.writingMode)
-        c.selectWritingMode(LayoutKind.FIDEL) // ti: Fidel
+        c.selectWritingMode(LayoutKind.FIDEL) // ti
         c.switchLanguage("en")
         c.switchLanguage("am")
-        assertEquals(LayoutKind.ABC, c.writingMode)
+        assertEquals(LayoutKind.PHONETIC, c.writingMode)
         c.switchLanguage("ti")
-        assertEquals(LayoutKind.FIDEL, c.writingMode)
+        assertEquals(LayoutKind.PHONETIC, c.writingMode)
     }
 
-    @Test fun theModeSurvivesARestartThroughTheSettingsStore() {
-        var stored = KeyboardSettings.DEFAULT
-        val saved = ArrayList<Pair<String, String>>()
-        fun prefs() = SettingsPreferences(
-            { stored },
-            saveLastMode = { l, m -> stored = stored.copy(lastModes = stored.lastModes + (l to m)) },
-            saveWritingMode = { l, m -> saved += l to m; stored = stored.copy(writingModes = stored.writingModes + (l to m)) },
-        )
-        val first = controller(prefs())
-        first.selectWritingMode(LayoutKind.ABC) // am: English
-        first.switchLanguage("ti")
-        first.selectWritingMode(LayoutKind.FIDEL)
-        assertEquals(listOf("am" to "ABC", "ti" to "FIDEL"), saved)
-        assertEquals(mapOf("ti" to "FIDEL"), stored.lastModes) // English is never a "last native" layout
-
-        // "Restart": a new controller over the same stored settings.
-        val second = controller(prefs())
-        assertEquals("am", second.language)
-        assertEquals(TypingMode.abc("am"), second.effectiveMode)
-        second.switchLanguage("ti")
-        assertEquals(TypingMode("ti", LayoutKind.FIDEL), second.effectiveMode)
-    }
-
-    @Test fun settingsSavedBeforeWritingModesExistedStillOpenTheLastNativeLayout() {
-        val old = KeyboardSettings.DEFAULT.copy(lastModes = mapOf("am" to "FIDEL"))
-        val p = SettingsPreferences({ old })
-        assertNull(p.writingMode("am"))
-        assertEquals(TypingMode("am", LayoutKind.FIDEL), controller(p).effectiveMode)
-    }
-
-    @Test fun theFirstSettingsLoadAppliesTheSavedModeToTheStartingLanguage() {
-        // The controller was built from the defaults before the store was read (cold IME start).
-        var stored = KeyboardSettings.DEFAULT
+    @Test fun aNewFieldAndANewKeyboardStartInPhoneticButTheSameFieldKeepsThePick() {
+        val stored = KeyboardSettings.DEFAULT
         val p = SettingsPreferences({ stored })
         val c = controller(p)
-        assertEquals(LayoutKind.PHONETIC, c.writingMode)
-        stored = stored.copy(writingModes = mapOf("am" to "ABC"))
-        c.onPreferencesChanged()
-        assertEquals(LayoutKind.ABC, c.writingMode)
-        // Later loads do not override what the user picks in this session (a layout picked in the app does, at once:
-        // ADR 0044, AmharicDefaultLayoutTest).
+        val text = InputProfile.from(T.TYPE_CLASS_TEXT, 0, false, 0)
         c.selectWritingMode(LayoutKind.FIDEL)
-        stored = stored.copy(hapticsEnabled = false)
-        c.onPreferencesChanged()
+        c.startField(text, sameField = true)
+        c.onPreferencesChanged() // an unrelated settings change keeps the pick too
         assertEquals(LayoutKind.FIDEL, c.writingMode)
-        stored = stored.copy(writingModes = mapOf("am" to "FIDEL")) // the store's echo of the pick
+        c.startField(text)
+        assertEquals(LayoutKind.PHONETIC, c.writingMode)
+        assertEquals(LayoutKind.PHONETIC, controller(SettingsPreferences({ stored })).writingMode)
+    }
+
+    @Test fun aStoredFidelSettingDoesNotChangeTheStartMode() {
+        val base = KeyboardSettings.DEFAULT
+        val s = base.copy(languages = base.languages.map { if (it.languageCode == "am") it.copy(inputMode = InputMode.DIRECT_SCRIPT_LAYOUT) else it })
+        val c = controller(SettingsPreferences({ s }))
         c.onPreferencesChanged()
-        assertEquals(LayoutKind.FIDEL, c.writingMode)
+        assertEquals(TypingMode("am", LayoutKind.PHONETIC), c.effectiveMode)
     }
 
     @Test fun omKeepsAbcTemporary() {
-        val p = InMemoryModePreferences()
-        val c = controller(p)
+        val c = controller()
         c.switchLanguage("om")
         c.toggleAbc()
         assertTrue(c.effectiveMode.isAbc)
-        assertNull(p.writingMode("om"))
         c.switchLanguage("en")
         c.switchLanguage("om")
         assertEquals(TypingMode("om", LayoutKind.QUBEE), c.effectiveMode)
     }
 
-    // ---------------------------------------------------------------- ABC key = English mode
-
-    @Test fun abcToggleGoesToEnglishAndBackToTheLastNativeMode() {
-        // ADR 0035: no layout shows the ABC key any more (the bar's pill switches modes); the controller still handles it.
+    @Test fun theSheetsModeChipTogglesBothModesAndTheGlobeOpensTheSheet() {
+        // U1.2: the writing modes are also on the language & typing sheet's chip; the globe's long press opens that sheet
+        // and changes nothing by itself.
         val c = controller()
-        val abc = Key(KeyKind.ABC_TOGGLE, "ABC")
-        c.selectWritingMode(LayoutKind.FIDEL)
-        assertTrue(c.layout.rows.flatten().none { it.kind == KeyKind.ABC_TOGGLE })
-        c.onKey(abc)
-        assertEquals(LayoutKind.ABC, c.writingMode)
-        assertTrue(c.layout.rows.flatten().none { it.kind == KeyKind.ABC_TOGGLE })
-        c.onKey(abc)
-        assertEquals(LayoutKind.FIDEL, c.writingMode) // one tap back to the last native mode
-        c.selectWritingMode(LayoutKind.PHONETIC)
-        c.onKey(abc)
-        c.onKey(abc)
+        var sheets = 0
+        c.onLanguageSheet = { sheets++ }
+        c.onLongPress(c.key(KeyKind.GLOBE))
+        assertEquals(1, sheets)
         assertEquals(LayoutKind.PHONETIC, c.writingMode)
-    }
-
-    @Test fun globeLongPressStillCyclesAllThreeModes() {
-        val c = controller()
         val seen = ArrayList<LayoutKind>()
-        repeat(3) { c.onLongPress(c.key(KeyKind.GLOBE)); seen += c.writingMode }
-        assertEquals(listOf(LayoutKind.FIDEL, LayoutKind.ABC, LayoutKind.PHONETIC), seen)
+        repeat(2) { c.cycleInputMode("am"); seen += c.writingMode }
+        assertEquals(listOf(LayoutKind.FIDEL, LayoutKind.PHONETIC), seen)
     }
 
     // ---------------------------------------------------------------- phonetic key hints in the layout
@@ -239,8 +196,6 @@ class WritingModeTest {
 
     @Test fun otherModesShowNoLetterHints() {
         val c = controller(composer = Fake(hints))
-        c.selectWritingMode(LayoutKind.ABC)
-        assertTrue(c.layout.rows.flatten().filter { it.isLetter }.all { it.hint.isEmpty() && it.shiftHint == null })
         c.switchLanguage("en")
         assertTrue(c.layout.rows.flatten().filter { it.isLetter }.all { it.hint.isEmpty() && it.shiftHint == null })
     }

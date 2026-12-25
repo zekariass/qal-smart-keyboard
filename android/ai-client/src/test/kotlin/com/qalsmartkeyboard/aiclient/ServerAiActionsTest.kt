@@ -52,9 +52,10 @@ class ServerAiActionsTest {
     private fun actions(
         client: okhttp3.OkHttpClient = rig.clients.okHttpClient,
         callTimeouts: (AiTaskKind) -> Long = AiTimeouts::callTimeoutSeconds,
+        cancelRunner: Executor = direct,
     ): ServerAiActions {
         val entitlements = EntitlementManager(client, rig.baseUrl, session, EntitlementTokenVerifier(PinnedKeys.NONE), EntitlementTokenStore(rig.files))
-        return ServerAiActions(client, rig.baseUrl, session, conn, { profiles to rules }, entitlements, { updateRequired }, direct, saveToHistory = { saveToHistory }, callTimeouts = callTimeouts, cancelRunner = direct, cancelRetryDelayMs = 0)
+        return ServerAiActions(client, rig.baseUrl, session, conn, { profiles to rules }, entitlements, { updateRequired }, direct, saveToHistory = { saveToHistory }, callTimeouts = callTimeouts, cancelRunner = cancelRunner, cancelRetryDelayMs = 0)
     }
 
     private fun json(code: Int, body: String, vararg headers: Pair<String, String>) =
@@ -222,6 +223,7 @@ class ServerAiActionsTest {
 
     @Test fun aSlowServerEndsInTimeoutAtTheClientLimit() {
         server.enqueue(json(200, "{}").setHeadersDelay(3, TimeUnit.SECONDS))
+        server.enqueue(json(200, """{"outcome":"CANCELLED"}""")) // the server hears of the timeout
         val out = run(actions(callTimeouts = { 1L }), AiTask.Grammar, key = "k")
         assertEquals(AiFailure.Timeout, failure(out))
     }
@@ -261,6 +263,7 @@ class ServerAiActionsTest {
     /** A server that took the request and then went silent is still "That took too long". */
     @Test fun aSilentServerAfterTheRequestIsATimeout() {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        server.enqueue(json(200, """{"outcome":"CANCELLED"}""")) // the server hears of the timeout
         val out = run(actions(callTimeouts = { 1L }), AiTask.Grammar, key = "k")
         assertEquals(AiFailure.Timeout, failure(out))
     }
@@ -481,5 +484,95 @@ class ServerAiActionsTest {
         server.takeRequest()
         server.enqueue(json(200, translated))
         assertTrue(run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222") is AiOutcome.Success)
+    }
+
+    /** A cancel found the request completed, the replaying run then timed out: Retry (same key) still replays it. */
+    @Test fun aRetryAfterATimedOutReplayStillReplaysTheCompletedKey() {
+        val a = actions(callTimeouts = { 1L })
+        startAndAbort(a, "11111111-aaaa-4bbb-8ccc-111111111111", json(200, """{"outcome":"COMPLETED"}"""))
+        server.takeRequest() // the cancel: completed
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)) // the replay times out
+        server.enqueue(json(200, """{"outcome":"COMPLETED"}""")) // its cancel
+        assertEquals(AiFailure.Timeout, failure(run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222")))
+        assertEquals("11111111-aaaa-4bbb-8ccc-111111111111", server.takeRequest().getHeader("Idempotency-Key"))
+        server.takeRequest(5, TimeUnit.SECONDS) // the cancel after the timeout
+        server.enqueue(json(200, translated))
+        assertTrue(run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222") is AiOutcome.Success) // Retry
+        assertEquals("11111111-aaaa-4bbb-8ccc-111111111111", server.takeRequest().getHeader("Idempotency-Key"))
+        // A final answer ends the replay: the next run is a new request with its own key.
+        server.enqueue(json(200, translated))
+        run(a, plain, "ሰላም", key = "33333333-aaaa-4bbb-8ccc-333333333333")
+        assertEquals("33333333-aaaa-4bbb-8ccc-333333333333", server.takeRequest().getHeader("Idempotency-Key"))
+    }
+
+    /** The client's timeout does not stop the server: it hears of it, like of the user's Cancel. */
+    @Test fun aClientTimeoutCancelsTheRequestOnTheServer() {
+        val a = actions(callTimeouts = { 1L })
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        server.enqueue(json(200, """{"outcome":"COMPLETED"}"""))
+        assertEquals(AiFailure.Timeout, failure(run(a, plain, "ሰላም", key = "11111111-aaaa-4bbb-8ccc-111111111111")))
+        server.takeRequest()
+        val cancel = server.takeRequest(5, TimeUnit.SECONDS)
+        assertEquals("/api/v1/ai/requests/11111111-aaaa-4bbb-8ccc-111111111111/cancel", cancel?.path)
+        // Completed: Retry (same key) replays it.
+        server.enqueue(json(200, translated))
+        run(a, plain, "ሰላም", key = "11111111-aaaa-4bbb-8ccc-111111111111")
+        assertEquals("11111111-aaaa-4bbb-8ccc-111111111111", server.takeRequest().getHeader("Idempotency-Key"))
+    }
+
+    /** The cancel after a timeout stopped the request: its key is spent, so Retry is sent with another one. */
+    @Test fun aRetryAfterATimeoutTheServerCancelledUsesANewKey() {
+        val a = actions(callTimeouts = { 1L })
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        server.enqueue(json(200, """{"outcome":"CANCELLED"}"""))
+        assertEquals(AiFailure.Timeout, failure(run(a, plain, "ሰላም", key = "11111111-aaaa-4bbb-8ccc-111111111111")))
+        server.takeRequest()
+        assertTrue(server.takeRequest(5, TimeUnit.SECONDS)!!.path!!.endsWith("/cancel"))
+        server.enqueue(json(200, translated))
+        assertTrue(run(a, plain, "ሰላም", key = "11111111-aaaa-4bbb-8ccc-111111111111") is AiOutcome.Success)
+        val retry = server.takeRequest().getHeader("Idempotency-Key")!!
+        assertTrue(retry, retry != "11111111-aaaa-4bbb-8ccc-111111111111" && java.util.UUID.fromString(retry) != null)
+    }
+
+    /** Cancel right after the answer arrived (it is then dropped): the same request run again replays the charged result. */
+    @Test fun aCancelJustAfterTheAnswerArrivedKeepsTheResultForTheNextIdenticalRun() {
+        val a = actions()
+        server.enqueue(json(200, translated))
+        val submitted = java.util.concurrent.CountDownLatch(1)
+        val cancelled = java.util.concurrent.CountDownLatch(1)
+        val call = java.util.concurrent.atomic.AtomicReference<com.qalsmartkeyboard.ime.ai.AiCall>()
+        call.set(a.submit(AiRequest("11111111-aaaa-4bbb-8ccc-111111111111", plain, "ሰላም")) {
+            // The answer is on its way to the main thread when the user taps Cancel.
+            submitted.await(5, TimeUnit.SECONDS)
+            call.get().cancel()
+            cancelled.countDown()
+        })
+        submitted.countDown()
+        assertTrue(cancelled.await(5, TimeUnit.SECONDS))
+        server.takeRequest()
+        server.enqueue(json(200, translated))
+        run(a, plain, "ሰላም", key = "22222222-aaaa-4bbb-8ccc-222222222222")
+        assertEquals("11111111-aaaa-4bbb-8ccc-111111111111", server.takeRequest().getHeader("Idempotency-Key"))
+        assertEquals("no cancel was sent for a finished request", 2, server.requestCount)
+    }
+
+    /** A slow cancel never holds an identical run for long: after about 2 s it is sent with its own key. */
+    @Test fun anIdenticalRunWaitsForASlowCancelAtMostAboutTwoSeconds() {
+        val runner = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val a = actions(cancelRunner = runner)
+            startAndAbort(a, "11111111-aaaa-4bbb-8ccc-111111111111", json(200, """{"outcome":"COMPLETED"}""").setHeadersDelay(5, TimeUnit.SECONDS))
+            server.enqueue(json(200, translated))
+            val t0 = System.nanoTime()
+            val w = Waiter()
+            a.submit(AiRequest("22222222-aaaa-4bbb-8ccc-222222222222", plain, "ሰላም"), w.callback)
+            assertTrue(w.await(10_000) is AiOutcome.Success)
+            val waitedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - t0)
+            assertTrue("waited $waitedMs ms", waitedMs in 1_500..4_000)
+            assertTrue(server.takeRequest(5, TimeUnit.SECONDS)!!.path!!.endsWith("/cancel"))
+            assertEquals("22222222-aaaa-4bbb-8ccc-222222222222", server.takeRequest(5, TimeUnit.SECONDS)!!.getHeader("Idempotency-Key"))
+        } finally {
+            runner.shutdownNow()
+        }
     }
 }

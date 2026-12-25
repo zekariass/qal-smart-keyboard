@@ -11,6 +11,8 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -18,6 +20,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -136,8 +140,11 @@ class PasswordManagerHostTransferTest {
         ViewModelProvider(compose.activity, viewModelFactory { initializer<VaultViewModel> { VaultViewModel() } })[VaultViewModel::class.java]
 
     private fun openSecurity() {
-        waitFor { compose.onAllNodesWithContentDescription(str(R.string.pm_security)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithContentDescription(str(R.string.pm_security)).performClick()
+        waitFor { compose.onAllNodesWithTag(VaultTestTags.SECURITY_CARD).fetchSemanticsNodes().isNotEmpty() }
+        // The list lays out over a few frames (the search field above the card gets its height after the first one); a tap during that
+        // would land on the card's old place.
+        repeat(30) { ShadowLooper.idleMainLooper(); compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performSemanticsAction(SemanticsActions.OnClick) // its click action: a touch can miss while the list settles
         waitText(str(R.string.pm_import_title))
     }
 
@@ -150,8 +157,24 @@ class PasswordManagerHostTransferTest {
         return picker
     }
 
-    private fun plainTextOnDisk(secret: String): List<File> =
-        File(compose.activity.noBackupFilesDir, "password-vault").walkTopDown().filter { it.isFile && secret in it.readText() }.toList()
+    /**
+     * Every vault file that holds [secret] in plain text. The vault saves through a temp file and a rename on a background
+     * thread, so a scan can meet a file being written (Windows locks it) or one renamed away: such a scan is repeated, it
+     * never skips the file, so a plain-text temp file is still caught.
+     */
+    private fun plainTextOnDisk(secret: String): List<File> {
+        val dir = File(compose.activity.noBackupFilesDir, "password-vault")
+        var lastError: java.io.IOException? = null
+        repeat(40) {
+            try {
+                return dir.walkTopDown().filter { it.isFile && secret in it.readText() }.toList()
+            } catch (e: java.io.IOException) {
+                lastError = e
+                Thread.sleep(50)
+            }
+        }
+        throw AssertionError("the vault files stayed unreadable", lastError)
+    }
 
     private val chrome = """
         name,url,username,password,note

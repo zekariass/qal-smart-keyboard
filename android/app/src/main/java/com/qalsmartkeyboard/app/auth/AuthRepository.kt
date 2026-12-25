@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -114,7 +116,7 @@ class AttestationException(val unavailable: Boolean) : RuntimeException(if (unav
 class AuthRepository(
     private val clients: ApiClients,
     private val kinds: AccountKindStore,
-    private val installationId: () -> UUID,
+    private val installations: InstallationIds,
     private val attestation: AttestationProvider,
     private val device: DeviceInfo,
     private val labels: AccountLabelStore? = null,
@@ -123,6 +125,7 @@ class AuthRepository(
     private val auth: AuthApi get() = clients.auth
     private val kind = MutableStateFlow(kinds.load())
     private val label = MutableStateFlow(labels?.load())
+    private val guestCreation = Mutex()
 
     /**
      * Who is signed in, for "Signed in as ...": the masked phone number or the masked e-mail address of the last
@@ -145,7 +148,7 @@ class AuthRepository(
         val request = OtpStartRequest(
             phoneNumber = phoneE164,
             channel = OtpStartRequest.Channel.SMS,
-            installationId = installationId(),
+            installationId = installations.get(),
         )
         val c = signInCall { it.startPhoneOtp(request) }
         return OtpChallengeInfo(c.challengeId, c.codeLength, c.expiresAt.toInstant().toEpochMilli(), c.resendAvailableAt?.toInstant()?.toEpochMilli())
@@ -252,8 +255,35 @@ class AuthRepository(
         class Challenge(val challenge: EmailVerificationChallenge) : RegisterResponse
     }
 
-    /** Attested guest session: server nonce, then the Integrity (or mock) token over it, then `/auth/guest` (no bearer). */
-    suspend fun continueAsGuest(): SignInOutcome {
+    /**
+     * Attested guest session: server nonce, then the Integrity (or mock) token over it, then `/auth/guest` (no bearer).
+     *
+     * One at a time (the keyboard's auto-guest and the app's button can overlap); a caller that waited for another's
+     * guest gets that guest instead of a second one.
+     *
+     * **A lost guest (ADR 0008, "one guest per installation, no resume"):** the server refuses a second guest for an
+     * installation id that already has one, and it cannot resume the old one. When this device lost its guest's tokens
+     * (the session ended, for example by refresh-token reuse) and no registered account is signed in, a 403
+     * `GUEST_NOT_ALLOWED` makes the client take a fresh installation id, as the ADR says, and try again **once** with a
+     * new nonce and a new attestation. The same 403 also covers a failed attestation, which the client cannot tell apart.
+     * So an id this client made itself and never used for a guest ([InstallationIds.mayOwnGuest] false) is never
+     * replaced: the refusal cannot be about that id. That keeps a device whose attestation fails from changing ids on
+     * every attempt. Any other error (429, 5xx, offline) and any registered account leave the id as it is.
+     */
+    suspend fun continueAsGuest(): SignInOutcome = guestCreation.withLock {
+        if (kind.value == AccountKind.GUEST && session.tokens() != null) {
+            return@withLock SignInOutcome(AccountKind.GUEST, isNewUser = false, guestLink = GuestLink.NONE)
+        }
+        try {
+            createGuest()
+        } catch (e: ApiError.Http) {
+            if (!lostGuestHoldsTheInstallation(e)) throw e
+            installations.rotate()
+            createGuest()
+        }
+    }
+
+    private suspend fun createGuest(): SignInOutcome {
         val nonce = apiCall { clients.anonymousAuth.createAttestationNonce() }.nonce
         val token = when (val r = attestation.attest(nonce)) {
             is AttestationResult.Token -> r.token
@@ -261,12 +291,17 @@ class AuthRepository(
             AttestationResult.Failed -> throw AttestationException(unavailable = false)
         }
         val request = GuestSessionRequest(
-            installationId = installationId(),
+            installationId = installations.get(),
             platform = ClientPlatformEnum.ANDROID,
             attestation = AttestationEvidence(provider = AttestationEvidence.Provider.PLAY_INTEGRITY, token = token, nonce = nonce),
         )
         return accept(apiCall { clients.anonymousAuth.createGuestSession(request) })
     }
+
+    /** True when [e] may be the server's "this installation already has a guest" about a guest this device lost. */
+    private fun lostGuestHoldsTheInstallation(e: ApiError.Http): Boolean =
+        e.status == 403 && e.code == ProblemCodes.GUEST_NOT_ALLOWED &&
+            session.tokens() == null && kind.value != AccountKind.REGISTERED && installations.mayOwnGuest()
 
     /**
      * Revokes the session on the server (best effort: offline or an already ended session must not
@@ -315,6 +350,7 @@ class AuthRepository(
 
     private fun accept(s: AuthSession): SignInOutcome {
         val k = if (s.user.accountType == UserProfile.AccountType.GUEST) AccountKind.GUEST else AccountKind.REGISTERED
+        if (k == AccountKind.GUEST) installations.guestCreated()
         kinds.save(k)
         kind.value = k
         val who = if (k == AccountKind.REGISTERED) AccountLabels.of(s.user) else null
@@ -335,7 +371,7 @@ class AuthRepository(
     }
 
     private fun deviceRegistration() = DeviceRegistration(
-        installationId = installationId(),
+        installationId = installations.get(),
         platform = ClientPlatformEnum.ANDROID,
         appVersion = device.appVersion.take(40),
         osVersion = device.osVersion.take(80),
@@ -394,26 +430,77 @@ class AccountLabelStore(private val files: EncryptedFileStore) {
     }
 }
 
-/** A random per-install id (not a hardware identifier), created once and kept with the tokens. */
-class InstallationIdStore(private val files: EncryptedFileStore) {
+/**
+ * The installation id the client sends with guest creation, sign-ins and OTP starts: a random value, not a hardware
+ * identifier. The server keeps one guest per installation id (ADR 0008). A plain lambda gives a fixed id that is never
+ * replaced (tests, and any caller without a store).
+ */
+fun interface InstallationIds {
+    fun get(): UUID
+
+    /**
+     * True when a guest may have been created with the current id, so a guest refusal may be about the id and a fresh id
+     * can help. False when it certainly had none. The default, a fixed id, answers false: it is never replaced.
+     */
+    fun mayOwnGuest(): Boolean = false
+
+    /** Replaces the id with a fresh one (a lost guest, ADR 0008) and returns it. */
+    fun rotate(): UUID = get()
+
+    /** A guest session was created with the current id. */
+    fun guestCreated() {}
+}
+
+/**
+ * A random per-install id (not a hardware identifier), created once and kept with the tokens.
+ *
+ * Next to it, `install-id-unused` names an id this store made itself that no guest was created with yet. Such an id is
+ * never rotated for a guest refusal ([AuthRepository.continueAsGuest]). An id stored before that file existed counts as
+ * possibly holding a guest. A failed write leaves the id usable for this process, as before.
+ */
+class InstallationIdStore(private val files: EncryptedFileStore) : InstallationIds {
     private var cached: UUID? = null
 
     @Synchronized
-    fun get(): UUID {
+    override fun get(): UUID {
         cached?.let { return it }
         val stored = (files.read(NAME) as? StoreRead.Ok)?.let { runCatching { UUID.fromString(String(it.bytes, Charsets.UTF_8)) }.getOrNull() }
-        val id = stored ?: UUID.randomUUID().also {
-            try {
-                files.write(NAME, it.toString().toByteArray(Charsets.UTF_8))
-            } catch (_: IOException) {
-            } catch (_: GeneralSecurityException) {
-            }
-        }
+        val id = stored ?: fresh()
         cached = id
         return id
     }
 
+    @Synchronized
+    override fun mayOwnGuest(): Boolean {
+        val id = get()
+        val unused = (files.read(UNUSED) as? StoreRead.Ok)?.let { String(it.bytes, Charsets.UTF_8) }
+        return unused != id.toString()
+    }
+
+    @Synchronized
+    override fun rotate(): UUID = fresh().also { cached = it }
+
+    @Synchronized
+    override fun guestCreated() {
+        files.delete(UNUSED)
+    }
+
+    private fun fresh(): UUID = UUID.randomUUID().also {
+        val bytes = it.toString().toByteArray(Charsets.UTF_8)
+        write(NAME, bytes)
+        write(UNUSED, bytes)
+    }
+
+    private fun write(name: String, bytes: ByteArray) {
+        try {
+            files.write(name, bytes)
+        } catch (_: IOException) {
+        } catch (_: GeneralSecurityException) {
+        }
+    }
+
     private companion object {
         const val NAME = "install-id"
+        const val UNUSED = "install-id-unused"
     }
 }

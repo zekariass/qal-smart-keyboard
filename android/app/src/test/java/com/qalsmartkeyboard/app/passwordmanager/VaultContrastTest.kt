@@ -1,14 +1,14 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.pow
 
 /**
- * WCAG contrast of the vault's own colours (package H): text pairs need 4.5:1, icons and the tick need 3:1. The vault is a
- * dark theme in every system mode ([VaultBackdrop] applies its own colour scheme), so this is the light and the dark case
- * at once. Letter icons are checked in [LetterIconsTest].
+ * WCAG contrast of the vault's own colours, in both palettes (light and dark follow the app theme since U5.1): text pairs need
+ * 4.5:1, large text, icons and the tick need 3:1. Letter icons are checked in [LetterIconsTest].
  */
 class VaultContrastTest {
     private fun channel(c: Float): Double = c.toDouble().let { if (it <= 0.03928) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
@@ -19,53 +19,82 @@ class VaultContrastTest {
         return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
     }
 
-    private val backgrounds = mapOf(
-        "Background" to VaultColors.Background,
-        "Surface" to VaultColors.Surface,
-        "SurfaceMuted" to VaultColors.SurfaceMuted,
-        "PrimarySoft" to VaultColors.PrimarySoft,
-        "ErrorSoft" to VaultColors.ErrorSoft,
-        "DisabledFill" to VaultColors.DisabledFill,
+    private val palettes = mapOf("light" to VaultPalette.Light, "dark" to VaultPalette.Dark)
+
+    private fun backgrounds(p: VaultPalette) = mapOf(
+        "Background" to p.background,
+        "Surface" to p.surface,
+        "SurfaceMuted" to p.surfaceMuted,
+        "PrimarySoft" to p.primarySoft,
+        "ErrorSoft" to p.errorSoft,
+        "SuccessSoft" to p.successSoft,
+        "WarningSoft" to p.warningSoft,
     )
 
-    private fun checkText(name: String, text: Color, on: Collection<String>, min: Double = 4.5) {
-        for (b in on) {
-            val c = contrast(text, backgrounds.getValue(b))
-            assertTrue("$name on $b is ${"%.2f".format(c)}:1, needs $min:1", c >= min)
+    private fun check(name: String, text: (VaultPalette) -> Color, on: List<String>, min: Double = 4.5) {
+        for ((mode, p) in palettes) {
+            val all = backgrounds(p)
+            for (b in on) {
+                val c = contrast(text(p), all.getValue(b))
+                assertTrue("$mode: $name on $b is ${"%.2f".format(c)}:1, needs $min:1", c >= min)
+            }
         }
     }
 
-    @Test fun primaryAndSecondaryTextAreReadableOnEveryBackground() {
-        checkText("TextPrimary", VaultColors.TextPrimary, backgrounds.keys)
-        checkText("TextSecondary", VaultColors.TextSecondary, backgrounds.keys)
+    private val plain = listOf("Background", "Surface", "SurfaceMuted", "PrimarySoft")
+
+    @Test fun primaryAndSecondaryTextAreReadableOnTheBackgroundsTheyAreUsedOn() {
+        check("TextPrimary", { it.textPrimary }, backgrounds(VaultPalette.Light).keys.toList())
+        check("TextSecondary", { it.textSecondary }, plain + "ErrorSoft")
     }
 
-    @Test fun theBrandColourUsedAsTextIsTheLighterPrimaryText() {
-        checkText("PrimaryText", VaultColors.PrimaryText, backgrounds.keys)
+    @Test fun theSecurityCardsBodyIsReadableOnItsTint() {
+        // The card draws its second line in TextSecondary (light) or TextPrimary (dark); see SecurityCard.
+        for ((mode, p) in palettes) {
+            val body = if (p.isDark) p.textPrimary else p.textSecondary
+            for (tint in listOf(p.successSoft, p.warningSoft)) {
+                val c = contrast(body, tint)
+                assertTrue("$mode: card body is ${"%.2f".format(c)}:1", c >= 4.5)
+            }
+        }
+    }
+
+    @Test fun theBrandColourUsedAsTextIsReadable() {
+        check("PrimaryText", { it.primaryText }, plain + "ErrorSoft")
     }
 
     @Test fun statusColoursAreReadableAsTextOnTheirBackgrounds() {
-        checkText("Error", VaultColors.Error, backgrounds.keys)
-        checkText("Success", VaultColors.Success, listOf("Background", "Surface", "SurfaceMuted"))
-        checkText("Amber", VaultColors.Amber, listOf("Background", "Surface", "SurfaceMuted"))
+        check("Error", { it.error }, plain + "ErrorSoft")
+        check("Success", { it.success }, listOf("Background", "Surface", "SurfaceMuted", "SuccessSoft"))
+        check("Amber", { it.amber }, listOf("Background", "Surface", "SurfaceMuted", "WarningSoft"))
     }
 
-    @Test fun whiteTextOnTheGradientButtonIsReadable() {
-        assertTrue(contrast(Color.White, VaultColors.GradientStart) >= 4.5)
-        assertTrue(contrast(Color.White, VaultColors.GradientEnd) >= 4.5)
+    @Test fun whiteTextOnTheAccentButtonAndTheSelectedChipIsReadable() {
+        for ((mode, p) in palettes) assertTrue("$mode: white on the accent", contrast(Color.White, p.primary) >= 4.5)
     }
 
     @Test fun iconsInTheBrandColourHaveAtLeast3To1OnTheirTiles() {
-        checkText("Primary icon", VaultColors.Primary, listOf("Background", "Surface", "SurfaceMuted", "PrimarySoft", "ErrorSoft"), min = 3.0)
-        checkText("TextSecondary icon", VaultColors.TextSecondary, backgrounds.keys, min = 3.0)
+        check("Primary icon", { it.primary }, plain + "ErrorSoft", min = 3.0)
+        check("TextSecondary icon", { it.textSecondary }, plain + "ErrorSoft", min = 3.0)
+        check("Star icon", { it.star }, listOf("Background", "Surface", "SurfaceMuted", "WarningSoft"), min = 3.0)
+    }
+
+    @Test fun theColourCodedDigitsAndSymbolsAreReadableAsLargeTextOnTheGeneratorCardAndStayApart() {
+        check("digit", { it.digit }, listOf("Surface"), min = 3.0)
+        check("symbol", { it.symbol }, listOf("Surface"), min = 3.0)
+        for ((_, p) in palettes) {
+            assertNotEquals(p.digit, p.symbol)
+            assertNotEquals(p.digit, p.textPrimary)
+            assertNotEquals(p.symbol, p.textPrimary)
+        }
     }
 
     @Test fun theChecklistTickIsReadableOnItsGreenCircle() {
-        // The tick is drawn in the background colour: a white tick on the green circle would be under 2:1.
-        assertTrue(contrast(VaultColors.Background, VaultColors.Success) >= 3.0)
+        // The tick is drawn in the surface colour.
+        for ((mode, p) in palettes) assertTrue("$mode: tick", contrast(p.surface, p.success) >= 3.0)
     }
 
-    @Test fun theFieldBorderOfAFocusedFieldIsVisibleOnItsFill() {
-        assertTrue(contrast(VaultColors.Primary, VaultColors.SurfaceMuted) >= 3.0)
+    @Test fun theBorderOfAFocusedFieldIsVisibleOnItsFill() {
+        for ((mode, p) in palettes) assertTrue("$mode: focused border", contrast(p.primary, p.surface) >= 3.0)
     }
 }

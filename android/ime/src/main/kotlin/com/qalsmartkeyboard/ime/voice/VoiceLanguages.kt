@@ -24,6 +24,12 @@ object VoiceLanguages {
      */
     val LISTED_WHEN_AVAILABLE: Set<String> = setOf("ar")
 
+    /**
+     * The owner's rule (2026-12-24): am, om and ti are never marked as possibly or actually unsupported before the user
+     * has tried them (no note, no dimmed row). A real failure after a try still says why.
+     */
+    fun neverDoubted(tag: String): Boolean = normalize(tag).substringBefore('-') in setOf("am", "om", "ti")
+
     /** The default tags of [keyboardLanguage], most preferred first. */
     fun defaults(keyboardLanguage: String, deviceLocale: Locale): List<String> = when (keyboardLanguage) {
         "am" -> listOf("am-ET")

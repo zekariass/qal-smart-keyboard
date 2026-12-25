@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -136,7 +139,7 @@ class PasswordManagerHostScreensTest {
     }
 
     private fun openSecurity() {
-        compose.onNodeWithContentDescription(str(R.string.pm_security)).performClick()
+        compose.onNodeWithTag(VaultTestTags.SECURITY_CARD).performSemanticsAction(SemanticsActions.OnClick) // its click action: a touch can miss while the list settles
         waitText(str(R.string.pm_change_master_password))
     }
 
@@ -433,6 +436,9 @@ class PasswordManagerHostScreensTest {
         val repository = lockedDeviceWithEntry()
         showHost(repository)
         waitText(str(R.string.pm_unlock_title))
+        // Resetting is the last resort and sits behind "Forgot..." next to the recovery key.
+        click(str(R.string.pm_forgot_password))
+        waitText(str(R.string.pm_reset_vault))
         click(str(R.string.pm_reset_vault))
         waitText(str(R.string.pm_reset_vault_title))
         compose.onNodeWithText(str(R.string.pm_reset_vault_confirm)).assertIsNotEnabled()

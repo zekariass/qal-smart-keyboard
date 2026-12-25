@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- U3.7: Settings search. DRAFT (rule N9): Afaan Oromoo, not yet reviewed by the native-speaker panel. -->
+<resources>
+    <plurals name="settings_search_results">
+        <item quantity="one">Bu\'aa %1$d</item>
+        <item quantity="other">Bu\'aawwan %1$d</item>
+    </plurals>
+    <string name="settings_search_none_title">Qindaa\'inni tokkollee hin argamne</string>
+    <string name="settings_search_none_body">Jecha biraa yaalaa, fakkeenyaaf furtuuwwan, sagalee ykn afaan.</string>
+    <string name="settings_search_hint_body">Qindaa\'ina maqaa isaatiin ykn waan hojjetuun barbaadaa.</string>
+    <string name="settings_search_try_header">Yaalaa</string>
+    <string name="settings_search_open_label">Qindaa\'ina kana bani</string>
+
+    <string name="sk_hub_languages">afaanota, afaan dabali, afaan haqi, tartiiba, afaan durtii, afaan jijjiiri, diriirsa, kiiboordii</string>
+    <string name="sk_hub_typing">barreessuu, yaadota, sirreessuu ofumaa, tikaa, tilmaama, barachuu, autocorrect</string>
+    <string name="sk_hub_keys">furtuuwwan, diriirsa, ol-ka\'iinsa furtuu, guddina, sarara lakkoofsaa, hollachuu, ilaalcha furtuu</string>
+    <string name="sk_hub_voice">sagalee, dubbachuu, maayikiroofoonii, sagaleedhaan barreessuu, dubbii</string>
+    <string name="sk_hub_dictionary">galmee jechootaa, jechoota, jechoota barame, jechoota koo, jechoota dhuunfaa</string>
+    <string name="sk_hub_translate">hiikkaa, hiikuu, afaan itti hiikamu, afaan, ofumaan</string>
+    <string name="sk_hub_clipboard">kuusaa garagalchaa, garagalchuu, maxxansuu, seenaa, barruu garagalfame</string>
+    <string name="sk_hub_account">akkaawuntii, seenuu, ba\'uu, odeeffannoo, paakeejii, keessummaa</string>
+    <string name="sk_hub_privacy">dhuunfaa, iccitii, daataa, eeyyama, baasuu, akkaawuntii haquu, seenaa</string>
+    <string name="sk_hub_passwords">jecha iccitii, kuusaa, seensa, guutuu ofumaa, mallattoo quba, nageenya</string>
+    <string name="sk_hub_app_language">afaan appii, afaan bilbilaa, afaan mul\'ataa, Amaariffaa, Tigiriffaa, Afaan Oromoo, English</string>
+    <string name="sk_hub_setup">qophii, kiiboordii banuu, kiiboordii filachuu, mala galchaa</string>
+    <string name="sk_hub_advanced">olaanaa, deebisanii qabsiisuu, ba\'aa afaanii, daataa bilbilaa, durtii</string>
+    <string name="sk_hub_about">waa\'ee appii, gosa, odeeffannoo, beeksisa dhuunfaa</string>
+    <string name="sk_languages_add">dabali, banuu, afaanota dabalataa, afaan haaraa, haqi</string>
+    <string name="sk_languages_switch">furtuu addunyaa, afaan jijjiiri, tarree afaanii, tuqaatii qabadhaa, akkaataa</string>
+    <string name="sk_packs_mobile_data">ba\'aa afaanii, haaromsa, daataa bilbilaa, wayifaayii, buufachuu</string>
+    <string name="sk_language_row">afaan, afaan kiiboordii, tartiiba, harkisi, durtii, diriirsa</string>
+    <string name="sk_lang_mode">akkaataa barreessuu, foonetikii, furtuu lama, tuqaatii qabuu, fidala, gabatee, abc, laatinii, diriirsa</string>
+    <string name="sk_lang_numerals">lakkoofsota, ijaarsa lakkoofsaa, dhihaa, lakkoofsa Gi\'iiziii, 123</string>
+    <string name="sk_lang_suggestions">yaadota, filannoo jechootaa, tilmaama, yaada foonetikii</string>
+    <string name="sk_lang_autocorrect">sirreessuu ofumaa, tikaa, dogoggora sirreessuu, autocorrect</string>
+    <string name="sk_lang_key_layout">diriirsa furtuu, qwerty, qwertz, azerty, dvorak, furtuuwwan laatinii</string>
+    <string name="sk_lang_remove">haqi, balleessi, cufi, afaan</string>
+    <string name="sk_voice_enable">sagaleedhaan barreessuu, dubbii, maayikiroofoonii, sagalee cufi</string>
+    <string name="sk_voice_follow_ups">filannoo itti aanu, seerluga sirreessi, dubbii booda hiikuu</string>
+    <string name="sk_voice_insert_in">afaan dubbii, afaan itti galu, dubbii hiikuu, akkuma dubbatametti</string>
+    <string name="sk_account_sign_in">seenuu, lakkoofsa bilbilaa, akkaawuntii Google, galmaa\'uu</string>
+    <string name="sk_account_sign_out">ba\'uu, bahuu, akkaawuntii keessaa ba\'uu, akkaawuntii dhiisuu</string>
+    <string name="sk_account_plans">paakeejii, Premium, kaffaltii, fooyyessuu, gatii, bituu</string>
+    <string name="sk_dict_add">jecha dabali, jecha haaraa, jecha dhuunfaa, jechoota koo, galmee jechootaa</string>
+    <string name="sk_dict_clear">jechoota barame haqi, jechoota irraanfadhu, balleessi, barachuu deebisii jalqabi</string>
+    <string name="sk_dict_sync">galmee jechootaa walsimsiisuu, kuusaa, duumessa, meeshaalee, akkaawuntii</string>
+    <string name="sk_keys_height">ol-ka\'iinsa furtuu, ol-ka\'iinsa kiiboordii, guddina, dheeraa, gabaabaa, furtuuwwan guguddaa</string>
+    <string name="sk_keys_number_row">sarara lakkoofsaa, lakkoofsota, lakkoofsota qubeewwan irra, sarara olii</string>
+    <string name="sk_keys_preview">ilaalcha furtuu, furtuu ba\'u, guddisuu</string>
+    <string name="sk_keys_mode">akkaataa kiiboordii, harka tokkoon, sococha\'u, bal\'ina guutuu, taablet</string>
+    <string name="sk_keys_haptics">hollachuu, hollachiisuu, deebii tuqaa, haptic</string>
+    <string name="sk_typing_next_word">jecha itti aanu, tilmaama, iddoo duwwaa booda yaaduu</string>
+    <string name="sk_typing_learn">jechoota barachuu, barachuu, jechoota yaaduu, jechoota dhuunfaa</string>
+    <string name="sk_advanced_reset">deebisii jalqabi, durtii, deebisuu, qindaa\'ina haqi</string>
+    <string name="sk_about_version">gosa, gosa appii, ijaarsa</string>
+    <string name="sk_about_core">injinii guddaa, gosa injinii, kuusaa</string>
+    <string name="sk_about_privacy">beeksisa dhuunfaa, imaammata dhuunfaa, seeraa</string>
+</resources>

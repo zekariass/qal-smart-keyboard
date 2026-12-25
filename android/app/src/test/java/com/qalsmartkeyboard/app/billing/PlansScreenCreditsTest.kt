@@ -4,6 +4,11 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,7 +28,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 import java.util.TimeZone
 
-/** The "AI credits" section of the paywall (T8.10) in each offering mode, on the JVM (Robolectric). */
+/** The paywall (U4.3) of the gateway and the store flow, its "AI credits" tab (T8.10) and the plans pages, on the JVM (Robolectric). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h3000dp")
 class PlansScreenCreditsTest {
@@ -72,68 +77,141 @@ class PlansScreenCreditsTest {
         }
     }
 
-    @Test fun bothFamiliesShowPlansAndTheCreditsSection() {
+    @Test fun theGatewayPaywallShowsPlansMethodsAndSellsAPack() {
         show(state())
-        compose.onNodeWithText("Choose a plan").assertExists()
-        compose.onNodeWithTag("pay_button").assertExists()
-        compose.onNodeWithTag("credits_header").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("credits_balance").performScrollTo().assertIsDisplayed()
+        // Premium tab: the server's plans at the server's prices, the payment options, the direct channel's button and terms
+        compose.onNodeWithTag("paywall_tab_pro").assertIsSelected()
+        compose.onNodeWithTag("plan_card_PLAN_PREMIUM/MONTHLY").assertIsSelected()
+        compose.onNodeWithText("299.00 ETB").assertExists()
+        compose.onNodeWithText("2,990.00 ETB").assertExists()
+        compose.onNodeWithText("Pay with").performScrollTo().assertExists()
+        compose.onNodeWithTag("method_ARIFPAY_CHECKOUT").assertIsSelected()
+        compose.onNodeWithText("Pay 299.00 ETB · does not renew").assertExists()
+        compose.onNodeWithText("One payment for 30 days or a year. It does not renew", substring = true).assertExists()
+        compose.onNodeWithTag("paywall_restore").assertDoesNotExist() // nothing to restore from a one-time payment
+        // AI credits tab: balance, packs, the middle pack preselected, the gateway's credit terms
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithTag("credits_balance").assertIsDisplayed()
         compose.onNodeWithText("120").assertExists()
         compose.onNodeWithText("100 expire on Nov 24, 2027").assertExists()
         compose.onNodeWithText("500 AI credits").performScrollTo().assertExists()
         compose.onNodeWithText("500 credits").assertExists()
         compose.onAllNodesWithText("One-time purchase · no subscription · valid 365 days", substring = true).assertCountEquals(2)
-        compose.onNodeWithTag("pack_buy_CREDITS_500").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithText("Credits are paid once. Nothing renews", substring = true).assertExists()
+        compose.onNodeWithText("Pay with").performScrollTo().assertExists()
+        compose.onNodeWithText("Buy 500 credits – 199.00 ETB").assertExists()
+        compose.onNodeWithTag("paywall_buy").assertIsEnabled().performClick()
         assertEquals(listOf("CREDITS_500"), packsBought)
     }
 
-    @Test fun creditsOnlyShowsNoPlansAndTheCreditsTitle() {
+    @Test fun choosingAnotherGatewayPlanUpdatesTheButton() {
+        var chosen: String? = null
+        Locale.setDefault(Locale.US)
+        compose.setContent {
+            var s by remember { mutableStateOf(state()) }
+            PlansScreen(s, PlansActions(selectOffer = { k -> chosen = k; s = s.copy(selectedOffer = k) }))
+        }
+        compose.onNodeWithTag("plan_card_PLAN_PREMIUM/ANNUAL").performClick()
+        assertEquals("PLAN_PREMIUM/ANNUAL", chosen)
+        compose.onNodeWithText("Pay 2,990.00 ETB · does not renew").assertExists()
+    }
+
+    @Test fun creditsOnlyOpensOnTheCreditsTab() {
         show(state(offers = emptyList()))
-        compose.onAllNodesWithText("AI credits").assertCountEquals(2) // the page title and the section header
-        compose.onAllNodesWithText("Choose a plan").assertCountEquals(0)
-        compose.onAllNodesWithText("Your plan").assertCountEquals(0)
-        compose.onNodeWithTag("pay_button").assertDoesNotExist()
-        compose.onNodeWithText("Pay with").assertExists()
-        compose.onNodeWithTag("pack_buy_CREDITS_100").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("paywall_tab_credits").assertIsSelected()
+        compose.onNodeWithTag("pack_card_CREDITS_100").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Pay with").performScrollTo().assertExists()
+        compose.onNodeWithText("Buy 500 credits – 199.00 ETB").assertExists()
+        // no plans for sale: the Premium tab says so and has no button
+        compose.onNodeWithTag("paywall_tab_pro").performClick()
+        compose.onNodeWithText("Nothing here yet").assertExists()
+        compose.onNodeWithTag("paywall_buy").assertDoesNotExist()
     }
 
-    @Test fun premiumOnlyHasNoCreditsSection() {
+    @Test fun premiumOnlyShowsAnEmptyCreditsTab() {
         show(state(packs = emptyList(), credits = CreditsInfo(0, null, 0)))
-        compose.onNodeWithText("Choose a plan").assertExists()
-        compose.onAllNodesWithText("AI credits").assertCountEquals(0)
-        compose.onNodeWithTag("credits_header").assertDoesNotExist()
+        compose.onNodeWithTag("plan_card_PLAN_PREMIUM/MONTHLY").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithText("Nothing here yet").assertExists()
+        compose.onNodeWithText("AI credits aren't on sale here yet.").assertExists()
+        compose.onNodeWithTag("paywall_buy").assertDoesNotExist()
     }
 
-    @Test fun aGuestSeesThePacksAndBuyingAsksToSignIn() {
-        show(state(offers = emptyList(), buyer = BuyerKind.GUEST))
+    @Test fun aGuestSeesThePlansAndPacksAndBuyingAsksToSignIn() {
+        show(state(buyer = BuyerKind.GUEST))
+        compose.onNodeWithText("Buying a plan needs an account", substring = true).performScrollTo().assertExists()
+        compose.onNodeWithText("Sign in to buy").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
         compose.onNodeWithText("Buying credits needs an account", substring = true).performScrollTo().assertExists()
-        compose.onNodeWithTag("pack_buy_CREDITS_100").performScrollTo().performClick()
+        compose.onNodeWithTag("paywall_buy").performClick()
         assertEquals(1, signIns)
         assertTrue(packsBought.isEmpty())
-        compose.onAllNodesWithText("Sign in to buy").assertCountEquals(2)
+        compose.onAllNodesWithText("Sign in to buy").assertCountEquals(1)
     }
 
-    @Test fun anUnknownBalanceHidesTheBalanceRowButKeepsThePacks() {
+    @Test fun anUnknownBalanceHidesTheBalanceCardButKeepsThePacks() {
         show(state(credits = null))
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
         compose.onNodeWithTag("credits_balance").assertDoesNotExist()
-        compose.onNodeWithTag("pack_CREDITS_500").performScrollTo().assertExists()
+        compose.onNodeWithTag("pack_card_CREDITS_500").performScrollTo().assertExists()
     }
 
-    @Test fun packButtonsAreDisabledWhileACheckoutStarts() {
-        show(state(checkout = CheckoutState(CheckoutStep.STARTING), offers = emptyList()).copy(buyingPack = "CREDITS_100"))
-        compose.onNodeWithTag("pack_buy_CREDITS_100").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("pack_buy_CREDITS_500").performScrollTo().assertIsNotEnabled()
+    @Test fun theButtonsAreDisabledWhileACheckoutStarts() {
+        show(state(checkout = CheckoutState(CheckoutStep.STARTING)).copy(buyingPack = "CREDITS_100"))
+        compose.onNodeWithTag("paywall_buy").assertIsNotEnabled()
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithTag("paywall_buy").assertIsNotEnabled()
     }
 
-    @Test fun aKeyboardDeepLinkScrollsToTheSectionOnce() {
+    @Test fun aGatewayActivePlanShowsItsEndAndStillSellsAnotherTerm() {
+        val pro = CurrentPlanInfo("PREMIUM", "Premium", "PAYMENT", nov2027, manualRenew = true)
+        show(state().copy(current = pro))
+        compose.onNodeWithText("Premium is active").assertExists()
+        compose.onNodeWithText("Renew it yourself before it ends", substring = true).assertExists()
+        compose.onNodeWithTag("paywall_buy").assertExists()
+    }
+
+    @Test fun theTabSetFollowsTheChannel() {
+        assertEquals(listOf(PaywallTab.PREMIUM, PaywallTab.CREDITS, PaywallTab.ADS), paywallTabs(storeFlow = true))
+        assertEquals(listOf(PaywallTab.PREMIUM, PaywallTab.CREDITS), paywallTabs(storeFlow = false))
+    }
+
+    @Test fun theStorePaywallShowsAllThreeTabs() {
+        show(storeState())
+        compose.onNodeWithTag("paywall_tab_pro").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertExists()
+        compose.onNodeWithText("Free credits").assertExists()
+    }
+
+    @Test fun theGatewayPaywallHasNoFreeCreditsTab() {
+        show(state())
+        compose.onNodeWithTag("paywall_tab_pro").assertExists()
+        compose.onNodeWithTag("paywall_tab_credits").assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertDoesNotExist()
+        compose.onAllNodesWithText("Free credits").assertCountEquals(0)
+    }
+
+    @Test fun aGatewayBuyCreditsDeepLinkOpensAiCreditsWithoutAFreeCreditsTab() {
         show(state(), focus = true)
         compose.waitForIdle()
         assertEquals(1, focused)
-        compose.onNodeWithTag("credits_header").assertIsDisplayed()
+        compose.onNodeWithTag("paywall_tab_credits").assertIsSelected()
+        compose.onNodeWithTag("pack_card_CREDITS_500").performScrollTo().assertExists()
+        compose.onNodeWithTag("paywall_tab_ads").assertDoesNotExist()
+    }
+
+    @Test fun aKeyboardDeepLinkOpensTheCreditsTabOnce() {
+        show(state(), focus = true)
+        compose.waitForIdle()
+        assertEquals(1, focused)
+        compose.onNodeWithTag("paywall_tab_credits").assertIsSelected()
+        compose.onNodeWithTag("credits_balance").assertIsDisplayed()
     }
 
     @Test fun theHistoryLinkOpensTheLedger() {
         show(state())
+        compose.onNodeWithTag("paywall_tab_credits").performClick()
         compose.onNodeWithTag("credit_history_open").performScrollTo().performClick()
         assertEquals(1, historyOpens)
     }
@@ -198,6 +276,8 @@ class PlansScreenCreditsTest {
         compose.onNodeWithTag("paywall_restore").assertExists()
         compose.onNodeWithTag("paywall_manage").assertExists()
         compose.onNodeWithTag("paywall_tab_ads").assertExists()
+        compose.onNodeWithText("Google Play bills this subscription and renews it until you cancel it in Google Play.").assertExists()
+        compose.onNodeWithText("Subscribe · \$4.99 / month").assertExists()
         // the credits tab sells the packs at the store's own price, never the server's placeholder
         compose.onNodeWithTag("paywall_tab_credits").performClick()
         compose.onNodeWithText("\$0.99").assertExists()
@@ -211,12 +291,13 @@ class PlansScreenCreditsTest {
         assertEquals(listOf("CREDITS_100"), packsBought)
     }
 
-    @Test fun storeCreditsOnlyShowsAnEmptyProTabAndSellsCredits() {
+    @Test fun storeCreditsOnlyOpensOnCreditsAndShowsAnEmptyProTab() {
         show(storeState(plans = emptyList()))
-        compose.onNodeWithText("Nothing here yet").assertExists()
-        compose.onNodeWithTag("paywall_tab_credits").performClick()
+        compose.onNodeWithTag("paywall_tab_credits").assertIsSelected()
         compose.onNodeWithTag("pack_card_CREDITS_100").assertExists()
         compose.onNodeWithText("Buy 500 credits – \$3.99").assertExists() // the middle pack is the default selection
+        compose.onNodeWithTag("paywall_tab_pro").performClick()
+        compose.onNodeWithText("Nothing here yet").assertExists()
     }
 
     @Test fun storePremiumOnlyShowsAnEmptyCreditsTab() {
@@ -230,7 +311,7 @@ class PlansScreenCreditsTest {
         show(storeState(buyer = BuyerKind.GUEST))
         // a guest browses the same paywall with the store's real prices; only the purchase tap asks to sign in
         compose.onNodeWithText("\$4.99").assertExists()
-        compose.onNodeWithText("Start Premium").assertExists()
+        compose.onNodeWithText("Subscribe · \$4.99 / month").assertExists()
         compose.onNodeWithTag("paywall_buy").performClick()
         assertEquals(1, signIns)
         assertTrue(packsBought.isEmpty())

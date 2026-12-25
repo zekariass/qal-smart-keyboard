@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_mode_color">Color</string>
+    <string name="custom_mode_photo">Photo</string>
+    <string name="custom_section_key_style">Key style</string>
+    <string name="custom_style_filled">Filled</string>
+    <string name="custom_style_outline">Outline</string>
+    <string name="custom_style_flat">No border</string>
+    <string name="custom_save_apply">Save and apply</string>
+    <string name="custom_save_apply_cost">Save and apply · %1$s</string>
+    <string name="custom_footer_note">Your custom theme stays in the gallery.</string>
+    <string name="custom_photo_choose">Choose photo</string>
+    <string name="custom_photo_change">Change photo</string>
+    <string name="custom_photo_hint">Your photo is cropped and dimmed first, so the keys stay readable.</string>
+    <string name="custom_photo_load_failed">That photo could not be opened. Try another one.</string>
+    <string name="custom_photo_missing">Your photo could not be saved. Choose it again.</string>
+    <string name="custom_crop_title">Crop and dim</string>
+    <string name="custom_crop_hint">Drag the photo to move it. Pinch or use the slider to zoom.</string>
+    <string name="custom_crop_zoom">Zoom</string>
+    <string name="custom_crop_dim">Dim</string>
+    <string name="custom_crop_use">Use photo</string>
+    <string name="custom_crop_frame_description">Photo crop frame. Drag to move the photo.</string>
+    <string name="custom_preset_color">Color %1$d</string>
+    <string name="custom_preset_gradient">Gradient %1$d</string>
+    <string name="custom_preset_key">Key color %1$d</string>
+</resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Afaan Oromoo, not yet reviewed by native speakers. -->
+<resources>
+    <string name="custom_mode_color">Halluu</string>
+    <string name="custom_mode_photo">Suuraa</string>
+    <string name="custom_section_key_style">Akaakuu furtuu</string>
+    <string name="custom_style_filled">Guutame</string>
+    <string name="custom_style_outline">Sarara marsaa</string>
+    <string name="custom_style_flat">Daangaa malee</string>
+    <string name="custom_save_apply">Olkaa\'ii fayyadami</string>
+    <string name="custom_save_apply_cost">Olkaa\'ii fayyadami · %1$s</string>
+    <string name="custom_footer_note">Bifni dhuunfaan keessan galariin keessa ni jira.</string>
+    <string name="custom_photo_choose">Suuraa filadhaa</string>
+    <string name="custom_photo_change">Suuraa jijjiiraa</string>
+    <string name="custom_photo_hint">Furtuuleen akka ifaan dubbifamaniif suuraan keessan duraan ni muramaa fi ni dukkanaa\'a.</string>
+    <string name="custom_photo_load_failed">Suuraan sun banamuu hin dandeenye. Isa biraa yaalaa.</string>
+    <string name="custom_photo_missing">Suuraan keessan olkaa\'amuu hin dandeenye. Irra deebi\'ee filadhaa.</string>
+    <string name="custom_crop_title">Muri fi dukkanaa\'i</string>
+    <string name="custom_crop_hint">Suuraa sosocho\'uuf harkisaa. Guddisuuf quba lamaan cuqaasaa ykn sulfaa fayyadamaa.</string>
+    <string name="custom_crop_zoom">Guddisuu</string>
+    <string name="custom_crop_dim">Dukkanaa\'uu</string>
+    <string name="custom_crop_use">Suuraa fayyadami</string>
+    <string name="custom_crop_frame_description">Fireemii muruu suuraa. Sosocho\'uuf harkisaa.</string>
+    <string name="custom_preset_color">Halluu %1$d</string>
+    <string name="custom_preset_gradient">Bifa jijjiiramu %1$d</string>
+    <string name="custom_preset_key">Halluu furtuu %1$d</string>
+</resources>

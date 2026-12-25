@@ -4,64 +4,45 @@
     <string name="app_name">Zekey Smart Keyboard</string>
 
     <!-- Onboarding -->
+    <string name="onb_skip_short">ይዝለሉ</string>
+    <string name="onb_get_started">ይጀምሩ</string>
+    <string name="onb_hero_title">በቋንቋዎ ይተይቡ፣ በፍጥነት</string>
+    <string name="onb_hero_body">ለአማርኛ፣ ለትግርኛ፣ ለአፋን ኦሮሞና ለእንግሊዝኛ የቁልፍ ሰሌዳ፤ በፎነቲክ መተየብ፣ ብልህ ጥቆማዎችና ሲፈልጉ የAI እገዛ ያለው።</string>
+    <string name="onb_promise_offline">ያለ ኢንተርኔት ይሠራል</string>
+    <string name="onb_promise_private">በስልክዎ ላይ ይቀራል</string>
+    <string name="onb_promise_no_account">መለያ አያስፈልግም</string>
+    <string name="onb_turn_on_body">በAndroid ቅንብሮች ውስጥ ሁለት ፈጣን ማብሪያዎች። ወዲያው ወደዚህ እንመልስዎታለን።</string>
+    <string name="onb_check_enable_title">Zekeyን ያብሩ</string>
+    <string name="onb_check_enable_subtitle">በቁልፍ ሰሌዳዎች ዝርዝር ውስጥ</string>
+    <string name="onb_check_switch_title">ወደ Zekey ይቀይሩ</string>
+    <string name="onb_check_switch_subtitle">የሚተይቡበት የቁልፍ ሰሌዳ ያድርጉት</string>
+    <string name="onb_system_warning_note">Android ለእያንዳንዱ የቁልፍ ሰሌዳ ተመሳሳይ ማስጠንቀቂያ ያሳያል። Zekey የሚተይቡትን በስልክዎ ላይ ያቆያል።</string>
+    <string name="onb_step_done">ተጠናቋል</string>
+    <string name="onb_lang_default_badge">ነባሪ</string>
+    <string name="onb_lang_footer">ቋንቋዎችንና ቅደም ተከተላቸውን በማንኛውም ጊዜ ከቅንብሮች ይቀይሩ።</string>
+    <string name="onb_try_body">ድምጹን በላቲን ፊደላት ይተይቡ። Zekey በግዕዝ ይጽፍልዎታል።</string>
+    <string name="onb_try_prompt">\"selam\" ብለው ይሞክሩ።</string>
+    <string name="onb_try_salam">ጥሩ ነው! ሰላም ብለው ተየቡ። አሁን \"ameseginalehu\" ይሞክሩ።</string>
+    <string name="onb_try_thanks">እጅግ ጥሩ! አመሰግናለሁ ብለው ተየቡ። Zekey ዝግጁ ነው።</string>
+    <string name="onb_chip_longpress">su → ሱ · si → ሲ · sa → ሳ</string>
+    <string name="onb_chip_globe">🌐 ቋንቋ ይቀይራል</string>
+    <string name="onb_chip_space">ለቋንቋ ዝርዝር ክፍተትን ይያዙ</string>
     <string name="onb_step_progress">ደረጃ %1$d ከ%2$d</string>
-    <string name="onb_skip">ማዋቀሩን ይዝለሉ</string>
     <string name="onb_skip_description">ማዋቀሩን ይዝለሉ። ከቅንብሮች እንደገና ሊያስኬዱት ይችላሉ።</string>
     <string name="onb_back">ይመለሱ</string>
     <string name="onb_continue">ይቀጥሉ</string>
-    <string name="onb_welcome_title">እንኳን ወደ Zekey Smart Keyboard በደህና መጡ</string>
-    <string name="onb_welcome_intro">ለአማርኛ፣ ለትግርኛ፣ ለአፋን ኦሮሞና ለእንግሊዝኛ ዘመናዊ የቁልፍ ሰሌዳ። ማዋቀሩ አንድ ደቂቃ ገደማ ይወስዳል።</string>
-    <string name="onb_privacy_title">የእርስዎ ግላዊነት</string>
-    <string name="onb_privacy_offline">የሚደገፉ የመተየቢያ ባሕሪያት ያለ ኢንተርኔት ይሠራሉ።</string>
-    <string name="onb_privacy_keystrokes">የሚተይቡት ጽሑፍ በስልክዎ ላይ ይቀራል፤ የመስመር ላይ ባሕሪ ካልመረጡ በቀር።</string>
-    <string name="onb_privacy_ai">ይህ ስሪት የAI ባህሪያት የሉትም። ከተጨመሩ አማራጭ ይሆናሉ፣ የሚሠሩትም ሲጠይቁ ብቻ ይሆናል።</string>
-    <string name="onb_privacy_settings">የቁልፍ ሰሌዳ ቅንብሮችዎ በዚህ ስልክ ላይ ይቀመጣሉ።</string>
     <string name="onb_privacy_link">የግላዊነት ማስታወቂያውን ያንብቡ</string>
     <string name="onb_privacy_link_description">የግላዊነት ማስታወቂያውን በአሳሽዎ ያንብቡ</string>
 
-    <string name="onb_feature_language_title">ቋንቋዎችን በሚፈልጉት መንገድ ይተይቡ</string>
-    <string name="onb_feature_language_body">ፎነቲክ በመጠቀም ይጻፉ፣ የፊደል ሰሌዳዎችን ይጠቀሙ፣ ጽሑፍ ይተርጉሙ፣ እና ከቁልፍ ሰሌዳው ሳይወጡ ቋንቋ ይቀይሩ።</string>
-    <string name="onb_feature_language_point_phonetic">ለሚደገፉ ቋንቋዎች ፎነቲክ ጽሑፍ</string>
-    <string name="onb_feature_language_point_translate">እየተየቡ ሳሉ ትርጉም</string>
-    <string name="onb_feature_language_point_switch">ፈጣን የቋንቋና የሰሌዳ መቀየሪያ</string>
-    <string name="onb_feature_passwords_title">የይለፍ ቃሎች በጣት ጫፍዎ</string>
-    <string name="onb_feature_passwords_body">Zekey Password Manager የመግቢያ መረጃዎችን ለሚደገፉ autofill እና የመቅዳት ፍሰቶች ዝግጁ ማድረግ ይችላል።</string>
-    <string name="onb_feature_passwords_point_manager">የይለፍ ቃል አስተዳዳሪና ደህንነቱ የተጠበቀ ትኩረት</string>
-    <string name="onb_feature_passwords_point_private">በስልክ ማረጋገጫ የተጠበቀ መዳረሻ</string>
-    <string name="onb_feature_creative_title">ከቁልፍ ሰሌዳው ውስጥ ይፍጠሩ</string>
-    <string name="onb_feature_creative_body">ስዕሎችን በመሳል ይላኩ፣ QR ኮዶችን ይፍጠሩ፣ እና ሌላ መተግበሪያ ሳይከፍቱ የጽሑፍ ንድፎችን ያዘጋጁ።</string>
-    <string name="onb_feature_creative_point_draw">በእጅ የተሳሉ ስዕሎችን ይላኩ</string>
-    <string name="onb_feature_creative_point_qr">ለጽሑፍ፣ ለአገናኞችና ለWi-Fi QR ኮዶች ይፍጠሩ</string>
-    <string name="onb_feature_creative_point_art">የቃል ኪነጥበብና የፈጠራ የጽሑፍ ንድፎች</string>
-    <string name="onb_feature_tools_title">የዕለት ተዕለት መሣሪያዎች በአንድ ጠቅታ</string>
-    <string name="onb_feature_tools_body">እየተየቡ ሳሉ ካልኩሌተርና የአሃዝ መቀየሪያ ዓይነት የቁልፍ ሰሌዳ መሣሪያዎችን ይጠቀሙ።</string>
-    <string name="onb_feature_tools_point_calculator">ውይይትዎን ሳይተው ያስሉ</string>
-    <string name="onb_feature_tools_point_units">አሃዞችን በቀጥታ ከቁልፍ ሰሌዳው ይቀይሩ</string>
-
     <string name="onb_enable_title">የቁልፍ ሰሌዳውን ያብሩ</string>
-    <string name="onb_enable_body">Android መተግበሪያዎች የቁልፍ ሰሌዳዎችን በራስ-ሰር እንዲያብሩ አይፈቅድም። የቁልፍ ሰሌዳ ቅንብሮችን ይክፈቱ፣ Zekeyን ያብሩ፣ እና ሲመለሱ ይህ ማያ ገጽ በራስ-ሰር ያውቃል።</string>
     <string name="onb_enable_button">የቁልፍ ሰሌዳ ቅንብሮችን ይክፈቱ</string>
-    <string name="onb_enable_status_on">በርቷል።</string>
-    <string name="onb_enable_status_off">ገና አልበራም።</string>
-    <string name="onb_enable_warning">Android የቁልፍ ሰሌዳ መዳረሻ ማስጠንቀቂያ ሊያሳይ ይችላል። ይህ ለሦስተኛ ወገን የቁልፍ ሰሌዳዎች የተለመደ ነው።</string>
 
-    <string name="onb_select_title">የቁልፍ ሰሌዳውን ይምረጡ</string>
-    <string name="onb_select_body">Zekeyን ንቁ የቁልፍ ሰሌዳ ይምረጡ። ሲመለሱ ይህ ማያ ገጽ ምርጫዎን በራስ-ሰር ያውቃል።</string>
     <string name="onb_select_button">የቁልፍ ሰሌዳ ይምረጡ</string>
-    <string name="onb_select_status_on">Zekey ተመርጧል።</string>
-    <string name="onb_select_status_off">ሌላ የቁልፍ ሰሌዳ ተመርጧል።</string>
 
     <string name="onb_lang_title">የእርስዎ ቋንቋዎች</string>
-    <string name="onb_lang_body">የሚፈልጓቸውን ቋንቋዎች ይምረጡና ቅደም ተከተላቸውን ያስተካክሉ። በኋላ መቀየር ይችላሉ።</string>
-    <string name="onb_lang_first_badge">የመጀመሪያ</string>
-    <string name="onb_lang_make_first">መጀመሪያ ያድርጉ</string>
-    <string name="onb_lang_make_first_description">%1$sን የመጀመሪያ ቋንቋ ያድርጉ</string>
-    <string name="onb_lang_enabled_description">%1$sን ይጠቀሙ</string>
-    <string name="onb_lang_up">ወደ ላይ</string>
+    <string name="onb_lang_body">የሚተይቡባቸውን ይምረጡ። 🌐 በመካከላቸው ይቀያይራል፤ የመጀመሪያው ነባሪ ነው።</string>
     <string name="onb_lang_up_description">%1$sን ወደ ላይ ያንቀሳቅሱ</string>
-    <string name="onb_lang_down">ወደ ታች</string>
     <string name="onb_lang_down_description">%1$sን ወደ ታች ያንቀሳቅሱ</string>
-    <string name="onb_lang_mode_title">%1$sን እንዴት መተየብ ይፈልጋሉ?</string>
     <string name="onb_mode_phonetic">ፎነቲክ QWERTY (የሚመከር)</string>
     <string name="onb_mode_phonetic_hint">በላቲን ፊደላት ይተይቡ፤ ለምሳሌ selam ብለው ሰላም ያገኛሉ።</string>
     <string name="onb_mode_fidel">የፊደል ሰሌዳ</string>
@@ -76,29 +57,16 @@
     <string name="lang_ti_short">ትግርኛ</string>
 
     <string name="onb_tutorial_title">ይሞክሩት</string>
-    <string name="onb_tutorial_body">የቁልፍ ሰሌዳዎ ዝግጁ ነው። ለመሞከር ከታች ነገር ይተይቡ።</string>
     <string name="onb_tutorial_field_label">Zekeyን ለመሞከር እዚህ ይተይቡ…</string>
-    <string name="onb_tutorial_not_selected">Zekey የአሁኑ የቁልፍ ሰሌዳዎ ስላልሆነ ከታች ያለው ሳጥን ሌላ ይጠቀማል።</string>
-    <string name="onb_tips_title">ጠቃሚ ምክሮች</string>
     <string name="onb_tip_phonetic">የሚደገፉ የገዕዝ ፊደላትን ለመፍጠር በላቲን ፊደላት ይተይቡ፤ ለምሳሌ selam።</string>
-    <string name="onb_tip_fidel">ተጨማሪ ፊደላትና ቅርጾችን ለማግኘት ቁልፎችን ተጭነው ይያዙ።</string>
-    <string name="onb_tip_globe_tap">ቋንቋ ለመቀየር የቋንቋ መቀየሪያ ቁልፉን ይንኩ።</string>
     <string name="onb_tip_globe_long">የሉል ቁልፍ፦ በአሁኑ ቋንቋ ሰሌዳዎች መካከል ለመቀያየር (ለምሳሌ ፎነቲክ፣ ፊደል እና ABC) ተጭነው ይያዙ።</string>
-    <string name="onb_tip_abc">በእንግሊዝኛ ለመተየብ ABCን ይንኩ።</string>
     <string name="onb_tip_space">የክፍተት ቁልፍ፦ ከዝርዝር ቋንቋ ለመምረጥ ተጭነው ይያዙ።</string>
-    <string name="onb_tip_punctuation">ተጨማሪ ምርጫዎችን ለማግኘት ሥርዓተ ነጥብን ተጭነው ይያዙ።</string>
-    <string name="onb_tip_draft">«ረቂቅ» የሚል ምልክት ያላቸው ቃላት ገና በግምገማ ላይ ካለ የቋንቋ መረጃ የመጡ ናቸው።</string>
     <string name="onb_finish">ማዋቀሩን ይጨርሱ</string>
 
     <string name="onb_progress_description">የማዋቀሪያ ሂደት፦ ደረጃ %1$d ከ%2$d</string>
-    <string name="onb_privacy_no_account">የቁልፍ ሰሌዳውን ለመጠቀም መለያ አያስፈልግም።</string>
-    <string name="onb_lang_reorder_description">%1$sን ያስተካክሉ። ይጎትቱ ወይም የመንቀሳቀስ ተግባሮችን ይጠቀሙ።</string>
     <string name="onb_tutorial_missing_enabled">Zekey አልበራም። ማዋቀሩን ከመጨረስዎ በፊት ተመልሰው ያብሩት።</string>
     <string name="onb_tutorial_missing_selected">ሌላ የቁልፍ ሰሌዳ ንቁ ነው። ማዋቀሩን ከመጨረስዎ በፊት ተመልሰው Zekeyን ይምረጡ።</string>
     <string name="onb_return_to_keyboard_setup">ወደ የቁልፍ ሰሌዳ ማዋቀሪያ ይመለሱ</string>
-    <string name="onb_auth_email">በኢሜይል ይቀጥሉ</string>
-    <string name="onb_auth_phone">በስልክ ይቀጥሉ</string>
-    <string name="onb_auth_another_method">ሌላ የመግቢያ ዘዴ ይጠቀሙ</string>
 
     <!-- Settings entry point -->
     <string name="settings_setup_title">የቁልፍ ሰሌዳ ማዋቀሪያ</string>
@@ -153,22 +121,10 @@
     <!-- Personal dictionary -->
     <string name="pd_title">የግል መዝገበ ቃላት</string>
     <string name="pd_body">እርስዎ ያከሏቸው ወይም የቁልፍ ሰሌዳው የተማራቸው ቃላት፣ በዚህ ስልክ ላይ ተመስጥረው ይቀመጣሉ። በይለፍ ቃል መስኮች ውስጥ ምንም አይማርም።</string>
-    <string name="pd_empty">እስካሁን ምንም ቃል የለም።</string>
     <string name="pd_loading">በመጫን ላይ…</string>
-    <string name="pd_show">ቃላትን አሳይ</string>
-    <string name="pd_hide">ቃላትን ደብቅ</string>
     <string name="pd_show_more">ተጨማሪ አሳይ</string>
     <string name="pd_delete_description">%1$sን ከመዝገበ ቃላቱ ይሰርዙ</string>
-    <string name="pd_clear_all">ሁሉንም ያጽዱ</string>
-    <string name="pd_clear_title">የግል መዝገበ ቃላትዎን ያጽዱ?</string>
-    <string name="pd_clear_message">የታከሉና የተማሩ ቃላትና የቃላት ጥንዶች ሁሉ፣ በሁሉም ቋንቋዎች፣ ከዚህ ስልክ ይሰረዛሉ። ይህ ሊቀለበስ አይችልም።</string>
-    <string name="pd_clear_confirm">ሁሉንም ያጽዱ</string>
     <string name="pd_cancel">ይቅር</string>
-
-    <!-- Onboarding account step and sign-in -->
-    <string name="onb_account_title">መለያ (አማራጭ)</string>
-    <string name="onb_account_body">Zekeyን ለመጠቀም መለያ አያስፈልግዎትም። የመለያ ባሕሪያትን ለመጠቀም ይግቡ።</string>
-    <string name="onb_account_skip_hint">ያለ መግባት መቀጠል ይችላሉ።</string>
 
     <string name="sync_dict_title">የግል መዝገበ ቃላትን አስምር</string>
     <string name="sync_dict_body">ያከሏቸውን ወይም የቁልፍ ሰሌዳው የተማራቸውን ቃላት በሁሉም መሣሪያዎችዎ ላይ ያቆዩ። ቃላቱ በአገልጋዮቻችን ላይ ተመስጥረው ይቀመጣሉ፣ የሚፈቱትም ደኅንነቱ በተጠበቀ ግንኙነት ወደ መሣሪያዎችዎ ለማድረስ ብቻ ነው። ይህን በማንኛውም ጊዜ ማጥፋት ይችላሉ።</string>
@@ -495,7 +451,6 @@
     <!-- Settings screen -->
     <string name="settings_languages_title">ቋንቋዎች</string>
     <string name="settings_mode_phonetic">ፎነቲክ QWERTY</string>
-    <string name="settings_mode_latin">ላቲን</string>
     <string name="settings_layout_arabic">ዓረብኛ</string>
     <string name="settings_translit_profile">የፊደል ልውውጥ መገለጫ፦ አዲሱ ንቁ (ራስ-ሰር)</string>
     <string name="settings_show_candidates">ጥቆማዎችን አሳይ</string>
@@ -572,7 +527,7 @@
     <string name="settings_translate_offline_note">መተግበሪያው አንዴ በመስመር ላይ ከሆነ በኋላ ተጨማሪ ቋንቋዎች እዚህ ይታያሉ።</string>
     <!-- Key layouts and the number row (ADR 0043). DRAFT (N9). -->
     <string name="settings_key_layout_title">የቁልፍ አቀማመጥ</string>
-    <string name="settings_key_layout_note">ለዚህ ቋንቋ የላቲን ቁልፎች ሁሉ፣ ፎነቲክና እንግሊዝኛን ጨምሮ።</string>
+    <string name="settings_key_layout_note">ለዚህ ቋንቋ የላቲን ቁልፎች ሁሉ፣ ፎነቲክን ጨምሮ።</string>
     <string name="settings_fidel_layout_title">የፊደል ቁልፎች</string>
     <string name="settings_number_row">የቁጥር ረድፍ</string>
     <string name="settings_number_row_summary">ከፊደላቱ በላይ ቁጥሮች። ሲጠፋ፣ እንዲሁም ስልኩ በጎን ሲያዝ፣ ቁጥሩን ለማግኘት የላይኛውን ረድፍ ቁልፍ ይያዙ።</string>
@@ -1218,4 +1173,145 @@
     <string name="pw_theme_unlock">ይክፈቱ</string>
     <string name="pw_theme_daily_limit">የዕለት ገደብ፦ %1$d</string>
     <string name="pw_no_theme_rewards">በአሁኑ ጊዜ የሽልማት ገጽታዎች የሉም።</string>
+    <!-- Shared companion components (ui/components) -->
+    <string name="zk_back">ተመለስ</string>
+    <string name="zk_badge_free">ነጻ</string>
+    <string name="zk_badge_one_ad">▶ 1 ማስታወቂያ</string>
+    <string name="zk_badge_in_use">በአገልግሎት ላይ</string>
+    <string name="zk_badge_ai">AI</string>
+    <string name="zk_badge_recommended">የሚመከር</string>
+    <string name="zk_pro">Pro</string>
+    <string name="zk_loading">በመጫን ላይ</string>
+    <string name="zk_meter_value">%1$d ከ%2$d</string>
+    <string name="zk_status_success">ተሳክቷል</string>
+    <string name="zk_status_warning">ማስጠንቀቂያ</string>
+    <!-- U3.1: the bottom bar's four tabs (ADR 0053). -->
+    <string name="nav_home">መነሻ</string>
+    <string name="nav_themes">ገጽታዎች</string>
+    <string name="nav_create">ፍጠር</string>
+    <string name="nav_settings">ቅንብሮች</string>
+    <!-- Home dashboard (U3.3) -->
+    <string name="home_plan_free">ነጻ ጥቅል</string>
+    <string name="home_plan_premium">Premium</string>
+    <string name="home_status_ready_title">Zekey የእርስዎ የቁልፍ ሰሌዳ ነው</string>
+    <string name="home_status_not_enabled_title">Zekey አልበራም</string>
+    <string name="home_status_not_enabled_body">በAndroid የቁልፍ ሰሌዳ ቅንብሮች ውስጥ ያብሩት።</string>
+    <string name="home_status_not_selected_title">Zekey የአሁኑ የቁልፍ ሰሌዳዎ አይደለም</string>
+    <string name="home_status_not_selected_body">የሚተይቡት ሁሉ Zekeyን እንዲጠቀም ይምረጡት።</string>
+    <string name="home_status_pack_title">የቋንቋ ጥቅል ጎድሏል</string>
+    <string name="home_status_pack_body">%1$s ቃላትን ለመጠቆም የቋንቋ መረጃው ያስፈልገዋል።</string>
+    <string name="home_status_mic_title">የድምፅ መተየብ ማይክሮፎን ይፈልጋል</string>
+    <string name="home_status_mic_body">በድምፅዎ ለመተየብ ማይክሮፎኑን ይፍቀዱ።</string>
+    <string name="home_fix">አስተካክል</string>
+    <string name="home_try_hint">እዚህ ለመሞከር ይተይቡ…</string>
+    <string name="home_tile_passwords">የይለፍ ቃላት</string>
+    <string name="home_ai_title">AI ጽሑፍ</string>
+    <string name="home_ai_left_today">ዛሬ የቀሩ እርምጃዎች</string>
+    <string name="home_ai_neutral">ጽሑፍዎን በAI ያሻሽሉ፣ ይተርጉሙና ያስተካክሉ።</string>
+    <string name="home_get_pro">Pro ያግኙ</string>
+    <string name="home_tip_format">ምክር፦ %1$s</string>
+    <string name="home_tip_fidel">ፎነቲክ አጻጻፍ፦ s + u → ሱ፣ s + i → ሲ፣ s + a → ሳ።</string>
+    <plurals name="home_languages_active">
+        <item quantity="one">%1$d ንቁ</item>
+        <item quantity="other">%1$d ንቁ</item>
+    </plurals>
+    <plurals name="home_logins">
+        <item quantity="one">%1$d መግቢያ</item>
+        <item quantity="other">%1$d መግቢያዎች</item>
+    </plurals>
+    <!-- U3.4: Settings hub, Languages & layouts, language detail (DRAFT, N9) -->
+    <string name="settings_search_title">ቅንብሮችን ይፈልጉ</string>
+    <string name="settings_languages_layouts_title">ቋንቋዎችና አቀማመጦች</string>
+    <string name="settings_typing_title">መተየብና ራስ-ማስተካከያ</string>
+    <string name="settings_typing_summary">ጥቆማዎች፣ ራስ-ማስተካከያ፣ መማር</string>
+    <string name="settings_keys_title">ቁልፎችና አቀማመጥ</string>
+    <string name="settings_keys_summary">ቁመት፣ የቁጥር ረድፍ፣ ንዝረት</string>
+    <string name="settings_voice_summary_spoken">በርቷል · እንደተነገረ ያስገባ</string>
+    <string name="settings_voice_summary_language">በርቷል · በ%1$s ያስገባ</string>
+    <string name="settings_dictionary_summary">የሚያክሏቸውና የሚማሩት ቃላት</string>
+    <string name="settings_privacy_data_title">ግላዊነትና ውሂብ</string>
+    <string name="settings_privacy_data_summary">ፈቃዶች፣ ታሪክ፣ ወደ ውጭ መላክ፣ መሰረዝ</string>
+    <string name="lang_active_header">ንቁ · ለማስተካከል ይጎትቱ</string>
+    <string name="lang_add">ቋንቋ ያክሉ</string>
+    <string name="lang_switching_header">መቀያየር</string>
+    <string name="lang_switch_hint_title">ለቋንቋና ሁነታ 🌐 ን ተጭነው ይያዙ</string>
+    <string name="lang_switch_hint_body">የቁልፍ ሰሌዳው የቋንቋዎችና የመተየቢያ ሁነታዎች ዝርዝር ይከፈታል።</string>
+    <string name="lang_packs_header">የቋንቋ ጥቅሎች</string>
+    <string name="lang_packs_helper">ጥቅሎች ከጀርባ ይዘምናሉ፤ የሞባይል ዳታ ካልፈቀዱ በWi-Fi ብቻ።</string>
+    <string name="lang_how_header">እንዴት እንደሚተይቡ</string>
+    <string name="lang_card_two_key">ተነባቢ ይንኩ፣ ከዚያ አናባቢ ቁልፍ።</string>
+    <string name="lang_card_long_press">ቅርጹን ለመምረጥ ፊደሉን ተጭነው ይያዙ።</string>
+    <string name="lang_numerals_western">123 ምዕራባዊ</string>
+    <string name="lang_numerals_ethiopic">፩፪፫ ግዕዝ</string>
+    <string name="lang_remove">%1$s አስወግድ</string>
+    <string name="lang_remove_title">%1$s ይወገድ?</string>
+    <string name="lang_remove_message">ከቁልፍ ሰሌዳው ቋንቋዎች ይወጣል። በማንኛውም ጊዜ መልሰው ማከል ይችላሉ።</string>
+    <string name="lang_remove_confirm">አስወግድ</string>
+    <!-- U3.5: Typing &amp; autocorrect, Keys &amp; layout (DRAFT, N9) -->
+    <string name="typing_suggestions_header">ጥቆማዎች</string>
+    <string name="typing_suggestions_row_summary">ከቁልፎቹ በላይ የቃል ምርጫዎች</string>
+    <string name="typing_autocorrect_header">ራስ-ማስተካከያ</string>
+    <string name="typing_autocorrect_row_summary">ስፔስ ሲጫኑ ግልጽ የትየባ ስህተቶችን ያስተካክላል</string>
+    <string name="typing_autocorrect_om_summary">የመጀመሪያ ስሪት፦ የቃላት ዝርዝሩ ትንሽ ስለሆነ ትክክለኛ ቃላትን ሊቀይር ይችላል</string>
+    <string name="typing_uses_suggestions">ጥቆማዎችን ይጠቀማል። ራስ-ማስተካከያ አይገኝም።</string>
+    <string name="typing_learned_note">የተማሯቸው ቃላት በዚህ ስልክ ላይ ብቻ ይቆያሉ። በግል መዝገበ ቃላት ውስጥ ይመልከቷቸው ወይም ያጽዷቸው።</string>
+    <string name="typing_open_dictionary">የግል መዝገበ ቃላት ክፈት</string>
+    <string name="keys_height_title">የቁልፍ ቁመት</string>
+    <string name="keys_height_short">አጭር</string>
+    <string name="keys_height_medium">መካከለኛ</string>
+    <string name="keys_height_tall">ረጅም</string>
+    <string name="keys_height_value">%1$s · %2$d%%</string>
+    <string name="keys_key_preview_summary">ሲጫን ትልቅ ቁልፍ አሳይ</string>
+    <string name="keys_mode_title">የቁልፍ ሰሌዳ ሁነታ</string>
+    <string name="keys_mode_full">ሙሉ ስፋት</string>
+    <string name="keys_mode_one_handed">ባለ አንድ እጅ</string>
+    <string name="keys_mode_floating">ተንሳፋፊ</string>
+    <string name="keys_mode_note_portrait">በቁም አቀማመጥ ይሠራል። አግድም አቀማመጥ የራሱን ያስታውሳል።</string>
+    <string name="keys_mode_note_landscape">በአግድም አቀማመጥ ይሠራል። ቁም አቀማመጥ የራሱን ያስታውሳል።</string>
+    <string name="keys_mode_split">የተከፈለ</string>
+    <string name="keys_mode_split_portrait">የተከፈለ ሁነታ በአግድም አቀማመጥ ይሠራል። ለመምረጥ ታብሌቱን በጎን ያዙሩት።</string>
+    <string name="keys_mode_split_landscape">የተከፈለ ሁነታ በአግድም አቀማመጥ በነባሪ ይበራል።</string>
+    <string name="keys_preview_header">ቀጥታ ቅድመ እይታ</string>
+    <string name="keys_preview_description">የቁልፍ ሰሌዳ ቅድመ እይታ በ%1$d%% የቁልፍ ቁመት</string>
+    <string name="keys_preview_description_one_handed">የቁልፍ ሰሌዳ ቅድመ እይታ በ%1$d%% የቁልፍ ቁመት፣ ባለ አንድ እጅ</string>
+    <string name="keys_preview_description_floating">የቁልፍ ሰሌዳ ቅድመ እይታ በ%1$d%% የቁልፍ ቁመት፣ ተንሳፋፊ</string>
+    <string name="keys_preview_description_split">የቁልፍ ሰሌዳ ቅድመ እይታ በ%1$d%% የቁልፍ ቁመት፣ የተከፈለ</string>
+    <!-- U3.6: Personal dictionary (DRAFT, N9) -->
+    <string name="pd_tab_mine">የኔ ቃላት · %1$d</string>
+    <string name="pd_tab_learned">የተማሩ · %1$d</string>
+    <string name="pd_search_hint">ቃላትን ፈልግ</string>
+    <string name="pd_filter_all">ሁሉም</string>
+    <string name="pd_add_action">ቃል ጨምር</string>
+    <string name="pd_add_title">ቃል ጨምር</string>
+    <string name="pd_add_word_label">ቃል</string>
+    <string name="pd_add_language_label">ቋንቋ</string>
+    <string name="pd_add_confirm">ጨምር</string>
+    <string name="pd_add_error">ይህ ቃል መጨመር አይቻልም። ክፍት ቦታ የሌለው አንድ ቃል ይጠቀሙ።</string>
+    <string name="pd_mine_empty_title">ገና የራስዎ ቃላት የሉም</string>
+    <string name="pd_mine_empty_body">የቁልፍ ሰሌዳው እንዲያውቃቸው የሚፈልጓቸውን ስሞችና ቃላት ያክሉ።</string>
+    <string name="pd_learned_empty_title">ገና የተማረው ነገር የለም</string>
+    <string name="pd_learned_empty_body">ከአንድ ጊዜ በላይ የሚጽፏቸው ቃላት እዚህ ይታያሉ።</string>
+    <string name="pd_no_match">ምንም የሚመሳሰል ቃል የለም።</string>
+    <string name="pd_clear_learned_title">የተማሩ ቃላትን አጽዳ</string>
+    <string name="pd_clear_learned_question">የተማሩ ቃላት ይጽዱ?</string>
+    <plurals name="pd_clear_learned_summary">
+        <item quantity="one">ከትየባ የተማረ %1$d ቃል ያስወግዳል</item>
+        <item quantity="other">ከትየባ የተማሩ %1$d ቃላትን ያስወግዳል</item>
+    </plurals>
+    <plurals name="pd_clear_learned_message">
+        <item quantity="one">የተማረ %1$d ቃል እና የቁልፍ ሰሌዳው የተማራቸው የቃል ጥንዶች ከዚህ ስልክ ይሰረዛሉ። ያከሏቸው ቃላት ይቀራሉ። ይህ ሊመለስ አይችልም።</item>
+        <item quantity="other">የተማሩ %1$d ቃላት እና የቁልፍ ሰሌዳው የተማራቸው የቃል ጥንዶች ከዚህ ስልክ ይሰረዛሉ። ያከሏቸው ቃላት ይቀራሉ። ይህ ሊመለስ አይችልም።</item>
+    </plurals>
+    <string name="pd_clear_learned_confirm">አጽዳ</string>
+    <!-- U3.8: Create hub (DRAFT, N9) -->
+    <string name="create_intro">በሚፈልጓቸው ቋንቋዎች ለመላክ የሚሆን ነገር ይፍጠሩ።</string>
+    <string name="create_card_title">የካርድ ሰሪ</string>
+    <string name="create_card_summary">በዓላት፣ ልደቶች፣ ሠርጎች</string>
+    <string name="create_make_card">ካርድ ይስሩ</string>
+    <string name="create_preview_caption">ለአዲሱ ቤት እንኳን ደስ አለዎት</string>
+    <string name="create_email_title">ኢሜይል ጸሐፊ</string>
+    <string name="create_email_summary">ከጥቂት ቃላት ትሁት ኢሜይል</string>
+    <string name="create_wordart_summary">የትም የሚለጠፍ ያጌጠ ጽሑፍ</string>
+    <string name="create_annotate_title">ማብራሪያ</string>
+    <string name="create_annotate_summary">በስክሪን ቅጽበታዊ ምስል ላይ ምልክት ያድርጉ</string>
 </resources>

@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.view.MotionEvent
 import android.view.View
 import com.qalsmartkeyboard.ime.CandidateStripView.Target
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,8 +16,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * Owner request: while composing the whole bar is the suggestion bar — a back chevron at the left end returns to the
- * tools view; the candidates are full words in a sideways-scrolling list (no truncation, nothing dropped).
+ * U1.1: while composing the grid stays at the left and the mic at the right, three slots between them with Space's
+ * word in the middle; more candidates (or long words) scroll sideways (no truncation, nothing dropped).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -26,7 +27,6 @@ class CandidateStripSlotsTest {
     private val widthPx = (411 * d).toInt()
 
     private fun strip(): CandidateStripView = CandidateStripView(ctx).also {
-        it.setModes(listOf(LayoutKind.PHONETIC, LayoutKind.FIDEL, LayoutKind.ABC), LayoutKind.PHONETIC)
         it.micShown = true
         it.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         it.layout(0, 0, widthPx, it.measuredHeight)
@@ -43,44 +43,83 @@ class CandidateStripSlotsTest {
     private fun CandidateStripView.touch(action: Int, x: Float) =
         onTouchEvent(MotionEvent.obtain(0L, 0L, action, x, (measuredHeight / 2).toFloat(), 0))
 
-    @Test fun composingShowsEveryCandidateWholeBehindABackChevron() {
+    @Test fun composingKeepsTheGridAndMicAndPutsSpacesWordInTheMiddleSlot() {
         val s = strip()
         s.show(words("ሰላ", "ሰላም", "ሠላ", "ሰላምታ", "ሰለ"))
         s.draw()
         val targets = s.slots().map { it.target }
-        assertEquals(Target.Back, targets.first()) // the chevron takes the tools button's place
+        assertEquals(Target.Tools, targets.first()) // the grid keeps the tools button's place
         assertEquals(Target.Mic, targets.last())
-        assertFalse(Target.Tools in targets || Target.Pill in targets)
-        assertEquals(listOf(0, 1, 2, 3, 4), s.order()) // the full list, in core order
-        assertEquals(Target.Candidate(0), s.slots().single { it.primary }.target)
-        // A word is never cut to a share of the bar: each cell is as wide as its word plus padding.
+        assertTrue(targets.none { it == Target.Action }) // no panel action outside a panel
+        // Left slot, middle slot (what Space commits: the composition, candidate 0), right slot, then the rest.
+        assertEquals(listOf(1, 0, 2, 3, 4), s.order())
+        val primary = s.slots().single { it.primary }
+        assertEquals(Target.Candidate(0), primary.target)
+        assertEquals("the middle slot is centred on the bar", widthPx / 2f, primary.shape.centerX(), 1f)
+        // A word is never cut to a share of the bar: each cell is as wide as its slot or its word.
         s.slots().filter { it.target is Target.Candidate }.forEach { assertTrue(it.shape.width() > 20f * d) }
     }
 
-    @Test fun theBackChevronReturnsToTheToolsBarUntilTheNextWord() {
+    @Test fun threeSlotsSitBetweenTheGridAndTheMicWithoutShiftingThem() {
+        val tools = strip()
+        val toolsGrid = tools.slots().first().shape
+        val toolsMic = tools.slots().last().shape
         val s = strip()
-        s.show(words("se", "selam", "selamta"))
-        s.activate(Target.Back)
-        val t = s.slots().map { it.target }
-        assertEquals(Target.Tools, t.first())
-        assertTrue(Target.Pill in t)
-        assertTrue(t.none { it is Target.Candidate || it == Target.Back })
-        // Typing on (a new list) brings the suggestions back; an empty list leaves the tools bar for good.
-        s.show(words("sa", "sab"))
-        assertEquals(Target.Back, s.slots().first().target)
-        s.show(emptyList())
-        assertEquals(Target.Tools, s.slots().first().target)
+        s.show(words("a", "b", "c"))
+        val slots = s.slots()
+        // "nothing jumps around": the grid and the mic are where the tools state puts them.
+        fun same(a: android.graphics.RectF, b: android.graphics.RectF) =
+            assertTrue("$a vs $b", abs(a.left - b.left) < 0.5f && abs(a.right - b.right) < 0.5f && abs(a.top - b.top) < 0.5f && abs(a.bottom - b.bottom) < 0.5f)
+        same(toolsGrid, slots.first().shape)
+        same(toolsMic, slots.last().shape)
+        val cells = slots.filter { it.target is Target.Candidate }
+        assertEquals(3, cells.size)
+        val room = slots.last().hit.left - slots.first().hit.right
+        cells.forEach { assertEquals(room / 3, it.shape.width() + 4f * d, 1f) }
     }
 
-    @Test fun anAutocorrectionIsBoldMarkedAndTheTypedWordIsQuoted() {
+    @Test fun theGridOpensTheToolsHubWhileComposing() {
+        val s = strip()
+        s.setShortcuts(listOf(com.qalsmartkeyboard.ime.toolbar.ToolEntry(com.qalsmartkeyboard.ime.toolbar.Tool.SETTINGS)))
+        var opened = 0
+        s.onTools = { opened++ }
+        s.show(words("se", "selam", "selamta"))
+        s.activate(Target.Tools)
+        assertEquals(1, opened)
+        // Typing on (a new list) keeps the suggestions; an empty list leaves for the shortcuts.
+        s.show(words("sa", "sab"))
+        assertTrue(s.slots().any { it.target is Target.Candidate })
+        s.show(emptyList())
+        assertTrue(s.slots().none { it.target is Target.Candidate })
+        assertTrue(s.slots().any { it.target is Target.Shortcut })
+    }
+
+    @Test fun anAutocorrectionIsSemiboldAccentTintedAndTheTypedWordIsQuotedAtTheLeft() {
         val s = strip()
         s.show(listOf(Suggestion("teh", SuggestionKind.TRANSLITERATION), Suggestion("the", SuggestionKind.CORRECTION), Suggestion("tea", SuggestionKind.COMPLETION)), autocorrect = 1)
         s.draw()
-        assertEquals(listOf(0, 1, 2), s.order())
+        assertEquals(listOf(0, 1, 2), s.order()) // typed | the correction Space applies | next candidate
         val primary = s.slots().single { it.primary }
         assertEquals(Target.Candidate(1), primary.target)
         assertTrue(primary.autocorrect)
-        assertEquals("“teh”", s.slots().single { it.target == Target.Candidate(0) }.label)
+        assertEquals(s.theme.accentText, s.labelColor(primary))
+        val typed = s.slots().single { it.target == Target.Candidate(0) }
+        assertEquals("“teh”", typed.label)
+        assertTrue(typed.typed)
+        assertEquals(s.theme.stripText, s.labelColor(typed))
+        assertEquals(s.theme.stripText, s.labelColor(s.slots().single { it.target == Target.Candidate(2) }))
+        // Tapping the typed word keeps it (the controller teaches the dictionary as before).
+        var picked = -1
+        s.onSelect = { picked = it }
+        s.activate(Target.Candidate(0))
+        assertEquals(0, picked)
+    }
+
+    @Test fun rightToLeftLanguagesMirrorTheSideSlots() {
+        val s = strip()
+        s.rtl = true
+        s.show(words("a", "b", "c"))
+        assertEquals(listOf(2, 0, 1), s.order())
     }
 
     @Test fun aLongListScrollsSidewaysInsteadOfDroppingWords() {

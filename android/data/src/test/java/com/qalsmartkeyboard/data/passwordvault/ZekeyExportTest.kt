@@ -49,7 +49,9 @@ class ZekeyExportTest {
         assertTrue(text.contains("\"version\":1"))
         assertTrue(text.contains("\"name\":\"argon2id\""))
         assertTrue(text.contains("\"name\":\"aes-256-gcm\""))
-        for (secret in listOf("Example", "example.com", "ann", "Wi-Fi", "1234", "old-1", "Router", "192.168")) assertFalse(secret, text.contains(secret))
+        // The salt, nonce and ciphertext are random base64, which can contain "ann" or "1234" by chance: check the rest.
+        val readable = text.replace(Regex("\"[A-Za-z0-9+/=_-]{16,}\""), "\"\"")
+        for (secret in listOf("Example", "example.com", "ann", "Wi-Fi", "1234", "old-1", "Router", "192.168")) assertFalse(secret, readable.contains(secret))
     }
 
     @Test fun twoExportsOfTheSameDataDiffer() {

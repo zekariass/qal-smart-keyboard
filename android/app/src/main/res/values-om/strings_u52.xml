@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT translations (U5.2, Afaan Oromoo), to be reviewed by a native speaker. -->
+<resources>
+    <string name="pm_reveal_auth_title">Ati ta\'uu kee mirkaneessi</string>
+    <string name="pm_reveal_auth_subtitle">Vault-iin daqiiqaa 5 ol banamee tureera. Kana agarsiisuuf mirkaneessi.</string>
+    <string name="pm_reveal_failed">Ati ta\'uu kee mirkaneessuun hin danda\'amne. Dhokatee tura.</string>
+</resources>

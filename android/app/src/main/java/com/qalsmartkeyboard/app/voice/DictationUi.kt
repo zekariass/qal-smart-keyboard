@@ -173,6 +173,7 @@ private fun MicButton(active: Boolean, description: String, onClick: () -> Unit)
     val listening = stringResource(ImeR.string.voice_listening_short)
     val tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     val fill = MaterialTheme.colorScheme.primary
+    val context = LocalContext.current
     IconButton(
         onClick = onClick,
         modifier = Modifier.semantics {
@@ -183,7 +184,7 @@ private fun MicButton(active: Boolean, description: String, onClick: () -> Unit)
         Canvas(Modifier.size(32.dp)) {
             if (active) drawCircle(fill)
             drawIntoCanvas { c ->
-                ToolIcons.draw(c.nativeCanvas, ToolIcon.MIC, size.width / 2f, size.height / 2f, size.minDimension * 0.7f, tint.toArgb(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
+                ToolIcons.draw(context, c.nativeCanvas, ToolIcon.MIC, size.width / 2f, size.height / 2f, size.minDimension * 0.7f, tint.toArgb(), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
             }
         }
     }
@@ -221,7 +222,7 @@ fun DictationStatus(model: DictationModel) {
                 is VoiceState.Processing -> stringResource(ImeR.string.voice_processing)
                 VoiceState.Ready -> stringResource(ImeR.string.voice_ready)
                 is VoiceState.Failed -> VoicePanelView.errorText(context, s.kind, s.tag)
-                VoiceState.Idle -> ""
+                VoiceState.Idle, VoiceState.NeedsPermission -> "" // the app asks before it starts, so it never opens in NeedsPermission
             }
             Text(
                 line,
@@ -253,7 +254,7 @@ fun DictationStatus(model: DictationModel) {
                             text = {
                                 Column {
                                     Text(o.label)
-                                    Text(supportText(o.support), style = MaterialTheme.typography.bodySmall)
+                                    supportNote(o.tag, o.support)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
                                 }
                             },
                             onClick = { model.chooseLanguage(o.tag) },
@@ -272,15 +273,13 @@ fun DictationStatus(model: DictationModel) {
     }
 }
 
-@Composable
-private fun supportText(s: SupportLevel): String = stringResource(
-    when (s) {
-        SupportLevel.ON_DEVICE -> ImeR.string.voice_support_offline
-        SupportLevel.ONLINE -> ImeR.string.voice_support_online
-        SupportLevel.UNKNOWN -> ImeR.string.voice_support_unknown
-        SupportLevel.UNSUPPORTED -> ImeR.string.voice_support_none
-    },
-)
+/** The note under a language of the picker, or null: am, om and ti get no "may not be / not available" note. */
+internal fun supportNote(tag: String, support: SupportLevel): Int? = when (support) {
+    SupportLevel.ON_DEVICE -> ImeR.string.voice_support_offline
+    SupportLevel.ONLINE -> ImeR.string.voice_support_online
+    SupportLevel.UNKNOWN -> ImeR.string.voice_support_unknown.takeUnless { VoiceLanguages.neverDoubted(tag) }
+    SupportLevel.UNSUPPORTED -> ImeR.string.voice_support_none.takeUnless { VoiceLanguages.neverDoubted(tag) }
+}
 
 /** Asks for the microphone when the model needs it (the system dialog), and hands the answer back. */
 @Composable

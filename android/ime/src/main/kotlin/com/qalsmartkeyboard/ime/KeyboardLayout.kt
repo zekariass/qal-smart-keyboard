@@ -1,7 +1,7 @@
 package com.qalsmartkeyboard.ime
 
 /**
- * What a key does when pressed. [GLOBE] switches language (tap: next, long-press: cycle layouts),
+ * What a key does when pressed. [GLOBE] switches language (tap: next, long-press: the language & typing sheet, U1.2),
  * [ABC_TOGGLE] is the one-tap ABC <-> native switch (SD 7.1; no layout places it since ADR 0035, the controller still
  * handles it), [FIDEL_CONSONANT] / [FIDEL_VOWEL] are
  * the two-key direct-Fidel entry (SD 7.2).
@@ -12,13 +12,16 @@ enum class KeyKind {
 
     /** Opens the emoji panel (ADR 0028); only in fields that take emoji ([InputProfile.allowsEmoji]). */
     EMOJI,
+
+    /** U1.4: the ፩፪ key of the am/ti symbols page: flips the digit row between Western digits and Ethiopic numerals. */
+    NUMERAL_TOGGLE,
 }
 
 /**
- * What a key's long-press fires when it has no popup: the globe cycles the language's layouts,
- * the comma opens the emoji panel.
+ * What a key's long-press fires when it has no popup: the globe opens the language & typing sheet (U1.2), the comma
+ * opens the emoji panel.
  */
-enum class LongAction { CYCLE_LAYOUT, EMOJI }
+enum class LongAction { LANGUAGE_SHEET, EMOJI }
 
 /**
  * One long-press choice. [text] is committed as a `Char`; when [language] is set the choice is a
@@ -52,6 +55,12 @@ data class Key(
     val shiftHint: String? = null,
     val order: Int = 0,
     val description: String = "",
+    /**
+     * U5.7: phonetic letter keys: the Ethiopic character a press of this key builds (the same as [hint]; kept apart because the digit
+     * hint of a top-row key lives in [hint] too), and the one while shift is on ([shiftBuilds]). TalkBack says "q, starts ቀ".
+     */
+    val builds: String = "",
+    val shiftBuilds: String = "",
     /** The popup item already selected when a long press opens the popup, so releasing types it; -1: releasing cancels. */
     val popupDefault: Int = -1,
 ) {
@@ -67,7 +76,7 @@ data class Key(
 
 enum class Page { LETTERS, SYMBOLS, SYMBOLS_2, NUMBER }
 
-class KeyboardLayout(val page: Page, val rows: List<List<Key>>, val rowHeightDp: Float = 50f)
+class KeyboardLayout(val page: Page, val rows: List<List<Key>>, val rowHeightDp: Float = KeyboardMetrics.ROW_DP)
 
 /** What the layout builder needs to know about the current typing state. */
 data class LayoutContext(
@@ -75,7 +84,7 @@ data class LayoutContext(
     val mode: TypingMode,
     /** Direct-Fidel data for [TypingMode.language], when loaded. */
     val grid: FidelGrid? = null,
-    /** The indicator text for the space bar (SD 7.1). */
+    /** The mode indicator (SD 7.1, e.g. `አማ · A→አ`). Since U1.2 the space bar names the language instead ([LanguageCatalog.spaceLabel]). */
     val indicator: String = "",
     /** The enabled languages for the space-bar picker. */
     val picker: List<PopupItem> = emptyList(),
@@ -90,7 +99,18 @@ data class LayoutContext(
     val latinLayout: LatinLayout = LatinLayout.DEFAULT,
     /** ADR 0043: the digit row above the letters; off = the digits on long-press of the top letter row. */
     val numberRow: Boolean = true,
+    /** U1.4: the ፩፪ key of the am/ti symbols page was pressed: the symbols pages' digit row is the opposite of [ethiopicNumerals]. */
+    val numeralsFlipped: Boolean = false,
 ) {
+    /**
+     * U1.4 (Figma "4 · Numbers & symbols", `5:571`): the Ethiopic symbols pages, for Amharic and Tigrinya typed natively:
+     * Ethiopic numerals as hints on the digits, the birr word, a Ge'ez punctuation row and the ፩፪ toggle.
+     */
+    val geezSymbols: Boolean get() = ethiopicNumeralKeys
+
+    /** Whether the symbols pages' digit row types Ethiopic numerals now: the numeral style, flipped by the ፩፪ key. */
+    val symbolsEthiopicDigits: Boolean get() = ethiopicNumerals != (geezSymbols && numeralsFlipped)
+
     /** Ethiopic punctuation and numerals are offered while an Ethiopic language is typed natively. */
     val ethiopic: Boolean get() = LanguageCatalog.isEthiopic(mode.language) && !mode.isAbc && grid != null
 
@@ -339,12 +359,10 @@ object Layouts {
     private fun symbolKeys(s: String, ctx: LayoutContext) = s.map { symbolKey(it, ctx) }
 
     private fun spaceKey(w: Float, ctx: LayoutContext) = Key(
-        KeyKind.SPACE, ctx.indicator, " ", w,
+        KeyKind.SPACE, LanguageCatalog.spaceLabel(ctx.mode), " ", w,
         popup = ctx.picker, popupColumns = 1,
-        description = L.keySpaceMode.format(
-            LanguageCatalog.spokenName(ctx.mode.language),
-            if (ctx.mode.kind == LayoutKind.ENGLISH) ctx.latinLayout.label else LanguageCatalog.spokenKind(ctx.mode.kind),
-        ),
+        // U5.7 (Figma 36:948): "Space, Amharic". The writing mode is read by the globe ("Switch language, Amharic, phonetic").
+        description = "${L.keySpace}, ${LanguageCatalog.spokenName(ctx.mode.language)}",
     )
 
     private fun marks(ctx: LayoutContext, only: Set<String>? = null): List<PopupItem> =
@@ -400,19 +418,19 @@ object Layouts {
     }
 
     private fun letters(profile: InputProfile, ctx: LayoutContext): KeyboardLayout {
-        val toSym = Key(KeyKind.TO_SYMBOLS, "?123", weight = 1.25f, description = L.keyNumbersSymbols)
+        val toSym = Key(KeyKind.TO_SYMBOLS, "?123", weight = LETTERS_PAGE_KEY_WEIGHT, description = L.keyNumbersSymbols)
         val bottom = when (profile.kind) {
             FieldKind.EMAIL -> listOf(toSym, ch("@"), ch(","), plainSpace(3f), ch("."), enter())
             FieldKind.URI -> listOf(toSym, ch("/"), plainSpace(2f), ch("."), Key(KeyKind.CHAR, ".com", ".com", 1.5f), enter())
             // ADR 0035, Gboard's order, with the emoji key folded into the comma (a tap types it, a long-press
             // opens the panel) and the language's tag under the globe icon: ?123, comma, globe, (Arabic: the
-            // marks key), space, period, Enter. No ABC key: am/ti switch writing modes with the bar's pill
-            // (one tap away), om reaches ABC by long-pressing the globe.
+            // marks key), space, period, Enter. No ABC key: the globe's long press opens the language & typing sheet
+            // (U1.2), where am/ti choose their writing mode.
             FieldKind.TEXT -> {
                 val keys = listOfNotNull(
                     toSym,
                     emojiComma(commaKey(ctx), profile),
-                    Key(KeyKind.GLOBE, LanguageCatalog.shortLabel(ctx.mode.language), weight = 1f, longAction = LongAction.CYCLE_LAYOUT, description = L.keySwitchLanguage),
+                    Key(KeyKind.GLOBE, LanguageCatalog.shortLabel(ctx.mode.language), weight = 1f, longAction = LongAction.LANGUAGE_SHEET, description = "${L.keySwitchLanguage}, ${LanguageCatalog.spokenModeDescription(ctx.mode, ctx.latinLayout)}"),
                     if (ctx.arabic) arabicMarksKey() else null,
                 )
                 val after = listOf(periodKey(ctx), enter())
@@ -454,7 +472,7 @@ object Layouts {
             '\'' -> Key(KeyKind.CHAR, t, t, description = L.keyApostrophe)
             ',' -> Key(KeyKind.CHAR, t, t, description = L.keyComma)
             '.' -> Key(KeyKind.CHAR, t, t, description = L.keyPeriod)
-            else -> if (hints == null) ch(t) else Key(KeyKind.CHAR, t, t, hint = hints.lower(c), shiftHint = hints.upper(c))
+            else -> if (hints == null) ch(t) else Key(KeyKind.CHAR, t, t, hint = hints.lower(c), shiftHint = hints.upper(c), builds = hints.lower(c), shiftBuilds = hints.upper(c))
         }
     }
 
@@ -493,10 +511,10 @@ object Layouts {
             row.map { k ->
                 val popup = if (grid.longPress) k.forms.map { PopupItem(it.label, it.text) } else emptyList()
                 if (grid.twoKey) {
-                    Key(KeyKind.FIDEL_CONSONANT, k.label, k.seriesId, popup = popup, description = k.label)
+                    Key(KeyKind.FIDEL_CONSONANT, k.label, k.seriesId, popup = popup, popupColumns = PopupGeometry.fidelColumns(popup.size), description = k.label)
                 } else {
                     // Long-press only (ADR 0043): the key shows what a tap types (the default form, ስ), its family in TalkBack.
-                    Key(KeyKind.CHAR, k.tapText, k.tapText, popup = popup, description = k.label)
+                    Key(KeyKind.CHAR, k.tapText, k.tapText, popup = popup, popupColumns = PopupGeometry.fidelColumns(popup.size), description = k.label)
                 }
             }
         }.toMutableList()
@@ -506,8 +524,8 @@ object Layouts {
         }
         val vowelRow = grid.twoKey && grid.vowelKeys.isNotEmpty()
         rows += listOf(bottom)
-        // Without the vowel-order row the keys take its height (7 x 42 = 6 x 49: the keyboard keeps its size).
-        return KeyboardLayout(Page.LETTERS, rows, rowHeightDp = if (vowelRow) 42f else 49f)
+        // Without the vowel-order row the keys take its height (7 x 48 = 6 x 56: the keyboard keeps its size).
+        return KeyboardLayout(Page.LETTERS, rows, rowHeightDp = if (vowelRow) KeyboardMetrics.KEY_HEIGHT_DP else KeyboardMetrics.ROW_DP)
     }
 
     /**
@@ -529,7 +547,83 @@ object Layouts {
         plainSpace(if (profile.allowsEmoji) 4.5f else 4f), ch("."), enter(),
     )
 
+    /** Ge'ez punctuation of the Amharic / Tigrinya symbols page (Figma `5:571`); the others stay on the period key's long-press. */
+    private val GEEZ_SYMBOL_MARKS = listOf("።", "፣", "፤", "፥", "፦")
+
+    /** A Ge'ez mark key; the full stop's long-press offers the paragraph mark ፨ (the marks the row has no key for stay reachable). */
+    private fun geezMarkKey(mark: String): Key {
+        val extra = if (mark == FULL_STOP) listOf("፨") else emptyList()
+        return Key(
+            KeyKind.CHAR, mark, mark,
+            popup = extra.map { PopupItem(it, description = L.keyEthiopicPunctuation.format(it)) },
+            description = L.keyEthiopicPunctuation.format(mark),
+        )
+    }
+
+    /** The question mark; its long-press offers the Ethiopic question mark ፧ (the hint in the corner). */
+    private fun questionKey() = Key(
+        KeyKind.CHAR, "?", "?", popup = listOf(PopupItem("፧", description = L.keyEthiopicPunctuation.format("፧"))), hint = "፧",
+    )
+
+    /** The birr word key (ብር): a tap types it, a long-press offers the dollar and percent signs it replaced on this page. */
+    private fun birrKey() = Key(
+        KeyKind.CHAR, "ብር", "ብር", popup = listOf(PopupItem("$", description = "$"), PopupItem("%", description = "%")),
+        popupColumns = 2, description = L.keyBirr,
+    )
+
+    /**
+     * The digit row of the Ethiopic symbols pages: Western digits with the Ethiopic numeral as the corner hint (the ፲ ten
+     * lives on the 0 key's long-press, the hint stays off it: Ethiopic has no zero), or, after the ፩፪ key, the numerals
+     * with the Western digits as hints.
+     */
+    private fun geezDigitRow(ctx: LayoutContext): List<Key> {
+        val row = digitRow(ctx.copy(ethiopicNumerals = ctx.symbolsEthiopicDigits))
+        return if (ctx.symbolsEthiopicDigits) row else row.map { if (it.text == "0") it.copy(hint = "") else it }
+    }
+
+    /**
+     * The bottom row of the Ethiopic symbols pages: ABC where ?123 is on the letters page (same place, same width), the
+     * comma, ፩፪, the space bar, the period and Enter.
+     */
+    private fun bottomGeez(profile: InputProfile, ctx: LayoutContext): List<Key> {
+        val keys = listOf(
+            Key(KeyKind.TO_LETTERS, "ABC", weight = LETTERS_PAGE_KEY_WEIGHT, description = L.keyLetters),
+            emojiComma(symbolKey(',', ctx), profile),
+            Key(KeyKind.NUMERAL_TOGGLE, "፩፪", weight = 1f, description = L.keyEthiopicNumeralsToggle),
+        )
+        val after = listOf(ch("."), enter())
+        val space = maxOf(MIN_SPACE_WEIGHT, ROW_UNITS - (keys + after).sumOf { it.weight.toDouble() }.toFloat())
+        return keys + plainSpace(space) + after
+    }
+
+    /** The width of ?123 on the letters page and of ABC on the symbols pages: the key stays where the finger left it. */
+    private const val LETTERS_PAGE_KEY_WEIGHT = 1.25f
+
+    private fun symbolsGeez1(profile: InputProfile, ctx: LayoutContext): KeyboardLayout {
+        val rows = listOf(
+            geezDigitRow(ctx),
+            symbolKeys("@#", ctx) + birrKey() + symbolKeys("_&-+()/", ctx),
+            listOf(Key(KeyKind.TO_SYMBOLS_2, "=\\<", weight = 1.5f, description = L.keyMoreSymbols)) +
+                GEEZ_SYMBOL_MARKS.map { geezMarkKey(it) } + symbolKey('!', ctx) + questionKey() + backspace(),
+            bottomGeez(profile, ctx),
+        )
+        return KeyboardLayout(Page.SYMBOLS, rows)
+    }
+
+    private fun symbolsGeez2(profile: InputProfile, ctx: LayoutContext) = KeyboardLayout(
+        Page.SYMBOLS_2,
+        listOf(
+            geezDigitRow(ctx),
+            chars("~`|^{}[]<>"),
+            chars("=\\£€¥°©®™•"),
+            // What the first page gave up for the Ge'ez row (the semicolon, colon, star and quotes, dollar and percent).
+            listOf(Key(KeyKind.TO_SYMBOLS, "?123", weight = 1.5f, description = L.keyNumbersSymbols)) + chars(";:*\"'$%") + listOf(backspace()),
+            bottomGeez(profile, ctx),
+        ),
+    )
+
     private fun symbols1(profile: InputProfile, ctx: LayoutContext): KeyboardLayout {
+        if (ctx.geezSymbols) return symbolsGeez1(profile, ctx)
         val marks = ctx.ethiopicMarks
         val rows = buildList {
             add(digitRow(ctx))
@@ -542,10 +636,10 @@ object Layouts {
             add(listOf(Key(KeyKind.TO_SYMBOLS_2, "=\\<", weight = 1.5f, description = L.keyMoreSymbols)) + symbolKeys(",._", ctx) + listOf(backspace()))
             add(bottomSymbols(profile, ctx))
         }
-        return KeyboardLayout(Page.SYMBOLS, rows, if (rows.size > 5) 44f else 50f)
+        return KeyboardLayout(Page.SYMBOLS, rows, if (rows.size > 5) 49f else KeyboardMetrics.ROW_DP)
     }
 
-    private fun symbols2(profile: InputProfile, ctx: LayoutContext) = KeyboardLayout(
+    private fun symbols2(profile: InputProfile, ctx: LayoutContext) = if (ctx.geezSymbols) symbolsGeez2(profile, ctx) else KeyboardLayout(
         Page.SYMBOLS_2,
         listOf(
             digitRow(ctx),

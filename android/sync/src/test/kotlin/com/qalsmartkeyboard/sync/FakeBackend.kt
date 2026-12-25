@@ -43,8 +43,8 @@ class FakeBackend {
 
     @Volatile var alwaysConflict = false
 
-    /** Typing languages the server refuses (400 LANGUAGE_NOT_SUPPORTED), as the real backend refuses `ar` until it is activated. */
-    val unsupportedLanguages: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf("ar"))
+    /** Typing languages the server refuses (400 LANGUAGE_NOT_SUPPORTED), as a backend does before it activates one. Empty: none. */
+    val unsupportedLanguages: MutableSet<String> = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     // ---- profiles
     val profiles = LinkedHashMap<String, JsonObject>()

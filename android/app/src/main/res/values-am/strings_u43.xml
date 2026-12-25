@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pw43_tab_free_credits">ነጻ ክሬዲት</string>
+    <string name="pw43_cta_subscribe">ይመዝገቡ · %1$s</string>
+    <string name="pw43_cta_pay_no_renew">%1$s ይክፈሉ · በራሱ አይታደስም</string>
+    <string name="pw43_billed_six_months">በየ6 ወሩ ይከፈላል</string>
+    <string name="pw43_credits_empty">የAI ክሬዲት እዚህ ገና አይሸጥም።</string>
+</resources>

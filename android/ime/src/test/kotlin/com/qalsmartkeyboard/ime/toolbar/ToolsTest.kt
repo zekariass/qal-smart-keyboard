@@ -11,6 +11,7 @@ import com.qalsmartkeyboard.ime.ai.AiToolEntry
 import com.qalsmartkeyboard.ime.ai.AiToolSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,7 +20,7 @@ class ToolsTest {
     private fun profile(type: Int, options: Int = 0) = InputProfile.from(type, options, false, 0)
     private val text = profile(T.TYPE_CLASS_TEXT)
 
-    /** A plain text field in am/ti with AI attached, voice installed and writing modes loaded. */
+    /** A plain text field with AI attached, voice installed and the language & typing sheet available. */
     private val full = ToolContext(text, aiReady = true, voiceOffered = true, writingModes = true)
 
     private fun tools(c: ToolContext) = ToolSet.tiles(c).map { it.tool }
@@ -27,16 +28,18 @@ class ToolsTest {
     @Test fun aTextFieldOffersEveryToolInTileOrder() {
         assertEquals(
             listOf(
-                Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.VOICE, Tool.WORD_ART,
-                Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS,
+                Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL,
+                Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW,
+                Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR,
+                Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.THEME, Tool.SETTINGS,
             ),
             tools(full),
         )
         assertTrue(ToolSet.tiles(full).none { it.locked })
     }
 
-    @Test fun omAndEnHaveNoWritingModeTile() {
-        // om, en (and Arabic) have one writing mode: the controller offers no options, so no tile and no pill.
+    @Test fun noWritingModeTileWhereTheLanguageSheetCannotOpen() {
+        // U1.2: the tile opens the language & typing sheet, offered wherever the controller can switch languages.
         val c = full.copy(writingModes = false)
         assertFalse(Tool.WRITING_MODE in tools(c))
         assertTrue(Tool.LANGUAGES in tools(c))
@@ -53,9 +56,9 @@ class ToolsTest {
             // Visible and number passwords count as passwords only with a password hint (V2 M1).
             val c = ToolContext(InputProfile.from(type, 0, false, 0, fieldHints = "Password"))
             assertFalse("$type", c.clipboardAllowed)
-            assertEquals("$type", listOf(Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
+            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), tools(c))
             // ADR 0051: Passwords comes first in a password field, where the vault panel is needed.
-            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS, Tool.THEME), ToolSet.shortcutCandidates(c).map { it.tool })
+            assertEquals("$type", listOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS), ToolSet.shortcutCandidates(c).map { it.tool })
         }
     }
 
@@ -114,7 +117,7 @@ class ToolsTest {
             val p = profile(type)
             assertFalse(p.allowsAi)
             val c = ToolContext(p, voiceOffered = true)
-            assertEquals("$type", listOf(Tool.CLIPBOARD, Tool.VOICE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS), tools(c))
+            assertEquals("$type", listOf(Tool.VOICE, Tool.CLIPBOARD, Tool.DRAW, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.THEME, Tool.SETTINGS), tools(c))
         }
     }
 
@@ -137,9 +140,10 @@ class ToolsTest {
     }
 
     @Test fun shortcutsComeInPriorityOrderAndAllArePinned() {
-        // All six are pinned: the bar scrolls sideways when they do not fit, nothing is dropped.
+        // The Figma bar (U1.1): the Write pill, Translate, Clipboard, Emoji, Settings. Theme is a Tools hub tile only; the
+        // bar drops Emoji by itself below 380 dp, and scrolls sideways when what is left does not fit.
         assertEquals(
-            listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.SETTINGS, Tool.THEME, Tool.EMOJI),
+            listOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS),
             ToolSet.shortcutCandidates(full).map { it.tool },
         )
         // Voice is never a shortcut: the microphone has its own place.
@@ -153,9 +157,10 @@ class ToolsTest {
         override fun openTranslate() { calls += "translate" }
         override fun runAiTool(tool: AiTool) { calls += "ai $tool" }
         override fun openEmoji() { calls += "emoji" }
+        override fun openAskAi() { calls += "askAi" }
+        override fun openEmail() { calls += "email" }
         override fun startVoice() { calls += "voice" }
-        override fun openWordArt() { calls += "wordart" }
-        override fun cycleWritingMode() { calls += "modes" }
+        override fun switchLanguage(language: String) { calls += "language $language" }
         override fun openLanguages() { calls += "languages" }
         override fun openTheme() { calls += "theme" }
         override fun openSettings() { calls += "settings" }
@@ -186,8 +191,10 @@ class ToolsTest {
         val c = full.copy(layouts = true)
         assertEquals(
             listOf(
-                Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.VOICE, Tool.WORD_ART,
-                Tool.WRITING_MODE, Tool.LAYOUT, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS, Tool.LANGUAGES, Tool.THEME, Tool.PASSWORD_MANAGER, Tool.SETTINGS,
+                Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL,
+                Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW,
+                Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR,
+                Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.LAYOUT, Tool.THEME, Tool.SETTINGS,
             ),
             tools(c),
         )
@@ -229,7 +236,7 @@ class ToolsTest {
     @Test fun eachTileClosesThePanelAndOpensItsTool() {
         val expected = mapOf(
             Tool.TRANSLATE to "translate", Tool.EMOJI to "emoji",
-            Tool.VOICE to "voice", Tool.WORD_ART to "wordart", Tool.WRITING_MODE to "modes", Tool.LANGUAGES to "languages",
+            Tool.VOICE to "voice", Tool.LANGUAGES to "languages",
             Tool.THEME to "theme", Tool.SETTINGS to "settings",
         )
         for ((tool, call) in expected) {
@@ -239,6 +246,33 @@ class ToolsTest {
             assertEquals("$tool", ToolPanel.NONE, r.c.panel)
             assertEquals("$tool", call, r.host.calls.last())
         }
+    }
+
+    @Test fun theWritingModeTileAndTheGlobeOpenTheLanguageSheet() {
+        // U1.2: the Writing mode tile and the globe's long press open the same sheet in place of the keys.
+        val r = Rig(full)
+        r.c.toggleTools()
+        r.c.activate(Tool.WRITING_MODE)
+        assertEquals(ToolPanel.LANGUAGE, r.c.panel)
+        assertTrue(r.c.back())
+        r.host.calls.clear()
+        r.c.openLanguageSheet()
+        assertEquals(ToolPanel.LANGUAGE, r.c.panel)
+        assertEquals(listOf("closeOthers"), r.host.calls) // other panels close (and the composition is committed) first
+        // A row switches and closes the sheet; a stale tap afterwards does nothing.
+        r.c.chooseLanguage("om")
+        assertEquals(ToolPanel.NONE, r.c.panel)
+        r.c.chooseLanguage("en")
+        assertEquals(listOf("closeOthers", "language om"), r.host.calls)
+        // "Manage" closes the sheet and opens the app's Languages page.
+        r.c.openLanguageSheet()
+        r.c.manageLanguages()
+        assertEquals(ToolPanel.NONE, r.c.panel)
+        assertEquals("languages", r.host.calls.last())
+        // Where the sheet is not offered (a password field) neither opens it.
+        val p = Rig(ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)))
+        p.c.openLanguageSheet()
+        assertEquals(ToolPanel.NONE, p.c.panel)
     }
 
     @Test fun thePasswordsTileOpensTheVaultPanelInPasswordFieldsToo() {
@@ -270,7 +304,7 @@ class ToolsTest {
 
     @Test fun aToolTheFieldDoesNotOfferDoesNothing() {
         val r = Rig(ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)))
-        for (t in listOf(Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.WORD_ART, Tool.VOICE, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW, Tool.STICKERS)) {
+        for (t in listOf(Tool.ASK_AI, Tool.EMAIL, Tool.TRANSLATE, Tool.AI, Tool.CLIPBOARD, Tool.EMOJI, Tool.VOICE, Tool.WRITING_MODE, Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR, Tool.DRAW)) {
             r.c.activate(t)
         }
         r.c.openClipboard()
@@ -325,5 +359,150 @@ class ToolsTest {
         r.context = ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD)) // the field changed
         r.c.activateAi(AiTool.GRAMMAR)
         assertEquals(listOf("closeOthers"), r.host.calls)
+    }
+
+    // ---------------------------------------------------------------- the Tools hub (U1.3)
+
+    @Test fun theHubHasFourNamedGroupsInOrder() {
+        val sections = ToolSet.sections(full.copy(layouts = true))
+        assertEquals(listOf(ToolGroup.WRITE, ToolGroup.INSERT, ToolGroup.UTILITIES, ToolGroup.KEYBOARD), sections.map { it.first })
+        assertEquals(
+            listOf(
+                listOf(Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.VOICE, Tool.EMAIL),
+                listOf(Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW),
+                listOf(Tool.CALCULATOR, Tool.UNIT_CONVERTER, Tool.CURRENCY, Tool.CALENDAR, Tool.QR),
+                listOf(Tool.PASSWORD_MANAGER, Tool.LANGUAGES, Tool.WRITING_MODE, Tool.LAYOUT, Tool.THEME, Tool.SETTINGS),
+            ),
+            sections.map { s -> s.second.map { it.tool } },
+        )
+        // Every tile sits in the group its tool belongs to.
+        for ((group, entries) in sections) assertTrue(entries.all { it.tool.group == group })
+    }
+
+    @Test fun everyToolEntryIsInTheHubWhereAFieldOffersItAndNoneIsHidden() {
+        // The richest field: a text field with AI, voice, the language sheet and layouts offers every enum entry.
+        val offered = ToolSet.tiles(full.copy(layouts = true)).map { it.tool }.toSet()
+        assertEquals("a Tool entry is silently missing from the hub", Tool.entries.toSet(), offered)
+        assertEquals(offered.size, ToolSet.tiles(full.copy(layouts = true)).size) // and none twice
+    }
+
+    @Test fun aGroupWithNothingToOfferHasNoHeader() {
+        val password = ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD))
+        assertEquals(listOf(ToolGroup.KEYBOARD), ToolSet.sections(password).map { it.first })
+    }
+
+    @Test fun thePinFollowsTheBarsShortcutList() {
+        // Write, Translate, Clipboard, Emoji, Settings and the mic.
+        assertEquals(
+            setOf(Tool.AI, Tool.TRANSLATE, Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS, Tool.VOICE),
+            ToolSet.pinned(full),
+        )
+        // The bar drops Emoji below its minimum width: the pin goes with it.
+        assertFalse(Tool.EMOJI in ToolSet.pinned(full, 360f))
+        assertTrue(Tool.EMOJI in ToolSet.pinned(full, 411f))
+        // No microphone offered: no pin on Voice. No AI: no pin on Write or Translate.
+        val noVoice = ToolSet.pinned(full.copy(voiceOffered = false))
+        assertFalse(Tool.VOICE in noVoice)
+        val plain = ToolSet.pinned(ToolContext(text))
+        assertEquals(setOf(Tool.CLIPBOARD, Tool.EMOJI, Tool.SETTINGS), plain)
+        // In a password field the bar pins Passwords: so does the hub.
+        val pw = ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD))
+        assertEquals(setOf(Tool.PASSWORD_MANAGER, Tool.SETTINGS), ToolSet.pinned(pw))
+        // Exactly the bar's own list: whatever shortcutCandidates holds is pinned.
+        assertTrue(ToolSet.shortcutCandidates(full).map { it.tool }.all { it in ToolSet.pinned(full) })
+    }
+
+    @Test fun theCrownFollowsThePlanNotTheSignInState() {
+        val free = full.copy(translateLocked = true, chatLocked = true, emailLocked = true, aiLocked = false)
+        val pro = ToolSet.tiles(free).filter { it.pro }.map { it.tool }
+        assertEquals(listOf(Tool.TRANSLATE, Tool.ASK_AI, Tool.EMAIL), pro)
+        assertTrue(ToolSet.tiles(free).filter { it.pro }.all { it.locked }) // a crown tile is also locked: it still opens
+        // Signed out / offline / update needed: locked (the lock), not Pro (no crown).
+        val blocked = ToolSet.tiles(full.copy(aiBlocked = true))
+        assertEquals(listOf(Tool.AI, Tool.TRANSLATE, Tool.ASK_AI, Tool.EMAIL), blocked.filter { it.locked }.map { it.tool })
+        assertTrue(blocked.none { it.pro })
+        // Unknown plan state never shows a crown.
+        assertTrue(ToolSet.tiles(full).none { it.pro })
+        // Nothing but the AI tools is ever Pro: the utilities and the keyboard's own tools are free.
+        assertTrue(ToolSet.tiles(free.copy(aiLocked = true)).filter { it.pro }.all { it.tool.group == ToolGroup.WRITE })
+    }
+
+    @Test fun theBarShortcutsCarryTheSameProFlag() {
+        val c = full.copy(translateLocked = true, aiLocked = true)
+        val shortcuts = ToolSet.shortcutCandidates(c).associate { it.tool to it.pro }
+        assertEquals(true, shortcuts[Tool.AI])
+        assertEquals(true, shortcuts[Tool.TRANSLATE])
+        assertEquals(false, shortcuts[Tool.CLIPBOARD])
+    }
+
+    @Test fun theAskAiAndEmailTilesCloseTheHubAndOpenTheirAiTask() {
+        for ((tool, call) in listOf(Tool.ASK_AI to "askAi", Tool.EMAIL to "email")) {
+            val r = Rig(full)
+            r.c.toggleTools()
+            r.c.activate(tool)
+            assertEquals("$tool", ToolPanel.NONE, r.c.panel)
+            assertEquals("$tool", call, r.host.calls.last())
+        }
+        // Locked by the plan: still opens (to say why).
+        val r = Rig(full.copy(chatLocked = true, emailLocked = true))
+        r.c.activate(Tool.ASK_AI)
+        r.c.activate(Tool.EMAIL)
+        assertEquals(listOf("askAi", "email"), r.host.calls)
+    }
+
+    // ---------------------------------------------------------------- one Emoji panel (U2.5)
+
+    @Test fun stickersAndWordArtAreNoToolsOfTheirOwnAnyMore() {
+        assertTrue(Tool.entries.none { it.name == "STICKERS" || it.name == "WORD_ART" })
+        assertTrue(ToolPanel.entries.none { it.name == "STICKERS" })
+        val everywhere = listOf(full, full.copy(layouts = true), ToolContext(text), ToolContext(profile(T.TYPE_CLASS_NUMBER), voiceOffered = true))
+        for (c in everywhere) {
+            val tiles = tools(c).map { it.name }
+            assertTrue("$tiles", "STICKERS" !in tiles && "WORD_ART" !in tiles)
+        }
+    }
+
+    @Test fun theHubHasOneEmojiTileWhereThreeWere() {
+        val insert = ToolSet.sections(full).first { it.first == ToolGroup.INSERT }.second.map { it.tool }
+        assertEquals(listOf(Tool.EMOJI, Tool.CLIPBOARD, Tool.DRAW), insert)
+        // Where emoji are not offered (a password field) the one tile is not offered either.
+        val password = ToolContext(profile(T.TYPE_CLASS_TEXT or T.TYPE_TEXT_VARIATION_PASSWORD))
+        assertFalse(Tool.EMOJI in tools(password))
+    }
+
+    @Test fun theBarPinsEmojiOnceAndNeverAStickerOrWordArtShortcut() {
+        val pinned = ToolSet.pinned(full)
+        assertTrue(Tool.EMOJI in pinned)
+        assertEquals(1, pinned.count { it.name == "EMOJI" })
+        assertTrue(pinned.none { it.name == "STICKERS" || it.name == "WORD_ART" })
+        assertTrue(ToolSet.shortcutCandidates(full).none { it.tool.name == "STICKERS" || it.tool.name == "WORD_ART" })
+    }
+
+    @Test fun theEmojiTileOpensTheOnePanelThroughTheEmojiHostCall() {
+        val r = Rig(full)
+        r.c.toggleTools()
+        r.c.activate(Tool.EMOJI)
+        assertEquals(ToolPanel.NONE, r.c.panel)
+        assertEquals("emoji", r.host.calls.last())
+    }
+
+    @Test fun anOldSavedPinOfAStickersOrWordArtToolBecomesTheEmojiPin() {
+        assertEquals(Tool.EMOJI, ToolPins.migrateName("STICKERS"))
+        assertEquals(Tool.EMOJI, ToolPins.migrateName("WORD_ART"))
+        // Current names are kept, unknown ones dropped (never a crash).
+        assertEquals(Tool.CLIPBOARD, ToolPins.migrateName("CLIPBOARD"))
+        assertNull(ToolPins.migrateName("GIF_MAKER"))
+        assertNull(ToolPins.migrateName(""))
+        assertNull(ToolPins.migrateName("stickers"))
+    }
+
+    @Test fun aSavedListWithOldAndNewNamesMigratesInOrderWithoutRepeats() {
+        assertEquals(
+            listOf(Tool.AI, Tool.EMOJI, Tool.CLIPBOARD),
+            ToolPins.migrate(listOf("AI", "STICKERS", "CLIPBOARD", "WORD_ART", "EMOJI", "SOMETHING_NEW")),
+        )
+        assertEquals(listOf(Tool.EMOJI), ToolPins.migrate(listOf("WORD_ART", "STICKERS", "EMOJI")))
+        assertTrue(ToolPins.migrate(emptyList()).isEmpty())
+        assertTrue(ToolPins.migrate(listOf("", "GONE")).isEmpty())
     }
 }

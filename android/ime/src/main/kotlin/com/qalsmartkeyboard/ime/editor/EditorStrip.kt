@@ -222,7 +222,7 @@ open class EditorStrip(context: Context, private val compact: Boolean = false) :
                 paint.color = activeFill
                 canvas.drawCircle(width / 2f, height / 2f, 20f * dd, paint)
             }
-            ToolIcons.draw(canvas, ToolIcon.MIC, width / 2f, height / 2f, 24f * dd, if (active) activeColor else iconColor, paint)
+            ToolIcons.draw(context, canvas, ToolIcon.MIC, width / 2f, height / 2f, 24f * dd, if (active) activeColor else iconColor, paint)
         }
     }
 
