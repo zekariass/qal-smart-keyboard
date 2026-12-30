@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- DRAFT (rule N9): Tigrinya, not yet reviewed by native speakers. -->
 <resources>
-    <string name="themes_custom_entry_title">ናትኩም ስሩሑ</string>
+    <string name="themes_custom_entry_title">ናትኩም ስርሑ</string>
     <string name="themes_custom_entry_summary">ፎቶኹም ወይ ሕብርታትኩም</string>
     <string name="themes_filter_all">ኩሉ</string>
     <string name="themes_filter_light">ብሩህ</string>
