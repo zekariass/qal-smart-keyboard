@@ -3,15 +3,15 @@ package com.qalsmartkeyboard.platform.crypto.kms;
 import java.util.Map;
 
 /**
- * Extension point for a managed cloud KMS. No implementation ships yet (the cloud and region are open,
- * ADR 0001 OI-04), so there is no cloud SDK dependency. Selecting {@code qal.crypto.kms.provider=cloud}
- * without a bean of this type fails at startup.
+ * Extension point for a managed cloud KMS. The owner chose Google Cloud KMS (ADR 0005 amendment 2026-12-30):
+ * {@link GoogleCloudKmsClient} is registered for {@code qal.crypto.kms.provider=cloud}, over the REST API, so
+ * there is no cloud SDK dependency.
  *
  * <p>How a provider slots in (ADR 0005):
  * <ul>
- * <li><b>GCP Cloud KMS:</b> {@code KeyManagementServiceClient.encrypt(EncryptRequest)} with {@code name =
- * keyName} (a {@code projects/../cryptoKeys/..} resource), {@code plaintext} and
- * {@code additionalAuthenticatedData = KmsContext.canonicalBytes(context)}; {@code decrypt} with the same
+ * <li><b>GCP Cloud KMS</b> ({@link GoogleCloudKmsClient}): {@code :encrypt} with {@code name = keyName} (a
+ * {@code projects/../cryptoKeys/..} resource), {@code plaintext} and
+ * {@code additionalAuthenticatedData = KmsContext.canonicalBytes(context)}; {@code :decrypt} with the same
  * name and AAD. Cloud KMS picks the key version from the ciphertext, so KEK rotation needs no change
  * here.</li>
  * <li><b>AWS KMS:</b> {@code KmsClient.encrypt(keyId = keyName, plaintext, encryptionContext = context)} and

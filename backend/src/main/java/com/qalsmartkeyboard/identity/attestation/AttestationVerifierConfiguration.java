@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 
+import com.qalsmartkeyboard.platform.google.GoogleServiceAccountTokens;
+
 import io.micrometer.core.instrument.MeterRegistry;
 
 /**
@@ -56,7 +58,7 @@ class AttestationVerifierConfiguration {
 			ObjectProvider<Clock> clock, ObjectProvider<MeterRegistry> meters) {
 		refuseMockWithRealVerifier(properties);
 		GoogleServiceAccountTokens.Key key = GoogleServiceAccountTokens.readKey(properties.playIntegrity()
-				.credentialsFile());
+				.credentialsFile(), GooglePlayIntegrityVerifier.KEY_FILE);
 		GooglePlayIntegrityVerifier.Config config = GooglePlayIntegrityVerifier.Config.from(properties.playIntegrity(),
 				properties.nonceTtl(), key.tokenUri(), environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES)));
 		log.info("Google Play Integrity verifier enabled for package {} ({} allowed certificate digest(s), licence {})",

@@ -42,8 +42,15 @@ String label = encryption.decryptString(userId, ctx, row.labelCiphertext());
     `prod`/`production`/`staging` profiles.
   - Tests: `src/test/resources/config/application.yaml` turns on the local KMS with an ephemeral per-JVM KEK
     (`qal.crypto.local-kms.allow-ephemeral-kek=true`, dev/test only) for every `@SpringBootTest`.
-  - Cloud: `provider=cloud` and `qal.crypto.cloud-kms.key-name`, plus a `CloudKmsClient` bean. None exists yet, so
-    startup fails (ADR 0005 shows how GCP or AWS KMS plugs in).
+  - Cloud (Google Cloud KMS, ADR 0005 amendment 2026-12-30): `QAL_KMS_PROVIDER=cloud` and
+    `QAL_CLOUD_KMS_KEY_NAME=projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>` (a CryptoKey,
+    never a version), plus exactly one credential source: `QAL_CLOUD_KMS_CREDENTIALS_FILE` (path of a service-account
+    JSON key file, outside the repository) or `QAL_CLOUD_KMS_USE_METADATA_SERVER=true` (on Cloud Run or Compute Engine;
+    on Compute Engine the VM needs the `cloud-platform` access scope). The service account needs
+    `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key. Optional: `QAL_CLOUD_KMS_API_BASE_URL` (default
+    `https://cloudkms.googleapis.com`; https required under `prod`/`production`/`staging`, plain http elsewhere only to
+    a loopback host), `QAL_CLOUD_KMS_CONNECT_TIMEOUT` (2s) and `QAL_CLOUD_KMS_READ_TIMEOUT` (5s), each at most 30s.
+    Incomplete or unsafe settings stop startup. Do not destroy old key versions: no re-wrap job exists yet.
 - Cache of unwrapped keys: `qal.crypto.dek-cache.max-entries` (10000) and `qal.crypto.dek-cache.ttl` (5m).
 
 ## Outbox (B1.4)

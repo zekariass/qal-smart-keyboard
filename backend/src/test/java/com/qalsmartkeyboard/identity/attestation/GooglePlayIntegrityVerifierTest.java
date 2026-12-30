@@ -59,6 +59,7 @@ import com.nimbusds.jwt.SignedJWT;
 import com.qalsmartkeyboard.identity.AttestationChecker.Evidence;
 import com.qalsmartkeyboard.identity.attestation.AttestationVerdict.Outcome;
 import com.qalsmartkeyboard.identity.attestation.PlayIntegrityTestSupport.MutableClock;
+import com.qalsmartkeyboard.platform.google.GoogleServiceAccountTokens;
 import com.qalsmartkeyboard.testsupport.logging.CapturedLogs;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -104,7 +105,8 @@ class GooglePlayIntegrityVerifierTest {
 		server = new WireMockServer(options().dynamicPort().notifier(new ConsoleNotifier(false)));
 		server.start();
 		key = GoogleServiceAccountTokens.readKey(
-				PlayIntegrityTestSupport.writeKeyFile(dir, server.baseUrl() + TOKEN_PATH).toString());
+				PlayIntegrityTestSupport.writeKeyFile(dir, server.baseUrl() + TOKEN_PATH).toString(),
+				GooglePlayIntegrityVerifier.KEY_FILE);
 	}
 
 	@AfterAll

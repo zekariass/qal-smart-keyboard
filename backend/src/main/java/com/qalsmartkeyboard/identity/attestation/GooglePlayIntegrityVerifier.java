@@ -24,6 +24,8 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import com.qalsmartkeyboard.identity.AttestationChecker.Evidence;
+import com.qalsmartkeyboard.platform.google.GoogleAccessTokens;
+import com.qalsmartkeyboard.platform.google.GoogleServiceAccountTokens;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import tools.jackson.databind.JsonNode;
@@ -61,6 +63,11 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 
 	static final String PROVIDER = "PLAY_INTEGRITY";
 	static final String DEFAULT_API_BASE_URL = "https://playintegrity.googleapis.com";
+	static final String SCOPE = "https://www.googleapis.com/auth/playintegrity";
+	/** The key file setting, named in startup errors and log lines. */
+	static final GoogleServiceAccountTokens.KeyFileSetting KEY_FILE = new GoogleServiceAccountTokens.KeyFileSetting(
+			"Play Integrity", "qal.identity.attestation.play-integrity.credentials-file",
+			"QAL_PLAY_INTEGRITY_CREDENTIALS_FILE");
 	/** How long a VALID verdict may be relied on ({@code validUntil}); the same hour as the mock verifiers. */
 	static final Duration VERDICT_VALIDITY = Duration.ofHours(1);
 	static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(5);
@@ -224,7 +231,7 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 		JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
 		factory.setReadTimeout(config.readTimeout());
 		this.client = RestClient.builder().requestFactory(factory).build();
-		this.tokens = new GoogleServiceAccountTokens(key, config.tokenUri(), client, clock);
+		this.tokens = new GoogleServiceAccountTokens(key, config.tokenUri(), SCOPE, KEY_FILE, client, clock);
 		String base = config.apiBaseUrl().toString();
 		while (base.endsWith("/")) {
 			base = base.substring(0, base.length() - 1);
@@ -252,7 +259,7 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 		try {
 			accessToken = tokens.accessToken();
 		}
-		catch (GoogleServiceAccountTokens.Unavailable e) {
+		catch (GoogleAccessTokens.Unavailable e) {
 			return unavailable(e.reason(), 0);
 		}
 		Object result;
@@ -263,7 +270,7 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 					.exchange((req, res) -> handle(res, expectedNonce));
 		}
 		catch (RuntimeException e) {
-			String reason = GoogleServiceAccountTokens.transportReason(e);
+			String reason = GoogleAccessTokens.transportReason(e);
 			log.warn("Play Integrity API unreachable ({}, {}); the verdict is unavailable", reason,
 					e.getClass().getSimpleName());
 			return unavailable(reason, 0);
@@ -287,7 +294,7 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 	/** @return {@code null} when every check holds, a {@link Rejection}, an HTTP status (unavailable) or a reason */
 	private Object handle(ClientHttpResponse res, String expectedNonce) throws IOException {
 		int status = res.getStatusCode().value();
-		String body = GoogleServiceAccountTokens.readBounded(res.getBody());
+		String body = GoogleAccessTokens.readBounded(res.getBody());
 		if (status == 400) {
 			return new Rejection("google_400");
 		}
