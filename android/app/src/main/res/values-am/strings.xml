@@ -59,7 +59,7 @@
     <string name="onb_tutorial_title">ይሞክሩት</string>
     <string name="onb_tutorial_field_label">Zekeyን ለመሞከር እዚህ ይተይቡ…</string>
     <string name="onb_tip_phonetic">የሚደገፉ የገዕዝ ፊደላትን ለመፍጠር በላቲን ፊደላት ይተይቡ፤ ለምሳሌ selam።</string>
-    <string name="onb_tip_globe_long">የሉል ቁልፍ፦ በአሁኑ ቋንቋ ሰሌዳዎች መካከል ለመቀያየር (ለምሳሌ ፎነቲክ፣ ፊደል እና ABC) ተጭነው ይያዙ።</string>
+    <string name="onb_tip_globe_long">ቋንቋዎችንና የአጻጻፍ ዘዴዎችን ለመቀየር 🌐 ን ተጭነው ይያዙ።</string>
     <string name="onb_tip_space">የክፍተት ቁልፍ፦ ከዝርዝር ቋንቋ ለመምረጥ ተጭነው ይያዙ።</string>
     <string name="onb_finish">ማዋቀሩን ይጨርሱ</string>
 
