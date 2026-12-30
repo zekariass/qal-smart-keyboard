@@ -1,6 +1,6 @@
 # admin-web
 
-Next.js admin console, deployed separately behind SSO and IP allow-list. Plan step H3.6.
+Next.js admin console, deployed separately. Admins sign in with Google and a code e-mailed to a second address. Plan step H3.6.
 
 It talks only to the backend `/admin/v1` API. Every screen is permission-aware: a 403 renders an "access denied" panel, a 401 ends the session.
 
@@ -15,33 +15,58 @@ npm run build && npm start
 | Variable | Default | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_QAL_API_BASE_URL` | `http://localhost:8081` | Backend base URL (see `infra/scripts/run-backend-dev.sh`). |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | (none) | The **web** OAuth client id from Google Cloud, the same one the app uses (it is also in the backend's `QAL_GOOGLE_CLIENT_IDS`). Without it the sign-in screen says so. |
+
+Both are read when the console is built (`npm run build`) or started in dev mode, so set them first, for example in `.env.local` (not committed).
 
 The backend must run with `qal.admin.enabled=true` (otherwise every admin operation is 404) and allow this origin through its admin CORS settings.
 
-## Local backend and an admin token
+## Sign-in
+
+1. **Sign in with Google.** Use the Google account that holds your admin role. The console passes a fresh random nonce to Google; the backend checks the ID token (our client id, the nonce, a verified e-mail) and that the account is a Zekey user with an admin role.
+2. **Enter the 6-digit code** e-mailed to your second ("code") address, shown masked (`s*****@example.com`). It works for 10 minutes and allows 5 tries. "Send a new code" is available after 60 seconds; after 5 wrong tries or expiry, sign in with Google again.
+
+The session is kept in `sessionStorage` (this tab only), renews itself about a minute before the access token runs out, and **Sign out** revokes it on the server. Admin permissions are still checked on every call.
+
+### One-time setup
+
+- **Google Cloud console** → APIs & Services → Credentials → the web OAuth client → **Authorized JavaScript origins**: add the console's address, e.g. `https://admin.example.com`, and `http://localhost:3000` for local use. No redirect URI is needed (the button uses a popup).
+- **Backend settings:** `QAL_ADMIN_ENABLED=true`; `QAL_ADMIN_CORS_ALLOWED_ORIGINS=https://admin.example.com` (exact origins, comma separated); `QAL_GOOGLE_CLIENT_IDS` including the web client id; `QAL_ADMIN_CODE_EMAILS=you@example.com=you.codes@example.com` (your Google address = where codes go; comma separate more admins); a working e-mail provider (`QAL_EMAIL_PROVIDER=zeptomail` and its settings).
+- **Console settings:** `NEXT_PUBLIC_QAL_API_BASE_URL=https://api.example.com`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID=<web client id>`.
+- **First admin:** sign in once in the app with Google, then grant the role (see "Local backend" step 3; for a Google account match on `user_auth_identities.provider_email`, as in the backend README "Admin console sign-in").
+
+### Security headers
+
+`next.config.ts` sends a Content-Security-Policy (this origin, the API, and Google's `https://accounts.google.com/gsi/` for the sign-in button), `frame-ancestors 'none'` and `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and `Cross-Origin-Opener-Policy: same-origin-allow-popups` (the Google popup reports back to the page). The API origin in the CSP comes from `NEXT_PUBLIC_QAL_API_BASE_URL` at build time.
+
+## Local backend and sign-in
 
 ```bash
 # 1. Backend on :8081 (JDK 25; starts compose Postgres if needed). Admin API is off unless enabled.
+#    The dev profile captures e-mail instead of sending it: codes appear at /dev/email/last.
 export JAVA_HOME='/c/Program Files/Java/jdk-25.0.5.1' QAL_ADMIN_ENABLED=true
 export QAL_ADMIN_CORS_ALLOWED_ORIGINS='http://localhost:3000,http://127.0.0.1:3000'
+export QAL_GOOGLE_CLIENT_IDS='<web client id>.apps.googleusercontent.com'
+export QAL_ADMIN_CODE_EMAILS='you@example.com=you.codes@example.com'
 bash infra/scripts/run-backend-dev.sh
 
-# 2. A dev account (e-mail sign-up needs no verification in the dev profile); the response holds accessToken (15 min).
-curl -X POST http://localhost:8081/api/v1/auth/email/register -H 'Content-Type: application/json' \
-  -d '{"email":"admin@example.com","password":"a-long-dev-password","ageConfirmed":true}'
-# later: POST /api/v1/auth/email/login with {"email","password"} for a fresh token
+# 2. Console on :3000 with the same web client id (http://localhost:3000 must be an authorised JavaScript origin).
+cd admin-web && NEXT_PUBLIC_GOOGLE_CLIENT_ID='<web client id>.apps.googleusercontent.com' npm run dev
 
-# 3. Give it a role (checked per request, so the token needs no reissue). SUPER_ADMIN allows everything.
+# 3. Once: sign in with that Google account in the app (or POST /api/v1/auth/oauth/GOOGLE), then give it a role
+#    (checked per request, so no new sign-in is needed). SUPER_ADMIN allows everything.
 docker compose -f infra/compose/docker-compose.yml exec -T postgres psql -U qal -d qal -c \
-  "INSERT INTO user_admin_roles (user_id, admin_role_id) SELECT u.id, r.id FROM users u, admin_roles r
-   WHERE u.email_normalized='admin@example.com' AND r.role_code='SUPER_ADMIN' ON CONFLICT DO NOTHING;"
+  "INSERT INTO user_admin_roles (user_id, admin_role_id) SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
+   WHERE i.identity_provider='GOOGLE' AND lower(i.provider_email)='you@example.com' AND r.role_code='SUPER_ADMIN'
+   ON CONFLICT DO NOTHING;"
+
+# 4. Click "Sign in with Google", then read the code from the capture endpoint (loopback only):
+curl 'http://localhost:8081/dev/email/last?to=you.codes%40example.com'   # the "code" member
 ```
 
-Tokens are signed with an ephemeral key in dev, so restarting the backend invalidates them: log in again and paste the new one.
+**Without Google (development builds only):** `npm run dev` also shows "Development: paste an access token". Get a token from an e-mail account (`POST /api/v1/auth/email/register` with `{"email","password","ageConfirmed":true}`; the dev profile skips e-mail verification), grant it a role with `WHERE u.email_normalized='admin@example.com'` on `users u`, and paste `accessToken`. It is not renewed (about 15 minutes). Production builds (`npm run build`) never show this box.
 
-## Sign-in (interim)
-
-Paste an access token for a user that holds an admin role. The token is kept in `sessionStorage` (this tab only) and is never persisted. Workforce SSO with MFA and an IP allow-list replaces this in plan step H3.2.
+Tokens are signed with an ephemeral key in dev, so restarting the backend ends every session: sign in again.
 
 ## Screens
 
@@ -66,7 +91,8 @@ app/(console)/        one folder per screen; the layout adds auth, toasts and th
 components/ui.tsx     design-system primitives (Button, Card, Modal, Table, fields, ...)
 components/shell.tsx  sidebar, top bar, sign-in gate
 lib/api.ts            fetch wrapper, Problem Details to ApiError
-lib/auth.tsx          session token store, JWT claims, 401 handling
+lib/auth.tsx          session store (sessionStorage), silent renewal, sign-out, 401 handling
+components/login.tsx  Google button (Google Identity Services) and the e-mailed code step
 lib/hooks.ts          useQuery (GET) and useAction (mutation + toast)
 lib/nav.ts            navigation model
 app/globals.css       design tokens (light and dark) and Tailwind theme

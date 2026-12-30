@@ -9,6 +9,6 @@ object AttestationProviders {
         BuildConfig.MOCK_ATTESTATION -> MockAttestationProvider
         BuildConfig.PLAY_INTEGRITY_PROJECT_NUMBER > 0L ->
             PlayIntegrityAttestationProvider(context.applicationContext, BuildConfig.PLAY_INTEGRITY_PROJECT_NUMBER)
-        else -> UnavailableAttestationProvider // no Cloud project number configured
+        else -> UnavailableAttestationProvider // no Cloud project number configured: BASIC guests
     }
 }

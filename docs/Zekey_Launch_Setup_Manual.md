@@ -152,7 +152,7 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Entitlements | `QAL_ENTITLEMENT_TOKEN_*` |
 | Language packs | `QAL_PACKS_S3_ENDPOINT`, `QAL_PACKS_S3_BUCKET`, `QAL_PACKS_S3_REGION`, `QAL_PACKS_S3_ACCESS_KEY`, `QAL_PACKS_S3_SECRET_KEY`, `QAL_PACKS_S3_WRITE_*`, `QAL_PACK_SIGNING_*` |
 | Data exports | `QAL_EXPORTS_S3_ENDPOINT`, `QAL_EXPORTS_S3_BUCKET`, `QAL_EXPORTS_S3_ACCESS_KEY`, `QAL_EXPORTS_S3_SECRET_KEY` |
-| Admin | `QAL_ADMIN_ENABLED`, `QAL_ADMIN_CORS_ALLOWED_ORIGINS` |
+| Admin | `QAL_ADMIN_ENABLED`, `QAL_ADMIN_CORS_ALLOWED_ORIGINS`, `QAL_ADMIN_CODE_EMAILS` |
 | Crash reports | `QAL_SENTRY_DSN`, `QAL_SENTRY_ENVIRONMENT` |
 
 Every setting and its default is in `backend/src/main/resources/application.yaml`. The details for each area are in `backend/README.md`.
@@ -216,9 +216,71 @@ Google sign-in needs OAuth client ids from Google Cloud. The app shows the butto
 
 These client ids are public, not secrets.
 
+## Admin console sign-in
+
+The admin console is your private website for prices, ads, themes, language packs and reports. You sign in with **your Google account**, then type a **6-digit code** that the server e-mails to a **second address**, for example a second Gmail. Someone who steals your Google password still cannot get in without that second mailbox.
+
+### How a sign-in goes
+
+1. Open `https://admin.<your domain>` and press **Sign in with Google**.
+2. The server checks that this Google account belongs to a Zekey user with an admin role.
+3. A code arrives at your second address within a minute. The console shows where it went, for example `s*****@gmail.com`.
+4. Type the code. You stay signed in while the browser tab is open; **Sign out** ends it.
+
+The code works for 10 minutes and allows 5 tries. "Send again" sends a new code after 60 seconds.
+
+### One-time setup
+
+1. **Google Cloud:** in **APIs & Services → Credentials**, open the **web** OAuth client from the Google sign-in section. Under **Authorized JavaScript origins**, add `https://admin.<your domain>` (and `http://localhost:3000` for testing on your computer).
+2. **Make yourself an admin:** sign in once in the Zekey app with your Google account. Then run this once on the database, with your Google address:
+
+    ```sql
+    INSERT INTO user_admin_roles (user_id, admin_role_id)
+    SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
+    WHERE i.identity_provider='GOOGLE' AND lower(i.provider_email)=lower('you@example.com') AND r.role_code='SUPER_ADMIN'
+    ON CONFLICT DO NOTHING;
+    ```
+
+3. **Server settings:**
+
+| Setting | Value |
+| --- | --- |
+| `QAL_ADMIN_ENABLED` | `true` |
+| `QAL_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.<your domain>` |
+| `QAL_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated. Restart the server after a change. |
+| `QAL_GOOGLE_CLIENT_IDS` | must include the web client id |
+| Email settings | ZeptoMail must work (Email codes section), because the code is e-mailed |
+
+4. **Console settings** (set when the console is built and hosted):
+
+| Setting | Value |
+| --- | --- |
+| `NEXT_PUBLIC_QAL_API_BASE_URL` | `https://api.<your domain>` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the web client id |
+
+5. **Host the console** (`admin-web` folder) on its own subdomain, for example on Vercel or Cloudflare Pages, as `admin.<your domain>`.
+
+### If something goes wrong
+
+- **"does not have access":** that Google account has no admin role, or you never signed in with it in the app. Repeat step 2.
+- **"No code address is set up":** add your Google address to `QAL_ADMIN_CODE_EMAILS` and restart the server.
+- **Lost the second mailbox:** change `QAL_ADMIN_CODE_EMAILS` to a new address on the server and restart.
+- **Testing on your computer:** the local server does not send e-mail. Read the code with `curl 'http://localhost:8081/dev/email/last?to=<second address, @ written as %40>'`.
+
+### Optional extra lock: Cloudflare Access
+
+For one more layer, Cloudflare can hide the whole admin site from everyone but you. It is free for up to 50 people.
+
+1. In Cloudflare, open **Zero Trust** and choose a team name.
+2. **Settings → Authentication:** add **Google** as a login method (Cloudflare shows the steps), or use the built-in **One-time PIN**.
+3. **Access → Applications → Add → Self-hosted:** domain `admin.<your domain>`, session 24 hours.
+4. Add a policy: **Allow**, include **Emails** = your Google address.
+
+Strangers then see a Cloudflare login page instead of the console. Do not put the `api` subdomain behind Access: the app needs it.
+
 ## Google Play Console
 
-The Play Console is where the app is published, and it is also what makes the guest AI trial safe: the server gives guest credits only to a real copy installed from Play (Play Integrity). Until this is done, guests cannot start a trial in production.
+The Play Console is where the app is published. It also lets the server check that a guest's copy of the app is the real one from Play (Play Integrity). That check is **optional**: guests get a free trial with or without it. It only decides how many free credits they get (see [Free AI trial for guests](#free-ai-trial-for-guests)).
 
 ### Create the app
 
@@ -235,7 +297,10 @@ The Play Console is where the app is published, and it is also what makes the gu
 4. Upload it to **Testing → Internal testing** and accept Play App Signing. Add your own Google account as a tester.
 5. In **Setup → App integrity → App signing**, copy the **SHA-256** of the app-signing key. The server needs it below.
 
-### Play Integrity for the guest trial
+### Play Integrity for the guest trial (optional)
+
+You can launch without this step. Until it is done, every guest is a **basic** guest (2 free credits a day). Do it when you can, so that real Play installs get the larger trial.
+
 
 1. In **App integrity → Play Integrity API**, link a Google Cloud project. Note the project **number** (Cloud console home page).
 2. In that Cloud project, check that the **Play Integrity API** is enabled.
@@ -251,7 +316,25 @@ The Play Console is where the app is published, and it is also what makes the gu
 | Server | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | the app-signing SHA-256, as shown in Play Console |
 | Server | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | leave at `true` |
 
-The server then accepts a guest only when Play says the app is the real one, the phone passes device integrity, and the copy was installed from Play.
+From then on a guest is a **verified** guest (5 free credits a day) when Play says the app is the real one, the phone passes device integrity, and the copy was installed from Play. Every other guest is still let in, as a basic guest. The server never turns a guest away because of Play Integrity.
+
+### Free AI trial for guests
+
+Anyone can open the app and try AI without an account. Nobody is refused over Play Integrity. The server puts each guest in one of two tiers:
+
+| Tier | Who | Free credits a day |
+| --- | --- | --- |
+| Verified | Play Integrity passed: the real app, installed from Play, on a normal phone | 5 |
+| Basic | Everyone else: Play Integrity not set up yet, APK shared by Bluetooth or ShareIt, Huawei and other phones without Google Play, rooted phones, or a check that failed | 2 |
+
+Two limits stop one person from making endless guests:
+
+- **Per connection.** At most 10 new basic guests a day from one internet connection get free credits. More guests from that connection are still let in, but get 0 credits on their first day, so the app asks them to sign up. The server does not store the IP address, only a scrambled code that changes every day.
+- **Daily pool.** All guests together can use at most 2000 free credits a day. When the pool is used up, guests are asked to sign up until the next day. Registered users are never affected.
+
+Change the four numbers at any time, with no new release, in **admin console → Platform → Guest trial**: verified credits, basic credits, basic guests per connection, and the daily pool. Each change is written to the audit log.
+
+A rough guide: most AI actions (a rewrite, a translation) cost one credit; AI chat costs 2 a turn. If AI costs you too much, lower the basic credits or the daily pool first. If many people in one school or office share a connection and complain, raise the per-connection number.
 
 ## Payments
 
@@ -403,6 +486,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] `SPRING_PROFILES_ACTIVE=prod`; `QAL_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
 - [ ] `QAL_GEO_EDGE_SECRET` and `QAL_PUBLIC_BASE_URL` set
 - [ ] Admin console on its own subdomain, `QAL_ADMIN_ENABLED=true`, CORS limited to it
+- [ ] You are an admin, `QAL_ADMIN_CODE_EMAILS` set, and a Google sign-in plus code works
 
 **Sign-in and codes**
 
@@ -413,9 +497,9 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Guest trial**
 
-- [ ] Play Integrity linked; service-account key on the server; app-signing SHA-256 in `QAL_PLAY_INTEGRITY_CERT_DIGESTS`
-- [ ] `qal.playIntegrityProjectNumber` in the release build
-- [ ] Guest trial works from the internal testing install
+- [ ] Guest trial works from the internal testing install (basic tier is enough to launch)
+- [ ] Guest trial numbers checked in admin console → Platform → Guest trial
+- [ ] Optional: Play Integrity linked; service-account key on the server; app-signing SHA-256 in `QAL_PLAY_INTEGRITY_CERT_DIGESTS`; `qal.playIntegrityProjectNumber` in the release build
 
 **Payments**
 

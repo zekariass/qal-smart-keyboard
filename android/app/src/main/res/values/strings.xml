@@ -195,7 +195,6 @@
     <string name="si_err_google_rejected">Google sign-in was not accepted. Try again or use your phone number.</string>
     <string name="si_err_provider">Google sign-in is temporarily unavailable. Try again later or use your phone number.</string>
     <string name="si_err_guest_not_allowed">A guest session could not be started on this device. Sign in with your phone number instead.</string>
-    <string name="si_err_guest_unavailable">Guest sessions are not available on this device or build.</string>
     <string name="si_err_session_ended">Your session ended. Please try again.</string>
     <string name="si_err_unexpected">Something went wrong. Try again.</string>
 

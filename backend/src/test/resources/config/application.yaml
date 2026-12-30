@@ -24,6 +24,9 @@ qal:
     oauth:
       google:
         client-ids: ""
+    # ADR 0019 amendment: tests never pick up the developer's admin code addresses; AdminSignInIT sets its own.
+    admin-sign-in:
+      code-emails: ""
   # B4.4: random per-JVM Ed25519 entitlement-token key.
   entitlements:
     token:

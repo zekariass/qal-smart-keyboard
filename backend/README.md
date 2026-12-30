@@ -238,7 +238,9 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
 - **Access (interim):** off unless `qal.admin.enabled=true` (`QAL_ADMIN_ENABLED`; off = 404). A bearer access token of a
   registered ACTIVE user with an unexpired `user_admin_roles` row whose role grants the permission: `resources:upload`
   (datasets, upload), `resources:edit` (stage), `resources:publish` (publish, retire), `resources:approve` (STABLE approval),
-  `languages:read` (read), `signing_keys:manage` (keys; SUPER_ADMIN only). Guests never. Workforce OIDC + MFA replaces this.
+  `languages:read` (read), `signing_keys:manage` (keys; SUPER_ADMIN only). Guests never. The admin console gets that token
+  from the console sign-in (Google, then a code e-mailed to a second address; next section). Workforce OIDC + MFA may
+  replace this later.
 - **Audit:** every state-changing action and every refusal writes `audit_events` (actor, action code, entity, outcome
   `SUCCESS`/`FAILURE`/`DENIED`, correlation id, metadata of ids and codes only). Refusals are committed separately.
 - **Flow:** `POST /admin/v1/language-datasets` (the build's `datasets.manifest.json`, licence allow-list checked) →
@@ -270,6 +272,49 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
 - Local try-out: `infra/compose` (MinIO), `QAL_ADMIN_ENABLED=true`, `QAL_PACKS_S3_ENDPOINT=http://localhost:9000`, read and
   write keys `qal_minio`/`qal_minio_dev_only`, then give a user a role:
   `INSERT INTO user_admin_roles (user_id, admin_role_id) SELECT '<user>', id FROM admin_roles WHERE role_code = 'SUPER_ADMIN'`.
+
+## Admin console sign-in (ADR 0019 amendment 2026-12-30)
+
+The console signs in with **Google, then a 6-digit code e-mailed to a second address**, and gets an ordinary session.
+
+- **`POST /admin/v1/auth/google`** (`startAdminSignIn`, anonymous) `{idToken, nonce}`: the Google ID token from Google
+  Identity Services, checked by the app's verifier (audience in `QAL_GOOGLE_CLIENT_IDS`, nonce, `email_verified`). The
+  account is the one linked to that Google identity (`user_auth_identities`, `GOOGLE`, by subject: the admin must have
+  signed in with Google in the app once); it needs an unexpired admin role. Answers 202 `{challengeId, maskedEmail
+  (s*****@example.com), expiresAt, resendAvailableAt, codeLength}`. Refusals: not a Zekey user or no admin role 403
+  `FORBIDDEN` (one generic message); token not accepted 401 `UNAUTHENTICATED`; no code address 503
+  `EMAIL_NOT_CONFIGURED` (the message names the setting); Google unreachable or the e-mail not sent 503
+  `PROVIDER_UNAVAILABLE`; admin surface off 404.
+- **Resend** is the same call again (same ID token, valid about an hour): within the 60 s cooldown it returns the open
+  challenge and sends nothing; after it a new code replaces the old one.
+- **`POST /admin/v1/auth/verify`** (`verifyAdminSignIn`, anonymous) `{challengeId, code}` returns `AuthSession`. 401
+  `OTP_INVALID` (`attemptsRemaining` for a wrong code; without it for an unknown or used challenge), 401 `OTP_EXPIRED`,
+  429 `OTP_TOO_MANY_ATTEMPTS`, 403 if the role ended meanwhile. Renew with `POST /api/v1/auth/refresh`, end with
+  `POST /api/v1/auth/logout`; both are in the admin CORS set too.
+- **Code address setting:** `QAL_ADMIN_CODE_EMAILS` (`qal.identity.admin-sign-in.code-emails`), pairs
+  `google-address=code-address`, comma separated, e.g. `owner@example.com=owner.codes@example.com`. The left side is the
+  admin's Google e-mail (any case). A bad entry stops startup (the message gives its position, never the address). Change
+  it and restart to move the codes to another mailbox.
+- **Codes:** `email_challenges` rows of purpose `ADMIN_SIGN_IN` (V42), keyed HMAC only (secret `QAL_OTP_SECRET_KEY`, as
+  ADR 0033). Settings under `qal.identity.admin-sign-in`: `code-ttl` (10m), `resend-cooldown` (60s), `max-attempts` (5),
+  `limits.start-per-ip` (30/1h), `limits.verify-per-ip` (30/1h), `limits.send-per-address` (10/1h). Needs an e-mail
+  provider (`QAL_EMAIL_PROVIDER`).
+- **Audit:** `audit_events` with `action_code` `ADMIN_SIGN_IN_START` / `ADMIN_SIGN_IN_VERIFY`, `entity_type`
+  `admin_sign_in`, outcome, `metadata.reason` (`code_sent`, `code_already_sent`, `signed_in`, `unknown_account`,
+  `not_admin`, `google_bad_nonce`, `no_code_address`, `wrong_code`, `expired`, `too_many_attempts`, ...). Kept 2 years.
+  Per-IP rate-limit refusals are only counted (`qal.identity.admin_sign_in{step,outcome}`).
+- **Make the first admin:** sign in once in the app with Google, then grant the role by SQL (the Google e-mail is on the
+  identity row, `users.email` stays empty for Google accounts):
+  ```sql
+  INSERT INTO user_admin_roles (user_id, admin_role_id)
+  SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
+  WHERE i.identity_provider = 'GOOGLE' AND lower(i.provider_email) = lower('owner@example.com')
+    AND r.role_code = 'SUPER_ADMIN'
+  ON CONFLICT DO NOTHING;
+  ```
+- **Local try-out:** the dev profile captures e-mail, so the code is at
+  `GET http://localhost:8081/dev/email/last?to=<code-address>` (loopback only). See `admin-web/README.md`.
+- **Tests:** `AdminSignInIT`.
 
 ## Preferences and typing languages (B3.3)
 
@@ -605,7 +650,8 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
   - `LICENSED`, unless `require-licensed=false`.
 
   Google 400 or a failed check is REJECTED. 401/403/404/429/5xx, timeouts, I/O errors and token-endpoint failures are
-  UNAVAILABLE. Both give 403 `GUEST_NOT_ALLOWED`. Logs carry only outcome, reason code, HTTP status or exception class.
+  UNAVAILABLE. Both make a BASIC guest (below), never a refusal. Logs carry only outcome, reason code, HTTP status or
+  exception class.
   Metric: `qal.identity.attestation.play_integrity{outcome,reason}`.
 
   | Env | Property (`qal.identity.attestation.play-integrity.`) | Default | |
@@ -622,18 +668,44 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
 
   Setup: link a Google Cloud project to the app in the Play Console, enable the Play Integrity API there, and create a
   service account with a JSON key. The real check works only for a build installed from Play (for example the internal
-  testing track); a sideloaded APK is `UNRECOGNIZED_VERSION` and therefore refused. The `dev` profile keeps the mock; to
+  testing track); a sideloaded APK is `UNRECOGNIZED_VERSION` and therefore a BASIC guest. The `dev` profile keeps the mock; to
   try the real verifier locally, set `QAL_ATTESTATION_MOCK=false` and `QAL_PLAY_INTEGRITY_ENABLED=true` with the two
   settings above in `infra/scripts/.dev-secrets.env`.
-- **Fail closed:** without an adapter for a platform (the default; under production profiles the startup WARN says that
-  guests are refused) every verdict is UNAVAILABLE: nonces are still issued, `POST /auth/guest` is always 403
-  `GUEST_NOT_ALLOWED`, and `POST /devices/{id}/attestations` answers `UNSUPPORTED` and leaves the device unattested.
-- **Guest:** order is platform (`ANDROID`/`IOS`, else 400), per-IP (`guest-per-ip`, 10/h) and per-installation
-  (`guest-per-installation`, 5/h) limits (429), attestation, then one transaction that creates the `GUEST` user (no
-  identity rows, `ACTIVE`), registers the device with the VALID verdict and issues the session (`accountType=GUEST` and
-  `did` in the access token). **Every attestation failure is 403 `GUEST_NOT_ALLOWED`** with a generic detail (missing or
-  empty attestation, unknown/expired/replayed/foreign nonce, wrong provider, rejected verdict, no verifier, installation
-  already has a guest). One guest per installation, no resume (ADR 0008).
+- **Without a verifier** for a platform (the default; production until Play Integrity is set up, and always for iOS)
+  every verdict is UNAVAILABLE: nonces are still issued, `POST /devices/{id}/attestations` answers `UNSUPPORTED` and
+  leaves the device unattested, and **every guest is BASIC** (one startup INFO line says so). Nothing is refused and
+  startup does not fail.
+- **Guest** (ADR 0008 amendment 2026-12-30): order is platform (`ANDROID`/`IOS`, else 400), per-IP (`guest-per-ip`,
+  30/h) and per-installation (`guest-per-installation`, 5/h) limits (429, floods only), attestation **if sent**, then
+  one transaction that counts a BASIC guest for its connection, creates the `GUEST` user (no identity rows, `ACTIVE`,
+  `guest_trial_tier`), registers the device with the verdict and issues the session (`accountType=GUEST` and `did` in
+  the access token). The `attestation` member is optional. **Attestation decides the trial tier, never whether the
+  guest exists:** a VALID verdict is `VERIFIED`; no attestation, no verifier, a rejected or unavailable verdict, an
+  unknown/expired/replayed/foreign nonce or the wrong provider is `BASIC` (the device keeps `FAILED`, `UNSUPPORTED` or
+  `NOT_CHECKED`). The only 403 `GUEST_NOT_ALLOWED` left is an installation that already has a guest (one guest per
+  installation, no resume).
+- **Guest trial numbers** (table `guest_trial_settings`, V43; admin console "Guest trial",
+  `GET`/`PUT /admin/v1/guest-trial/settings`, `billing:read` / `prices:edit`, audited `GUEST_TRIAL_SETTINGS_UPDATE`,
+  409 `REVISION_CONFLICT` on a stale `expectedRevision`). No environment variables: the owner changes them while the
+  server runs, from the next grant on.
+
+  | Setting | Default | Meaning |
+  |---|---|---|
+  | `verifiedDailyCredits` | 5 | free credits per market day for a VERIFIED guest (0-1,000) |
+  | `basicDailyCredits` | 2 | free credits per market day for a BASIC guest (0-1,000) |
+  | `basicGuestsPerConnectionPerDay` | 10 | new BASIC guests per client IP and UTC day that get free credits on their first day; later ones are created with none that day (1-100,000) |
+  | `dailyPoolCredits` | 2,000 | free credits for all guests together per market day; when spent, guests get no grant until the next market day (0-10,000,000; 0 = none) |
+
+  - **Per connection:** the client IP is the trusted edge's `CF-Connecting-IP` (same trust as `CF-IPCountry`), else
+    the peer. It is never stored or logged: `guest_connection_daily_counts` holds only hex HMAC-SHA-256 of the UTC day
+    and the IP under a key derived from `QAL_OTP_SECRET_KEY` (own label; a random per-JVM key when there is none in
+    development), and rows older than yesterday are deleted on the next creation. VERIFIED guests are exempt.
+  - **Pool:** `guest_trial_pool_days` per market day (`qal.usage.default-time-zone`, the day the grant lots use). One
+    conditional `UPDATE` per grant, in the grant's transaction: never above the pool under concurrency; a replayed
+    grant gives its charge back. Registered users never touch it. The grant job pre-funds VERIFIED guests only; BASIC
+    guests are funded on first use.
+  - Metrics: `qal.identity.guest.tier{tier,reason,connection_limited}`,
+    `qal.usage.guest_daily_grant{outcome=granted|pool_empty|replay|none}`.
 - **Plan:** a GUEST account's effective plan is `GUEST` while it has no subscription (SD 15.5), so no subscription row is
   written; the `GUEST` plan and its `plan_entitlements` are V1 seed data (TRANSLATE 3/day and so on).
 - **Device attestation:** the verdict (`VALID`/`FAILED`; `UNSUPPORTED` if no verifier is available, which never overwrites

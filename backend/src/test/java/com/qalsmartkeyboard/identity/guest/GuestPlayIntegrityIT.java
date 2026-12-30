@@ -46,7 +46,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * ADR 0008 amendment 2026-12-24 end to end: {@code POST /auth/guest} with the real Play Integrity verifier (mock off),
  * Google's token and {@code decodeIntegrityToken} endpoints on a local WireMock. A genuine verdict over the issued nonce
- * creates the guest; a failed check or an unavailable Google is 403 {@code GUEST_NOT_ALLOWED} and creates nothing.
+ * creates a VERIFIED guest; a failed check or an unavailable Google still creates the guest, BASIC (amendment
+ * 2026-12-30), with the device's verdict FAILED or UNSUPPORTED.
  */
 @SpringBootTest(properties = { "qal.outbox.dispatcher-enabled=false", "qal.identity.attestation.mock.enabled=false",
 		"qal.identity.attestation.play-integrity.enabled=true" })
@@ -140,9 +141,11 @@ class GuestPlayIntegrityIT {
 		}).header("X-App-Version", "2.0.3").contentType(MediaType.APPLICATION_JSON).content(body));
 	}
 
-	int devicesOf(UUID installation) {
-		return jdbc.queryForObject("SELECT count(*) FROM user_devices WHERE installation_id = ?", Integer.class,
-				installation);
+	/** The tier and device verdict of the guest on an installation, e.g. {@code BASIC/FAILED}. */
+	String guestOf(UUID installation) {
+		return jdbc.queryForObject("""
+				SELECT u.guest_trial_tier || '/' || d.attestation_status FROM user_devices d JOIN users u ON u.id = d.user_id
+				WHERE d.installation_id = ?""", String.class, installation);
 	}
 
 	@Test
@@ -152,14 +155,12 @@ class GuestPlayIntegrityIT {
 		});
 		UUID installation = UUID.randomUUID();
 		guest(nonce, installation).andExpect(status().isOk()).andExpect(jsonPath("$.user.accountType").value("GUEST"));
-		assertThat(jdbc.queryForObject(
-				"SELECT attestation_status FROM user_devices WHERE installation_id = ?", String.class, installation))
-				.isEqualTo("VALID");
+		assertThat(guestOf(installation)).isEqualTo("VERIFIED/VALID");
 		GOOGLE.verify(1, postRequestedFor(urlPathEqualTo(DECODE_PATH)));
 	}
 
 	@Test
-	void aFailedCheckIsGuestNotAllowed() throws Exception {
+	void aFailedCheckMakesABasicGuest() throws Exception {
 		for (Consumer<ObjectNode> change : java.util.List.<Consumer<ObjectNode>>of(
 				p -> ((ObjectNode) p.get("accountDetails")).put("appLicensingVerdict", "UNLICENSED"),
 				p -> ((ObjectNode) p.get("appIntegrity")).put("appRecognitionVerdict", "UNRECOGNIZED_VERSION"),
@@ -168,21 +169,20 @@ class GuestPlayIntegrityIT {
 			String nonce = nonce();
 			googleAnswers(nonce, change);
 			UUID installation = UUID.randomUUID();
-			guest(nonce, installation).andExpect(status().isForbidden())
-					.andExpect(jsonPath("$.code").value("GUEST_NOT_ALLOWED"));
-			assertThat(devicesOf(installation)).isZero();
+			guest(nonce, installation).andExpect(status().isOk()).andExpect(jsonPath("$.user.accountType").value("GUEST"));
+			assertThat(guestOf(installation)).isEqualTo("BASIC/FAILED");
 		}
 	}
 
 	@Test
-	void anUnavailableGoogleIsGuestNotAllowed() throws Exception {
+	void anUnavailableGoogleMakesABasicGuest() throws Exception {
 		for (int status : new int[] { 400, 401, 503 }) {
 			String nonce = nonce();
 			GOOGLE.stubFor(WireMock.post(urlPathEqualTo(DECODE_PATH)).willReturn(aResponse().withStatus(status)));
 			UUID installation = UUID.randomUUID();
-			guest(nonce, installation).andExpect(status().isForbidden())
-					.andExpect(jsonPath("$.code").value("GUEST_NOT_ALLOWED"));
-			assertThat(devicesOf(installation)).isZero();
+			guest(nonce, installation).andExpect(status().isOk()).andExpect(jsonPath("$.user.accountType").value("GUEST"));
+			// Google's 400 is a rejected token; 401 and 503 mean Google could not answer
+			assertThat(guestOf(installation)).isEqualTo(status == 400 ? "BASIC/FAILED" : "BASIC/UNSUPPORTED");
 		}
 	}
 }

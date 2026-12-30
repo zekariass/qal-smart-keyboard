@@ -47,7 +47,6 @@ sealed interface SignInMessage {
     data object GoogleRejected : SignInMessage
     data object ProviderUnavailable : SignInMessage
     data object GuestNotAllowed : SignInMessage
-    data object GuestUnavailable : SignInMessage
     data object SessionEnded : SignInMessage
     data object Unexpected : SignInMessage
 
@@ -354,10 +353,8 @@ class SignInModel(
         _state.update { it.copy(busy = Busy.GUEST, message = null) }
         try {
             done(repository.continueAsGuest())
-        } catch (e: AttestationException) {
-            failWith(SignInMessage.GuestUnavailable)
         } catch (e: ApiError) {
-            // Every attestation failure is 403 GUEST_NOT_ALLOWED (B2.3); the server never says why.
+            // 403 GUEST_NOT_ALLOWED: the installation already has a guest the device lost (attestation never refuses)
             if (e.status == 403) failWith(SignInMessage.GuestNotAllowed) else failWith(e)
         }
     }

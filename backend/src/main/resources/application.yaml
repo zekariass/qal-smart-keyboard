@@ -37,6 +37,11 @@ qal:
     # Empty (the default) sends no CORS headers, so no browser on another origin can call the API.
     admin-cors:
       allowed-origins: ${QAL_ADMIN_CORS_ALLOWED_ORIGINS:}
+    # Admin console sign-in (ADR 0019 amendment 2026-12-30): Google, then a 6-digit code e-mailed to a second address.
+    # Pairs google-address=code-address, comma separated, e.g. owner@example.com=owner.codes@example.com. An admin
+    # without a pair cannot sign in to the console. Codes: 10 min, 5 attempts, 60 s between two e-mails.
+    admin-sign-in:
+      code-emails: ${QAL_ADMIN_CODE_EMAILS:}
     otp:
       secret-key: ${QAL_OTP_SECRET_KEY:}
     # Access tokens (B2.4, ADR 0006): ES256 key pair as PEM. Startup fails without it.
@@ -51,9 +56,11 @@ qal:
     email:
       enabled: ${QAL_EMAIL_ENABLED:true}
       verification-required: ${QAL_EMAIL_VERIFICATION_REQUIRED:true}
-    # Attestation (B2.3, ADR 0008 + amendment 2026-12-24). Without a verifier for a platform no guest session is created
-    # there (fail closed). QAL_ATTESTATION_MOCK=true is for development only (refused under prod/production/staging).
-    # QAL_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (Android guests); startup then needs
+    # Attestation (B2.3, ADR 0008 + amendments 2026-12-24 and 2026-12-30). Without a verifier for a platform every guest
+    # there is created with the BASIC trial tier (smaller daily free credits); nothing is refused. The guest trial numbers
+    # are edited in the admin console (guest_trial_settings), not here. QAL_ATTESTATION_MOCK=true is for development only
+    # (refused under prod/production/staging).
+    # QAL_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (VERIFIED Android guests); startup then needs
     # the service-account key file (path only, never in the repository) and the SHA-256 of the Play app-signing
     # certificate (hex as the Play Console shows it, or base64url; comma separated). Never both switches at once.
     # No real App Attest (iOS) adapter exists yet.

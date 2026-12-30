@@ -1,7 +1,22 @@
 # Zekey — real phone check and one guest trial per phone (plan, 2026-12-24)
 
-**Status:** draft for the owner's approval. **Builds on:** ADR 0008 (attestation and guest accounts), ADR 0010 (guest
-merge), V35 (daily guest credits). **Branch:** a new worktree from `ui/redesign`.
+**Status:** Phase A built (real verifier merged 2d11d9c, off until the owner's Play Console setup). **Changed
+2026-12-30 (owner decision): guests are never refused over Play Integrity** — see "Update 2026-12-30" below; Phase B
+stays deferred. **Builds on:** ADR 0008 (attestation and guest accounts, amendments 2026-12-24 and 2026-12-30), ADR
+0010 (guest merge), V35 (daily guest credits), V43 (guest trial tiers).
+
+## Update 2026-12-30: two trial tiers instead of a refusal
+
+Built on `feat/guest-trial-tiers` (ADR 0008 amendment 2026-12-30). Every phone and build gets a guest:
+
+- **VERIFIED** (Play Integrity passed): 5 free credits a day.
+- **BASIC** (everything else: Play Integrity not set up yet, no Google Play services, the sideloaded `direct` build, a
+  failed check): 2 free credits a day.
+- Abuse is bounded by caps instead of refusals: at most 10 new BASIC guests per internet connection a day get free
+  credits on their first day (later ones get none that day), and all guests together get at most 2,000 free credits a
+  day. The owner changes all four numbers in the admin console ("Guest trial").
+- Play Integrity is optional: turning it on (Phase A owner steps below) only moves genuine Play installs to VERIFIED.
+  Statements below that a failed or missing check "refuses" a guest are history; it now makes a BASIC guest.
 
 ## Why
 

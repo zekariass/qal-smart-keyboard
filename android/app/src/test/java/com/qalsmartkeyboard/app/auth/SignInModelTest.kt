@@ -378,7 +378,8 @@ class SignInModelTest {
         assertEquals(AccountStatus.Guest, status())
     }
 
-    @Test fun everyAttestationFailureIs403AndShownAsOne() = run {
+    @Test fun aGuestRefusalIsShownAsOneMessage() = run {
+        // 403 GUEST_NOT_ALLOWED now only means "this installation already has a guest" (ADR 0008 amendment 2026-12-30)
         routes = { r ->
             if (r.path!!.endsWith("/attestation-nonces")) nonceResponse() else problem(403, "GUEST_NOT_ALLOWED")
         }
@@ -388,22 +389,46 @@ class SignInModelTest {
         assertNull(st().busy)
     }
 
-    @Test fun unavailableAttestationSkipsTheGuestCallAndFailedAttestationIsReported() = run {
-        attestation = UnavailableAttestationProvider
+    @Test fun aBuildThatCannotAttestStillGetsAGuestWithoutAttestation() = run {
+        attestation = UnavailableAttestationProvider // the direct flavour, or no Cloud project number
         build()
-        routes = { nonceResponse() }
-        assertFalse(repo.guestSupported)
+        routes = { r -> if (r.path == "/api/v1/auth/guest") session("guest-acc", "guest-ref", type = "GUEST") else nonceResponse() }
+        assertTrue(repo.guestSupported)
         model.continueAsGuest()
-        assertEquals(SignInMessage.GuestUnavailable, st().message)
-        assertEquals(paths(), listOf("/api/v1/auth/attestation-nonces")) // no /auth/guest without evidence
+        assertEquals(AccountStatus.Guest, status())
+        assertEquals(listOf("/api/v1/auth/guest"), paths()) // no nonce is fetched for nothing
+        assertFalse(body(last("/api/v1/auth/guest")).contains("\"token\"")) // no attestation evidence
+    }
 
-        attestation = object : AttestationProvider {
+    @Test fun aFailedAttestationSendsTheGuestRequestWithoutIt() = run {
+        attestation = object : AttestationProvider { // no Google Play services, or Play Integrity errored
             override val isSupported = true
             override suspend fun attest(nonce: String) = AttestationResult.Failed
         }
         build()
+        routes = { r -> if (r.path == "/api/v1/auth/guest") session("guest-acc", "guest-ref", type = "GUEST") else nonceResponse() }
         model.continueAsGuest()
-        assertEquals(SignInMessage.GuestUnavailable, st().message)
+        assertEquals(AccountStatus.Guest, status())
+        assertEquals(listOf("/api/v1/auth/attestation-nonces", "/api/v1/auth/guest"), paths())
+        assertFalse(body(last("/api/v1/auth/guest")).contains("\"token\"")) // no attestation evidence
+    }
+
+    @Test fun aRefusedNonceStillLeadsToAGuest() = run {
+        routes = { r ->
+            if (r.path == "/api/v1/auth/guest") session("guest-acc", "guest-ref", type = "GUEST")
+            else problem(429, "RATE_LIMITED")
+        }
+        model.continueAsGuest()
+        assertEquals(AccountStatus.Guest, status())
+        assertFalse(body(last("/api/v1/auth/guest")).contains("\"token\"")) // no attestation evidence
+    }
+
+    @Test fun anAttestingBuildSendsTheTokenOverTheServerNonce() = run {
+        routes = { r -> if (r.path == "/api/v1/auth/guest") session("guest-acc", "guest-ref", type = "GUEST") else nonceResponse() }
+        model.continueAsGuest()
+        val sent = body(last("/api/v1/auth/guest"))
+        assertTrue(sent.contains("\"attestation\""))
+        assertTrue(sent.contains("mock-play-integrity.v1.SERVER_NONCE_0123456789_abcdefghijklmnopqrs.valid"))
     }
 
     private suspend fun becomeGuest() {

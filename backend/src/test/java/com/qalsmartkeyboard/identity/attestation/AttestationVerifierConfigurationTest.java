@@ -10,7 +10,8 @@ import com.qalsmartkeyboard.identity.attestation.AttestationVerdict.Outcome;
 
 /**
  * B2.3 fail-closed wiring: no real Play Integrity / App Attest adapter exists, so without the mock switch every verdict
- * is UNAVAILABLE (guests refused), and the mock switch is refused under production-like profiles.
+ * is UNAVAILABLE (guests then get the BASIC trial tier, ADR 0008 amendment 2026-12-30), and the mock switch is refused
+ * under production-like profiles.
  */
 class AttestationVerifierConfigurationTest {
 

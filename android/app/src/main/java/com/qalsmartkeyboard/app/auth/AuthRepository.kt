@@ -95,12 +95,10 @@ fun ApiError.emailVerificationChallenge(): OtpChallengeInfo? {
 /** Device facts sent with a sign-in (`device`); no hardware identifiers. */
 class DeviceInfo(val appVersion: String, val osVersion: String)
 
-/** Raised by [AuthRepository.continueAsGuest] when no attestation token could be produced. */
-class AttestationException(val unavailable: Boolean) : RuntimeException(if (unavailable) "attestation unavailable" else "attestation failed")
 
 /**
  * Sign-in operations of the companion app over the typed client (A2.1). Failures are
- * [ApiError]s (see `ApiError`), plus [AttestationException] for guests. No operation logs or
+ * [ApiError]s (see `ApiError`). No operation logs or
  * stores anything but the token pair (in the Keystore-backed [EncryptedTokenStore] behind the session) and
  * the account kind.
  *
@@ -133,7 +131,12 @@ class AuthRepository(
      */
     val accountLabel: StateFlow<String?> = label.asStateFlow()
 
-    val guestSupported: Boolean get() = attestation.isSupported
+    /**
+     * Always true: since the ADR 0008 amendment of 2026-12-30 the server creates a guest whether or not this build can
+     * attest (Play Integrity only decides the trial tier), so "Continue as guest" and the keyboard's auto-guest are
+     * offered everywhere, the `direct` flavour and phones without Google Play services included.
+     */
+    val guestSupported: Boolean get() = true
 
     fun status(): Flow<AccountStatus> = combine(session.state, kind) { s, k -> toStatus(s, k) }
 
@@ -256,7 +259,11 @@ class AuthRepository(
     }
 
     /**
-     * Attested guest session: server nonce, then the Integrity (or mock) token over it, then `/auth/guest` (no bearer).
+     * Guest session (`/auth/guest`, no bearer). When this build can attest ([AttestationProvider.isSupported]) it first
+     * gets a server nonce and the Integrity (or mock) token over it and sends both: a valid verdict gives the VERIFIED
+     * trial tier. When it cannot (the `direct` flavour, no Cloud project number), or the nonce call or the attestation
+     * fails (no Google Play services, Play Integrity errors), the request goes out without an attestation and the server
+     * makes a BASIC guest. Attestation never stops a guest from being created (ADR 0008 amendment 2026-12-30).
      *
      * One at a time (the keyboard's auto-guest and the app's button can overlap); a caller that waited for another's
      * guest gets that guest instead of a second one.
@@ -265,10 +272,9 @@ class AuthRepository(
      * installation id that already has one, and it cannot resume the old one. When this device lost its guest's tokens
      * (the session ended, for example by refresh-token reuse) and no registered account is signed in, a 403
      * `GUEST_NOT_ALLOWED` makes the client take a fresh installation id, as the ADR says, and try again **once** with a
-     * new nonce and a new attestation. The same 403 also covers a failed attestation, which the client cannot tell apart.
-     * So an id this client made itself and never used for a guest ([InstallationIds.mayOwnGuest] false) is never
-     * replaced: the refusal cannot be about that id. That keeps a device whose attestation fails from changing ids on
-     * every attempt. Any other error (429, 5xx, offline) and any registered account leave the id as it is.
+     * new nonce and a new attestation. An id this client made itself and never used for a guest
+     * ([InstallationIds.mayOwnGuest] false) is never replaced: the refusal cannot be about that id. Any other error (429,
+     * 5xx, offline) and any registered account leave the id as it is.
      */
     suspend fun continueAsGuest(): SignInOutcome = guestCreation.withLock {
         if (kind.value == AccountKind.GUEST && session.tokens() != null) {
@@ -284,18 +290,27 @@ class AuthRepository(
     }
 
     private suspend fun createGuest(): SignInOutcome {
-        val nonce = apiCall { clients.anonymousAuth.createAttestationNonce() }.nonce
-        val token = when (val r = attestation.attest(nonce)) {
-            is AttestationResult.Token -> r.token
-            AttestationResult.Unavailable -> throw AttestationException(unavailable = true)
-            AttestationResult.Failed -> throw AttestationException(unavailable = false)
-        }
         val request = GuestSessionRequest(
             installationId = installations.get(),
             platform = ClientPlatformEnum.ANDROID,
-            attestation = AttestationEvidence(provider = AttestationEvidence.Provider.PLAY_INTEGRITY, token = token, nonce = nonce),
+            attestation = evidenceOrNull(),
         )
         return accept(apiCall { clients.anonymousAuth.createGuestSession(request) })
+    }
+
+    /** The attestation to send, or null when this build or phone cannot produce one (the guest is then BASIC). */
+    private suspend fun evidenceOrNull(): AttestationEvidence? {
+        if (!attestation.isSupported) return null
+        val nonce = try {
+            apiCall { clients.anonymousAuth.createAttestationNonce() }.nonce
+        } catch (_: ApiError.Http) {
+            return null // e.g. the nonce limit: a BASIC guest is still better than none
+        }
+        return when (val r = attestation.attest(nonce)) {
+            is AttestationResult.Token ->
+                AttestationEvidence(provider = AttestationEvidence.Provider.PLAY_INTEGRITY, token = r.token, nonce = nonce)
+            AttestationResult.Unavailable, AttestationResult.Failed -> null
+        }
     }
 
     /** True when [e] may be the server's "this installation already has a guest" about a guest this device lost. */

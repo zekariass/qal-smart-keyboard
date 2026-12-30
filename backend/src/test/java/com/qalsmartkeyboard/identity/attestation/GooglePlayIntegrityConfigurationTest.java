@@ -227,7 +227,7 @@ class GooglePlayIntegrityConfigurationTest {
 	}
 
 	@Test
-	void underProductionProfilesWithoutTheRealVerifierOneWarningSaysGuestsAreRefused() {
+	void underProductionProfilesWithoutTheRealVerifierStartupSucceedsAndOneLineSaysGuestsAreBasic() {
 		for (String profile : new String[] { "prod", "production", "staging" }) {
 			try (CapturedLogs logs = new CapturedLogs()) {
 				runner.withInitializer(c -> c.getEnvironment().setActiveProfiles(profile)).run(context -> {
@@ -238,8 +238,10 @@ class GooglePlayIntegrityConfigurationTest {
 							.isEqualTo(Outcome.UNAVAILABLE);
 				});
 				assertThat(logs.texts().stream()
-						.filter(t -> t.contains("guest sessions are refused") && t.contains("QAL_PLAY_INTEGRITY_ENABLED")))
+						.filter(t -> t.contains("all guests on Android and iOS get the BASIC trial tier")
+								&& t.contains("QAL_PLAY_INTEGRITY_ENABLED")))
 						.as(profile).hasSize(1);
+				assertThat(logs.texts()).as(profile).noneMatch(t -> t.contains("refused"));
 			}
 		}
 	}
