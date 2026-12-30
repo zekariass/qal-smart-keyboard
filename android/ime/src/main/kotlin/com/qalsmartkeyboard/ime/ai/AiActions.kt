@@ -332,7 +332,9 @@ sealed interface AiFailure {
     /**
      * 429 `QUOTA_EXCEEDED`. [resetAtMs] when the allowance renews; [canUpgrade] when the server offered a plan upgrade;
      * [canBuyCredits] when it offered a prepaid credit pack (T8.10; the market sells credits). Credits only: the one link
-     * is "Buy credits"; both: "See plans" and "Buy credits".
+     * is "Buy credits"; both: "See plans" and "Buy credits". Neither (a guest, whom the server never offers a purchase,
+     * or a market where nothing is on sale yet): still "See plans", so the limit always has a next step. The plans screen
+     * is server-driven and asks a guest to sign in before buying.
      */
     data class QuotaExceeded(
         val resetAtMs: Long?,
@@ -344,7 +346,7 @@ sealed interface AiFailure {
         override val link get() = when {
             canUpgrade -> AiLink.UPGRADE
             canBuyCredits -> AiLink.BUY_CREDITS
-            else -> null
+            else -> AiLink.UPGRADE
         }
         override val extraLink get() = if (canUpgrade && canBuyCredits) AiLink.BUY_CREDITS else null
     }

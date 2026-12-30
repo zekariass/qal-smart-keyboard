@@ -175,6 +175,20 @@ class AiUi(val context: Context, val theme: KeyboardTheme) {
         }
     }
 
+    /**
+     * The plans link as a chip that stands out ("See plans" beside the usage pill): the accent fill, bold text in the
+     * on-accent colour and a crown, so it reads as the way to more AI rather than one more option.
+     */
+    fun plansChip(text: CharSequence, click: () -> Unit): TextView = chip(text, glyph = ToolIcon.CROWN, click = click).apply {
+        setTextColor(theme.onAccent)
+        typeface = Typeface.DEFAULT_BOLD
+        setCompoundDrawables(icon(ToolIcon.CROWN, theme.onAccent, 18f), null, null, null)
+        background = GradientDrawable().apply {
+            cornerRadius = 20f * d
+            setColor(theme.accent)
+        }
+    }
+
     /** A 48 dp button: [primary] on the accent fill, else on the key fill. */
     fun button(
         text: CharSequence,

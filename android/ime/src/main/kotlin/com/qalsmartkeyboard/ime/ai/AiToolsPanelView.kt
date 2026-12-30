@@ -254,7 +254,7 @@ class AiToolsPanelView(context: Context) : FrameLayout(context) {
         }
         if (usage != null) row.addView(ui.pill(usage))
         row.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        if (link != null) row.addView(ui.chip(AiMessages.link(context, link)) { onLink(link) })
+        if (link != null) row.addView(ui.plansChip(AiMessages.link(context, link)) { onLink(link) })
         return row
     }
 

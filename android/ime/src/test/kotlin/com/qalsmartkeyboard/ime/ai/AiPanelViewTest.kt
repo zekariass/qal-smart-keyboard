@@ -318,7 +318,9 @@ class AiPanelViewTest {
         val plansOnly = AiFailure.QuotaExceeded(null, canUpgrade = true)
         assertEquals(AiLink.UPGRADE, plansOnly.link)
         assertNull(plansOnly.extraLink)
-        assertNull(AiFailure.QuotaExceeded(null, canUpgrade = false).link)
+        // Nothing offered (a guest, or nothing on sale yet): the plans screen is still the way on.
+        assertEquals(AiLink.UPGRADE, AiFailure.QuotaExceeded(null, canUpgrade = false).link)
+        assertNull(AiFailure.QuotaExceeded(null, canUpgrade = false).extraLink)
         assertEquals("Buy credits", AiMessages.link(ctx, AiLink.BUY_CREDITS))
         assertTrue(AiMessages.failure(ctx, both).contains("Upgrade or buy credits"))
         assertTrue(AiMessages.failure(ctx, creditsOnly).contains("Buy credits for more"))

@@ -508,7 +508,7 @@ class AiToolbarControllerTest {
     @Test fun failuresPointToTheRightPlace() {
         assertEquals(AiLink.UPGRADE, AiFailure.NotEntitled.link)
         assertEquals(AiLink.UPGRADE, AiFailure.QuotaExceeded(null, true).link)
-        assertNull(AiFailure.QuotaExceeded(null, false).link)
+        assertEquals(AiLink.UPGRADE, AiFailure.QuotaExceeded(null, false).link) // nothing offered: the plans screen still
         assertEquals(AiLink.AI_SETTINGS, AiFailure.OnDeviceOnly.link)
         assertEquals(AiLink.AI_SETTINGS, AiFailure.ConsentRequired(null).link)
         assertEquals(AiLink.SIGN_IN, AiFailure.SignInRequired.link)
