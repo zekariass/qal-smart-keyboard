@@ -1486,7 +1486,7 @@ Both are verified server to server before anything is granted. Tests: `ChapaProv
 return URL, valid/forged/duplicate/out-of-order webhooks, failed and mismatching verification, reconciliation,
 idempotency, admin switch). Opt-in live sandbox smoke test (never in CI): with `ARIFPAY_SECRET_KEY` loaded from the
 git-ignored dev secrets file and `QAL_LIVE_SANDBOX=1`,
-`./mvnw -B -ntp -Djava.version=21 -Dit.test=ArifPayLiveSandboxIT -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify`.
+`./mvnw -B -ntp -Dit.test=ArifPayLiveSandboxIT -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify` (JDK 25).
 
 ## Billing: prepaid credit packs and market offerings (T8.10, SD 15.6, ADR 0048 §4)
 
@@ -1661,7 +1661,7 @@ class MyControllerTest { ... }
 
 An undeclared path/status, wrong content type, missing header or body-schema violation fails the `perform(...)` call.
 `OpenApiContractTest` and `ProblemDetailsContractTest` show the validator failing on violating responses.
-Run only these with `./mvnw -Djava.version=21 test -Dtest='OpenApiContractTest,ProblemDetailsContractTest'`.
+Run only these with `./mvnw test -Dtest='OpenApiContractTest,ProblemDetailsContractTest'` (JDK 25).
 Never edit `contracts/openapi.yaml` directly: change the docs copy and run `contracts/sync.sh`.
 
 ## Generated client types (CI)
@@ -1677,7 +1677,7 @@ Android and iOS client generation are added with their own steps (A2.1, I-steps)
 
 ## Build
 
-`./mvnw verify` (CI: Java 25; locally `-Djava.version=21` on JDK 21). `QalSmartKeyboardApplicationTests` needs PostgreSQL at
+`./mvnw verify` (requires JDK 25). `QalSmartKeyboardApplicationTests` needs PostgreSQL at
 `DB_URL` (default `localhost:5434`); `*IT` classes use Testcontainers and need Docker. For local development use
 `infra/scripts/run-backend-dev.sh` (above). Running the application by hand
 (`./mvnw spring-boot:run`) also needs the KMS, OTP secret, SMS provider and access-token key settings above, e.g.

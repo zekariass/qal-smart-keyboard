@@ -60,7 +60,7 @@ One-time developer setup (Windows, macOS or Linux):
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install cargo-ndk
 # Android SDK + NDK 27.1.12297006 (sdkmanager "ndk;27.1.12297006"); ANDROID_HOME must be set
-# JDK 21 for Gradle (not JDK 25)
+# JDK 25 for Gradle
 ```
 
 Then:
