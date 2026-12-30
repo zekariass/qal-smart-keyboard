@@ -5,15 +5,19 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.InstantSource;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Locale;
 
+import javax.sql.DataSource;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Condition;
@@ -27,6 +31,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.client.RestClient;
 
+import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
+import com.github.kagkarlsson.scheduler.task.helper.Tasks;
+import com.github.kagkarlsson.scheduler.task.schedule.Schedules;
+import com.qalsmartkeyboard.platform.crypto.DataKeyRewrap;
 import com.qalsmartkeyboard.platform.crypto.UserDataEncryption;
 import com.qalsmartkeyboard.platform.crypto.kms.Aes256Gcm;
 import com.qalsmartkeyboard.platform.crypto.kms.CloudKeyManagementService;
@@ -37,6 +45,8 @@ import com.qalsmartkeyboard.platform.crypto.kms.LocalDevKeyManagementService;
 import com.qalsmartkeyboard.platform.google.GoogleAccessTokens;
 import com.qalsmartkeyboard.platform.google.GoogleMetadataServerTokens;
 import com.qalsmartkeyboard.platform.google.GoogleServiceAccountTokens;
+
+import io.micrometer.core.instrument.MeterRegistry;
 
 /**
  * Wires the KMS adapter and {@link UserDataEncryption}. Fails closed at startup: no provider, a local KMS in a
@@ -100,6 +110,34 @@ class CryptoConfiguration {
 				InstantSource.system());
 		return new EnvelopeEncryptionService(new JdbcUserDataKeyStore(jdbcClient), keyManagementService, cache,
 				transactionManager, random);
+	}
+
+	/** The KEK re-wrap job (ADR 0005 amendment 2026-12-30); its background thread stops with the context. */
+	@Bean
+	DataKeyRewrap dataKeyRewrap(JdbcClient jdbcClient, DataSource dataSource, KeyManagementService keyManagementService,
+			PlatformTransactionManager transactionManager, CryptoProperties properties,
+			ObjectProvider<MeterRegistry> meters) {
+		CryptoProperties.Rewrap rewrap = properties.rewrap();
+		return new KekRewrapJob(new JdbcUserDataKeyStore(jdbcClient), keyManagementService, transactionManager,
+				new AdvisoryRunLock(dataSource), rewrap.batchSize(), rewrap.batchPause(), meters.getIfAvailable());
+	}
+
+	/** db-scheduler task name of the scheduled re-wrap. */
+	static final String REWRAP_TASK = "crypto-kek-rewrap";
+
+	/**
+	 * The scheduled re-wrap, only with {@code qal.crypto.rewrap.enabled=true}. The task only starts a run on the job's
+	 * own thread, so a long run never holds up the shared db-scheduler thread (outbox and the other tasks).
+	 */
+	@Bean
+	@ConditionalOnProperty(prefix = "qal.crypto.rewrap", name = "enabled", havingValue = "true")
+	RecurringTask<Void> kekRewrapTask(DataKeyRewrap rewrap, CryptoProperties properties) {
+		return Tasks.recurring(REWRAP_TASK, Schedules.cron(properties.rewrap().cron(), ZoneOffset.UTC))
+				.execute((instance, context) -> {
+					if (rewrap.start() == DataKeyRewrap.StartOutcome.ALREADY_RUNNING) {
+						log.info("Scheduled KEK re-wrap not started: a run is going on already");
+					}
+				});
 	}
 
 	static LocalDevKeyManagementService localKms(CryptoProperties.LocalKms settings, Environment environment,
