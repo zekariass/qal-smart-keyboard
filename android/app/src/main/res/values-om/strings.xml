@@ -60,7 +60,7 @@
     <string name="onb_tutorial_title">Yaalaa ilaalaa</string>
     <string name="onb_tutorial_field_label">Zekey qormaachuuf asii barreessaa…</string>
     <string name="onb_tip_phonetic">Arfiiwwan Ge\'ez deeggaraman uumuuf qubee Laatiin barreessaa, fakkeenyaaf selam.</string>
-    <string name="onb_tip_globe_long">Furtuu addunyaa: akkaataa barreessuu afaan ammaa gidduu jijjiiruuf tuqaatii qabadhaa (fakkeenyaaf foonetikii, Fidala fi ABC).</string>
+    <string name="onb_tip_globe_long">Afaanotaa fi haala barreessuu jijjiiruuf 🌐 tuqaatii qabadhaa.</string>
     <string name="onb_tip_space">Furtuu iddoo duwwaa: tarree keessaa afaan filachuuf tuqaatii qabadhaa.</string>
     <string name="onb_finish">Qophii xumuraa</string>
 
@@ -973,7 +973,7 @@
     <string name="pw_credits_note">Bitii yeroo tokko. Homtuu hin haaromfamu, homtuu ofaalan hin murtaa\'u.</string>
     <string name="pw_empty_title">Asitti homaa hin jiru</string>
     <string name="pw_empty_body">Oomishaaleen kun suuqa keessatti ammatti hin jiran. Mee booda irra deebi\'ii yaalaa.</string>
-    <string name="pm_title">Zekey Password Manager</string>
+    <string name="pm_title">Too\'annoo Jechoota Icitii Zekey</string>
     <string name="pm_back">Deebi’i</string>
     <string name="pm_lock">Cufuu</string>
     <string name="pm_create_vault">Vault uumii</string>
@@ -1000,7 +1000,7 @@
     <string name="pm_choose_website">Marsariitii filadhu</string>
     <string name="pm_add_custom_website">Marsariitii dhuunfaa dabali</string>
     <string name="pm_cancel">Haqa</string>
-    <string name="pm_edit_credential">Odeeffannoo fooyyessi</string>
+    <string name="pm_edit_credential">Seensa fooyyessi</string>
     <string name="pm_website_name">Maqaa marsariitii</string>
     <string name="pm_username">Maqaa fayyadamaa</string>
     <string name="pm_email">Imeelii</string>
@@ -1029,7 +1029,7 @@
     <string name="pm_forgot_password">Jecha icitii guddaa irraanfatteettaa?</string>
     <string name="pm_tab_password">Jecha icitii guddaa</string>
     <string name="pm_tab_recovery_key">Furtuu deebisaa</string>
-    <string name="pm_login_credential">Login</string>
+    <string name="pm_login_credential">Seensa</string>
     <string name="pm_note_title">Mata duree note</string>
     <string name="pm_category">Ramaddii</string>
     <string name="pm_category_social">Miidiyaa hawaasaa</string>
@@ -1040,7 +1040,7 @@
     <string name="pm_category_other">Kan biroo</string>
     <string name="pm_add_to_favourites">Filatamootti dabali</string>
     <string name="pm_open_website">Marsariitii banaa</string>
-    <string name="pm_delete_credential_title">Credential kana haquu?</string>
+    <string name="pm_delete_credential_title">Seensa kana haquu?</string>
     <string name="pm_delete_credential_body">%1$s Nageenya keessatti gara «Dhiyeenya haqaman» deema. Achitti guyyaa 30f deebisuu dandeessa.</string>
     <string name="pm_include_uppercase">Qubee guddaa (A-Z) dabali</string>
     <string name="pm_include_lowercase">Qubee xiqqaa (a-z) dabali</string>
@@ -1058,7 +1058,7 @@
     <string name="pm_export_subtitle">Vault kee ergi (icitaan)</string>
     <string name="pm_delete_vault_subtitle">Vault fi daataa hunda gosumaa haquu</string>
     <string name="pm_delete_vault_dialog_title">Vault haquu?</string>
-    <string name="pm_delete_vault_dialog_body">Kun vault icitii fi credentials kuufaman meeshaalee hunda irraa gosumaa haqa. Kuni deebi’ee hin ta’u.</string>
+    <string name="pm_delete_vault_dialog_body">Kun vault icitii kee fi seensota kuufaman hunda meeshaalee hunda irraa dhaabbataan haqa. Kun deebi’ee hin fidamu.</string>
     <string name="pm_check_length">Yoo xiqqaate qubee 10</string>
     <string name="pm_check_case_mix">Qubee guddaa fi xiqqaa wal maki</string>
     <string name="pm_check_numbers_symbols">Lakkoofsa ykn mallattoo dabali</string>
@@ -1066,7 +1066,7 @@
     <string name="pm_recovery_safe_place">Bakka nageenya qabeessaatti kuusi, fakkeenyaaf password manager ykn offline.</string>
     <string name="pm_website">Marsariitii</string>
     <string name="pm_unlock_zekey">Zekey banaa</string>
-    <string name="pm_autofill_unlock_subtitle">Credentials kee autofill gochuuf isii ta’uu mirkaneessi.</string>
+    <string name="pm_autofill_unlock_subtitle">Seensota kee guutuuf eenyummaa kee mirkaneessi.</string>
     <string name="pm_unlock_with_biometrics">Baayomeetriin banaa</string>
     <string name="pm_choose_type_later">Tarkaanfii itti aanuutti login fi secure note gidduu filachuu ni dandeessa.</string>
     <string name="pm_passwords_too_short">Yoo xiqqaate qubee 10 fayyadami</string>
@@ -1288,7 +1288,7 @@
     <string name="pd_add_word_label">Jecha</string>
     <string name="pd_add_language_label">Afaan</string>
     <string name="pd_add_confirm">Dabali</string>
-    <string name="pd_add_error">Jechi kun dabalamuu hin danda\'u. Jecha tokko malee iddoo duwwaa hin fayyadamin.</string>
+    <string name="pd_add_error">Jecha kana dabaluun hin danda\'amu. Jecha tokko qofa, iddoo duwwaa malee fayyadami.</string>
     <string name="pd_mine_empty_title">Jechoonni kee mataa kee ammaaf hin jiran</string>
     <string name="pd_mine_empty_body">Maqaawwanii fi jechoota kiibordiin akka beeku barbaaddu dabali.</string>
     <string name="pd_learned_empty_title">Hanga ammaatti homtuu hin baratamne</string>
