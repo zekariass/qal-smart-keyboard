@@ -975,7 +975,7 @@
     <string name="pw_empty_body">እዚኣቶም ምርትታት ክሳድ ኣብ ድኳን የይርከቡን። በጽባሕ እንደገና ይፈትሹ።</string>
     <string name="pm_title">ናይ Zekey መሕለፊ ቃል ኣመሓዳሪ</string>
     <string name="pm_back">ተመለስ</string>
-    <string name="pm_lock">መንታ</string>
+    <string name="pm_lock">ቆልፍ</string>
     <string name="pm_create_vault">ካዝና ፍጠር</string>
     <string name="pm_unlock_existing">ዝህሉ ካዝና ክፈት</string>
     <string name="pm_setup_title">ዋና መሕለፊ ቃልካ ኣዳሉ</string>
@@ -1012,7 +1012,7 @@
     <string name="pm_copy">ቅዳ</string>
     <string name="pm_reveal_password">መሕለፊ ቃል አርኢ</string>
     <string name="pm_edit">አስተካክል</string>
-    <string name="pm_delete">ሰርዝ</string>
+    <string name="pm_delete">ደምስስ</string>
     <string name="pm_generator_title">የመሕለፊ ቃል ፍጠሪ</string>
     <string name="pm_length">ርዝመት: %1$d</string>
     <string name="pm_regenerate">እንደገና ፍጠር</string>

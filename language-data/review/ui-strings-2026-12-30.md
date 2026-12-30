@@ -15,11 +15,15 @@ To correct a draft, edit the string in `android/<module>/src/main/res/values-<la
 | String name | English | Draft | Notes |
 |---|---|---|---|
 | `onb_tip_globe_long` (app) | Long-press 🌐 to switch languages and typing modes. | ቋንቋዎችንና የአጻጻፍ ዘዴዎችን ለመቀየር 🌐 ን ተጭነው ይያዙ። | Stale: English was rewritten; the old text described the old globe key behaviour. |
+| `pm_lock` (app) | Lock | ቆልፍ | Wrong meaning: was "መንታ" ("twin"). |
+| `pm_cancel` (app) | Cancel | ይቅር | Wrong meaning: was "ሰርዝ", the same word as Delete; "ይቅር" matches pd_cancel. |
 
 ## Tigrinya (ti)
 
 | String name | English | Draft | Notes |
 |---|---|---|---|
+| `pm_lock` (app) | Lock | ቆልፍ | Wrong meaning: was "መንታ" ("twin"). |
+| `pm_delete` (app) | Delete | ደምስስ | Wrong meaning: was "ሰርዝ" ("cancel"), the same word as Cancel; "ደምስስ" matches the other vault delete strings. |
 | `onb_tip_globe_long` (app) | Long-press 🌐 to switch languages and typing modes. | ቋንቋታትን ኣገባብ ኣጻጽሓፍን ንምቕያር 🌐 ጸቒጥኩም ሓዙ። | Stale: English was rewritten; the old text described the old globe key behaviour. |
 | `pm_title` (app) | Zekey Password Manager | ናይ Zekey መሕለፊ ቃል ኣመሓዳሪ | Untranslated copy: Unsure: was English. Amharic translates it. If this is a product name, keep the English. |
 | `pm_edit_credential` (app) | Edit login | መእተዊ ኣስተኻኽል | Stale: "credential" became "login"; the old text was also Amharic, not Tigrinya. |
@@ -56,3 +60,7 @@ To correct a draft, edit the string in `android/<module>/src/main/res/values-<la
 | `pm_autofill_unlock_subtitle` (app) | Verify it's you to fill your logins. | Seensota kee guutuuf eenyummaa kee mirkaneessi. | Stale: "credentials" became "logins". |
 | `acct_menu_backup_summary` (app) | Your vault, encrypted and synced | Kuusaan kee, icciitiin cufamee walsimsiifame | Wrong meaning: "synced" was missing. |
 | `pd_add_error` (app) | This word cannot be added. Use one word, without spaces. | Jecha kana dabaluun hin danda'amu. Jecha tokko qofa, iddoo duwwaa malee fayyadami. | Wrong meaning: Second sentence was garbled. |
+
+## Still worth a native pass
+
+The older strings were not read for meaning. Some older Tigrinya vault strings look like Amharic rather than Tigrinya.
