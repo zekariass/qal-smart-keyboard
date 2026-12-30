@@ -112,6 +112,20 @@ attempts per run). `:ime` has no network code; the updater and the IME talk only
 `android/ime/README.md`). Nothing but file names, resource ids and reason codes is logged. Needs a device: the real WorkManager
 scheduling and constraints.
 
+## Release shrinking (R8)
+Release builds remove unused code and resources and rename the rest (`isMinifyEnabled`, `isShrinkResources`). Nothing to do
+for a normal change. Two things matter:
+
+- **Debug works, release crashes** (`ClassNotFoundException`, `NoSuchMethodError`, `UnsatisfiedLinkError`, a serializer error):
+  something is reached only by reflection or JNI. Add a keep rule to `proguard-rules.pro`. To confirm R8 is the cause, set
+  `isMinifyEnabled = false` and `isShrinkResources = false` for one build.
+- **`mapping.txt`** turns renamed stack traces back into real names. It is written to
+  `app/build/outputs/mapping/playRelease/mapping.txt` (and `directRelease/`) and is overwritten by the next build, so keep a
+  copy of each release you publish (Play picks up the one inside an `.aab` by itself). For Sentry, the release build prints
+  the exact `sentry-cli upload-proguard --uuid ... mapping.txt` command; run it once per release, from `android/`. The id
+  depends on the flavour and `versionCode`, so raise `versionCode` for every release. To read a trace by hand:
+  `retrace mapping.txt trace.txt` (part of the Android SDK command-line tools).
+
 ## Tests
 `./gradlew :app:testPlayDebugUnitTest :app:testDirectDebugUnitTest` (from `android/`; `testDebugUnitTest` skips the flavoured app tests): step rules, IME status parsing, language draft rules and the whole new-user
 flow over a real DataStore on a temp file (including restart persistence of the completed flag and the language choice).

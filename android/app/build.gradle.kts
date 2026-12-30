@@ -1,5 +1,6 @@
 import java.net.URI
 import java.util.Properties
+import java.util.UUID
 
 plugins {
     alias(libs.plugins.android.application)
@@ -26,6 +27,7 @@ plugins {
 //   qal.releaseKeyPassword / QAL_RELEASE_KEY_PASSWORD
 //   qal.unsignedRelease            true: the release artifact is deliberately left unsigned (signed by a later step)
 // A release artifact is refused (task checkReleaseConfig) while any deployment value is missing or a placeholder.
+// Release builds are shrunk and renamed by R8 (rules: proguard-rules.pro; mapping and Sentry upload: README.md).
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.isFile) f.inputStream().use { load(it) }
@@ -85,7 +87,19 @@ abstract class CheckReleaseConfig : DefaultTask() {
     }
 }
 
-val checkReleaseConfig = tasks.register<CheckReleaseConfig>("checkReleaseConfig") { problems.set(releaseProblems) }
+// Sentry matches a crash to its R8 mapping.txt by this id: fixed per flavour and versionCode, so raise versionCode
+// for every release. It is in the manifest (io.sentry.proguard-uuid); checkReleaseConfig prints the upload command.
+fun sentryProguardUuid(flavor: String, versionCode: Int?): String =
+    UUID.nameUUIDFromBytes("com.qalsmartkeyboard.app:$flavor:$versionCode".toByteArray()).toString()
+
+val checkReleaseConfig = tasks.register<CheckReleaseConfig>("checkReleaseConfig") {
+    problems.set(releaseProblems)
+    val uploads = listOf("play", "direct").map { flavor ->
+        "sentry-cli upload-proguard --uuid ${sentryProguardUuid(flavor, android.defaultConfig.versionCode)} " +
+            "app/build/outputs/mapping/${flavor}Release/mapping.txt"
+    }
+    doLast { logger.lifecycle("After building, upload the mapping to Sentry (run in android/):\n " + uploads.joinToString("\n ")) }
+}
 // Every task that yields a release artifact depends on the check; it runs before the release build starts. Debug builds
 // and unit tests are not affected.
 tasks.matching { it.name.matches(Regex("(assemble|bundle|package|install)(Play|Direct)?Release(Bundle|UniversalApk)?")) }
@@ -133,10 +147,12 @@ android {
     productFlavors {
         create("play") {
             dimension = "distribution"
+            manifestPlaceholders["sentryProguardUuid"] = sentryProguardUuid(name, defaultConfig.versionCode)
             buildConfigField("String", "REVENUECAT_ANDROID_KEY", quoted(revenuecatKey))
         }
         create("direct") {
             dimension = "distribution"
+            manifestPlaceholders["sentryProguardUuid"] = sentryProguardUuid(name, defaultConfig.versionCode)
             // No store SDK in the direct APK (the :billing-play module is play-only).
             buildConfigField("String", "REVENUECAT_ANDROID_KEY", quoted(""))
         }
@@ -164,7 +180,8 @@ android {
             // configure: checkReleaseConfig refuses to build an artifact with it.
             buildConfigField("String", "API_BASE_URL", quoted(deployProp("qal.apiBaseUrl") ?: "https://api.qalsmartkeyboard.example"))
             buildConfigField("boolean", "MOCK_ATTESTATION", "false")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
