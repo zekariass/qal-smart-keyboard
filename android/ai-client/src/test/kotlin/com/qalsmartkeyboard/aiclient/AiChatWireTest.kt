@@ -21,7 +21,6 @@ import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -202,7 +201,7 @@ class AiChatWireTest {
         val credits = quota("""[{"type":"CREDIT_PACK","productCode":"CREDITS_100"}]""")
         assertFalse(credits.canUpgrade)
         assertEquals(AiLink.BUY_CREDITS, credits.link)
-        assertNull(quota("[]").link)
+        assertEquals(AiLink.UPGRADE, quota("[]").link) // nothing offered: the plans screen still
     }
 
     @Test fun thePlanHintKnowsAiChat() {

@@ -25,7 +25,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -318,7 +317,7 @@ class ServerAiActionsTest {
         val none = quota("[]")
         assertFalse(none.canUpgrade)
         assertFalse(none.canBuyCredits)
-        assertNull(none.link)
+        assertEquals(AiLink.UPGRADE, none.link) // nothing offered: the plans screen still
     }
 
     @Test fun serverCodesMapToToolbarStates() {
