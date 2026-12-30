@@ -33,7 +33,8 @@ import tools.jackson.databind.node.ObjectNode;
  * <li>{@code POST {api}/v1/{keyName}:encrypt} with {@code plaintext}, {@code additionalAuthenticatedData} =
  * {@link KmsContext#canonicalBytes} of the context, and their CRC32C. The answer must name a version of this key,
  * confirm both checksums ({@code verifiedPlaintextCrc32c}, {@code verifiedAdditionalAuthenticatedDataCrc32c}) and carry
- * a {@code ciphertextCrc32c} that matches the ciphertext.</li>
+ * a {@code ciphertextCrc32c} that matches the ciphertext. The version it names is the key version of the wrap
+ * ({@link #encryptReportingVersion}).</li>
  * <li>{@code POST {api}/v1/{keyName}:decrypt} with {@code ciphertext}, the same AAD, and their CRC32C (Google refuses a
  * mismatch). The answer's {@code plaintextCrc32c} must match the plaintext.</li>
  * <li>{@code keyName} is a CryptoKey ({@code projects/../locations/../keyRings/../cryptoKeys/..}); Cloud KMS uses the
@@ -116,6 +117,15 @@ public final class GoogleCloudKmsClient implements CloudKmsClient {
 
 	@Override
 	public byte[] encrypt(String keyName, byte[] plaintext, Map<String, String> context) {
+		return encryptReportingVersion(keyName, plaintext, context).ciphertext();
+	}
+
+	/**
+	 * The answer's {@code name} is the CryptoKeyVersion that encrypted; it is returned as the key version when it is a
+	 * version of {@code keyName} ({@code null} if Google named only the key).
+	 */
+	@Override
+	public Encrypted encryptReportingVersion(String keyName, byte[] plaintext, Map<String, String> context) {
 		checkKeyName(keyName);
 		byte[] aad = KmsContext.canonicalBytes(context);
 		ObjectNode request = JSON.createObjectNode();
@@ -140,7 +150,9 @@ public final class GoogleCloudKmsClient implements CloudKmsClient {
 		if (crc == null || crc != crc32c(ciphertext)) {
 			throw fail("encrypt", "crc_mismatch");
 		}
-		return ciphertext;
+		String version = name.startsWith(keyName + "/cryptoKeyVersions/")
+				&& name.length() <= WrappedKey.MAX_KEY_VERSION_LENGTH ? name : null;
+		return new Encrypted(ciphertext, version);
 	}
 
 	@Override

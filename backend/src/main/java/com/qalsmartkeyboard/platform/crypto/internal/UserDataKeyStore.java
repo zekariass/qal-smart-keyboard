@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.platform.crypto.internal;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +16,10 @@ interface UserDataKeyStore {
 
 	/** One {@code user_data_keys} row; {@code wrapped} is {@code null} for a DESTROYED row. */
 	record KeyRecord(int keyVersion, KeyStatus status, WrappedKey wrapped) {
+	}
+
+	/** A non-destroyed row as the KEK re-wrap job sees it: row id, owner, data key version and wrapped key. */
+	record WrappedRow(UUID id, UUID userId, int keyVersion, WrappedKey wrapped) {
 	}
 
 	/** All rows of the user, ordered by key version. */
@@ -42,4 +47,22 @@ interface UserDataKeyStore {
 	 * for it later. Does nothing if the user does not exist. Returns the number of rows inserted.
 	 */
 	int insertShredMarker(UUID userId);
+
+	/**
+	 * Up to {@code limit} non-destroyed rows whose {@code kms_key_version} is not {@code keyVersion} (an unknown,
+	 * {@code NULL}, version counts as not), with a row id after {@code afterId}, ordered by row id (keyset paging).
+	 */
+	List<WrappedRow> findNotWrappedUnder(String keyVersion, UUID afterId, int limit);
+
+	/**
+	 * Replaces the wrapped key of row {@code rowId} only if the row is not destroyed and still holds {@code expected}
+	 * (same KEK id and bytes): an optimistic check, so a concurrent change (a shred, another re-wrap) is never
+	 * overwritten. Requires {@link #lockUser} of the row's user in the same transaction.
+	 *
+	 * @return whether the row changed
+	 */
+	boolean replaceWrapped(UUID rowId, WrappedKey expected, WrappedKey replacement);
+
+	/** Non-destroyed rows per {@code kms_key_version}; the {@code null} key counts rows whose version is not known. */
+	Map<String, Long> countByKeyVersion();
 }

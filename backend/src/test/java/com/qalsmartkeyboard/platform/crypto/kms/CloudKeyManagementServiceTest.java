@@ -16,7 +16,7 @@ class CloudKeyManagementServiceTest {
 	private static final String KEY = "projects/p/locations/l/keyRings/r/cryptoKeys/user-dek";
 
 	/** Records calls; "encrypts" by prefixing the key name so decrypt can check it. */
-	static final class RecordingClient implements CloudKmsClient {
+	static class RecordingClient implements CloudKmsClient {
 		final List<String> calls = new ArrayList<>();
 		boolean fail;
 
@@ -46,10 +46,24 @@ class CloudKeyManagementServiceTest {
 
 		WrappedKey wrapped = kms.wrap(new byte[] { 1, 2 }, Map.of("userId", "u"));
 		assertThat(wrapped.kmsKeyId()).isEqualTo(KEY);
+		assertThat(wrapped.keyVersion()).as("a client that does not report versions").isNull();
 		assertThat(kms.activeKeyId()).isEqualTo(KEY);
 
 		kms.unwrap(new WrappedKey("arn:aws:kms:old-key", wrapped.ciphertext()), Map.of("userId", "u"));
 		assertThat(client.calls).containsExactly("encrypt " + KEY + " u", "decrypt arn:aws:kms:old-key u");
+	}
+
+	@Test
+	void theKeyVersionTheClientReportsIsKeptWithTheWrappedKey() {
+		RecordingClient client = new RecordingClient() {
+			@Override
+			public Encrypted encryptReportingVersion(String keyName, byte[] plaintext, Map<String, String> context) {
+				return new Encrypted(encrypt(keyName, plaintext, context), keyName + "/cryptoKeyVersions/7");
+			}
+		};
+		WrappedKey wrapped = new CloudKeyManagementService(client, KEY).wrap(new byte[] { 1 }, Map.of("userId", "u"));
+		assertThat(wrapped.keyVersion()).isEqualTo(KEY + "/cryptoKeyVersions/7");
+		assertThat(wrapped.toString()).contains("cryptoKeyVersions/7").doesNotContain("[1]");
 	}
 
 	@Test

@@ -33,6 +33,7 @@ class LocalDevKeyManagementServiceTest {
 		WrappedKey wrapped = kms.wrap(dek, CONTEXT);
 
 		assertThat(wrapped.kmsKeyId()).isEqualTo("local:test");
+		assertThat(wrapped.keyVersion()).as("one KEK version: the key id").isEqualTo("local:test");
 		assertThat(wrapped.ciphertext()).hasSize(1 + 12 + 32 + 16);
 		assertThat(wrapped.ciphertext()[0]).isEqualTo(LocalDevKeyManagementService.FORMAT_V1);
 		assertThat(Collections.indexOfSubList(asList(wrapped.ciphertext()), asList(dek))).isEqualTo(-1);
