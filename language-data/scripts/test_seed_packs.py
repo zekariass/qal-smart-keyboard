@@ -1,4 +1,4 @@
-"""L1.3 tests: size budgets (SD 17.1), shipped assets consistent with the index, DRAFT status,
+"""L1.3 tests: size budgets (SD 17.1), shipped assets consistent with the index, honest review status,
 and no private key material in the shipped files. Run: python language-data/scripts/test_seed_packs.py"""
 import json
 import shutil
@@ -42,13 +42,15 @@ class ShippedAssets(unittest.TestCase):
     def test_android_assets_exist_and_match_index(self):
         for t in sp.targets():
             index = json.loads((t / sp.INDEX).read_text("utf-8"))
-            self.assertEqual(index["status"], "DRAFT_UNVERIFIED")
-            self.assertIs(index["userExposable"], False)
+            self.assertEqual(index["status"], "NOT_NATIVE_REVIEWED")
+            self.assertIs(index["userExposable"], True)
             langs = {p["languageCode"] for p in index["packs"]}
             self.assertEqual(langs, {"am", "ti", "om", "en", "mul"})
             for p in index["packs"]:
                 self.assertEqual(p["releaseChannel"], "INTERNAL")
-                self.assertEqual(p["status"], "DRAFT_UNVERIFIED")
+                self.assertEqual(p["status"], "NOT_NATIVE_REVIEWED")
+                if p["resourceType"] in sp.DATA_ARTIFACTS:
+                    self.assertEqual((p["licenseCode"], p["version"]), (sp.DATA_LICENCE, sp.DATA_VERSION))
                 self.assertTrue((t / p["file"]).is_file())
 
     def test_check_passes_and_budgets_hold(self):
@@ -79,6 +81,23 @@ class ShippedAssets(unittest.TestCase):
         for name, _, _, _, inputs in sp.pack_table():
             for _, _, code, _ in inputs:
                 bp.check_license(code, lic, name)
+
+
+class WordListSources(unittest.TestCase):
+    """Every raw source is recorded with its licence and attribution (N10)."""
+
+    def test_sources_are_allow_listed_and_attributed(self):
+        lic = bp.load_licenses()
+        records = sp.source_records()
+        self.assertEqual({r["languageCode"] for r in records}, {"am", "ti", "om", "en"})
+        for r in records:
+            bp.check_license(r["licenseCode"], lic, r["file"])
+            self.assertTrue(r["attribution"] and r["url"].startswith("https://") and len(r["sha256"]) == 64, r["file"])
+
+    def test_every_data_pack_names_its_sources(self):
+        for name, lang, rtype, _, inputs in sp.pack_table():
+            if rtype in sp.DATA_ARTIFACTS:
+                self.assertEqual(len(inputs), 1 + sum(r["languageCode"] == lang for r in sp.source_records()), name)
 
 
 class RulePacks(unittest.TestCase):

@@ -10,9 +10,9 @@ use qal_keyboard_core::{
 };
 use std::sync::Arc;
 
-const OM_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/om.lexicon.qlx");
-const OM_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/om.bigrams.qbg");
-const AM_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/am.lexicon.qlx");
+const OM_LEXICON: &[u8] = include_bytes!("fixtures/seed/om.lexicon.qlx");
+const OM_BIGRAMS: &[u8] = include_bytes!("fixtures/seed/om.bigrams.qbg");
+const AM_LEXICON: &[u8] = include_bytes!("fixtures/seed/am.lexicon.qlx");
 
 fn pack_of(lang: &str, rt: ResourceType, artifact: &[u8]) -> Vec<u8> {
     let mut f = fields("0.1.0");

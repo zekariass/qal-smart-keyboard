@@ -1,0 +1,106 @@
+{
+ "format": "qal-wordlist-sources",
+ "formatVersion": 1,
+ "sources": [
+  {
+   "file": "scowl.tar.gz",
+   "languageCode": "en",
+   "url": "https://downloads.sourceforge.net/wordlist/scowl-2020.12.07.tar.gz",
+   "licenseCode": "LicenseRef-SCOWL",
+   "attribution": "SCOWL 2020.12.07, Copyright 2000-2018 Kevin Atkinson (http://wordlist.aspell.net/)",
+   "bytes": 2569810,
+   "sha256": "5587667caa20c4891390c2d42dbb4d5c4c3f41bee77af1457ece3ba23fb859cc",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "simplewiki.xml.bz2",
+   "languageCode": "en",
+   "url": "https://dumps.wikimedia.org/simplewiki/20261201/simplewiki-20261201-pages-articles.xml.bz2",
+   "licenseCode": "CC-BY-SA-4.0",
+   "attribution": "Text of Simple English Wikipedia, by its contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); words and word pairs counted from it",
+   "bytes": 62914560,
+   "sha256": "2ae106705c2fd65b6805532ab7b6b2a42c0f3ba0850d2ed1bfe43ca52cdd5449",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "tatoeba-eng.tsv.bz2",
+   "languageCode": "en",
+   "url": "https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2",
+   "licenseCode": "CC-BY-2.0-FR",
+   "attribution": "Tatoeba English sentences (https://tatoeba.org), by its contributors, CC BY 2.0 FR",
+   "bytes": 24998191,
+   "sha256": "97eeb4cdb9ea60c4c90501fbf50b39896e2effa99bf44690da876e5b74f83ebf",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "madlad-am.jsonl.gz",
+   "languageCode": "am",
+   "url": "https://huggingface.co/datasets/allenai/MADLAD-400/resolve/9d886a76bd8fa69b294f2dd3843dacb8388ee5a5/data/am/am_clean_0000.jsonl.gz",
+   "licenseCode": "CC-BY-4.0",
+   "attribution": "MADLAD-400 (Amharic, clean), Kudugunta et al. 2023, Google Research / Ai2, CC BY 4.0 (https://huggingface.co/datasets/allenai/MADLAD-400); built from Common Crawl web text",
+   "bytes": 73400320,
+   "sha256": "0f2a537f98159f472dfb7b04daef9968ae13e5e9a1559607c481560fe8e65066",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "amwiki.xml.bz2",
+   "languageCode": "am",
+   "url": "https://dumps.wikimedia.org/amwiki/20261201/amwiki-20261201-pages-articles.xml.bz2",
+   "licenseCode": "CC-BY-SA-4.0",
+   "attribution": "Text of Amharic Wikipedia, by its contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); words and word pairs counted from it",
+   "bytes": 9422620,
+   "sha256": "8c1d2632b404273d6dafd2f7fbc8cd4b662d8f46a91d87dd20af334f16abb24a",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "madlad-ti.jsonl.gz",
+   "languageCode": "ti",
+   "url": "https://huggingface.co/datasets/allenai/MADLAD-400/resolve/9d886a76bd8fa69b294f2dd3843dacb8388ee5a5/data/ti/ti_clean_0000.jsonl.gz",
+   "licenseCode": "CC-BY-4.0",
+   "attribution": "MADLAD-400 (Tigrinya, clean), Kudugunta et al. 2023, Google Research / Ai2, CC BY 4.0 (https://huggingface.co/datasets/allenai/MADLAD-400); built from Common Crawl web text",
+   "bytes": 32446287,
+   "sha256": "b52f0d3c6d89b8fae148038300f45f7704ec5367d63e9d6099c40434a713f2ff",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "tiwiki.xml.bz2",
+   "languageCode": "ti",
+   "url": "https://dumps.wikimedia.org/tiwiki/20261201/tiwiki-20261201-pages-articles.xml.bz2",
+   "licenseCode": "CC-BY-SA-4.0",
+   "attribution": "Text of Tigrinya Wikipedia, by its contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); words and word pairs counted from it",
+   "bytes": 1327193,
+   "sha256": "36fd768183221bde671214d519f5ee57efd4805bdff38fbd0d68ffcf124ce653",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "tatoeba-tir.tsv.bz2",
+   "languageCode": "ti",
+   "url": "https://downloads.tatoeba.org/exports/per_language/tir/tir_sentences.tsv.bz2",
+   "licenseCode": "CC-BY-2.0-FR",
+   "attribution": "Tatoeba Tigrinya sentences (https://tatoeba.org), by its contributors, CC BY 2.0 FR",
+   "bytes": 89709,
+   "sha256": "5cd4093bf325102cfff3eb9ff86a6bb1c27bf2708d5326359cf6b26fa107240b",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "madlad-om.jsonl.gz",
+   "languageCode": "om",
+   "url": "https://huggingface.co/datasets/allenai/MADLAD-400/resolve/9d886a76bd8fa69b294f2dd3843dacb8388ee5a5/data/om/om_clean_0000.jsonl.gz",
+   "licenseCode": "CC-BY-4.0",
+   "attribution": "MADLAD-400 (Afaan Oromoo, clean), Kudugunta et al. 2023, Google Research / Ai2, CC BY 4.0 (https://huggingface.co/datasets/allenai/MADLAD-400); built from Common Crawl web text",
+   "bytes": 31928221,
+   "sha256": "ad80e759be2ae6585c595a01a336ebceb15dd2e558fb3e7eb71c0bb118d9d342",
+   "retrieved": "2026-12-30"
+  },
+  {
+   "file": "omwiki.xml.bz2",
+   "languageCode": "om",
+   "url": "https://dumps.wikimedia.org/omwiki/20261201/omwiki-20261201-pages-articles.xml.bz2",
+   "licenseCode": "CC-BY-SA-4.0",
+   "attribution": "Text of Afaan Oromoo Wikipedia, by its contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); words and word pairs counted from it",
+   "bytes": 2835570,
+   "sha256": "537c9f4ae8a198c3fc02f2658037f436666806775c0c76b3d7e8545233e3459c",
+   "retrieved": "2026-12-30"
+  }
+ ]
+}

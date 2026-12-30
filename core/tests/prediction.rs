@@ -14,12 +14,12 @@ use qal_keyboard_core::{
 };
 use std::sync::Arc;
 
-const EN_SEED_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/en.lexicon.qlx");
-const EN_SEED_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/en.bigrams.qbg");
-const OM_SEED_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/om.lexicon.qlx");
-const OM_SEED_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/om.bigrams.qbg");
-const AM_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/am.lexicon.qlx");
-const AM_BIGRAMS: &[u8] = include_bytes!("../../language-data/seed/artifacts/am.bigrams.qbg");
+const EN_SEED_LEXICON: &[u8] = include_bytes!("fixtures/seed/en.lexicon.qlx");
+const EN_SEED_BIGRAMS: &[u8] = include_bytes!("fixtures/seed/en.bigrams.qbg");
+const OM_SEED_LEXICON: &[u8] = include_bytes!("fixtures/seed/om.lexicon.qlx");
+const OM_SEED_BIGRAMS: &[u8] = include_bytes!("fixtures/seed/om.bigrams.qbg");
+const AM_LEXICON: &[u8] = include_bytes!("fixtures/seed/am.lexicon.qlx");
+const AM_BIGRAMS: &[u8] = include_bytes!("fixtures/seed/am.bigrams.qbg");
 const AM_PROFILE: &[u8] = include_bytes!("../../language-data/profiles/am-phonetic-draft.json");
 const AM_LAYOUT: &[u8] = include_bytes!("../../language-data/layouts/am-fidel-draft.json");
 

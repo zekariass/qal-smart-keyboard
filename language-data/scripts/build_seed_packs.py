@@ -7,11 +7,12 @@ language-data/seed/artifacts/ (QLX1 lexicon, QBG1 bigrams, QLID v1 language-ID m
 --> android/ime/src/main/assets/packs/ and ios/KeyboardExtension/Resources/packs/ (the latter only
 because ios/ exists) plus `seed-packs.json`, the index (key id, public key, hashes, status).
 
-ALL packs are DRAFT / UNVERIFIED (N9): the word lists, bigrams and language-ID seeds are tiny,
-hand-written by the engineering team (LicenseRef-Qal-Original) and NOT native-speaker reviewed
-(human gate G0); frequencies are placeholders. releaseChannel is INTERNAL, which the host must not
-expose to users. Signed with the DEV key only (language-data/keys/dev/, gitignored); production
-signing is the backend publisher's job (B3.2).
+The word lists (seed/wordlists/*.words.tsv) and next-word pairs (seed/bigrams/*.pairs.tsv) come from openly
+licensed text (scripts/build_wordlists.py; sources in seed/sources.json). The keyboard uses them; NO native
+speaker has reviewed them yet (human gate G0, review/*.md). The layouts, phonetic profiles and language-ID
+seeds are hand-written DRAFTs (LicenseRef-Qal-Original). releaseChannel is INTERNAL: these packs are signed
+with the DEV key only (language-data/keys/dev/, gitignored); production signing is the backend publisher's
+job (B3.2).
 
   python language-data/scripts/build_seed_packs.py [--keystore DIR]   build, copy, check budgets
   python language-data/scripts/build_seed_packs.py --check            artifacts fresh, shipped packs
@@ -41,6 +42,11 @@ IOS_DIR = ROOT / "ios" / "KeyboardExtension" / "Resources" / "packs"
 INDEX = "seed-packs.json"
 LANGID_TAGS = ["am", "ti", "om", "en", "am-latn", "ti-latn"]
 QAL = "LicenseRef-Qal-Original"
+# The word lists combine text under CC BY-SA 4.0 (Wikipedia) with more permissive sources: the result is shared alike.
+DATA_LICENCE = "CC-BY-SA-4.0"
+# Version of the dictionary and bigram packs (raise it whenever their content changes).
+DATA_VERSION = "0.2.0"
+SOURCES = SEED / "sources.json"
 
 # resourceId (fixed, lowercase UUID) per pack. Layout ids equal the ones in language-data/sources/.
 IDS = {
@@ -62,8 +68,8 @@ def artifact_jobs():
     """[(artifact file, tool args)]; the tool writes to the output path given to run_artifact_tool."""
     jobs = []
     for lang in ("am", "ti", "om", "en"):
-        jobs.append((ARTIFACTS / (lang + ".lexicon.qlx"), ["lexicon", str(SEED / "wordlists" / (lang + ".seed.tsv"))]))
-        jobs.append((ARTIFACTS / (lang + ".bigrams.qbg"), ["bigrams", str(SEED / "bigrams" / (lang + ".seed.tsv"))]))
+        jobs.append((ARTIFACTS / (lang + ".lexicon.qlx"), ["lexicon", str(SEED / "wordlists" / (lang + ".words.tsv"))]))
+        jobs.append((ARTIFACTS / (lang + ".bigrams.qbg"), ["bigrams", str(SEED / "bigrams" / (lang + ".pairs.tsv"))]))
     langid = ["%s=%s" % (t, LD / "eval" / "langid" / ("train_%s.txt" % t)) for t in LANGID_TAGS]
     jobs.append((ARTIFACTS / "mul.langid.qlid", ["langid"] + langid))
     return jobs
@@ -87,16 +93,42 @@ def generate_artifacts(out_dir):
         run_artifact_tool(args, out_dir / art.name)
 
 
+def source_records():
+    """seed/sources.json: the raw sources the word lists were counted from."""
+    return json.loads(SOURCES.read_text("utf-8"))["sources"]
+
+
+def data_inputs(lang, kind):
+    """The inputs of a dictionary ("words") or bigram ("pairs") pack: the hand-written seed, then every raw source.
+    The raw dumps are not in the repository, so each record hashes the committed list derived from them."""
+    folder, seed_id = ("wordlists", "wordlist") if kind == "words" else ("bigrams", "bigrams")
+    built = SEED / folder / ("%s.%s.tsv" % (lang, kind))
+    inputs = [("%s-seed-%s" % (lang, seed_id), SEED / folder / (lang + ".seed.tsv"), QAL,
+               "%s hand-written everyday words" % lang)]
+    for r in source_records():
+        if r["languageCode"] == lang:
+            inputs.append(("%s-%s-%s" % (lang, kind, r["file"].split(".")[0]), built, r["licenseCode"],
+                           "%s %s from %s" % (lang, kind, r["file"].split(".")[0])))
+    return inputs
+
+
+def source_meta(input_id):
+    """(sourceUrl, attribution) of a data input, or (None, None)."""
+    for r in source_records():
+        lang, name = r["languageCode"], r["file"].split(".")[0]
+        if input_id in ("%s-words-%s" % (lang, name), "%s-pairs-%s" % (lang, name)):
+            return r["url"], r["attribution"]
+    return None, None
+
+
 def pack_table():
     """[(name, languageCode, resourceType, artifact path, [(input id, path, licence, name)])]."""
     rows = []
     for lang in ("am", "ti", "om", "en"):
-        wl = SEED / "wordlists" / (lang + ".seed.tsv")
-        bg = SEED / "bigrams" / (lang + ".seed.tsv")
         rows.append(("%s-dictionary" % lang, lang, "DICTIONARY", ARTIFACTS / (lang + ".lexicon.qlx"),
-                     [("%s-seed-wordlist" % lang, wl, QAL, "%s DRAFT seed word list" % lang)]))
+                     data_inputs(lang, "words")))
         rows.append(("%s-bigrams" % lang, lang, "FREQUENCY_LIST", ARTIFACTS / (lang + ".bigrams.qbg"),
-                     [("%s-seed-bigrams" % lang, bg, QAL, "%s DRAFT seed bigrams" % lang)]))
+                     data_inputs(lang, "pairs")))
     for lang in ("am", "ti"):
         lay = LD / "layouts" / ("%s-fidel-draft.json" % lang)
         rows.append(("%s-keyboard-layout" % lang, lang, "KEYBOARD_LAYOUT", lay,
@@ -108,6 +140,18 @@ def pack_table():
                       "%s DRAFT synthetic language-ID seed words" % t) for t in LANGID_TAGS]
     rows.append(("mul-langid", "mul", "LANGUAGE_ID_MODEL", ARTIFACTS / "mul.langid.qlid", langid_inputs))
     return rows
+
+
+DATA_ARTIFACTS = {"DICTIONARY", "FREQUENCY_LIST"}
+
+
+def input_record(input_id, path, licence, name):
+    record = {"id": input_id, "path": str(path), "licenseCode": licence}
+    url, attribution = source_meta(input_id)
+    for key, value in (("name", name), ("sourceUrl", url), ("attribution", attribution)):
+        if value:
+            record[key] = value
+    return record
 
 
 # Rule artifacts shipped as their JSON source text (layouts, phonetic profiles).
@@ -141,6 +185,7 @@ def write_sources(dir_):
         d = json.loads(f.read_text("utf-8"))
         layout_ids[d["languageCode"]] = d["resourceId"]
     for name, lang, rtype, art, inputs in pack_table():
+        data = rtype in DATA_ARTIFACTS
         if rtype in TEXT_ARTIFACTS:
             copy = text_dir / Path(art).name
             copy.write_bytes(normalized_text(art))
@@ -148,11 +193,10 @@ def write_sources(dir_):
         doc = {
             "format": "qal-pack-source", "formatVersion": 1,
             "resourceId": layout_ids[lang] if rtype == "KEYBOARD_LAYOUT" else IDS[name],
-            "languageCode": lang, "resourceType": rtype, "version": "0.1.0", "platform": "SHARED",
-            "releaseChannel": "INTERNAL", "licenseCode": QAL,
+            "languageCode": lang, "resourceType": rtype, "version": DATA_VERSION if data else "0.1.0",
+            "platform": "SHARED", "releaseChannel": "INTERNAL", "licenseCode": DATA_LICENCE if data else QAL,
             "artifact": {"kind": "file", "path": str(art)},
-            "inputs": [dict(id=i, path=str(p), licenseCode=lic, **({"name": n} if n else {}))
-                       for i, p, lic, n in inputs],
+            "inputs": [input_record(*row) for row in inputs],
         }
         (dir_ / (name + ".source.json")).write_text(
             json.dumps(doc, indent=1, ensure_ascii=False) + "\n", "utf-8", newline="\n")
@@ -204,12 +248,12 @@ def index_doc(out_dir, key_id, pub, table):
             "file": name + ".pack", "languageCode": lang, "resourceType": rtype, "version": m["version"],
             "releaseChannel": m["releaseChannel"], "sizeBytes": len(pack),
             "sha256": hashlib.sha256(pack).hexdigest(), "licenseCode": m["licenseCode"],
-            "datasets": [i[0] for i in inputs], "status": "DRAFT_UNVERIFIED",
+            "datasets": [i[0] for i in inputs], "status": "NOT_NATIVE_REVIEWED",
         })
     return {
         "format": "qal-seed-pack-index", "formatVersion": 1,
-        "status": "DRAFT_UNVERIFIED", "userExposable": False,
-        "reviewRequired": "Native-speaker review (human gate G0) for am, ti, om; none of this content may be shown to users as verified (N9).",
+        "status": "NOT_NATIVE_REVIEWED", "userExposable": True,
+        "reviewRequired": "The keyboard uses these packs. No native speaker has reviewed am, ti or om yet (human gate G0, language-data/review/): do not present them as verified (N9).",
         "signingKeyId": key_id, "signingPublicKeyHex": pub, "signingKeyIsDevOnly": True,
         "packs": sorted(packs, key=lambda p: p["file"]),
     }

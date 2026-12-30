@@ -42,3 +42,31 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
 COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## Word lists and next-word pairs (dictionary and bigram packs)
+
+The packs `*-dictionary.pack` and `*-bigrams.pack` (and the lists in `language-data/seed/`) are counted from the
+sources below. Only words, pairs of words and counts are kept, not the texts. The lists were changed from the sources:
+tokenised, counted, filtered and merged by `language-data/scripts/build_wordlists.py`. Because some sources are
+ShareAlike, **the lists and these packs are offered under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)**. Exact files, hashes and dates:
+`language-data/seed/sources.json`. No source's authors endorse Zekey.
+
+- **Wikipedia** (Simple English, Amharic, Tigrinya, Afaan Oromoo), by the Wikipedia contributors,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), https://dumps.wikimedia.org/
+- **MADLAD-400** (Amharic, Tigrinya, Afaan Oromoo), Kudugunta, Caswell, Zhang, Garcia, Choquette-Choo, Lee, Xin,
+  Kusupati, Stella, Bapna and Firat (2023), Google Research and Ai2,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), https://huggingface.co/datasets/allenai/MADLAD-400.
+  It was built from Common Crawl web text.
+- **Tatoeba** sentences (English, Tigrinya), by the Tatoeba contributors,
+  [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/), https://tatoeba.org/
+- **SCOWL** (Spell Checker Oriented Word Lists) 2020.12.07, http://wordlist.aspell.net/ (English words). Copyright
+  2000-2018 by Kevin Atkinson, with the further notices its parts require, reproduced in full in
+  `language-data/SCOWL-COPYRIGHT.txt`:
+
+  > Permission to use, copy, modify, distribute and sell these word lists, the associated scripts, the output created
+  > from the scripts, and its documentation for any purpose is hereby granted without fee, provided that the above
+  > copyright notice appears in all copies and that both that copyright notice and this permission notice appear in
+  > supporting documentation. Kevin Atkinson makes no representations about the suitability of this array for any
+  > purpose. It is provided "as is" without express or implied warranty.
+

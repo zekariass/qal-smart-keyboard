@@ -436,6 +436,28 @@ The release app is shrunk (R8): unused code is removed and the rest gets short, 
 
 If the release app crashes where a debug build does not, R8 removed something the app needs. Details are in `android/app/README.md`, "Release shrinking (R8)".
 
+## Keyboard word lists
+
+The keyboard ships with large word lists for suggestions, autocorrect and next-word prediction. They are built from openly licensed text, so nothing needs to be bought or set up.
+
+| Language | Words | Next-word pairs |
+| --- | --- | --- |
+| English | 92,343 | 85,375 |
+| Amharic | 100,000 | 82,369 |
+| Tigrinya | 70,000 | 40,005 |
+| Afaan Oromoo | 60,000 | 50,004 |
+
+The sources are SCOWL, Wikipedia (Simple English, am, ti, om), Tatoeba and MADLAD-400. They add about 3.5 MB to the download. The app names them on its About page, and `THIRD_PARTY_NOTICES.md` holds the attribution the licences ask for.
+
+Amharic and Tigrinya are never auto-corrected, only suggested. Oromo autocorrect is off until a native speaker has checked the list.
+
+Two checks remain before launch:
+
+1. **Native speakers.** Ask one person per language to read `language-data/review/am-top300.md` (and `ti`, `om`, `en`). They mark misspellings, words from other languages, leftovers from web pages, and words that should never be suggested. Send the marked files back, and the lists are rebuilt.
+2. **Licences.** Some sources are CC BY-SA, which means the word lists themselves must stay shareable under the same licence (this is already stated). If you use a lawyer for the store listing or privacy policy, ask them to look at `language-data/licenses.json` too.
+
+How to rebuild the lists is in `language-data/README.md`.
+
 ## Testing on your phone before launch
 
 Test every flow with sandbox accounts first, on a local server on your computer, then once more against the real server with the internal testing build.
@@ -516,6 +538,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] Production ad profiles, placements and reward rules switched on in the admin console
 - [ ] OpenAI and Google Translate keys set; AI spending limit set in the OpenAI dashboard
 - [ ] Sentry DSNs in app and server
+- [ ] Word lists checked by a native speaker of am, ti and om; licences looked at
 
 **Release build**
 

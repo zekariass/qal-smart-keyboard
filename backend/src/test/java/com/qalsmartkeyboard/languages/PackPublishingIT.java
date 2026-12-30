@@ -65,7 +65,7 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code seed-packs.json}) and packs built here with test keys.
  */
 @SpringBootTest(properties = { "qal.outbox.dispatcher-enabled=false",
-		"qal.languages.publishing.max-container-bytes=200000" })
+		"qal.languages.publishing.max-container-bytes=2000000" })
 @AutoConfigureMockMvc
 @ContractValidated
 @Testcontainers
@@ -155,7 +155,7 @@ class PackPublishingIT {
 	void seedPackGoesFromUploadThroughStageAndPublishAndIsDiscoverableAndDownloadable() throws Exception {
 		registerServerKey();
 		registerSeedDevKey();
-		dataset("am-seed-wordlist", "am", "LicenseRef-Qal-Original");
+		dataset("am-seed-wordlist", "am", "CC-BY-SA-4.0");
 		byte[] seedPack = Files.readAllBytes(SEED_PACKS.resolve("am-dictionary.pack"));
 		JsonNode seedIndex = seedEntry("am-dictionary.pack"); // sha256/sizeBytes there describe the .pack file
 		VerifiedPack original = PackVerifier.verify(seedPack, seedKeyRing(), PackLimits.DEFAULT);
@@ -171,7 +171,7 @@ class PackPublishingIT {
 		assertThat(draft.get("sizeBytes").asLong()).isEqualTo(original.artifactLength());
 		assertThat(draft.get("containerSizeBytes").asLong()).isEqualTo(seedIndex.get("sizeBytes").asLong());
 		assertThat(draft.get("signatureKeyId").asString()).isEqualTo(seedKeyId());
-		assertThat(draft.get("licenseCode").asString()).isEqualTo("LicenseRef-Qal-Original");
+		assertThat(draft.get("licenseCode").asString()).isEqualTo("CC-BY-SA-4.0");
 		assertThat(draft.get("artifactUri").asString()).startsWith("s3://" + BUCKET + "/uploads/" + id + "/");
 		assertThat(draft.get("datasetCodes").get(0).asString()).isEqualTo("am-seed-wordlist");
 		// invisible to clients while DRAFT
@@ -197,7 +197,7 @@ class PackPublishingIT {
 		VerifiedPack served = download(betaItems.get(0));
 		assertThat(served.manifest().releaseChannel()).isEqualTo("BETA");
 		assertThat(served.manifest().resourceId()).isEqualTo(id);
-		assertThat(served.manifest().version().toString()).isEqualTo("0.1.0");
+		assertThat(served.manifest().version().toString()).isEqualTo("0.2.0");
 		assertThat(served.manifest().sha256()).isEqualTo(original.manifest().sha256());
 		assertThat(served.artifact()).isEqualTo(original.artifact());
 		assertThat(discover("")).isEmpty(); // STABLE clients do not see BETA
@@ -296,7 +296,7 @@ class PackPublishingIT {
 		expectRejected(upload(pack(doomed, manifest(UUID.randomUUID(), "ti", "DICTIONARY", "1.0.0", "CC0-1.0", artifact),
 				artifact), "ti-words"), 422, "REVOKED_KEY");
 		// too large for the upload limit (200 000 bytes in this test)
-		expectRejected(upload(new byte[200_001], "ti-words"), 413, "TOO_LARGE");
+		expectRejected(upload(new byte[2_000_001], "ti-words"), 413, "TOO_LARGE");
 
 		// the untampered pack is accepted
 		upload(good, "ti-words").andExpect(status().isCreated());

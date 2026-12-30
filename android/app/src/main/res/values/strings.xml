@@ -501,6 +501,10 @@
     <string name="settings_about_version">App version</string>
     <string name="settings_about_core">Core engine</string>
     <string name="settings_about_privacy_notice">Privacy notice</string>
+    <string name="settings_about_word_lists">Word list sources</string>
+    <!-- Attribution required by the licences of the dictionary data (THIRD_PARTY_NOTICES.md). -->
+    <string name="settings_about_word_lists_sources" translatable="false">Wikipedia (CC BY-SA 4.0), MADLAD-400 (CC BY 4.0), Tatoeba (CC BY 2.0 FR), SCOWL © Kevin Atkinson. The word lists are shared under CC BY-SA 4.0.</string>
+    <string name="settings_about_word_lists_url" translatable="false">https://creativecommons.org/licenses/by-sa/4.0/</string>
     <string name="settings_account_signed_in">Signed in</string>
     <string name="settings_account_guest">Guest</string>
     <string name="settings_account_signed_out">Not signed in</string>

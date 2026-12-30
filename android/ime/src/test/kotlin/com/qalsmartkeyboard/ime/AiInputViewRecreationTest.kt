@@ -100,7 +100,8 @@ class AiInputViewRecreationTest {
         s.onCreateInputView()
         for (i in 0 until 100) {
             shadowOf(s.mainLooper).idle()
-            if (s.field<Any>("aiToolbar") != null) break
+            // The word lists load on a background thread; until then keys commit directly and no word is left open.
+            if (s.field<Any>("aiToolbar") != null && s.field<Any>("engine") != null) break
             Thread.sleep(50)
         }
         val info = mailField()
