@@ -13,14 +13,16 @@ import java.util.Objects;
  */
 public record EmailCodeMessage(String to, String code, Duration validity, Kind kind) {
 
-	/** The three e-mail code messages. */
+	/** The e-mail code messages. */
 	public enum Kind {
 		/** A sign-up that must prove control of the mailbox before the account exists. */
 		SIGN_UP,
 		/** An existing account whose address is not verified yet signs in. */
 		VERIFY_EMAIL,
 		/** "Forgot password". */
-		PASSWORD_RESET
+		PASSWORD_RESET,
+		/** The second step of the admin console sign-in, sent to the admin's code address (ADR 0019 amendment). */
+		ADMIN_SIGN_IN
 	}
 
 	public EmailCodeMessage {

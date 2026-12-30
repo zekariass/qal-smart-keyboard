@@ -85,6 +85,16 @@ public class AdminAccess {
 		return actor;
 	}
 
+	/** Whether the admin surface is on ({@code qal.admin.enabled}). */
+	public boolean enabled() {
+		return enabled;
+	}
+
+	/** Whether the user is a registered, active account holding at least one unexpired admin role. */
+	public boolean isAdmin(UUID userId) {
+		return userId != null && !permissions(userId).isEmpty();
+	}
+
 	private Set<String> permissions(UUID userId) {
 		List<String> rows = jdbc.queryForList("""
 				SELECT DISTINCT p.permission

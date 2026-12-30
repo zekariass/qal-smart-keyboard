@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Loader2, LogOut, Menu, X } from "lucide-react";
 import { API_BASE } from "@/lib/api";
-import { useAuth, useExpiry } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/cn";
 import { navigation, titleFor } from "@/lib/nav";
 import { Login } from "./login";
@@ -51,24 +51,16 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   </nav>;
 }
 
-function expiryLabel(seconds: number | null): string | null {
-  if (seconds === null) return null;
-  if (seconds <= 0) return "Token expired";
-  if (seconds < 3600) return `Token expires in ${Math.max(1, Math.round(seconds / 60))} min`;
-  return `Token expires in ${Math.round(seconds / 3600)} h`;
-}
-
 function UserChip() {
-  const { claims, signOut } = useAuth();
-  const expiry = useExpiry();
-  const label = expiryLabel(expiry);
+  const { claims, displayName, signOut } = useAuth();
   const id = claims.sub ? claims.sub.slice(0, 8) : "admin";
+  const label = displayName || id;
   return <div className="flex items-center gap-3">
     <div className="hidden text-right sm:block">
-      <p className="flex items-center justify-end gap-1 font-mono text-xs text-fg">{id}<InfoTip text="Your sign-in is a short-lived token (about 15 minutes). When it runs out the console returns to the sign-in screen — your work is not lost, but you must paste a fresh token. This is the interim sign-in until workforce single sign-on arrives." /></p>
-      {label && <p className={cn("text-[11px]", expiry !== null && expiry < 600 ? "text-warning" : "text-subtle")}>{label}</p>}
+      <p className="flex items-center justify-end gap-1 text-xs text-fg">{label}<InfoTip text="You signed in with Google and a code e-mailed to your second address. The session stays in this browser tab only and renews itself in the background, so you stay signed in while you work. Closing the tab or pressing Sign out ends it; Sign out also ends it on the server." /></p>
+      <p className="font-mono text-[11px] text-subtle">{id}</p>
     </div>
-    <span className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand uppercase">{id.slice(0, 2)}</span>
+    <span className="flex size-8 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand uppercase">{label.slice(0, 2)}</span>
     <Button variant="secondary" size="sm" icon={LogOut} onClick={() => signOut()}>Sign out</Button>
   </div>;
 }

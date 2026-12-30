@@ -37,6 +37,7 @@ final class ApiPaths {
 	static final RequestMatcher NO_BEARER = new OrRequestMatcher(List.of(post("/api/v1/auth/password/forgot"),
 			post("/api/v1/auth/email/verify/resend"),
 			post("/api/v1/auth/password/reset"), post("/api/v1/auth/refresh"), post("/api/v1/auth/guest"),
+			post("/admin/v1/auth/google"), post("/admin/v1/auth/verify"),
 			post("/api/v1/billing/webhooks/{providerCode}/{accountCode}"),
 			post("/api/v1/billing/store-notifications/{providerCode}"), get("/api/v1/billing/return/{attemptId}"),
 			get("/api/v1/integrations/admob/ssv"),
