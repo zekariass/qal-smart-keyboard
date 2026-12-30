@@ -6998,7 +6998,7 @@ components:
         challengeId: { type: string, format: uuid }
         maskedEmail: { type: string, maxLength: 320, description: "Where the code went, masked (`s*****@example.com`)." }
         expiresAt: { type: string, format: date-time }
-        resendAvailableAt: { type: string, format: date-time, description: From then on, a new Google sign-in sends a new code. }
+        resendAvailableAt: { type: string, format: date-time, description: "From then on, a new Google sign-in sends a new code." }
         codeLength: { type: integer, minimum: 4, maximum: 8 }
     AdminSignInVerifyRequest:
       type: object
