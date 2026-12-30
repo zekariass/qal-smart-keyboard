@@ -32,8 +32,12 @@ class AuditRetention implements RetentionParticipant {
 	static final String SECURITY = "audit-events-security";
 	static final String FINANCIAL = "audit-events-financial";
 
-	/** Entity types written by the code today that are not financial (see {@code PackPublishingService}, {@code SigningKeyAdminService}). */
-	static final String[] SECURITY_ENTITY_TYPES = { "language_resource", "language_dataset", "resource_signing_key" };
+	/**
+	 * Entity types written by the code today that are not financial (see {@code PackPublishingService},
+	 * {@code SigningKeyAdminService}, {@link AdminConsoleAccessAdapter}).
+	 */
+	static final String[] SECURITY_ENTITY_TYPES = { "language_resource", "language_dataset", "resource_signing_key",
+			AdminConsoleAccessAdapter.ENTITY_TYPE };
 
 	private final JdbcClient jdbc;
 

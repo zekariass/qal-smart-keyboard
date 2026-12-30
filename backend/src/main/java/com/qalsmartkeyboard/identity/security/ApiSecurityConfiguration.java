@@ -42,7 +42,8 @@ import jakarta.servlet.DispatcherType;
  * other request (including unknown paths) needs a valid ES256 access token.</li>
  * <li>401 and 403 are contract Problems with correlation id ({@link ApiAuthenticationEntryPoint}, access-denied
  * handler) written by the platform's {@link ProblemResponseWriter}.</li>
- * <li>CORS only for the Admin API and only for the configured admin-console origins ({@link AdminCorsProperties});
+ * <li>CORS only for the Admin API (plus session refresh and logout) and only for the configured admin-console origins
+ * ({@link AdminCorsProperties});
  * none by default.</li>
  * </ul>
  * The access token is verified statelessly (signature, claims, expiry); see {@code AuthenticatedUser} for the
@@ -56,6 +57,12 @@ public class ApiSecurityConfiguration {
 
 	/** The admin API paths that may be called cross-origin by the admin console. */
 	static final String ADMIN_PATHS = "/admin/v1/**";
+
+	/**
+	 * The two app session operations the console also calls (ADR 0019 amendment 2026-12-30): its session comes from
+	 * the admin sign-in and is renewed and ended like an app session.
+	 */
+	static final List<String> CONSOLE_SESSION_PATHS = List.of("/api/v1/auth/refresh", "/api/v1/auth/logout");
 
 	@Bean
 	SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, JwtDecoder accessTokenDecoder,
@@ -111,7 +118,8 @@ public class ApiSecurityConfiguration {
 	}
 
 	/**
-	 * CORS for the admin console (A5-03): exact configured origins only, on {@link #ADMIN_PATHS} only, bearer header
+	 * CORS for the admin console (A5-03): exact configured origins only, on {@link #ADMIN_PATHS} and
+	 * {@link #CONSOLE_SESSION_PATHS} only, bearer header
 	 * (no credentials). With no origins nothing is registered, so no request gets CORS headers and a cross-origin
 	 * preflight is refused, as before. Spring Security answers a matching preflight itself, before authentication.
 	 */
@@ -126,6 +134,7 @@ public class ApiSecurityConfiguration {
 			admin.setAllowCredentials(false);
 			admin.setMaxAge(600L);
 			source.registerCorsConfiguration(ADMIN_PATHS, admin);
+			CONSOLE_SESSION_PATHS.forEach(path -> source.registerCorsConfiguration(path, admin));
 		}
 		return source;
 	}

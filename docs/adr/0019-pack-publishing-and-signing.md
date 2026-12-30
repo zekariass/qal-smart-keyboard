@@ -126,3 +126,45 @@ signer configuration to it, retire the old key, re-publish live packs (re-signs 
 - Whether STABLE also needs datasets with `review_status = APPROVED` (no dataset review endpoint yet).
 - Deleting objects of retired drafts (uploads stay in the bucket; no lifecycle rule yet).
 - Delta packs (P5.4) and an admin list/search endpoint for the console.
+
+## Amendment 2026-12-30: admin console sign-in (Google + e-mailed code)
+
+The console used to take a pasted access token, with no renewal and no logout. The owner asked for something simple
+that still needs two things to get in: **Sign in with Google, then a one-time 6-digit code e-mailed to a second
+address**. This replaces D1's "paste a token" for the console; D1's per-request role check is unchanged. Workforce OIDC
+with MFA and an IP allow-list stays open (below), but is no longer needed before the console is used for real.
+
+- **Step 1, `POST /admin/v1/auth/google` (`startAdminSignIn`).** The console gets a Google ID token from Google Identity
+  Services with a random nonce. The server checks it with the app's own verifier (ADR 0009: RS256, issuer, audience in
+  `QAL_GOOGLE_CLIENT_IDS`, expiry, nonce; the e-mail only when `email_verified`). The account is found by the Google
+  identity the app already stores (`user_auth_identities`, provider `GOOGLE`, by subject; never by e-mail), so the admin
+  must have signed in with Google in the app once. It must hold an unexpired admin role (`AdminAccess.isAdmin`).
+  Otherwise the answer is one generic 403 "does not have access".
+- **The code address** comes from the server setting `QAL_ADMIN_CODE_EMAILS` (`google-address=code-address`, comma
+  separated; keyed by the verified Google e-mail, case-insensitive). We chose an environment setting over a database
+  column: there is no screen or SQL to remember, the setting sits next to the other admin settings, and a changed code
+  address cannot be planted by someone who only has database access. A change needs a restart. With no entry for the
+  admin the server answers 503 `EMAIL_NOT_CONFIGURED` with a message naming the setting.
+- **The code** is a `email_challenges` row of the new purpose `ADMIN_SIGN_IN` (V42): 6 digits, kept only as the keyed
+  HMAC of ADR 0033 (derived from `QAL_OTP_SECRET_KEY`), 10 minutes, 5 tries, then start again. Within the 60 s resend
+  cooldown a new Google sign-in gets the open code back and nothing is sent; after it a new code replaces the old one
+  (that is "resend"). Limits: 30 starts and 30 verifies per IP per hour, 10 e-mails per code address per hour. The
+  e-mail (`EmailCodeMessage.Kind.ADMIN_SIGN_IN`) is plain text and says Zekey, like the other code e-mails. The app's
+  own e-mail verify and resend endpoints refuse `ADMIN_SIGN_IN` challenges.
+- **Step 2, `POST /admin/v1/auth/verify` (`verifyAdminSignIn`).** The challenge id (the capability) and the code give
+  an ordinary `AuthSession`. The role is checked again first. The console renews the session with `refreshSession` and
+  ends it with `logout`; admin CORS now also covers those two paths (still exact origins, no credentials).
+- **Audit.** Every outcome after the per-IP limit writes an `audit_events` row (`ADMIN_SIGN_IN_START` /
+  `ADMIN_SIGN_IN_VERIFY`, entity type `admin_sign_in`, kept 2 years like the other security rows, metadata
+  `{"reason": ...}` only). Per-IP floods are counted in metrics but not audited, so a flood cannot fill the trail. Logs
+  carry user ids and reason codes only, never the token, the code or an address.
+- **Identity owns the flow, administration the roles.** A new identity API interface `AdminConsoleAccess` (role check +
+  audit) is implemented by `administration`, so identity does not depend on administration (no module cycle).
+- **Console.** The Google button and the code step replace the token box. A paste-token box remains only in development
+  builds (`npm run dev`). The session lives in `sessionStorage` (this tab only), renews about a minute before the access
+  token runs out, and "Sign out" revokes it on the server. The console sends a CSP (self, the API, Google's
+  `accounts.google.com/gsi/`), `frame-ancestors 'none'`, `nosniff` and a referrer policy.
+
+Open (in addition to the list above): a lost second mailbox means editing `QAL_ADMIN_CODE_EMAILS`; refresh tokens in
+`sessionStorage` can be read by a script that runs in the console (the CSP limits where scripts come from); no "trusted
+browser" option, every sign-in needs a code.

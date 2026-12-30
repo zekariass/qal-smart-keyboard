@@ -298,7 +298,8 @@ class EmailAuthService {
 		}
 		store.lockAddress(emailHash.get());
 		Challenge challenge = store.findForUpdate(challengeId).orElse(null);
-		if (challenge == null || EmailStore.PASSWORD_RESET.equals(challenge.purpose())) {
+		if (challenge == null || EmailStore.PASSWORD_RESET.equals(challenge.purpose())
+				|| EmailStore.ADMIN_SIGN_IN.equals(challenge.purpose())) {
 			return new SignInOutcome.Failure("unknown_challenge", codeInvalid(null));
 		}
 		Instant now = clock.instant();
@@ -418,7 +419,8 @@ class EmailAuthService {
 		store.lockAddress(emailHash.get());
 		Challenge challenge = store.findForUpdate(challengeId).orElse(null);
 		Instant now = clock.instant();
-		if (challenge == null || EmailStore.PASSWORD_RESET.equals(challenge.purpose()) || challenge.consumedAt() != null
+		if (challenge == null || EmailStore.PASSWORD_RESET.equals(challenge.purpose())
+				|| EmailStore.ADMIN_SIGN_IN.equals(challenge.purpose()) || challenge.consumedAt() != null
 				|| !now.isBefore(challenge.createdAt().plus(properties.challengeMaxAge()))) {
 			return new StartOutcome.Refused("unknown_challenge", codeInvalid(null));
 		}

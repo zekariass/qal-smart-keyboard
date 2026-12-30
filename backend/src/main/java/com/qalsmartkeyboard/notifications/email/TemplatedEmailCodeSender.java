@@ -65,6 +65,7 @@ final class TemplatedEmailCodeSender implements EmailCodeSender {
 			case SIGN_UP -> "Your Zekey sign-up code: " + message.code();
 			case VERIFY_EMAIL -> "Your Zekey verification code: " + message.code();
 			case PASSWORD_RESET -> "Your Zekey password reset code: " + message.code();
+			case ADMIN_SIGN_IN -> "Your Zekey admin sign-in code: " + message.code();
 		};
 	}
 
@@ -80,6 +81,9 @@ final class TemplatedEmailCodeSender implements EmailCodeSender {
 			case PASSWORD_RESET -> "Your code to reset your Zekey password is " + message.code() + ".\n" + validity
 					+ "\n\nIf you did not ask to reset your password, ignore this e-mail; your password stays the same. "
 					+ "Never share this code.\n";
+			case ADMIN_SIGN_IN -> "Your code to sign in to the Zekey admin console is " + message.code() + ".\n"
+					+ validity + "\n\nIf you did not just sign in to the Zekey admin console with Google, someone else "
+					+ "may be using your Google account: change its password now. Never share this code.\n";
 		};
 	}
 

@@ -18,8 +18,11 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.qalsmartkeyboard.identity.AdminConsoleAccess;
 import com.qalsmartkeyboard.identity.account.UserAccountStore;
 import com.qalsmartkeyboard.identity.merge.GuestMergeService;
+import com.qalsmartkeyboard.identity.oauth.GoogleIdTokens;
+import com.qalsmartkeyboard.identity.session.SessionIssuer;
 import com.qalsmartkeyboard.identity.session.SessionService;
 import com.qalsmartkeyboard.notifications.EmailCodeSender;
 import com.qalsmartkeyboard.platform.ratelimit.RateLimiter;
@@ -42,7 +45,7 @@ import io.micrometer.core.instrument.MeterRegistry;
  * prod/production/staging, as for OTP).
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(EmailAuthProperties.class)
+@EnableConfigurationProperties({ EmailAuthProperties.class, AdminSignInProperties.class })
 class EmailAuthConfiguration {
 
 	static final String PRODUCTION_LIKE_PROFILES = "prod | production | staging";
@@ -50,18 +53,49 @@ class EmailAuthConfiguration {
 
 	private final SecureRandom random = new SecureRandom();
 
+	/** One instance for every e-mail code flow (with an ephemeral dev secret, two instances would disagree). */
+	@Bean
+	EmailSecrets emailSecrets(Environment environment) {
+		return secrets(environment, random);
+	}
+
 	@Bean
 	EmailAuthService emailAuthService(JdbcClient jdbc, EmailAuthProperties properties, Environment environment,
 			UserAccountStore accounts, SessionService sessions, GuestMergeService merges, EmailCodeSender sender,
 			RateLimiter limiter, PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock,
-			ObjectProvider<MeterRegistry> meters, PasswordHasher hasher) {
+			ObjectProvider<MeterRegistry> meters, PasswordHasher hasher, EmailSecrets secrets) {
 		checkStartup(properties, sender.available(), environment);
 		// password-reset e-mails leave the request thread (EmailAuthService#forgot); one virtual thread per e-mail
 		Executor asyncSender = command -> Thread.ofVirtual().name("email-code").start(command);
-		return new EmailAuthService(new EmailStore(jdbc), secrets(environment, random), hasher, PasswordPolicy.bundled(),
+		return new EmailAuthService(new EmailStore(jdbc), secrets, hasher, PasswordPolicy.bundled(),
 				accounts, sessions, sessions, merges, sender, limiter, properties,
 				new TransactionTemplate(transactionManager), clock.getIfAvailable(Clock::systemUTC), random,
 				meters.getIfAvailable(), asyncSender);
+	}
+
+	/**
+	 * Admin console sign-in (ADR 0019 amendment). Off (404) while {@code qal.admin.enabled} is false; with it on and no
+	 * {@code QAL_ADMIN_CODE_EMAILS}, nobody can finish a console sign-in (logged at startup).
+	 */
+	@Bean
+	AdminSignInService adminSignInService(ObjectProvider<AdminConsoleAccess> access, GoogleIdTokens google,
+			JdbcClient jdbc, EmailSecrets secrets, EmailCodeSender sender, UserAccountStore accounts,
+			SessionIssuer sessions, RateLimiter limiter, AdminSignInProperties properties,
+			PlatformTransactionManager transactionManager, ObjectProvider<Clock> clock,
+			ObjectProvider<MeterRegistry> meters) {
+		AdminSignInService service = new AdminSignInService(access.getIfAvailable(), google, new EmailStore(jdbc),
+				secrets, sender, accounts, sessions, limiter, properties, new TransactionTemplate(transactionManager),
+				jdbc, clock.getIfAvailable(Clock::systemUTC), random, meters.getIfAvailable());
+		if (service.enabled()) {
+			if (service.configuredAdmins() == 0) {
+				log.warn("Admin console sign-in: QAL_ADMIN_CODE_EMAILS is empty, so no admin can finish signing in "
+						+ "(set google-address=code-address pairs)");
+			}
+			else {
+				log.info("Admin console sign-in: code addresses set for {} admin(s)", service.configuredAdmins());
+			}
+		}
+		return service;
 	}
 
 	@Bean

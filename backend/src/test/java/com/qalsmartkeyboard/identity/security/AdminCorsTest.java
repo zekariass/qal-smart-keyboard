@@ -66,6 +66,21 @@ class AdminCorsTest {
 				.andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", CONSOLE));
 	}
 
+	/** ADR 0019 amendment: the console renews and ends its session through the app's refresh and logout. */
+	@Test
+	void theConsoleMayAlsoRefreshAndLogOutCrossOrigin() throws Exception {
+		for (String path : List.of("/api/v1/auth/refresh", "/api/v1/auth/logout", "/admin/v1/auth/google",
+				"/admin/v1/auth/verify")) {
+			mvc.perform(options(path).header("Origin", CONSOLE).header("Access-Control-Request-Method", "POST")
+					.header("Access-Control-Request-Headers", "authorization,content-type"))
+					.andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", CONSOLE))
+					.andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+		}
+		mvc.perform(options("/api/v1/auth/oauth/GOOGLE").header("Origin", CONSOLE)
+				.header("Access-Control-Request-Method", "POST"))
+				.andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+	}
+
 	@Test
 	void otherOriginsAndNonAdminPathsGetNoCors() throws Exception {
 		mvc.perform(options("/admin/v1/cors-probe").header("Origin", "https://evil.example.test")

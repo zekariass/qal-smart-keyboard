@@ -238,7 +238,9 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
 - **Access (interim):** off unless `qal.admin.enabled=true` (`QAL_ADMIN_ENABLED`; off = 404). A bearer access token of a
   registered ACTIVE user with an unexpired `user_admin_roles` row whose role grants the permission: `resources:upload`
   (datasets, upload), `resources:edit` (stage), `resources:publish` (publish, retire), `resources:approve` (STABLE approval),
-  `languages:read` (read), `signing_keys:manage` (keys; SUPER_ADMIN only). Guests never. Workforce OIDC + MFA replaces this.
+  `languages:read` (read), `signing_keys:manage` (keys; SUPER_ADMIN only). Guests never. The admin console gets that token
+  from the console sign-in (Google, then a code e-mailed to a second address; next section). Workforce OIDC + MFA may
+  replace this later.
 - **Audit:** every state-changing action and every refusal writes `audit_events` (actor, action code, entity, outcome
   `SUCCESS`/`FAILURE`/`DENIED`, correlation id, metadata of ids and codes only). Refusals are committed separately.
 - **Flow:** `POST /admin/v1/language-datasets` (the build's `datasets.manifest.json`, licence allow-list checked) →
@@ -270,6 +272,49 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
 - Local try-out: `infra/compose` (MinIO), `QAL_ADMIN_ENABLED=true`, `QAL_PACKS_S3_ENDPOINT=http://localhost:9000`, read and
   write keys `qal_minio`/`qal_minio_dev_only`, then give a user a role:
   `INSERT INTO user_admin_roles (user_id, admin_role_id) SELECT '<user>', id FROM admin_roles WHERE role_code = 'SUPER_ADMIN'`.
+
+## Admin console sign-in (ADR 0019 amendment 2026-12-30)
+
+The console signs in with **Google, then a 6-digit code e-mailed to a second address**, and gets an ordinary session.
+
+- **`POST /admin/v1/auth/google`** (`startAdminSignIn`, anonymous) `{idToken, nonce}`: the Google ID token from Google
+  Identity Services, checked by the app's verifier (audience in `QAL_GOOGLE_CLIENT_IDS`, nonce, `email_verified`). The
+  account is the one linked to that Google identity (`user_auth_identities`, `GOOGLE`, by subject: the admin must have
+  signed in with Google in the app once); it needs an unexpired admin role. Answers 202 `{challengeId, maskedEmail
+  (s*****@example.com), expiresAt, resendAvailableAt, codeLength}`. Refusals: not a Zekey user or no admin role 403
+  `FORBIDDEN` (one generic message); token not accepted 401 `UNAUTHENTICATED`; no code address 503
+  `EMAIL_NOT_CONFIGURED` (the message names the setting); Google unreachable or the e-mail not sent 503
+  `PROVIDER_UNAVAILABLE`; admin surface off 404.
+- **Resend** is the same call again (same ID token, valid about an hour): within the 60 s cooldown it returns the open
+  challenge and sends nothing; after it a new code replaces the old one.
+- **`POST /admin/v1/auth/verify`** (`verifyAdminSignIn`, anonymous) `{challengeId, code}` returns `AuthSession`. 401
+  `OTP_INVALID` (`attemptsRemaining` for a wrong code; without it for an unknown or used challenge), 401 `OTP_EXPIRED`,
+  429 `OTP_TOO_MANY_ATTEMPTS`, 403 if the role ended meanwhile. Renew with `POST /api/v1/auth/refresh`, end with
+  `POST /api/v1/auth/logout`; both are in the admin CORS set too.
+- **Code address setting:** `QAL_ADMIN_CODE_EMAILS` (`qal.identity.admin-sign-in.code-emails`), pairs
+  `google-address=code-address`, comma separated, e.g. `owner@example.com=owner.codes@example.com`. The left side is the
+  admin's Google e-mail (any case). A bad entry stops startup (the message gives its position, never the address). Change
+  it and restart to move the codes to another mailbox.
+- **Codes:** `email_challenges` rows of purpose `ADMIN_SIGN_IN` (V42), keyed HMAC only (secret `QAL_OTP_SECRET_KEY`, as
+  ADR 0033). Settings under `qal.identity.admin-sign-in`: `code-ttl` (10m), `resend-cooldown` (60s), `max-attempts` (5),
+  `limits.start-per-ip` (30/1h), `limits.verify-per-ip` (30/1h), `limits.send-per-address` (10/1h). Needs an e-mail
+  provider (`QAL_EMAIL_PROVIDER`).
+- **Audit:** `audit_events` with `action_code` `ADMIN_SIGN_IN_START` / `ADMIN_SIGN_IN_VERIFY`, `entity_type`
+  `admin_sign_in`, outcome, `metadata.reason` (`code_sent`, `code_already_sent`, `signed_in`, `unknown_account`,
+  `not_admin`, `google_bad_nonce`, `no_code_address`, `wrong_code`, `expired`, `too_many_attempts`, ...). Kept 2 years.
+  Per-IP rate-limit refusals are only counted (`qal.identity.admin_sign_in{step,outcome}`).
+- **Make the first admin:** sign in once in the app with Google, then grant the role by SQL (the Google e-mail is on the
+  identity row, `users.email` stays empty for Google accounts):
+  ```sql
+  INSERT INTO user_admin_roles (user_id, admin_role_id)
+  SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
+  WHERE i.identity_provider = 'GOOGLE' AND lower(i.provider_email) = lower('owner@example.com')
+    AND r.role_code = 'SUPER_ADMIN'
+  ON CONFLICT DO NOTHING;
+  ```
+- **Local try-out:** the dev profile captures e-mail, so the code is at
+  `GET http://localhost:8081/dev/email/last?to=<code-address>` (loopback only). See `admin-web/README.md`.
+- **Tests:** `AdminSignInIT`.
 
 ## Preferences and typing languages (B3.3)
 
