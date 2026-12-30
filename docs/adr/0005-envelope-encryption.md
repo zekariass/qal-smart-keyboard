@@ -120,9 +120,55 @@ rotation is the KMS's concern. Re-wrapping DEKs under a new KEK id is not implem
 - Each operation costs one indexed read of `user_data_keys`, plus a KMS unwrap on a cache miss. Key
   creation and rotation also cost one KMS wrap and a short transaction.
 - Creation and rotation use a second pooled connection while the caller holds one (`REQUIRES_NEW`).
-- Open items: choose the cloud KMS and implement `CloudKmsClient` with the hosting decision (OI-04).
+- Open items: choose the cloud KMS and implement `CloudKmsClient` with the hosting decision (OI-04; the KMS part is
+  closed by the amendment 2026-12-30 below).
   Decide the KEK-version destruction and backup retention policy, so that crypto-shredding also covers
   backups restored before the shred. A re-encryption job after rotation. The keyed HMAC for
   `user_dictionary_entries.word_hmac` (Review F17) is not provided here (see the B1.5 report: an HMAC
   key derived from a rotating DEK would break the uniqueness index across rotations). Decide the HMAC
   key's lifecycle in B3.6.
+
+## Amendment 2026-12-30: Google Cloud KMS
+
+The owner chose **Google Cloud KMS**. This closes OI-04 **for the KMS**; the hosting region and transfer basis
+(OI-04 in ADR 0001) stay open, and the key's location should follow that decision.
+
+- **Adapter.** `GoogleCloudKmsClient` (in `platform.crypto.kms`) implements `CloudKmsClient` over the Cloud KMS REST
+  API with the JDK HTTP client behind Spring's `RestClient` (HTTP/1.1, no redirects, connect and read timeouts, at most
+  30 s each). No Google SDK and no new dependency.
+  - Wrap: `POST {api}/v1/{keyName}:encrypt` with `plaintext`, `additionalAuthenticatedData` =
+    `KmsContext.canonicalBytes(context)`, and the CRC32C of both. The answer must name a version of the configured key,
+    set `verifiedPlaintextCrc32c` and `verifiedAdditionalAuthenticatedDataCrc32c`, and carry a `ciphertextCrc32c` that
+    matches the ciphertext.
+  - Unwrap: `POST {api}/v1/{keyName}:decrypt` with `ciphertext`, the same AAD, and the CRC32C of both (Google refuses a
+    mismatch). The answer's `plaintextCrc32c` must match the plaintext.
+  - `keyName` is a CryptoKey, `projects/*/locations/*/keyRings/*/cryptoKeys/*`, never a version. Cloud KMS encrypts
+    with the primary version and finds the version from the ciphertext, so automatic rotation needs no change here.
+    Every call checks the name's shape, including the name stored with a row; a row wrapped by another provider (for
+    example `local:dev-1`) cannot be unwrapped by this adapter.
+  - A 401 drops the cached access token and is tried once more. Every other failure is a `CloudKmsCallException` that
+    carries a reason code only (`http_403`, `crc_mismatch`, `timeout`, ...); `CloudKeyManagementService` reduces it to
+    its type. There is no other retry. Logged: the operation, the HTTP status, Google's error status code (for example
+    `PERMISSION_DENIED`) and the reason; never plaintext, ciphertext, AAD, a token or a response body.
+- **Credentials.** OAuth scope `https://www.googleapis.com/auth/cloudkms`, from exactly one of:
+  - a service-account JSON key file (`qal.crypto.cloud-kms.credentials-file`, env `QAL_CLOUD_KMS_CREDENTIALS_FILE`): the
+    JWT-bearer grant that Play Integrity already uses (ADR 0008 amendment 2026-12-24). That code moved from `identity`
+    to the platform's `google` named interface (`GoogleServiceAccountTokens`), with the scope and setting names as
+    parameters; Play Integrity behaves as before;
+  - the Cloud Run / Compute Engine metadata server (`qal.crypto.cloud-kms.use-metadata-server=true`, env
+    `QAL_CLOUD_KMS_USE_METADATA_SERVER`): `GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token`
+    with `Metadata-Flavor: Google`; an answer without that response header is refused. This is an explicit opt-in,
+    never a silent fallback.
+  Both cache the token until 5 minutes before it expires, with one refresh at a time.
+- **Startup checks** (fail closed, under `provider=cloud` only): the key name is set and has the CryptoKey shape;
+  exactly one credential source; the key file is readable and valid (messages name the setting, never the content);
+  the API URL (`QAL_CLOUD_KMS_API_BASE_URL`, default `https://cloudkms.googleapis.com`) and the key file's `token_uri`
+  use https, with plain http allowed only to a loopback host outside `prod`/`production`/`staging`; the metadata server
+  URL is `metadata.google.internal` or `169.254.169.254`; timeouts are above 0 and at most 30 s. A `CloudKmsClient`
+  bean registered before `CryptoConfiguration` (tests) takes the place of the Google one.
+- **Owner setup** (Google Cloud): a key ring in the chosen location, a key with purpose `ENCRYPT_DECRYPT` and
+  protection level `SOFTWARE` (or `HSM`; the code does not change), automatic rotation, and the role
+  `roles/cloudkms.cryptoKeyEncrypterDecrypter` **on that key only** for the backend's service account.
+- **Still open.** Destroying old key versions (ADR 0007 D1) makes every data key wrapped under them unreadable: there
+  is no re-wrap job yet, so do not destroy or disable versions until one exists. Moving data wrapped by the local KMS to
+  Cloud KMS is not supported (a fresh production database starts on Cloud KMS).

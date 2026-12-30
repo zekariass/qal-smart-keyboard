@@ -41,8 +41,34 @@ public record CryptoProperties(
 		}
 	}
 
-	/** @param keyName KMS key resource name / ARN used for new wraps */
-	public record CloudKms(String keyName) {
+	/**
+	 * Google Cloud KMS ({@code provider=cloud}, ADR 0005 amendment 2026-12-30). Exactly one credential source:
+	 * {@code credentialsFile} or {@code useMetadataServer}.
+	 *
+	 * @param keyName           CryptoKey resource name used for new wraps, {@code projects/../cryptoKeys/..} (env
+	 *                          {@code QAL_CLOUD_KMS_KEY_NAME})
+	 * @param credentialsFile   path of a service-account JSON key file (env {@code QAL_CLOUD_KMS_CREDENTIALS_FILE});
+	 *                          never in the repository
+	 * @param useMetadataServer take the token of the instance's service account from the Compute Engine / Cloud Run
+	 *                          metadata server (env {@code QAL_CLOUD_KMS_USE_METADATA_SERVER})
+	 * @param apiBaseUrl        Cloud KMS API origin (env {@code QAL_CLOUD_KMS_API_BASE_URL}); blank =
+	 *                          {@code https://cloudkms.googleapis.com}
+	 * @param metadataServerUrl metadata server origin, for tests; blank = {@code http://metadata.google.internal}
+	 * @param connectTimeout    HTTP connect timeout (env {@code QAL_CLOUD_KMS_CONNECT_TIMEOUT}), at most 30s
+	 * @param readTimeout       HTTP read timeout (env {@code QAL_CLOUD_KMS_READ_TIMEOUT}), at most 30s
+	 */
+	public record CloudKms(String keyName, String credentialsFile, @DefaultValue("false") boolean useMetadataServer,
+			String apiBaseUrl, String metadataServerUrl, @DefaultValue("2s") Duration connectTimeout,
+			@DefaultValue("5s") Duration readTimeout) {
+
+		/** Never prints the key file path. */
+		@Override
+		public String toString() {
+			return "CloudKms[keyName=" + keyName + ", credentialsFile="
+					+ (credentialsFile == null || credentialsFile.isBlank() ? "<unset>" : "<set>")
+					+ ", useMetadataServer=" + useMetadataServer + ", apiBaseUrl=" + apiBaseUrl + ", metadataServerUrl="
+					+ metadataServerUrl + ", connectTimeout=" + connectTimeout + ", readTimeout=" + readTimeout + "]";
+		}
 	}
 
 	/**

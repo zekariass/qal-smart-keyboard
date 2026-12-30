@@ -21,8 +21,16 @@ qal:
       provider: ${QAL_KMS_PROVIDER:}
     local-kms:
       kek: ${QAL_LOCAL_KMS_KEK:}
+    # Google Cloud KMS (provider=cloud, ADR 0005 amendment 2026-12-30). key-name is a CryptoKey:
+    # projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>. Exactly one credential source: a
+    # service-account JSON key file (path only, never in the repository) or the Cloud Run / Compute Engine metadata server.
     cloud-kms:
       key-name: ${QAL_CLOUD_KMS_KEY_NAME:}
+      credentials-file: ${QAL_CLOUD_KMS_CREDENTIALS_FILE:}
+      use-metadata-server: ${QAL_CLOUD_KMS_USE_METADATA_SERVER:false}
+      api-base-url: ${QAL_CLOUD_KMS_API_BASE_URL:}
+      connect-timeout: ${QAL_CLOUD_KMS_CONNECT_TIMEOUT:2s}
+      read-timeout: ${QAL_CLOUD_KMS_READ_TIMEOUT:5s}
   # Phone OTP (B2.1, ADR 0006). Startup fails without a secret (base64 of >= 32 random bytes).
   identity:
     # Browser access to /admin/v1 from the admin console (audit A5-03): exact origins, comma separated, no wildcard.
