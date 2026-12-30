@@ -497,6 +497,7 @@
     <string name="settings_about_version">ስሪት ኣፕ</string>
     <string name="settings_about_core">ቀንዲ ሞተር</string>
     <string name="settings_about_privacy_notice">መግለጺ ብሕታውነት</string>
+    <string name="settings_about_word_lists">ምንጭታት ዝርዝር ቃላት</string>
     <string name="settings_account_signed_in">ኣቲኹም ኣለኹም</string>
     <string name="settings_account_guest">ጋሻ</string>
     <string name="settings_account_signed_out">ኣይኣቶኹምን</string>

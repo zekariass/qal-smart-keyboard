@@ -93,3 +93,12 @@ English letters p95 6.0 ms (completions + autocorrect decision on typos), Englis
   `language-data/licenses.json`/`sources`, so none was added (spec §5 recommends candidates for legal review).
 - Not done: re-composing a committed word when the cursor is placed inside it (Gboard does), gesture typing, emoji
   predictions, cross-language candidates in one strip, learned-word blocklisting from the strip.
+
+## Amendment (2026-12-30, larger word lists)
+The hand-written seed lists (about 100 to 1,000 words) were replaced by lists counted from openly licensed text
+(`language-data/README.md`): 60,000 to 100,000 words and tens of thousands of next-word pairs per language. The
+dictionaries are now well over the 20,000 words the harm guard asks for, so English autocorrection acts in the shipped
+app. Afaan Oromoo autocorrection stays **off** by default (the user can turn it on) until a native speaker has reviewed
+the list; am and ti are still never auto-corrected. Frequencies are occurrences per 500 million words, which makes the
+"typed word is meant" prior (`UNKNOWN_WORD_PRIOR`, 150) about 0.3 per million. Bigram scores are now 1000 times the
+probability of the next word, so context adds at most about 7 nats to a score.

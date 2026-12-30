@@ -196,8 +196,9 @@ data class KeyboardSettings(
     /** ADR 0039: autocorrection while typing English (Space applies a confident correction, Backspace undoes). On by default. */
     val autocorrectEnglish: Boolean = true,
     /**
-     * ADR 0039: autocorrection while typing Afaan Oromoo. **Off** by default until the om lexicon (a ~90-word DRAFT seed) is
-     * reviewed: with so few words most real words would be "corrected". Device-local.
+     * ADR 0039: autocorrection while typing Afaan Oromoo. **Off** by default until a native speaker has reviewed the om
+     * word list (language-data/review/om-top300.md): it is counted from web text and Oromo word forms are many, so a
+     * correct word it lacks could be "corrected". The user can switch it on. Device-local.
      */
     val autocorrectOromo: Boolean = false,
     /** ADR 0039: learn new words from typing into the personal dictionary (never in password or incognito fields). On by default. */

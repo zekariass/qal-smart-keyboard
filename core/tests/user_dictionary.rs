@@ -12,7 +12,7 @@ use qal_keyboard_core::{
 use std::sync::Arc;
 
 const AM_PROFILE: &[u8] = include_bytes!("../../language-data/profiles/am-phonetic-draft.json");
-const AM_LEXICON: &[u8] = include_bytes!("../../language-data/seed/artifacts/am.lexicon.qlx");
+const AM_LEXICON: &[u8] = include_bytes!("fixtures/seed/am.lexicon.qlx");
 
 fn pack_of(rt: ResourceType, version: &str, artifact: &[u8]) -> Vec<u8> {
     let mut f = fields(version);

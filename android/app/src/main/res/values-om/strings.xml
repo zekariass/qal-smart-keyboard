@@ -497,6 +497,7 @@
     <string name="settings_about_version">Veershinii appii</string>
     <string name="settings_about_core">Motora bu\'uuraa</string>
     <string name="settings_about_privacy_notice">Beeksisa dhuunfaa</string>
+    <string name="settings_about_word_lists">Madda tarree jechootaa</string>
     <string name="settings_account_signed_in">Seentanii jirtu</string>
     <string name="settings_account_guest">Keessummaa</string>
     <string name="settings_account_signed_out">Hin seenne</string>

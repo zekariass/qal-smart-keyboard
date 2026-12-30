@@ -10,3 +10,4 @@ mvnw      text eol=lf
 core/tests/vectors/** text eol=lf
 language-data/generated/** text eol=lf
 core/src/composer/fidel_table.rs text eol=lf
+language-data/seed/**/*.tsv text eol=lf

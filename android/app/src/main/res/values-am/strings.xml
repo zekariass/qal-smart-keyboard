@@ -495,6 +495,7 @@
     <string name="settings_about_version">የመተግበሪያ ስሪት</string>
     <string name="settings_about_core">ዋና ሞተር</string>
     <string name="settings_about_privacy_notice">የግላዊነት ማስታወቂያ</string>
+    <string name="settings_about_word_lists">የቃላት ዝርዝር ምንጮች</string>
     <string name="settings_account_signed_in">ገብተዋል</string>
     <string name="settings_account_guest">እንግዳ</string>
     <string name="settings_account_signed_out">አልገቡም</string>

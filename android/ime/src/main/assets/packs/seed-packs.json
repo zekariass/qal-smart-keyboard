@@ -1,9 +1,9 @@
 {
  "format": "qal-seed-pack-index",
  "formatVersion": 1,
- "status": "DRAFT_UNVERIFIED",
- "userExposable": false,
- "reviewRequired": "Native-speaker review (human gate G0) for am, ti, om; none of this content may be shown to users as verified (N9).",
+ "status": "NOT_NATIVE_REVIEWED",
+ "userExposable": true,
+ "reviewRequired": "The keyboard uses these packs. No native speaker has reviewed am, ti or om yet (human gate G0, language-data/review/): do not present them as verified (N9).",
  "signingKeyId": "qal-dev-36652306",
  "signingPublicKeyHex": "366523060c3f38cd76816570320130691fa71d67548b777794ec953f8ca93ce4",
  "signingKeyIsDevOnly": true,
@@ -12,29 +12,33 @@
    "file": "am-bigrams.pack",
    "languageCode": "am",
    "resourceType": "FREQUENCY_LIST",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 687,
-   "sha256": "114ee66fde1a345ecd303955952a0862f222d008ba4a18be10e56c2c942aeba8",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 1607804,
+   "sha256": "d88229e0ca18ec2ecb69ccf172b8a08dd9504b658f1799f712819688c83c42db",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "am-seed-bigrams"
+    "am-seed-bigrams",
+    "am-pairs-madlad-am",
+    "am-pairs-amwiki"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "am-dictionary.pack",
    "languageCode": "am",
    "resourceType": "DICTIONARY",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 4746,
-   "sha256": "60d4748783ed661fb11437dcf8596500073d86fc18f63f5078a4c409fa93e24e",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 1357132,
+   "sha256": "807e344d681ee1db28711309e4aae8175c0bed0708ccef9330278ade322181a3",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "am-seed-wordlist"
+    "am-seed-wordlist",
+    "am-words-madlad-am",
+    "am-words-amwiki"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "am-keyboard-layout.pack",
@@ -48,7 +52,7 @@
    "datasets": [
     "am-fidel-draft-layout"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "am-phonetic-rules.pack",
@@ -62,35 +66,41 @@
    "datasets": [
     "am-phonetic-draft-profile"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "en-bigrams.pack",
    "languageCode": "en",
    "resourceType": "FREQUENCY_LIST",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 1781,
-   "sha256": "05f3addcbb4a71054e6f4e87e8d577e9a08ba6967e5ca4a6e860bba6583d8eab",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 1024472,
+   "sha256": "1843f399b49e06903229d8b77d93561c2d2a6f33578201475e2851d8d369029e",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "en-seed-bigrams"
+    "en-seed-bigrams",
+    "en-pairs-scowl",
+    "en-pairs-simplewiki",
+    "en-pairs-tatoeba-eng"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "en-dictionary.pack",
    "languageCode": "en",
    "resourceType": "DICTIONARY",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 12622,
-   "sha256": "95f0002153fa1e4e61827d43d6ca0a9b92174ed7f7da550bd8c03967682c005d",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 959875,
+   "sha256": "0f1514b252fd94b2c0737a0b660222796a3177c029a078a80b68e7887cf87e71",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "en-seed-wordlist"
+    "en-seed-wordlist",
+    "en-words-scowl",
+    "en-words-simplewiki",
+    "en-words-tatoeba-eng"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "mul-langid.pack",
@@ -109,63 +119,73 @@
     "langid-seed-am-latn",
     "langid-seed-ti-latn"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "om-bigrams.pack",
    "languageCode": "om",
    "resourceType": "FREQUENCY_LIST",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 597,
-   "sha256": "b09e7835a58ed9b35a34b7070ca773214f076dc074f617ac5d6326ffabcd06e8",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 723819,
+   "sha256": "59f9f9dc41f5b9c19317cd0daa0bd28b64ade430f74067cc9c6df83e90fc41d4",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "om-seed-bigrams"
+    "om-seed-bigrams",
+    "om-pairs-madlad-om",
+    "om-pairs-omwiki"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "om-dictionary.pack",
    "languageCode": "om",
    "resourceType": "DICTIONARY",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 4195,
-   "sha256": "e9d7c66dfba7d50c5685046b1c73af3741ff788ad0a3eb9039e67744d49a2c98",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 650462,
+   "sha256": "6c643576d5be1078538d380b1af81a3136816ae56e1635c30452d18d019e77dd",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "om-seed-wordlist"
+    "om-seed-wordlist",
+    "om-words-madlad-om",
+    "om-words-omwiki"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "ti-bigrams.pack",
    "languageCode": "ti",
    "resourceType": "FREQUENCY_LIST",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 637,
-   "sha256": "826ad9e8f0f02470e9dc204fa7f6142bed336f5ab8e3ee4f4b454c204ab5f133",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 798090,
+   "sha256": "d43dd9a7a0246e959cda81806e522c126d03bc60c56cab3b5ea196f50bcad20c",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "ti-seed-bigrams"
+    "ti-seed-bigrams",
+    "ti-pairs-madlad-ti",
+    "ti-pairs-tiwiki",
+    "ti-pairs-tatoeba-tir"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "ti-dictionary.pack",
    "languageCode": "ti",
    "resourceType": "DICTIONARY",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "releaseChannel": "INTERNAL",
-   "sizeBytes": 3726,
-   "sha256": "1d077c1424954f74de79c2776bdeb90ce53580fd5757173d2f9fd7e56b8c8f3a",
-   "licenseCode": "LicenseRef-Qal-Original",
+   "sizeBytes": 949404,
+   "sha256": "3323bdabdea0d401bd1cbc96216c01e903134d6f55624f5aa2f98295cf2d9e04",
+   "licenseCode": "CC-BY-SA-4.0",
    "datasets": [
-    "ti-seed-wordlist"
+    "ti-seed-wordlist",
+    "ti-words-madlad-ti",
+    "ti-words-tiwiki",
+    "ti-words-tatoeba-tir"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "ti-keyboard-layout.pack",
@@ -179,7 +199,7 @@
    "datasets": [
     "ti-fidel-draft-layout"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   },
   {
    "file": "ti-phonetic-rules.pack",
@@ -193,7 +213,7 @@
    "datasets": [
     "ti-phonetic-draft-profile"
    ],
-   "status": "DRAFT_UNVERIFIED"
+   "status": "NOT_NATIVE_REVIEWED"
   }
  ]
 }

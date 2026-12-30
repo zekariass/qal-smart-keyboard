@@ -80,6 +80,9 @@ English frequency list, so none was added. Recommended for legal review (OI-R7),
 Arabic needs the same (e.g. a CC BY-SA Wikipedia-derived frequency list after legal review); until then Arabic
 suggestions are the user's own words only.
 
+**Update 2026-12-30:** the limitation above is gone. The word lists and bigrams are now built from SCOWL, Wikipedia,
+MADLAD-400 and Tatoeba (`language-data/README.md`, `language-data/scripts/build_wordlists.py`). Arabic is unchanged.
+
 ## 6. Measurements
 `cargo bench --bench engine` (release build, Windows dev box, Intel 64-bit; 200k-word synthetic lexicons with
 corpus-like counts and 20k bigram pairs; 3,000 timed words after 200 warm-up words). The SD 17.1 budget is p95 ≤ 30 ms

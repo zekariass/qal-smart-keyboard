@@ -57,6 +57,21 @@ fn is_latin_diacritic(c: char) -> bool {
     matches!(c as u32, 0x300..=0x36F)
 }
 
+/// Plain Ethiopic syllables: already in NFC and NFD, and without case.
+fn is_ethiopic_syllables(s: &str) -> bool {
+    s.chars().all(|c| matches!(c as u32, 0x1200..=0x135A))
+}
+
+/// NFC of `s`. ASCII and plain Ethiopic text is returned as is: loading the word lists calls this
+/// hundreds of thousands of times, and the general path is several times slower.
+pub(super) fn nfc_word(s: &str) -> String {
+    if s.is_ascii() || is_ethiopic_syllables(s) {
+        s.to_string()
+    } else {
+        s.nfc().collect()
+    }
+}
+
 /// NFC text with Latin combining diacritics removed (Ethiopic marks are kept).
 pub(super) fn strip_diacritics(s: &str) -> String {
     s.nfd().filter(|c| !is_latin_diacritic(*c)).nfc().collect()
@@ -65,6 +80,19 @@ pub(super) fn strip_diacritics(s: &str) -> String {
 /// Equivalence key: lower-case, no Latin diacritics, homophone families folded to canonical.
 /// Two words with the same key are "the same word" for matching and for next-word statistics.
 pub(super) fn fold_key(s: &str) -> String {
+    if s.is_ascii() {
+        return s.to_ascii_lowercase();
+    }
+    if is_ethiopic_syllables(s) {
+        // Same byte length: the family letters are all three bytes in UTF-8.
+        let mut out = String::with_capacity(s.len());
+        out.extend(s.chars().map(homophone_canon));
+        return out;
+    }
+    fold_key_general(s)
+}
+
+fn fold_key_general(s: &str) -> String {
     s.nfd()
         .filter(|c| !is_latin_diacritic(*c))
         .flat_map(char::to_lowercase)
@@ -299,6 +327,34 @@ pub(super) fn neighbours(word: &str) -> Vec<(String, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fast_paths_agree_with_the_general_path() {
+        // Every Ethiopic syllable, every ASCII character, and mixed or decomposed text.
+        let mut words: Vec<String> = (0x1200..=0x135A)
+            .chain(0x20..0x7F)
+            .filter_map(char::from_u32)
+            .map(String::from)
+            .collect();
+        words.extend(
+            [
+                "Hello",
+                "BAAY'EE",
+                "ሠላም",
+                "ፀሐይ",
+                "café",
+                "cafe\u{301}",
+                "baay\u{2019}ee",
+                "ሀ\u{135F}",
+                "ab ሀ",
+            ]
+            .map(String::from),
+        );
+        for w in words {
+            assert_eq!(fold_key(&w), fold_key_general(&w), "{w:?}");
+            assert_eq!(nfc_word(&w), w.nfc().collect::<String>(), "{w:?}");
+        }
+    }
 
     #[test]
     fn families_fold_to_canonical_for_every_vowel_order() {

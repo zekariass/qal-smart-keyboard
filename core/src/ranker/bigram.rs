@@ -12,9 +12,7 @@
 
 use std::collections::HashMap;
 
-use unicode_normalization::UnicodeNormalization;
-
-use super::fold::fold_key;
+use super::fold::{fold_key, nfc_word as nfc};
 use crate::lexicon::MAX_WORD_BYTES;
 
 const MAGIC: &[u8; 4] = b"QBG1";
@@ -38,12 +36,27 @@ pub(super) struct BigramModel {
     pairs: usize,
 }
 
-fn nfc(s: &str) -> String {
-    s.nfc().collect()
-}
-
 fn sort_entries(v: &mut [Entry]) {
     v.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.next.cmp(&b.next)));
+}
+
+/// Adds `by` to `next` in the list of one previous word. False if that needs a new pair and the model is full.
+fn merge(v: &mut Vec<Entry>, pairs: &mut usize, next: String, by: u32, cap: usize) -> bool {
+    let key = fold_key(&next);
+    if let Some(e) = v.iter_mut().find(|e| e.key == key) {
+        e.count = e.count.saturating_add(by);
+    } else {
+        if *pairs >= cap {
+            return false;
+        }
+        v.push(Entry {
+            next,
+            key,
+            count: by,
+        });
+        *pairs += 1;
+    }
+    true
 }
 
 fn word_ok(w: &str) -> bool {
@@ -74,22 +87,8 @@ impl BigramModel {
         if !word_ok(&prev) || !word_ok(&next) {
             return false;
         }
-        let nk = fold_key(&next);
         let v = self.map.entry(fold_key(&prev)).or_default();
-        if let Some(e) = v.iter_mut().find(|e| e.key == nk) {
-            e.count = e.count.saturating_add(by);
-        } else {
-            if self.pairs >= cap {
-                return false;
-            }
-            v.push(Entry {
-                next,
-                key: nk,
-                count: by,
-            });
-            self.pairs += 1;
-        }
-        true
+        merge(v, &mut self.pairs, next, by, cap)
     }
 
     fn sort_all(&mut self) {
@@ -151,10 +150,10 @@ impl BigramModel {
         fn u16le(b: &[u8], pos: &mut usize) -> Option<usize> {
             take(b, pos, 2).map(|s| u16::from_le_bytes([s[0], s[1]]) as usize)
         }
-        fn text(b: &[u8], pos: &mut usize) -> Option<String> {
+        fn text<'a>(b: &'a [u8], pos: &mut usize) -> Option<&'a str> {
             let n = u16le(b, pos)?;
             let s = std::str::from_utf8(take(b, pos, n)?).ok()?;
-            word_ok(s).then(|| s.to_string())
+            word_ok(s).then_some(s)
         }
         let prev_count = take(b, &mut pos, 4)
             .map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as usize)
@@ -164,17 +163,24 @@ impl BigramModel {
             return Err(BAD);
         }
         let mut m = BigramModel::default();
+        // Not `insert`: the previous word is normalised and looked up once per group, which matters at start-up.
+        m.map.reserve(prev_count.min(1 << 17));
         for _ in 0..prev_count {
-            let prev = text(b, &mut pos).ok_or(BAD)?;
+            let prev = nfc(text(b, &mut pos).ok_or(BAD)?);
             let n = u16le(b, &mut pos).ok_or(BAD)?;
-            if n > (b.len() - pos) / 6 {
+            if n > (b.len() - pos) / 6 || (n > 0 && !word_ok(&prev)) {
                 return Err(BAD);
             }
+            if n == 0 {
+                continue;
+            }
+            let v = m.map.entry(fold_key(&prev)).or_default();
+            v.reserve(n.min(MAX_NEXT_PER_WORD));
             for _ in 0..n {
-                let next = text(b, &mut pos).ok_or(BAD)?;
+                let next = nfc(text(b, &mut pos).ok_or(BAD)?);
                 let c = take(b, &mut pos, 4).ok_or(BAD)?;
                 let count = u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
-                if !m.insert(&prev, &next, count, MAX_PAIRS) {
+                if !word_ok(&next) || !merge(v, &mut m.pairs, next, count, MAX_PAIRS) {
                     return Err(BAD);
                 }
             }
