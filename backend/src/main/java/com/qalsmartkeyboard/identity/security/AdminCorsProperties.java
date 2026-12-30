@@ -13,7 +13,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <p>Off by default: with no origins configured the API sends no CORS headers at all and a browser on another origin
  * cannot call it. Each entry is an exact origin ({@code scheme://host[:port]}, no path, no wildcard); the console sends
  * its bearer token in the {@code Authorization} header, so credentials (cookies) are never allowed. Only the admin
- * paths get CORS; the app API stays same-origin/native only.
+ * paths and the console's session refresh and logout ({@code /api/v1/auth/refresh}, {@code /api/v1/auth/logout}) get
+ * CORS; the rest of the app API stays same-origin/native only.
  *
  * @param allowedOrigins exact origins of the admin console, e.g. {@code https://admin.example.com} (env
  *                       {@code QAL_ADMIN_CORS_ALLOWED_ORIGINS}, comma separated)

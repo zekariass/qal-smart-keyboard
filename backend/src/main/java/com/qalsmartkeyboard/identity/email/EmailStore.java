@@ -19,6 +19,8 @@ class EmailStore {
 	static final String REGISTRATION = "REGISTRATION";
 	static final String EMAIL_VERIFICATION = "EMAIL_VERIFICATION";
 	static final String PASSWORD_RESET = "PASSWORD_RESET";
+	/** The admin console's second step (V42); only {@link AdminSignInService} reads or writes these. */
+	static final String ADMIN_SIGN_IN = "ADMIN_SIGN_IN";
 
 	/**
 	 * The live account that owns an address, with its password credential.
@@ -224,6 +226,14 @@ class EmailStore {
 				UPDATE email_challenges SET consumed_at = GREATEST(:now, created_at)
 				WHERE user_id = :userId AND consumed_at IS NULL
 				""").param("now", Timestamp.from(now)).param("userId", userId).update();
+	}
+
+	/** Ends every open challenge of one purpose of an account (a new admin sign-in code supersedes the older ones). */
+	int consumeOpenOfUser(UUID userId, String purpose, Instant now) {
+		return jdbc.sql("""
+				UPDATE email_challenges SET consumed_at = GREATEST(:now, created_at)
+				WHERE user_id = :userId AND purpose = :purpose AND consumed_at IS NULL
+				""").param("now", Timestamp.from(now)).param("userId", userId).param("purpose", purpose).update();
 	}
 
 	/** Ends the open sign-up challenges of an address once an account owns it. */

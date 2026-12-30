@@ -87,7 +87,8 @@ tags:
     description: |
       Admin console operations under /admin/v1 (`x-internal`: not for apps or partners). Interim authentication
       (ADR 0019): an access token of a registered user with an unexpired `user_admin_roles` assignment whose role
-      grants the operation's permission; workforce OIDC with MFA (SD 9.2, 18) replaces it. Off unless the server
+      grants the operation's permission; workforce OIDC with MFA (SD 9.2, 18) replaces it. The console gets that
+      token from `startAdminSignIn` (Google) and `verifyAdminSignIn` (a code e-mailed to a second address). Off unless the server
       enables it (every operation is then 404). Every action and every refusal is written to `audit_events`.
 
 paths:
@@ -3874,6 +3875,72 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   # ---------------------------------------------------------------- Admin (interim, B3.2)
+  /admin/v1/auth/google:
+    post:
+      tags: [Admin]
+      operationId: startAdminSignIn
+      summary: Admin console sign-in, step 1 of 2 (Google)
+      description: |
+        ADR 0019 amendment 2026-12-30. The console sends the Google ID token it got from Google Identity Services
+        (audience: one of the server's Google client ids) with the nonce it passed to Google. The Google account must
+        be linked to a registered Zekey account (signed in with Google in the app at least once) that holds an
+        unexpired admin role; otherwise 403 `FORBIDDEN`. A 6-digit code is then e-mailed to the admin's code address
+        (server setting `QAL_ADMIN_CODE_EMAILS`, keyed by the Google account's verified e-mail); without one, 503
+        `EMAIL_NOT_CONFIGURED` says so. Within the resend cooldown (60 s) the code already sent is reused and nothing is
+        sent; after it, a new code replaces the old one (call this again with the same ID token to resend). 401
+        `UNAUTHENTICATED` for a token that is not accepted (signature, audience, expiry, nonce), 503
+        `PROVIDER_UNAVAILABLE` when Google cannot be reached. Every outcome is written to `audit_events`.
+      x-internal: true
+      security:
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminSignInStartRequest' }
+      responses:
+        '202':
+          description: A code was e-mailed (or had been, moments ago).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminSignInChallenge' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+  /admin/v1/auth/verify:
+    post:
+      tags: [Admin]
+      operationId: verifyAdminSignIn
+      summary: Admin console sign-in, step 2 of 2 (the e-mailed code)
+      description: |
+        Exchanges the challenge id and the 6-digit code for an ordinary session (renew with `refreshSession`, end with
+        `logout`). The code is valid for 10 minutes and allows 5 wrong tries: 401 `OTP_INVALID` (with
+        `attemptsRemaining` for a wrong code; without it when the challenge is unknown or used), 401 `OTP_EXPIRED`,
+        429 `OTP_TOO_MANY_ATTEMPTS`; then sign in with Google again. 403 `FORBIDDEN` if the admin role ended
+        meanwhile. Admin permissions are still checked on every admin call. Every outcome is written to
+        `audit_events`.
+      x-internal: true
+      security:
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminSignInVerifyRequest' }
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /admin/v1/language-datasets:
     post:
       tags: [Admin]
@@ -6976,6 +7043,27 @@ components:
       type: object
       properties:
         allDevices: { type: boolean, default: false }
+    AdminSignInStartRequest:
+      type: object
+      required: [idToken, nonce]
+      properties:
+        idToken: { type: string, maxLength: 8192, writeOnly: true, description: The Google ID token (JWT) from Google Identity Services. }
+        nonce: { type: string, maxLength: 256, description: The random nonce the console passed to Google for this sign-in. }
+    AdminSignInChallenge:
+      type: object
+      required: [challengeId, maskedEmail, expiresAt, codeLength]
+      properties:
+        challengeId: { type: string, format: uuid }
+        maskedEmail: { type: string, maxLength: 320, description: "Where the code went, masked (`s*****@example.com`)." }
+        expiresAt: { type: string, format: date-time }
+        resendAvailableAt: { type: string, format: date-time, description: "From then on, a new Google sign-in sends a new code." }
+        codeLength: { type: integer, minimum: 4, maximum: 8 }
+    AdminSignInVerifyRequest:
+      type: object
+      required: [challengeId, code]
+      properties:
+        challengeId: { type: string, format: uuid }
+        code: { type: string, pattern: '^[0-9]{6}$', writeOnly: true }
     GuestSessionRequest:
       type: object
       required: [installationId, platform]

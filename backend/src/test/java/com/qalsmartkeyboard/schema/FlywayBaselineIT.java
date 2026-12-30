@@ -38,9 +38,7 @@ class FlywayBaselineIT {
     @Test
     void baselineIsAppliedByTheBootedApplicationAndValidates() {
         MigrationInfo[] all = flyway.info().all();
-        // V42 (admin sign-in challenges) comes from the admin sign-in branch: 43 once both are merged, 42 here alone.
-        boolean adminSignIn = java.util.Arrays.stream(all).anyMatch(m -> "42".equals(m.getVersion().getVersion()));
-        assertEquals(adminSignIn ? 43 : 42, all.length, "V1 baseline, V2 outbox/scheduler (B1.4), V3 OTP phone ciphertext (B2.1),"
+        assertEquals(43, all.length, "V1 baseline, V2 outbox/scheduler (B1.4), V3 OTP phone ciphertext (B2.1),"
                 + " V4 session SUPERSEDED_RETRY reason (B2.4 follow-up), V5 attestation nonces (B2.3), V6 language-resource discovery columns (B3.1), V7 preferences revisions (B3.3),"
                 + " V8 destination profiles and app rules (B3.4), V9 usage reservations (B4.2), V10 AI provider seeds (B5.1), V11 account deletion progress (B6.2), V12 AI provider cost control (B5.2), V13 dictionary sync (B3.6),"
                 + " V14 AI replay cache (B5.4), V15 language-resource datasets (B3.2),"
@@ -59,7 +57,7 @@ class FlywayBaselineIT {
                 + " V39 password vault soft delete and crypto revision,"
                 + " V40 every theme but the classics costs one rewarded ad,"
                 + " V41 classic themes take the redesign palette (U0.4),"
-                + " V42 admin sign-in challenges (ADR 0019 amendment 2026-12-30),"
+                + " V42 admin console sign-in challenges (ADR 0019 amendment 2026-12-30),"
                 + " V43 guest trial tiers, settings, daily pool and per-connection counts (ADR 0008 amendment 2026-12-30)");
         assertEquals("1", all[0].getVersion().getVersion());
         assertEquals("baseline", all[0].getDescription());

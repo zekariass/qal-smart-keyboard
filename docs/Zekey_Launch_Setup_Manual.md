@@ -152,7 +152,7 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Entitlements | `QAL_ENTITLEMENT_TOKEN_*` |
 | Language packs | `QAL_PACKS_S3_ENDPOINT`, `QAL_PACKS_S3_BUCKET`, `QAL_PACKS_S3_REGION`, `QAL_PACKS_S3_ACCESS_KEY`, `QAL_PACKS_S3_SECRET_KEY`, `QAL_PACKS_S3_WRITE_*`, `QAL_PACK_SIGNING_*` |
 | Data exports | `QAL_EXPORTS_S3_ENDPOINT`, `QAL_EXPORTS_S3_BUCKET`, `QAL_EXPORTS_S3_ACCESS_KEY`, `QAL_EXPORTS_S3_SECRET_KEY` |
-| Admin | `QAL_ADMIN_ENABLED`, `QAL_ADMIN_CORS_ALLOWED_ORIGINS` |
+| Admin | `QAL_ADMIN_ENABLED`, `QAL_ADMIN_CORS_ALLOWED_ORIGINS`, `QAL_ADMIN_CODE_EMAILS` |
 | Crash reports | `QAL_SENTRY_DSN`, `QAL_SENTRY_ENVIRONMENT` |
 
 Every setting and its default is in `backend/src/main/resources/application.yaml`. The details for each area are in `backend/README.md`.
@@ -215,6 +215,68 @@ Google sign-in needs OAuth client ids from Google Cloud. The app shows the butto
 | Server | `QAL_GOOGLE_CLIENT_IDS` | the web and Android client ids, comma separated |
 
 These client ids are public, not secrets.
+
+## Admin console sign-in
+
+The admin console is your private website for prices, ads, themes, language packs and reports. You sign in with **your Google account**, then type a **6-digit code** that the server e-mails to a **second address**, for example a second Gmail. Someone who steals your Google password still cannot get in without that second mailbox.
+
+### How a sign-in goes
+
+1. Open `https://admin.<your domain>` and press **Sign in with Google**.
+2. The server checks that this Google account belongs to a Zekey user with an admin role.
+3. A code arrives at your second address within a minute. The console shows where it went, for example `s*****@gmail.com`.
+4. Type the code. You stay signed in while the browser tab is open; **Sign out** ends it.
+
+The code works for 10 minutes and allows 5 tries. "Send again" sends a new code after 60 seconds.
+
+### One-time setup
+
+1. **Google Cloud:** in **APIs & Services → Credentials**, open the **web** OAuth client from the Google sign-in section. Under **Authorized JavaScript origins**, add `https://admin.<your domain>` (and `http://localhost:3000` for testing on your computer).
+2. **Make yourself an admin:** sign in once in the Zekey app with your Google account. Then run this once on the database, with your Google address:
+
+    ```sql
+    INSERT INTO user_admin_roles (user_id, admin_role_id)
+    SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
+    WHERE i.identity_provider='GOOGLE' AND lower(i.provider_email)=lower('you@example.com') AND r.role_code='SUPER_ADMIN'
+    ON CONFLICT DO NOTHING;
+    ```
+
+3. **Server settings:**
+
+| Setting | Value |
+| --- | --- |
+| `QAL_ADMIN_ENABLED` | `true` |
+| `QAL_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.<your domain>` |
+| `QAL_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated. Restart the server after a change. |
+| `QAL_GOOGLE_CLIENT_IDS` | must include the web client id |
+| Email settings | ZeptoMail must work (Email codes section), because the code is e-mailed |
+
+4. **Console settings** (set when the console is built and hosted):
+
+| Setting | Value |
+| --- | --- |
+| `NEXT_PUBLIC_QAL_API_BASE_URL` | `https://api.<your domain>` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the web client id |
+
+5. **Host the console** (`admin-web` folder) on its own subdomain, for example on Vercel or Cloudflare Pages, as `admin.<your domain>`.
+
+### If something goes wrong
+
+- **"does not have access":** that Google account has no admin role, or you never signed in with it in the app. Repeat step 2.
+- **"No code address is set up":** add your Google address to `QAL_ADMIN_CODE_EMAILS` and restart the server.
+- **Lost the second mailbox:** change `QAL_ADMIN_CODE_EMAILS` to a new address on the server and restart.
+- **Testing on your computer:** the local server does not send e-mail. Read the code with `curl 'http://localhost:8081/dev/email/last?to=<second address, @ written as %40>'`.
+
+### Optional extra lock: Cloudflare Access
+
+For one more layer, Cloudflare can hide the whole admin site from everyone but you. It is free for up to 50 people.
+
+1. In Cloudflare, open **Zero Trust** and choose a team name.
+2. **Settings → Authentication:** add **Google** as a login method (Cloudflare shows the steps), or use the built-in **One-time PIN**.
+3. **Access → Applications → Add → Self-hosted:** domain `admin.<your domain>`, session 24 hours.
+4. Add a policy: **Allow**, include **Emails** = your Google address.
+
+Strangers then see a Cloudflare login page instead of the console. Do not put the `api` subdomain behind Access: the app needs it.
 
 ## Google Play Console
 
@@ -412,6 +474,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] `SPRING_PROFILES_ACTIVE=prod`; `QAL_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
 - [ ] `QAL_GEO_EDGE_SECRET` and `QAL_PUBLIC_BASE_URL` set
 - [ ] Admin console on its own subdomain, `QAL_ADMIN_ENABLED=true`, CORS limited to it
+- [ ] You are an admin, `QAL_ADMIN_CODE_EMAILS` set, and a Google sign-in plus code works
 
 **Sign-in and codes**
 
