@@ -174,6 +174,10 @@
         <meta-data
             android:name="io.sentry.auto-init"
             android:value="false" />
+        <!-- Matches a crash report to the R8 mapping.txt uploaded for this release (build.gradle.kts). -->
+        <meta-data
+            android:name="io.sentry.proguard-uuid"
+            android:value="${sentryProguardUuid}" />
         <provider
             android:name="io.sentry.android.core.SentryInitProvider"
             android:authorities="${applicationId}.SentryInitProvider"

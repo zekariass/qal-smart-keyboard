@@ -18,8 +18,8 @@ view-hierarchy capture in the IME. No DSN exists yet; local, CI and test runs mu
 2. **SDK 8.62.0** (Android `io.sentry:sentry-android-core`, backend `sentry-spring-boot-4-starter` + `sentry-logback` through
    `sentry-bom`), released 2026-10-27: the newest release at least two weeks old on 2026-11-18. The Spring Boot 4 starter is
    official and built against Boot 4.1. No Sentry Gradle plugin and no Maven plugin: nothing is uploaded at build time and
-   builds stay offline-capable (stack traces are not obfuscated today, `isMinifyEnabled = false`; mapping upload is a
-   release-pipeline follow-up).
+   builds stay offline-capable. Release builds are shrunk and renamed by R8 (2026-12-30), so each release's
+   `mapping.txt` is uploaded by hand with `sentry-cli` (`android/app/README.md`, "Release shrinking").
 3. **Exception messages are always replaced by `[redacted]`.** Type, module and stack frames are sent; the message is not.
    A message can quote whatever the code had at hand (a word the user typed, a SQL parameter, a provider's echo), and an
    allow-list of "our own safe messages" would rot silently, so there is none. The only kept messages are the Android SDK's
@@ -92,6 +92,7 @@ but it differs per environment and stays out of git.
 - A future integration (OkHttp, Compose, replay, NDK, OpenTelemetry) must update this ADR and the scrubber tests first.
 
 ## Open
-1. Mapping/source upload once minification is turned on (release pipeline, needs network at build time: keep it optional).
+1. Mapping upload is manual (`android/app/README.md`, "Release shrinking"); automate it in a release pipeline if one is
+   built (needs network and a Sentry token at build time: keep it optional).
 2. The privacy notice must list Sentry as a processor before release (H3.5 checklist).
 3. H3.1's dashboards and alerting are separate; this ADR covers crash reporting only.

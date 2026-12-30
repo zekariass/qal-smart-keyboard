@@ -424,6 +424,18 @@ Sentry collects crash reports with no typed text in them. It is optional: blank 
 | Server | `QAL_SENTRY_DSN` | the Java DSN |
 | Server | `QAL_SENTRY_ENVIRONMENT` | `production` |
 
+### Readable crash reports from the release app
+
+The release app is shrunk (R8): unused code is removed and the rest gets short, meaningless names, so it is about half the size and harder to copy. Crash reports from it show those short names until Sentry has the **mapping file** of that release.
+
+1. Raise `versionCode` in `android/app/build.gradle.kts` for every release. The mapping id depends on it.
+2. Build the release. At the start, the build prints one `sentry-cli upload-proguard --uuid ...` command per flavour.
+3. Install sentry-cli once (sentry.io docs) and sign it in with `sentry-cli login`.
+4. From the `android` folder, run the printed command for each flavour you publish.
+5. Keep a copy of `app/build/outputs/mapping/playRelease/mapping.txt` (and `directRelease`) for each published release. The next build overwrites it. Play also keeps its own copy from the `.aab`.
+
+If the release app crashes where a debug build does not, R8 removed something the app needs. Details are in `android/app/README.md`, "Release shrinking (R8)".
+
 ## Keyboard word lists
 
 The keyboard ships with large word lists for suggestions, autocorrect and next-word prediction. They are built from openly licensed text, so nothing needs to be bought or set up.
@@ -533,4 +545,5 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] Upload key backed up outside the repository
 - [ ] `qal.apiBaseUrl` points to `https://api.<your domain>`; entitlement JWKS file pinned
 - [ ] `bundlePlayRelease` builds without a placeholder warning
+- [ ] `versionCode` raised; R8 mapping uploaded to Sentry and a copy kept
 - [ ] Internal testing run of every flow in the previous section, then closed testing, then production
