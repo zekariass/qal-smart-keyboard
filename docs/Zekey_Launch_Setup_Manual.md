@@ -1,0 +1,377 @@
+# Zekey launch setup manual
+
+As of 2026-12-30.
+
+## How to use this manual
+
+This manual lists every outside account and setting Zekey needs before real users, in the order to set them up. Each section names the account to open, what to copy from it, and the server or app setting that value goes into.
+
+Set things up in this order. Later steps need values from earlier ones.
+
+1. Domain and Cloudflare. The domain comes first, because email, payment callbacks and the app all point at it.
+2. The server and its database.
+3. Email codes (ZeptoMail) and SMS codes.
+4. Google sign-in and the Google Play Console.
+5. Payments: RevenueCat and Play billing for most countries, ArifPay and Chapa for Ethiopia.
+6. Rewarded ads (AdMob) and crash reports (Sentry).
+7. A full test on your phone, then the launch checklist.
+
+What you need before you start:
+
+- A domain name you own, for example `zekey.app`.
+- A server host that can run Java 25 and PostgreSQL. A managed database is easier than running your own.
+- S3-compatible file storage for language packs and data exports.
+- A Google account for the Play Console ($25 one-time fee) and Google Cloud.
+- A business or personal account with each payment provider you will use.
+
+### The secrets rule
+
+A secret is any key, token or password that lets someone act as Zekey. Secrets go only into the server's environment variables or a secrets manager. They never go into the git repository, a chat, a screenshot or this document. On your own computer they live only in `infra/scripts/.dev-secrets.env`, which git ignores. Key files, such as a Google service-account JSON, stay outside the repository; only their path goes into a setting.
+
+Some values are public and safe to put in the app: the Google web client id, the RevenueCat `goog_` key, the AdMob app id and the Sentry DSN. They still differ per environment, so they go in `android/local.properties`, never in git.
+
+## Domain and Cloudflare
+
+Cloudflare sits in front of the server and tells it which country each request comes from. The server uses that country to pick the payment method: ArifPay or Chapa in Ethiopia, Play billing through RevenueCat everywhere else. Without Cloudflare, every user is treated as "global" and Ethiopian payments never show. The free plan is enough.
+
+The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a secret header) → your server. The server trusts the country header only when the secret header matches, so nobody can fake their country by sending the header themselves.
+
+### Steps
+
+1. Create a free account at cloudflare.com and add your domain.
+2. At your domain registrar, replace the nameservers with the two Cloudflare gives you. This can take up to 24 hours.
+3. In **DNS**, add an `A` record (or `CNAME`) named `api` that points to your server. Set it to **Proxied** (orange cloud). A grey cloud skips Cloudflare and the country header is lost.
+4. In **SSL/TLS → Overview**, choose **Full (strict)**. The server needs its own valid certificate; a free Cloudflare Origin Certificate works.
+5. In **Network**, turn **IP Geolocation** on. This adds `CF-IPCountry` to every request.
+6. Make the edge secret: a random string of at least 24 characters, for example from `openssl rand -base64 32`. Keep it with your other secrets.
+7. In **Rules → Transform Rules → Modify Request Header**, create a rule for all requests to `api.<your domain>`: **Set static** header `X-Qal-Edge-Secret` to the edge secret.
+8. On the server's firewall, allow web traffic only from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/), so nobody can reach the server directly.
+
+### Server settings
+
+| Setting | Value |
+| --- | --- |
+| `QAL_GEO_EDGE_SECRET` | the edge secret from step 6 (at least 24 characters in production) |
+| `QAL_GEO_TRUSTED_PROXIES` | optional: Cloudflare's IP ranges, comma separated. When both are set, both must pass. |
+| `QAL_PUBLIC_BASE_URL` | `https://api.<your domain>`, used for payment callback addresses |
+| `QAL_BILLING_MIN_COUNTRY_CONFIDENCE` | leave at the default `MEDIUM` |
+
+The app also sends the phone's network and SIM country as hints. Hints alone never unlock a country. The server never stores or logs an IP address.
+
+## Server hosting and settings
+
+The server is one Java 25 application (Spring Boot) with a PostgreSQL database and S3-compatible file storage. It does not use Redis. It runs with the `prod` profile (`SPRING_PROFILES_ACTIVE=prod`). Under `prod` it refuses to start when a required setting is missing, or when a test-only option is on.
+
+> ⚠️ **Open blocker: the master key.** The server locks each user's stored data (for example the password vault and backups) with a master key. On your computer that master key sits in a local file. That is fine for testing, but on a real server anyone who copies the server's disk would get the key along with the data, so the server refuses to start in production with a local key. The safe way is a cloud "key vault" service (KMS) that holds the master key and never hands it out. Zekey has no code yet to talk to such a service, so it must be written before launch. Choose the cloud for it: **Google Cloud KMS** (recommended: you already need a Google Cloud project for sign-in and Play Integrity) or **AWS KMS** (only if you host the server on AWS). Either costs a few cents a month at launch scale (approximate). See ADR 0005.
+
+### What to run
+
+- **App server:** any host that runs a Java 25 container or JAR, behind Cloudflare (previous section).
+- **PostgreSQL:** a managed database. The server creates and updates the tables itself (Flyway) on start.
+- **File storage:** two S3 buckets, one for language packs and one for data exports. Cloudflare R2, AWS S3 or similar.
+- **Admin console** (`admin-web`): a Next.js site for you only. Host it on its own subdomain, for example `admin.<your domain>`.
+
+### Keys to generate once
+
+Make each with the command shown, store it in your secrets manager, and never change it without a planned rotation.
+
+| Setting | What it is | How to make it |
+| --- | --- | --- |
+| `QAL_JWT_PRIVATE_KEY`, `QAL_JWT_PUBLIC_KEY`, `QAL_JWT_KEY_ID` | signs sign-in tokens (P-256) | `openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt -out jwt-private.pem`, then `openssl ec -in jwt-private.pem -pubout -out jwt-public.pem` |
+| `QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY`, `QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY` | signs plan entitlements (Ed25519); the public key is also built into the app | `openssl genpkey -algorithm ed25519 -out ent-private.pem`, then `openssl pkey -in ent-private.pem -pubout -out ent-public.pem` |
+| `QAL_OTP_SECRET_KEY` | protects SMS and email codes | `openssl rand -base64 32` |
+| `QAL_PACK_SIGNING_KEY_ID`, `QAL_PACK_SIGNING_PRIVATE_KEY` | signs language packs (Ed25519 seed) | 32 random bytes, base64 |
+
+The app pins the entitlement public key at build time: put the server's `/.well-known/jwks.json` content in a file and point `qal.entitlementJwksFile` at it. Without it the app never unlocks a paid plan offline.
+
+### All server settings by area
+
+| Area | Settings |
+| --- | --- |
+| Database | `DB_URL`, `DB_USER`, `DB_PASSWORD` |
+| Encryption | `QAL_KMS_PROVIDER`, `QAL_CLOUD_KMS_KEY_NAME` |
+| Sign-in | `QAL_JWT_*`, `QAL_OTP_SECRET_KEY`, `QAL_GOOGLE_CLIENT_IDS` |
+| Email | `QAL_EMAIL_PROVIDER`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS`, `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`, `QAL_EMAIL_VERIFICATION_REQUIRED` |
+| SMS | `QAL_SMS_PROVIDER`, `QAL_SMS_ETHIOPIA_API_KEY` |
+| Guest trial | `QAL_PLAY_INTEGRITY_ENABLED`, `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE`, `QAL_PLAY_INTEGRITY_CERT_DIGESTS` |
+| AI | `QAL_OPENAI_API_KEY`, `QAL_OPENAI_MODEL`, `QAL_OPENAI_REASONING_EFFORT`, `QAL_GOOGLE_TRANSLATE_API_KEY` |
+| Country | `QAL_GEO_EDGE_SECRET`, `QAL_GEO_TRUSTED_PROXIES` |
+| Payments | `QAL_BILLING_ENVIRONMENT`, `QAL_PUBLIC_BASE_URL`, `ARIFPAY_SECRET_KEY`, `QAL_ARIFPAY_WEBHOOK_SECRET`, `QAL_ARIFPAY_ENVIRONMENT`, `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `QAL_CHAPA_ENVIRONMENT`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `QAL_REVENUECAT_ENVIRONMENT` |
+| Entitlements | `QAL_ENTITLEMENT_TOKEN_*` |
+| Language packs | `QAL_PACKS_S3_ENDPOINT`, `QAL_PACKS_S3_BUCKET`, `QAL_PACKS_S3_REGION`, `QAL_PACKS_S3_ACCESS_KEY`, `QAL_PACKS_S3_SECRET_KEY`, `QAL_PACKS_S3_WRITE_*`, `QAL_PACK_SIGNING_*` |
+| Data exports | `QAL_EXPORTS_S3_ENDPOINT`, `QAL_EXPORTS_S3_BUCKET`, `QAL_EXPORTS_S3_ACCESS_KEY`, `QAL_EXPORTS_S3_SECRET_KEY` |
+| Admin | `QAL_ADMIN_ENABLED`, `QAL_ADMIN_CORS_ALLOWED_ORIGINS` |
+| Crash reports | `QAL_SENTRY_DSN`, `QAL_SENTRY_ENVIRONMENT` |
+
+Every setting and its default is in `backend/src/main/resources/application.yaml`. The details for each area are in `backend/README.md`.
+
+## Email codes with ZeptoMail
+
+ZeptoMail (by Zoho) sends the 6-digit codes for email sign-up and password reset. The emails are plain text and say Zekey. Until it is set up, production must run with email verification off, which also turns off password reset.
+
+### Steps
+
+1. Sign up at zeptomail.zoho.com. Note which data center your account is in (US, EU, India, Australia): it sets the API address below.
+2. Create a **Mail Agent**, for example "Zekey codes".
+3. Add your sending domain, for example `mail.<your domain>`, and add the SPF and DKIM records ZeptoMail shows to Cloudflare DNS. Set those records to **DNS only** (grey cloud). Wait until both show as verified.
+4. Add a DMARC record too, for example `_dmarc` TXT `v=DMARC1; p=none`. Gmail rejects mail more often without one.
+5. In the Mail Agent, open **SMTP/API → API** and copy the **Send Mail token**: the part after `Zoho-enczapikey`.
+6. Pick the sender address, for example `noreply@mail.<your domain>`.
+7. Send yourself a test sign-up code to a Gmail address and an Ethiopian provider's address. Check that it lands in the inbox, not spam.
+
+### Server settings
+
+| Setting | Value |
+| --- | --- |
+| `QAL_EMAIL_PROVIDER` | `zeptomail` |
+| `QAL_ZEPTOMAIL_TOKEN` | the Send Mail token (secret) |
+| `QAL_EMAIL_FROM_ADDRESS` | the sender address on the verified domain |
+| `QAL_EMAIL_FROM_NAME` | leave blank for `Zekey` |
+| `QAL_ZEPTOMAIL_BASE_URL` | blank for the US center; `https://api.zeptomail.eu`, `.in` or `.com.au` for the others |
+| `QAL_EMAIL_VERIFICATION_REQUIRED` | `true` once the test email arrives |
+
+Bounce and complaint webhooks are not connected yet, so check the ZeptoMail dashboard for bounces in the first weeks.
+
+## SMS sign-in codes
+
+Phone sign-in codes go through SMS Ethiopia. It sends only to Ethio Telecom numbers (`+2519` and 8 digits). The server refuses to start in production without a working SMS provider.
+
+1. Open an account at smsethiopia.com and buy an SMS bundle.
+2. Register the sender name, for example `Zekey`, if they ask for one.
+3. Copy the API key from the dashboard.
+4. Sign in with your own phone number after launch setup, to check that the code arrives.
+
+| Setting | Value |
+| --- | --- |
+| `QAL_SMS_PROVIDER` | `sms-ethiopia` |
+| `QAL_SMS_ETHIOPIA_API_KEY` | the API key (secret) |
+
+Numbers on other networks, for example Safaricom Ethiopia, cannot receive codes yet. Those users sign in with email or Google.
+
+## Google sign-in
+
+Google sign-in needs OAuth client ids from Google Cloud. The app shows the button only when a web client id is built in. The server accepts a Google sign-in only when the token was made for one of its listed client ids. Under `prod` the server refuses to start without any.
+
+1. In [Google Cloud console](https://console.cloud.google.com/), create a project for Zekey, or reuse the one you make for Play Integrity in the next section.
+2. In **APIs & Services → OAuth consent screen**, set the app name Zekey, your support email, and the privacy policy link. Publish it.
+3. In **Credentials**, create an OAuth client of type **Web application**. Copy its client id.
+4. Create an OAuth client of type **Android** with package `com.qalsmartkeyboard.app` and the SHA-1 of the Play app-signing certificate (Play Console → App integrity). Add a second Android client with your debug keystore's SHA-1 for testing.
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| App | `qal.googleWebClientId` in `android/local.properties` | the **web** client id |
+| Server | `QAL_GOOGLE_CLIENT_IDS` | the web and Android client ids, comma separated |
+
+These client ids are public, not secrets.
+
+## Google Play Console
+
+The Play Console is where the app is published, and it is also what makes the guest AI trial safe: the server gives guest credits only to a real copy installed from Play (Play Integrity). Until this is done, guests cannot start a trial in production.
+
+### Create the app
+
+1. Open a developer account at play.google.com/console ($25 once). Identity checks can take a few days.
+2. Create the app Zekey with package `com.qalsmartkeyboard.app`.
+3. Fill in **App content**: privacy policy, data safety form, content rating, target audience and ads (yes: rewarded ads for themes).
+4. Set up a payments profile (**Settings → Payments profile**). Play billing needs it, and it must be in a country Google supports for merchants.
+
+### App signing and the release build
+
+1. Make an upload key once: `keytool -genkeypair -v -keystore zekey-upload.jks -alias zekey -keyalg RSA -keysize 2048 -validity 10000`. Keep the file and both passwords outside the repository and backed up.
+2. Set `qal.releaseStoreFile`, `qal.releaseStorePassword`, `qal.releaseKeyAlias` and `qal.releaseKeyPassword` in `android/local.properties`, or as `QAL_RELEASE_*` environment variables.
+3. Build the bundle: `cd android && ./gradlew.bat :app:bundlePlayRelease`. The build refuses to finish while any launch value is missing or still a placeholder.
+4. Upload it to **Testing → Internal testing** and accept Play App Signing. Add your own Google account as a tester.
+5. In **Setup → App integrity → App signing**, copy the **SHA-256** of the app-signing key. The server needs it below.
+
+### Play Integrity for the guest trial
+
+1. In **App integrity → Play Integrity API**, link a Google Cloud project. Note the project **number** (Cloud console home page).
+2. In that Cloud project, check that the **Play Integrity API** is enabled.
+3. In **IAM → Service accounts**, create a service account, for example `zekey-integrity`. Create a JSON key and download it. Keep it outside the repository.
+4. Install the app on your phone from the internal testing link. A sideloaded APK is always refused.
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| App | `qal.playIntegrityProjectNumber` | the Cloud project number |
+| Server | `QAL_PLAY_INTEGRITY_ENABLED` | `true` |
+| Server | `QAL_ATTESTATION_MOCK` | `false` (the two are never on together) |
+| Server | `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE` | the path of the JSON key file on the server |
+| Server | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | the app-signing SHA-256, as shown in Play Console |
+| Server | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | leave at `true` |
+
+The server then accepts a guest only when Play says the app is the real one, the phone passes device integrity, and the copy was installed from Play.
+
+## Payments
+
+Zekey sells two plans (Premium and Premium Plus, monthly or yearly) and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Everything is seeded **off**. Nothing is sold until you switch it on, as below.
+
+| Market | How users pay | Accounts needed |
+| --- | --- | --- |
+| Ethiopia (ET) | ArifPay checkout (telebirr, CBE and others); Chapa as the alternative | ArifPay and Chapa merchant accounts |
+| Everywhere else (ZZ) | Google Play billing | Play payments profile and RevenueCat |
+
+### Google Play products
+
+In Play Console → **Monetize**, create these with exactly these ids:
+
+| Type | Product id | Base plans |
+| --- | --- | --- |
+| Subscription | `qal_premium` | `monthly`, `annual` |
+| Subscription | `qal_premium_plus` | `monthly`, `annual` |
+| In-app product (consumable) | `credits_100`, `credits_500`, `credits_1500` | — |
+
+Set the prices per country there. Play shows its own prices to users.
+
+### RevenueCat
+
+1. Create a project at revenuecat.com and add a Google Play app with package `com.qalsmartkeyboard.app`.
+2. Upload a Google service-account key with Play financial access, as RevenueCat's setup guide shows. Turn on Play real-time developer notifications to RevenueCat.
+3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add entitlements `premium` and `premium_plus` and one offering.
+4. Copy two keys: the **public** Android SDK key (starts with `goog_`) for the app, and a **secret** v1 API key (starts with `sk_`) for the server.
+5. Add a webhook to `https://api.<your domain>/api/v1/billing/store-notifications/REVENUECAT`. Set its Authorization value to a random string of at least 32 characters. Send a test event.
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| App | `qal.revenuecatAndroidKey` | the `goog_` key. A `sk_` key fails the build on purpose. |
+| Server | `REVENUECAT_SECRET_API_KEY` | the `sk_` key (secret) |
+| Server | `REVENUECAT_WEBHOOK_AUTH` | the webhook Authorization value (secret) |
+| Server | `QAL_REVENUECAT_ENVIRONMENT` | `PRODUCTION` (sandbox purchases then never grant anything) |
+
+### ArifPay and Chapa (Ethiopia)
+
+1. Finish merchant onboarding with ArifPay. Copy the production API key.
+2. Make a webhook secret of at least 32 characters for ArifPay. The server adds it to each payment's callback address itself; nothing to paste in the ArifPay dashboard.
+3. Finish merchant onboarding with Chapa. Copy the live secret key.
+4. In the Chapa dashboard, set the webhook to `https://api.<your domain>/api/v1/billing/webhooks/CHAPA/chapa-et-production` and copy its secret hash.
+
+| Setting | Value |
+| --- | --- |
+| `QAL_BILLING_ENVIRONMENT` | `PRODUCTION` |
+| `ARIFPAY_SECRET_KEY`, `QAL_ARIFPAY_WEBHOOK_SECRET` | ArifPay key and the webhook secret (secrets) |
+| `QAL_ARIFPAY_ENVIRONMENT` | `PRODUCTION` |
+| `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | Chapa live key and secret hash (secrets) |
+| `QAL_CHAPA_ENVIRONMENT` | `PRODUCTION` |
+| `QAL_PUBLIC_BASE_URL` | `https://api.<your domain>` |
+
+### Switch selling on
+
+Selling needs two people by design: one edits prices, a second approves them. Use two admin accounts, or approve with a reviewer account you keep only for that.
+
+1. In the admin console → **Billing**, set the final prices and credit amounts per market. Editing needs the `prices:edit` permission.
+2. With an account that has `prices:approve`, set the plans and packs to **ACTIVE**.
+3. Turn on the providers and approve each market's policy (ET for ArifPay and Chapa, ZZ for Google Play). Until the admin console has a policy screen, this is done with the SQL in `docs/adr/0045-payments-country-resolution-arifpay.md` ("Go-live switches") and `docs/adr/0046-revenuecat-store-billing.md` ("Go-live checklist"). Each approval records the reviewer and time.
+
+When Google opens Play billing in Ethiopia, Ethiopian Play users must move to RevenueCat. That is one data change, also in ADR 0045.
+
+## Rewarded ads for themes
+
+Rewarded ads unlock the paid themes (one verified ad per theme change) and can give AI credits. Only System, Classic Light and Classic Dark are free. Google checks each ad view directly with the server, so a reward cannot be faked.
+
+1. Create an AdMob account at admob.google.com and add the Android app (link it to the Play listing).
+2. Create the rewarded ad units: one for themes and one for credits. Set each unit's reward item and amount; they must match what you enter in the admin console.
+3. Turn on **server-side verification** for every rewarded unit, with callback `https://api.<your domain>/api/v1/integrations/admob/ssv`.
+4. Set up the consent message (**Privacy & messaging**) for users in Europe and elsewhere that need it.
+5. Put the AdMob app id (`ca-app-pub-...~...`) in `qal.admobApplicationId`. Without it, debug builds use Google's test id, and release builds refuse to finish.
+6. In the admin console → **Advertising**, create ad-unit profiles for `PRODUCTION` with the unit ids and reward item and amount. Then switch on, in order: ads overall, rewarded ads, theme rewards and credit rewards, the placements, and the reward rules per country (**Rewards**).
+
+The seeded Google test profile and both placements start off. Never use test ad units in production.
+
+## Crash reports with Sentry
+
+Sentry collects crash reports with no typed text in them. It is optional: blank settings send nothing.
+
+1. Create an account at sentry.io and two projects: one Android, one Java (Spring Boot).
+2. Copy each project's DSN (**Settings → Client Keys**). A DSN only allows sending reports; it is not a secret.
+
+| Where | Setting | Value |
+| --- | --- | --- |
+| App | `qal.sentryDsn` in `android/local.properties`, or env `QAL_SENTRY_DSN_ANDROID` | the Android DSN |
+| Server | `QAL_SENTRY_DSN` | the Java DSN |
+| Server | `QAL_SENTRY_ENVIRONMENT` | `production` |
+
+## Testing on your phone before launch
+
+Test every flow with sandbox accounts first, on a local server on your computer, then once more against the real server with the internal testing build.
+
+### Local test server
+
+1. Start Docker, then the database: `docker start compose-postgres-1` (port 5434).
+2. Start the server: `SERVER_PORT=8081 bash infra/scripts/run-backend-dev.sh`. Use another port, for example `8082`, if 8081 is taken. The script loads your keys from `infra/scripts/.dev-secrets.env` and prints only their names.
+3. Connect the phone over wireless debugging on the same Wi-Fi, then forward the port: `adb reverse tcp:8080 tcp:8081` (or `tcp:8082`).
+4. Build and install a test app that talks to it: `cd android && ./gradlew.bat :app:assemblePlayDebug -Pqal.apiBaseUrl=http://localhost:8080`, then `adb install -r app/build/outputs/apk/play/debug/app-play-arm64-v8a-debug.apk`.
+
+The local server uses a fake phone check for guests, fake AI unless an OpenAI key is set, and a capture box for SMS codes (`GET /dev/sms/last`). Email codes are captured at `GET /dev/email/last` unless ZeptoMail is set up.
+
+### Pretend country and test purchases
+
+- Set `DEV_MOCK_COUNTRY=ET` in `.dev-secrets.env` to see the Ethiopian payment options, or leave it blank for global. The real server refuses to start with it set.
+- After any database reset, run the operator SQL in `AGENTS.md` again. It switches on global Play billing and the test prices; resets turn them off.
+- ArifPay and Chapa: use the sandbox keys (`ARIFPAY_SECRET_KEY`, `CHAPA_SECRET_KEY` starting `CHASECK_TEST-`). Callbacks need a public https tunnel set as `QAL_PUBLIC_BASE_URL`.
+- Google Play: add your Google account under Play Console → **Settings → License testing**. Purchases from the internal testing build then cost nothing and RevenueCat marks them sandbox.
+- Rewarded ads: turn on the seeded Google test ad profile in the admin console. Real ad-view checks only work against the real server.
+
+### What to try
+
+- [ ] Guest: open the app without signing up and use AI until the free credits run out.
+- [ ] Guest tries to buy: the app asks to sign up first.
+- [ ] Sign up with email (6-digit code), with phone (SMS code) and with Google.
+- [ ] Buy a plan and a credit pack, global and as ET.
+- [ ] Change to a paid theme: one ad, then the theme applies.
+- [ ] Reset password by email.
+
+## Launch checklist
+
+Tick each item before the first real user. The server refuses to start under `prod` while many of them are missing, which is a safety net, not a substitute for this list.
+
+**Accounts and domain**
+
+- [ ] Domain on Cloudflare, `api` record proxied, SSL Full (strict), IP Geolocation on
+- [ ] Edge-secret header rule in Cloudflare; server firewall open to Cloudflare only
+- [ ] Play Console developer account, app created, payments profile set
+- [ ] Privacy policy published on your domain and linked in Play and the OAuth consent screen
+
+**Server**
+
+- [ ] Cloud key vault (KMS) code written and `QAL_KMS_PROVIDER=cloud` set (open blocker)
+- [ ] Managed PostgreSQL with daily backups, tested restore
+- [ ] Language-pack and export buckets created
+- [ ] Sign-in, entitlement, OTP and pack-signing keys generated and stored in the secrets manager
+- [ ] `SPRING_PROFILES_ACTIVE=prod`; `QAL_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
+- [ ] `QAL_GEO_EDGE_SECRET` and `QAL_PUBLIC_BASE_URL` set
+- [ ] Admin console on its own subdomain, `QAL_ADMIN_ENABLED=true`, CORS limited to it
+
+**Sign-in and codes**
+
+- [ ] ZeptoMail domain verified (SPF, DKIM, DMARC); test code reaches Gmail inbox
+- [ ] `QAL_EMAIL_VERIFICATION_REQUIRED=true`
+- [ ] SMS Ethiopia key set; test code arrives
+- [ ] Google OAuth web and Android client ids in app and server
+
+**Guest trial**
+
+- [ ] Play Integrity linked; service-account key on the server; app-signing SHA-256 in `QAL_PLAY_INTEGRITY_CERT_DIGESTS`
+- [ ] `qal.playIntegrityProjectNumber` in the release build
+- [ ] Guest trial works from the internal testing install
+
+**Payments**
+
+- [ ] Play subscriptions and credit packs created with the exact ids
+- [ ] RevenueCat project, products, entitlements, offering; webhook test event received
+- [ ] ArifPay and Chapa live keys and webhooks; `QAL_BILLING_ENVIRONMENT=PRODUCTION`
+- [ ] Final prices set, approved by a second account, products ACTIVE
+- [ ] ET and ZZ market policies approved; providers switched on
+- [ ] One real purchase in each market, then refunded
+
+**Ads, AI and crash reports**
+
+- [ ] AdMob app id in the build; real rewarded units with server-side verification
+- [ ] Production ad profiles, placements and reward rules switched on in the admin console
+- [ ] OpenAI and Google Translate keys set; AI spending limit set in the OpenAI dashboard
+- [ ] Sentry DSNs in app and server
+
+**Release build**
+
+- [ ] Upload key backed up outside the repository
+- [ ] `qal.apiBaseUrl` points to `https://api.<your domain>`; entitlement JWKS file pinned
+- [ ] `bundlePlayRelease` builds without a placeholder warning
+- [ ] Internal testing run of every flow in the previous section, then closed testing, then production
