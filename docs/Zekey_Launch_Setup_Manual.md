@@ -62,7 +62,7 @@ The app also sends the phone's network and SIM country as hints. Hints alone nev
 
 The server is one Java 25 application (Spring Boot) with a PostgreSQL database and S3-compatible file storage. It does not use Redis. It runs with the `prod` profile (`SPRING_PROFILES_ACTIVE=prod`). Under `prod` it refuses to start when a required setting is missing, or when a test-only option is on.
 
-> ⚠️ **Open blocker: the master key.** Production cannot start until the Google Cloud KMS code is finished and the key is set up. It is being built on branch `feat/gcp-cloud-kms`. See "The key vault" below.
+> ⚠️ **Before production: the master key.** Production cannot start until the Google Cloud KMS code (branch `feat/gcp-cloud-kms`) is merged and the key is set up as in "The key vault" below.
 
 ### The key vault (Google Cloud KMS)
 
@@ -90,7 +90,31 @@ Zekey needs one master key. The server asks the vault to unlock a user's key at 
 
 The free allowance (100 keys and 10,000 requests a month) covers only keys made with Google's "Autokey" feature, so expect a small bill. Check the pricing page again before launch, as prices can change.
 
-**What you set up.** The exact steps to create the key ring, the key and the permission for the server will be added here when the code is finished.
+**What you set up.** Use the Google Cloud project from the Play Console section. In the commands, replace `PROJECT_ID` with your project id and `LOCATION` with the region the server runs in, for example `europe-west1`. The region cannot be changed later.
+
+1. Turn on billing for the project, then the KMS service: `gcloud services enable cloudkms.googleapis.com --project PROJECT_ID`.
+2. Create the key ring. A key ring can never be deleted or renamed, so name it carefully: `gcloud kms keyrings create zekey --location LOCATION --project PROJECT_ID`.
+3. Create the master key, with automatic rotation every 90 days: `gcloud kms keys create user-dek --keyring zekey --location LOCATION --project PROJECT_ID --purpose encryption --protection-level software --rotation-period 90d --next-rotation-time 2027-04-01T00:00:00Z`. In the console this is "Symmetric encrypt/decrypt", protection "Software".
+4. Create a service account just for the server: `gcloud iam service-accounts create zekey-backend --project PROJECT_ID --display-name "Zekey backend"`.
+5. Allow it to use this one key, and nothing else: `gcloud kms keys add-iam-policy-binding user-dek --keyring zekey --location LOCATION --project PROJECT_ID --member serviceAccount:zekey-backend@PROJECT_ID.iam.gserviceaccount.com --role roles/cloudkms.cryptoKeyEncrypterDecrypter`.
+6. Give the server its identity, in one of two ways:
+    - **Server on Google Cloud Run or Compute Engine (preferred, no key file):** run the server as `zekey-backend@PROJECT_ID.iam.gserviceaccount.com` and set `QAL_CLOUD_KMS_USE_METADATA_SERVER=true`. On Compute Engine the VM also needs the `cloud-platform` access scope.
+    - **Server anywhere else:** make a key file: `gcloud iam service-accounts keys create /secure/path/zekey-kms-sa.json --iam-account zekey-backend@PROJECT_ID.iam.gserviceaccount.com`. Keep it outside the repository, readable only by the server's user, and set `QAL_CLOUD_KMS_CREDENTIALS_FILE` to its path.
+7. Print the full key name for the setting below: `gcloud kms keys describe user-dek --keyring zekey --location LOCATION --project PROJECT_ID --format='value(name)'`.
+
+| Setting | Value |
+| --- | --- |
+| `QAL_KMS_PROVIDER` | `cloud` |
+| `QAL_CLOUD_KMS_KEY_NAME` | the name from step 7: `projects/PROJECT_ID/locations/LOCATION/keyRings/zekey/cryptoKeys/user-dek`, without a `/cryptoKeyVersions/...` ending |
+| `QAL_CLOUD_KMS_USE_METADATA_SERVER` or `QAL_CLOUD_KMS_CREDENTIALS_FILE` | exactly one of the two, from step 6 |
+| `QAL_CLOUD_KMS_CONNECT_TIMEOUT`, `QAL_CLOUD_KMS_READ_TIMEOUT` | optional; defaults 2s and 5s |
+
+The server checks these at startup and stops with a message naming the wrong setting.
+
+> ⚠️ Three rules for the key:
+> - **Never disable or destroy an old key version.** Data locked under a destroyed version can never be read again. Old versions cost about $0.06 a month each (about $0.25 a month after a year of 90-day rotation).
+> - **Start production on a fresh database.** Data locked with the test key on your computer cannot be opened by the cloud key.
+> - **Test once on a staging server first.** The code was tested against a stand-in for Google, not the real service. Start the server and sign up one user before launch.
 
 ### What to run
 
@@ -117,7 +141,7 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Area | Settings |
 | --- | --- |
 | Database | `DB_URL`, `DB_USER`, `DB_PASSWORD` |
-| Encryption | `QAL_KMS_PROVIDER`, `QAL_CLOUD_KMS_KEY_NAME` |
+| Encryption | `QAL_KMS_PROVIDER`, `QAL_CLOUD_KMS_KEY_NAME`, `QAL_CLOUD_KMS_USE_METADATA_SERVER` or `QAL_CLOUD_KMS_CREDENTIALS_FILE` |
 | Sign-in | `QAL_JWT_*`, `QAL_OTP_SECRET_KEY`, `QAL_GOOGLE_CLIENT_IDS` |
 | Email | `QAL_EMAIL_PROVIDER`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS`, `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`, `QAL_EMAIL_VERIFICATION_REQUIRED` |
 | SMS | `QAL_SMS_PROVIDER`, `QAL_SMS_ETHIOPIA_API_KEY` |
