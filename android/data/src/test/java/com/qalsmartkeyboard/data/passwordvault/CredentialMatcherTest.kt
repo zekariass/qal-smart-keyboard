@@ -100,6 +100,11 @@ class CredentialMatcherTest {
         assertTrue(CredentialMatcher.isTrustedBrowser("com.brave.browser", "EE".repeat(32), isSystemApp = false, installedByPlayStore = true))
         assertTrue(CredentialMatcher.isTrustedBrowser("com.sec.android.app.sbrowser", null, isSystemApp = true, installedByPlayStore = false))
         assertFalse(CredentialMatcher.isTrustedBrowser("com.brave.browser", null, isSystemApp = false, installedByPlayStore = false))
+        // Pinned from Google's privileged-browser list: a genuine Edge counts even when sideloaded, a lookalike does not.
+        val edgeCert = "01:E1:99:97:10:A8:2C:27:49:B4:D5:0C:44:5D:C8:5D:67:0B:61:36:08:9D:0A:76:6A:73:82:7C:82:A1:EA:C9"
+        assertTrue(CredentialMatcher.isTrustedBrowser("com.microsoft.emmx", edgeCert, isSystemApp = false, installedByPlayStore = false))
+        assertFalse(CredentialMatcher.isTrustedBrowser("com.microsoft.emmx", "EE".repeat(32), isSystemApp = false, installedByPlayStore = false))
+        assertTrue(CredentialMatcher.TRUSTED_BROWSERS.values.flatten().all { it.matches(Regex("[0-9A-F]{64}")) })
         // Not a known browser at all, however it was installed.
         assertFalse(CredentialMatcher.isTrustedBrowser("com.evil.browser", chromeCert, isSystemApp = true, installedByPlayStore = true))
     }
