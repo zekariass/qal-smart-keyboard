@@ -62,7 +62,35 @@ The app also sends the phone's network and SIM country as hints. Hints alone nev
 
 The server is one Java 25 application (Spring Boot) with a PostgreSQL database and S3-compatible file storage. It does not use Redis. It runs with the `prod` profile (`SPRING_PROFILES_ACTIVE=prod`). Under `prod` it refuses to start when a required setting is missing, or when a test-only option is on.
 
-> ⚠️ **Open blocker: the master key.** The server locks each user's stored data (for example the password vault and backups) with a master key. On your computer that master key sits in a local file. That is fine for testing, but on a real server anyone who copies the server's disk would get the key along with the data, so the server refuses to start in production with a local key. The safe way is a cloud "key vault" service (KMS) that holds the master key and never hands it out. Zekey has no code yet to talk to such a service, so it must be written before launch. Choose the cloud for it: **Google Cloud KMS** (recommended: you already need a Google Cloud project for sign-in and Play Integrity) or **AWS KMS** (only if you host the server on AWS). Either costs a few cents a month at launch scale (approximate). See ADR 0005.
+> ⚠️ **Open blocker: the master key.** Production cannot start until the Google Cloud KMS code is finished and the key is set up. It is being built on branch `feat/gcp-cloud-kms`. See "The key vault" below.
+
+### The key vault (Google Cloud KMS)
+
+**What it is, in plain words.** The server locks each user's stored data (for example the password vault and backups) with one master key. On your computer that master key sits in a plain file next to the data. That is fine for testing. On a real server, anyone who copied the server's disk would get the key and the data together. So the server refuses to start for real users while the master key is a plain file.
+
+The safe way is a cloud "key vault" (KMS, key management service). The vault keeps the master key and never gives it out. The server can only ask it "lock this" or "unlock this". A stolen copy of the server's disk is then useless without access to the vault.
+
+**Why Google Cloud.** Google Cloud KMS was chosen on 2026-12-30 over AWS KMS, because Zekey already needs a Google Cloud project for Google sign-in and the Play phone check. AWS would only make sense if the server ran on Amazon.
+
+**What it costs.** It is not free, but it is small. Google's listed prices, effective 17 March 2025 ([Cloud KMS pricing](https://cloud.google.com/kms/pricing)):
+
+| What | Price |
+| --- | --- |
+| One master key (software protection, the normal kind) | about $0.06 a month |
+| Lock or unlock requests | $0.03 per 10,000 |
+| Managing and rotating the key | free |
+| HSM key (hardware protection, not needed for Zekey) | about $1 a month per key, and its requests cost more |
+
+Zekey needs one master key. The server asks the vault to unlock a user's key at most about once every 5 minutes while that user is active, and keeps it in memory in between. A rough estimate (not a Google figure):
+
+| Daily active users | Estimated cost |
+| --- | --- |
+| A few thousand (launch) | under $1 a month |
+| About 10,000 | about $2–5 a month |
+
+The free allowance (100 keys and 10,000 requests a month) covers only keys made with Google's "Autokey" feature, so expect a small bill. Check the pricing page again before launch, as prices can change.
+
+**What you set up.** The exact steps to create the key ring, the key and the permission for the server will be added here when the code is finished.
 
 ### What to run
 
@@ -332,7 +360,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Server**
 
-- [ ] Cloud key vault (KMS) code written and `QAL_KMS_PROVIDER=cloud` set (open blocker)
+- [ ] Google Cloud KMS code merged, key created, and `QAL_KMS_PROVIDER=cloud` set (open blocker)
 - [ ] Managed PostgreSQL with daily backups, tested restore
 - [ ] Language-pack and export buckets created
 - [ ] Sign-in, entitlement, OTP and pack-signing keys generated and stored in the secrets manager
