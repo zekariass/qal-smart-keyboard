@@ -232,6 +232,7 @@ fun AboutPage(appVersion: String, coreVersion: String?, onBack: () -> Unit, modi
             stringResource(R.string.settings_about_word_lists),
             onClick = { uri.openUri(wordListsUrl) },
             summary = stringResource(R.string.settings_about_word_lists_sources),
+            modifier = Modifier.settingsRow(SettingsKeys.ABOUT_WORD_LISTS),
         )
     }
 }

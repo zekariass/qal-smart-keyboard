@@ -62,4 +62,5 @@
     <string name="sk_about_version">version, app version, build, release</string>
     <string name="sk_about_core">core engine, native core, engine version, library</string>
     <string name="sk_about_privacy">privacy notice, privacy policy, terms, legal</string>
+    <string name="sk_about_word_lists">word list sources, dictionary, licence, license, attribution, credits</string>
 </resources>

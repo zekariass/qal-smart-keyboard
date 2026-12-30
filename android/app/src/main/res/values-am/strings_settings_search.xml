@@ -55,4 +55,5 @@
     <string name="sk_about_version">ስሪት፣ የመተግበሪያ ስሪት፣ ግንባታ</string>
     <string name="sk_about_core">ዋና ሞተር፣ የሞተር ስሪት፣ ቤተ መጻሕፍት</string>
     <string name="sk_about_privacy">የግላዊነት ማስታወቂያ፣ የግላዊነት ፖሊሲ፣ ሕጋዊ</string>
+    <string name="sk_about_word_lists">የቃላት ዝርዝር ምንጮች፣ መዝገበ ቃላት፣ ፈቃድ፣ ምስጋና</string>
 </resources>

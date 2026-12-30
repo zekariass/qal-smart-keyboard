@@ -79,6 +79,7 @@ internal object SettingsKeys {
     const val ABOUT_VERSION = "about.version"
     const val ABOUT_CORE = "about.core"
     const val ABOUT_PRIVACY_NOTICE = "about.privacy_notice"
+    const val ABOUT_WORD_LISTS = "about.word_lists"
 
     /** The id of a per-language entry or row. */
     fun language(base: String, code: String) = "$base:$code"
@@ -368,6 +369,7 @@ internal object SettingsIndex {
         row(SettingsKeys.ABOUT_VERSION, res(R.string.settings_about_version), R.string.sk_about_version, SettingsPage.ABOUT, APP)
         row(SettingsKeys.ABOUT_CORE, res(R.string.settings_about_core), R.string.sk_about_core, SettingsPage.ABOUT, APP)
         row(SettingsKeys.ABOUT_PRIVACY_NOTICE, res(R.string.settings_about_privacy_notice), R.string.sk_about_privacy, SettingsPage.ABOUT, APP)
+        row(SettingsKeys.ABOUT_WORD_LISTS, res(R.string.settings_about_word_lists), R.string.sk_about_word_lists, SettingsPage.ABOUT, APP)
         return out
     }
 }
