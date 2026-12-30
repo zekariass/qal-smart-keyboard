@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 import com.qalsmartkeyboard.platform.geo.CountryResolution.Confidence;
 import com.qalsmartkeyboard.platform.geo.CountryResolution.Flag;
@@ -174,5 +175,33 @@ class CountryResolverTest {
 		CountryResolution r = CIDR_ONLY.resolve(s(EDGE, "ET", null, "ET", "ET"));
 		assertThat(r.summary().toString()).doesNotContain(EDGE).contains("IP_EDGE", "HIGH");
 		assertThat(new GeoProperties(List.of(), SECRET, null, null).toString()).doesNotContain(SECRET);
+	}
+
+	static MockHttpServletRequest request(String peer, String connectingIp, String secret) {
+		MockHttpServletRequest r = new MockHttpServletRequest();
+		r.setRemoteAddr(peer);
+		if (connectingIp != null) {
+			r.addHeader(CountryResolver.CF_CONNECTING_IP, connectingIp);
+		}
+		if (secret != null) {
+			r.addHeader("X-Qal-Edge-Secret", secret);
+		}
+		return r;
+	}
+
+	/** ADR 0008 amendment 2026-12-30: the client address for the guest limits. */
+	@Test
+	void theClientAddressIsCfConnectingIpOnlyFromTheTrustedEdge() {
+		assertThat(CIDR_ONLY.clientAddress(request(EDGE, "196.188.10.20", null))).isEqualTo("196.188.10.20");
+		assertThat(CIDR_ONLY.clientAddress(request(EDGE, " 2001:DB8::1 ", null))).isEqualTo("2001:db8::1");
+		// an untrusted peer, or no edge configured: the header is ignored
+		assertThat(CIDR_ONLY.clientAddress(request("196.188.10.20", "1.2.3.4", null))).isEqualTo("196.188.10.20");
+		assertThat(NONE.clientAddress(request(EDGE, "1.2.3.4", null))).isEqualTo(EDGE);
+		// both checks configured: the secret must match as well
+		assertThat(BOTH.clientAddress(request(EDGE, "1.2.3.4", null))).isEqualTo(EDGE);
+		assertThat(BOTH.clientAddress(request(EDGE, "1.2.3.4", SECRET))).isEqualTo("1.2.3.4");
+		// not an IP literal, or missing: the peer
+		assertThat(CIDR_ONLY.clientAddress(request(EDGE, "evil.example, 1.2.3.4", null))).isEqualTo(EDGE);
+		assertThat(CIDR_ONLY.clientAddress(request(EDGE, null, null))).isEqualTo(EDGE);
 	}
 }

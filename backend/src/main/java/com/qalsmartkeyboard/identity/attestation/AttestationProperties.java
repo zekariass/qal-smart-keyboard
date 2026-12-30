@@ -76,12 +76,16 @@ public record AttestationProperties(@DefaultValue("5m") Duration nonceTtl, @Defa
 		}
 	}
 
-	/** Nonces per client IP; guest creation per client IP and per installation id. */
+	/**
+	 * Nonces per client IP; guest creation per client IP and per installation id. These stop floods only: guest
+	 * credits are bounded by the guest trial settings (per-connection limit, daily pool), so the per-IP default is
+	 * generous (mobile carriers put many users behind one address).
+	 */
 	public record Limits(Limit noncePerIp, Limit guestPerIp, Limit guestPerInstallation) {
 
 		public Limits {
 			noncePerIp = noncePerIp != null ? noncePerIp : new Limit(120, Duration.ofHours(1));
-			guestPerIp = guestPerIp != null ? guestPerIp : new Limit(10, Duration.ofHours(1));
+			guestPerIp = guestPerIp != null ? guestPerIp : new Limit(30, Duration.ofHours(1));
 			guestPerInstallation = guestPerInstallation != null ? guestPerInstallation
 					: new Limit(5, Duration.ofHours(1));
 		}

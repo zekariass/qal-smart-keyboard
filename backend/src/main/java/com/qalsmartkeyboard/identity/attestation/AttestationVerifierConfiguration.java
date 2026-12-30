@@ -28,8 +28,9 @@ import io.micrometer.core.instrument.MeterRegistry;
  * <li>The mock adapters are registered only with {@code qal.identity.attestation.mock.enabled=true}, and that switch is
  * refused at startup under the {@code prod}, {@code production} and {@code staging} profiles. The mock and the real
  * Play Integrity adapter are never active together: startup refuses both switches at once.</li>
- * <li>With no adapter for a platform every verdict for it is {@code UNAVAILABLE}: nonces can still be issued, but no
- * guest account is created and no device becomes attested (one startup WARN says so).</li>
+ * <li>With no adapter for a platform every verdict for it is {@code UNAVAILABLE}: nonces can still be issued, no device
+ * becomes attested, and every guest of that platform gets the BASIC trial tier (ADR 0008 amendment 2026-12-30; one
+ * startup INFO line says so). Guests are never refused for it.</li>
  * </ul>
  */
 @Configuration(proxyBeanMethods = false)
@@ -92,11 +93,12 @@ class AttestationVerifierConfiguration {
 		PlayIntegrityVerifier pi = playIntegrity.getIfAvailable();
 		AppAttestVerifier aa = appAttest.getIfAvailable();
 		if (pi == null || aa == null) {
-			log.warn("No {} attestation verifier is configured: guest sessions are refused (403 GUEST_NOT_ALLOWED) and "
-					+ "devices stay unattested for that platform{}", pi == null && aa == null
+			log.info("No {} attestation verifier is configured: all guests on {} get the BASIC trial tier (the smaller "
+					+ "daily free credits) and devices stay unattested there{}", pi == null && aa == null
 							? "Play Integrity or App Attest" : pi == null ? "Play Integrity" : "App Attest",
-					pi == null ? "; set QAL_PLAY_INTEGRITY_ENABLED=true with its key file and certificate digest to "
-							+ "accept Android guests" : "");
+					pi == null && aa == null ? "Android and iOS" : pi == null ? "Android" : "iOS",
+					pi == null ? "; set QAL_PLAY_INTEGRITY_ENABLED=true with its key file and certificate digest to give "
+							+ "genuine Play installs the VERIFIED tier" : "");
 		}
 		return new PlatformAttestationVerifier(pi, aa);
 	}

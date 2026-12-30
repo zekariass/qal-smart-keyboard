@@ -51,9 +51,11 @@ qal:
     email:
       enabled: ${QAL_EMAIL_ENABLED:true}
       verification-required: ${QAL_EMAIL_VERIFICATION_REQUIRED:true}
-    # Attestation (B2.3, ADR 0008 + amendment 2026-12-24). Without a verifier for a platform no guest session is created
-    # there (fail closed). QAL_ATTESTATION_MOCK=true is for development only (refused under prod/production/staging).
-    # QAL_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (Android guests); startup then needs
+    # Attestation (B2.3, ADR 0008 + amendments 2026-12-24 and 2026-12-30). Without a verifier for a platform every guest
+    # there is created with the BASIC trial tier (smaller daily free credits); nothing is refused. The guest trial numbers
+    # are edited in the admin console (guest_trial_settings), not here. QAL_ATTESTATION_MOCK=true is for development only
+    # (refused under prod/production/staging).
+    # QAL_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (VERIFIED Android guests); startup then needs
     # the service-account key file (path only, never in the repository) and the SHA-256 of the Play app-signing
     # certificate (hex as the Play Console shows it, or base64url; comma separated). Never both switches at once.
     # No real App Attest (iOS) adapter exists yet.

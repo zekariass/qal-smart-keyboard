@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,8 @@ import jakarta.servlet.http.HttpServletRequest;
 public class CountryResolver {
 
 	public static final String CF_IP_COUNTRY = "CF-IPCountry";
+	/** The client's address as the edge saw it; trusted only like {@link #CF_IP_COUNTRY}. */
+	public static final String CF_CONNECTING_IP = "CF-Connecting-IP";
 	public static final String NETWORK_COUNTRY = "X-Qal-Network-Country";
 	public static final String SIM_COUNTRY = "X-Qal-Sim-Country";
 
@@ -96,6 +99,27 @@ public class CountryResolver {
 	public boolean devMockActive() {
 		return devMockCountry != null;
 	}
+
+	/**
+	 * The client's connection address for per-client limits: the edge's {@code CF-Connecting-IP} when the request
+	 * provably came through the configured edge (the same check as for {@code CF-IPCountry}) and the header is an IP
+	 * literal, else the direct peer. For counting and rate-limit keys only: callers never store or log it (ADR 0045).
+	 */
+	public String clientAddress(HttpServletRequest request) {
+		String peer = request.getRemoteAddr();
+		if (edgeTrustConfigured()) {
+			String forwarded = request.getHeader(CF_CONNECTING_IP);
+			if (forwarded != null && trusted(new Signals(peer, null, request.getHeader(edgeSecretHeader), null, null))) {
+				String candidate = forwarded.strip();
+				if (candidate.length() <= 45 && IP_LITERAL.matcher(candidate).matches()) {
+					return candidate.toLowerCase(Locale.ROOT);
+				}
+			}
+		}
+		return peer;
+	}
+
+	private static final Pattern IP_LITERAL = Pattern.compile("^(?:[0-9]{1,3}(?:\\.[0-9]{1,3}){3}|[0-9A-Fa-f:]*:[0-9A-Fa-f:.]*)$");
 
 	/** Resolves the billing country of {@code request}. Logs the outcome only (never an address or raw header). */
 	public CountryResolution resolve(HttpServletRequest request) {

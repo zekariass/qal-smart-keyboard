@@ -50,9 +50,10 @@ import com.qalsmartkeyboard.testsupport.logging.CapturedLogs;
 /**
  * B2.3 end to end on PostgreSQL with the real security chain and the mock verifiers: attestation nonces (single use,
  * expiry, hashed at rest, bound to the caller and platform, rate limited), guest creation (GUEST account and plan,
- * device, session, refresh), every way to fail attestation (always {@code GUEST_NOT_ALLOWED}, nothing created), replay,
- * concurrency, and {@code POST /devices/{id}/attestations}. {@link GuestFailClosedIT} covers a deployment without a
- * verifier.
+ * device, session, refresh), every way to fail attestation (since the ADR 0008 amendment 2026-12-30 always a BASIC
+ * guest, never a refusal; a valid verdict makes a VERIFIED guest), replay, concurrency, and
+ * {@code POST /devices/{id}/attestations}. {@link GuestWithoutVerifierIT} covers a deployment without a verifier,
+ * {@link GuestConnectionLimitIT} the per-connection limit.
  */
 @SpringBootTest(properties = { "qal.outbox.dispatcher-enabled=false",
 		"qal.identity.attestation.limits.nonce-per-ip.capacity=5", "qal.identity.attestation.limits.nonce-per-ip.period=1h",
@@ -140,6 +141,14 @@ class GuestAttestationIT {
 		return jdbc.queryForObject("SELECT count(*) FROM users WHERE account_type = 'GUEST'", Integer.class);
 	}
 
+	/** Asserts a 200 guest session and returns the new guest's trial tier as stored. */
+	String tierOf(ResultActions result) throws Exception {
+		String body = result.andExpect(status().isOk()).andExpect(jsonPath("$.user.accountType").value("GUEST"))
+				.andReturn().getResponse().getContentAsString();
+		return jdbc.queryForObject("SELECT guest_trial_tier FROM users WHERE id = ?::uuid", String.class,
+				(String) JsonPath.read(body, "$.user.id"));
+	}
+
 	void assertGuestNotAllowed(ResultActions result) throws Exception {
 		result.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GUEST_NOT_ALLOWED"))
 				.andExpect(jsonPath("$.status").value(403)).andExpect(jsonPath("$.correlationId").exists())
@@ -221,7 +230,8 @@ class GuestAttestationIT {
 		// account: GUEST, no identity, no subscription row (the GUEST plan is resolved from the account type, SD 15.5)
 		Map<String, Object> user = jdbc.queryForMap("SELECT * FROM users WHERE id = ?", userId);
 		assertThat(user).containsEntry("account_type", "GUEST").containsEntry("account_status", "ACTIVE")
-				.containsEntry("email", null).containsEntry("phone_e164", null);
+				.containsEntry("email", null).containsEntry("phone_e164", null)
+				.containsEntry("guest_trial_tier", "VERIFIED").containsEntry("guest_trial_connection_limited", false);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_auth_identities WHERE user_id = ?", Integer.class,
 				userId)).isZero();
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_subscriptions WHERE user_id = ?", Integer.class,
@@ -259,8 +269,9 @@ class GuestAttestationIT {
 	void anIosGuestNeedsTheAppAttestKeyId() throws Exception {
 		String nonce = nonce();
 		UUID installation = UUID.randomUUID();
-		assertGuestNotAllowed(guest(guestBody(installation, "IOS",
-				evidence("APP_ATTEST", MockAttestationTokens.appAttest(nonce), nonce, null))));
+		// without the key id the verdict fails: a BASIC guest
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "IOS",
+				evidence("APP_ATTEST", MockAttestationTokens.appAttest(nonce), nonce, null))))).isEqualTo("BASIC");
 		String second = nonce();
 		guest(guestBody(installation, "IOS",
 				evidence("APP_ATTEST", MockAttestationTokens.appAttest(second), second, "key-1")))
@@ -278,49 +289,56 @@ class GuestAttestationIT {
 					.andExpect(status().isOk()).andReturn();
 			String refresh = JsonPath.read(result.getResponse().getContentAsString(), "$.refreshToken");
 			String access = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
-			assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce)))); // replay
+			assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))))) // replay
+					.isEqualTo("BASIC");
 			assertThat(logs.texts()).noneMatch(t -> t.contains(nonce) || t.contains(refresh) || t.contains(access)
 					|| t.contains("mock-play-integrity"));
 		}
 	}
 
-	// ---------------------------------------------------------------- no valid attestation: GUEST_NOT_ALLOWED
+	// ---------------------------------------------------------------- no valid attestation: a BASIC guest
 
-	/** The "done when" of B2.3, in every way a guest can lack a valid attestation. */
+	/** ADR 0008 amendment 2026-12-30: every way a guest can lack a valid attestation makes a BASIC guest. */
 	@Test
-	void guestWithoutValidAttestationGetsGuestNotAllowedAndNothingIsCreated() throws Exception {
+	void guestWithoutValidAttestationGetsABasicGuestAndIsNeverRefused() throws Exception {
 		int before = guestUsers();
-		int devicesBefore = jdbc.queryForObject("SELECT count(*) FROM user_devices", Integer.class);
-		UUID installation = UUID.randomUUID();
 		String fresh = nonce();
 		String other = nonce();
 
-		// no attestation at all, and an empty one
-		assertGuestNotAllowed(guest(guestBody(installation, "ANDROID", null)));
-		assertGuestNotAllowed(guest(guestBody(installation, "ANDROID", "{}")));
-		assertGuestNotAllowed(guest(guestBody(installation, "ANDROID", "null")));
+		// no attestation at all (direct build, no Google Play services), an empty one, an explicit null
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", null)))).isEqualTo("BASIC");
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", "{}")))).isEqualTo("BASIC");
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", "null")))).isEqualTo("BASIC");
 		// a token that is not the test format
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID",
-				evidence("PLAY_INTEGRITY", "garbage", fresh, null))));
-		// the nonce was burned by that attempt, so even the right token for it fails now (single use)
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(fresh))));
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID",
+				evidence("PLAY_INTEGRITY", "garbage", fresh, null))))).isEqualTo("BASIC");
+		// the nonce was burned by that attempt, so even the right token for it is no longer VERIFIED (single use)
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(fresh))))).isEqualTo("BASIC");
 		// a nonce the server never issued
 		String unknown = "Z".repeat(43);
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(unknown))));
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(unknown))))).isEqualTo("BASIC");
 		// a verdict that covers another nonce than the one presented
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID",
-				evidence("PLAY_INTEGRITY", MockAttestationTokens.playIntegrity("Y".repeat(43)), other, null))));
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID",
+				evidence("PLAY_INTEGRITY", MockAttestationTokens.playIntegrity("Y".repeat(43)), other, null)))))
+				.isEqualTo("BASIC");
 		// a verdict the verifier rejects
 		String third = nonce();
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID",
-				evidence("PLAY_INTEGRITY", MockAttestationTokens.rejectedPlayIntegrity(third), third, null))));
+		UUID rejected = UUID.randomUUID();
+		assertThat(tierOf(guest(guestBody(rejected, "ANDROID",
+				evidence("PLAY_INTEGRITY", MockAttestationTokens.rejectedPlayIntegrity(third), third, null)))))
+				.isEqualTo("BASIC");
 		// the wrong provider for the platform
 		String fourth = nonce();
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID",
-				evidence("APP_ATTEST", MockAttestationTokens.appAttest(fourth), fourth, "k"))));
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID",
+				evidence("APP_ATTEST", MockAttestationTokens.appAttest(fourth), fourth, "k"))))).isEqualTo("BASIC");
 
-		assertThat(guestUsers()).isEqualTo(before);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_devices", Integer.class)).isEqualTo(devicesBefore);
+		assertThat(guestUsers()).isEqualTo(before + 9);
+		// the device keeps what the check said; none of them is attested
+		assertThat(jdbc.queryForObject("SELECT attestation_status FROM user_devices WHERE installation_id = ?",
+				String.class, rejected)).isEqualTo("FAILED");
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM user_devices d JOIN users u ON u.id = d.user_id
+				WHERE u.guest_trial_tier = 'BASIC' AND d.attestation_status = 'VALID'""", Integer.class)).isZero();
 	}
 
 	@Test
@@ -342,11 +360,11 @@ class GuestAttestationIT {
 	@Test
 	void aReplayedNonceFailsEvenWithAnotherInstallation() throws Exception {
 		String nonce = nonce();
-		guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))).andExpect(status().isOk());
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))))).isEqualTo("VERIFIED");
 		int guests = guestUsers();
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))));
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))));
-		assertThat(guestUsers()).isEqualTo(guests);
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))))).isEqualTo("BASIC");
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))))).isEqualTo("BASIC");
+		assertThat(guestUsers()).isEqualTo(guests + 2);
 		assertThat(jdbc.queryForObject("SELECT consumed_at IS NOT NULL FROM attestation_nonces WHERE nonce_hash = ?",
 				Boolean.class, AttestationNonceHashes.sha256(nonce))).isTrue();
 	}
@@ -357,9 +375,7 @@ class GuestAttestationIT {
 		jdbc.update("UPDATE attestation_nonces SET created_at = created_at - interval '10 minutes', "
 				+ "expires_at = expires_at - interval '10 minutes' WHERE nonce_hash = ?",
 				AttestationNonceHashes.sha256(nonce));
-		int guests = guestUsers();
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))));
-		assertThat(guestUsers()).isEqualTo(guests);
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(nonce))))).isEqualTo("BASIC");
 	}
 
 	@Test
@@ -368,10 +384,10 @@ class GuestAttestationIT {
 		// issued for iOS, presented for Android
 		String ios = nonceRequest(newIp(), "IOS", null).andExpect(status().isCreated()).andReturn().getResponse()
 				.getContentAsString().replaceAll(".*\"nonce\":\"([^\"]+)\".*", "$1");
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(ios))));
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(ios))))).isEqualTo("BASIC");
 		// a platform-bound nonce works for its platform
-		guest(guestBody(UUID.randomUUID(), "IOS",
-				evidence("APP_ATTEST", MockAttestationTokens.appAttest(ios), ios, "k"))).andExpect(status().isOk());
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "IOS",
+				evidence("APP_ATTEST", MockAttestationTokens.appAttest(ios), ios, "k"))))).isEqualTo("VERIFIED");
 
 		// issued to a signed-in user, so an anonymous guest request cannot spend it
 		Account user = signUp();
@@ -379,24 +395,29 @@ class GuestAttestationIT {
 				.getResponse().getContentAsString().replaceAll(".*\"nonce\":\"([^\"]+)\".*", "$1");
 		assertThat(jdbc.queryForObject("SELECT user_id FROM attestation_nonces WHERE nonce_hash = ?", UUID.class,
 				AttestationNonceHashes.sha256(bound))).isEqualTo(user.userId());
-		assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(bound))));
-		assertThat(guestUsers()).isEqualTo(guests + 1);
+		assertThat(tierOf(guest(guestBody(UUID.randomUUID(), "ANDROID", androidEvidence(bound))))).isEqualTo("BASIC");
+		assertThat(guestUsers()).isEqualTo(guests + 3);
 	}
 
 	@Test
-	void concurrentRequestsWithOneNonceCreateAtMostOneGuest() throws Exception {
+	void concurrentRequestsWithOneNonceCreateAtMostOneVerifiedGuest() throws Exception {
 		String nonce = nonce();
 		int before = guestUsers();
+		List<UUID> installations = new ArrayList<>();
 		List<Callable<Integer>> calls = new ArrayList<>();
 		for (int i = 0; i < 4; i++) {
 			UUID installation = UUID.randomUUID();
+			installations.add(installation);
 			calls.add(() -> guest(guestBody(installation, "ANDROID", androidEvidence(nonce))).andReturn().getResponse()
 					.getStatus());
 		}
 		List<Integer> statuses = race(calls);
-		assertThat(statuses).containsOnly(200, 403);
-		assertThat(statuses.stream().filter(s -> s == 200).count()).isEqualTo(1);
-		assertThat(guestUsers()).isEqualTo(before + 1);
+		assertThat(statuses).containsOnly(200);
+		assertThat(guestUsers()).isEqualTo(before + 4);
+		assertThat(jdbc.queryForObject("""
+				SELECT count(*) FROM users u JOIN user_devices d ON d.user_id = u.id
+				WHERE d.installation_id IN (?, ?, ?, ?) AND u.guest_trial_tier = 'VERIFIED'""", Integer.class,
+				installations.toArray())).isEqualTo(1);
 	}
 
 	// ---------------------------------------------------------------- one guest per installation, limits
@@ -426,15 +447,16 @@ class GuestAttestationIT {
 	@Test
 	void guestCreationIsRateLimitedPerInstallationAndPerIp() throws Exception {
 		UUID installation = UUID.randomUUID();
-		for (int i = 0; i < 3; i++) {
-			assertGuestNotAllowed(guest(guestBody(installation, "ANDROID", null)));
+		guest(guestBody(installation, "ANDROID", null)).andExpect(status().isOk());
+		for (int i = 0; i < 2; i++) {
+			assertGuestNotAllowed(guest(guestBody(installation, "ANDROID", null))); // the installation has its guest
 		}
 		guest(guestBody(installation, "ANDROID", null)).andExpect(status().isTooManyRequests())
 				.andExpect(jsonPath("$.code").value("RATE_LIMITED")).andExpect(header().exists("Retry-After"));
 
 		String ip = newIp();
 		for (int i = 0; i < 4; i++) {
-			assertGuestNotAllowed(guest(guestBody(UUID.randomUUID(), "ANDROID", null), ip));
+			guest(guestBody(UUID.randomUUID(), "ANDROID", null), ip).andExpect(status().isOk());
 		}
 		guest(guestBody(UUID.randomUUID(), "ANDROID", null), ip).andExpect(status().isTooManyRequests())
 				.andExpect(header().string("RateLimit-Limit", "4"));

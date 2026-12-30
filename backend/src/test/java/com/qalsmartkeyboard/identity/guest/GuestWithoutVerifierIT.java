@@ -33,15 +33,16 @@ import com.qalsmartkeyboard.identity.session.SessionContext;
 import com.qalsmartkeyboard.identity.session.SessionIssuer;
 
 /**
- * B2.3 fail closed: a deployment with no verifier adapter (what production is until the real Play Integrity and App
- * Attest adapters exist) still issues nonces, but never creates a guest, even for a token in the mock format, and never
- * marks a device attested. The production-profile refusal of the mock switch itself is tested in
+ * A deployment with no verifier adapter (production until the owner sets Play Integrity up; no App Attest adapter
+ * exists): ADR 0008 amendment 2026-12-30. Nonces are still issued and no device is ever marked attested, but guests are
+ * never refused for it: every guest gets the BASIC trial tier, with or without an attestation, even one in the mock
+ * format. The production-profile refusal of the mock switch itself is tested in
  * {@code AttestationVerifierConfigurationTest}.
  */
 @SpringBootTest(properties = { "qal.outbox.dispatcher-enabled=false", "qal.identity.attestation.mock.enabled=false" })
 @AutoConfigureMockMvc
 @Testcontainers
-class GuestFailClosedIT {
+class GuestWithoutVerifierIT {
 
 	@Container
 	@ServiceConnection
@@ -64,24 +65,30 @@ class GuestFailClosedIT {
 		return JsonPath.read(r.getResponse().getContentAsString(), "$.nonce");
 	}
 
+	String tier(String body) throws Exception {
+		MvcResult r = mvc.perform(post("/api/v1/auth/guest").contentType(MediaType.APPLICATION_JSON).content(body))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.user.accountType").value("GUEST")).andReturn();
+		String id = JsonPath.read(r.getResponse().getContentAsString(), "$.user.id");
+		return jdbc.queryForObject("SELECT guest_trial_tier FROM users WHERE id = ?::uuid", String.class, id);
+	}
+
 	@Test
-	void noVerifierMeansNoGuestEvenWithAWellFormedMockToken() throws Exception {
+	void noVerifierMeansEveryGuestIsBasicAndNoneIsRefused() throws Exception {
 		String nonce = nonce();
-		int before = jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);
-		mvc.perform(post("/api/v1/auth/guest").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"installationId\":\"" + UUID.randomUUID() + "\",\"platform\":\"ANDROID\",\"attestation\":"
-						+ "{\"provider\":\"PLAY_INTEGRITY\",\"token\":\"" + MockAttestationTokens.playIntegrity(nonce)
-						+ "\",\"nonce\":\"" + nonce + "\"}}"))
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GUEST_NOT_ALLOWED"));
+		assertThat(tier("{\"installationId\":\"" + UUID.randomUUID() + "\",\"platform\":\"ANDROID\",\"attestation\":"
+				+ "{\"provider\":\"PLAY_INTEGRITY\",\"token\":\"" + MockAttestationTokens.playIntegrity(nonce)
+				+ "\",\"nonce\":\"" + nonce + "\"}}")).isEqualTo("BASIC");
 		String ios = nonce();
-		mvc.perform(post("/api/v1/auth/guest").contentType(MediaType.APPLICATION_JSON)
-				.content("{\"installationId\":\"" + UUID.randomUUID() + "\",\"platform\":\"IOS\",\"attestation\":"
-						+ "{\"provider\":\"APP_ATTEST\",\"keyId\":\"k\",\"token\":\"" + MockAttestationTokens.appAttest(ios)
-						+ "\",\"nonce\":\"" + ios + "\"}}"))
-				.andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("GUEST_NOT_ALLOWED"));
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(before);
+		assertThat(tier("{\"installationId\":\"" + UUID.randomUUID() + "\",\"platform\":\"IOS\",\"attestation\":"
+				+ "{\"provider\":\"APP_ATTEST\",\"keyId\":\"k\",\"token\":\"" + MockAttestationTokens.appAttest(ios)
+				+ "\",\"nonce\":\"" + ios + "\"}}")).isEqualTo("BASIC");
+		// the direct build, or a phone without Google Play services: no attestation at all
+		assertThat(tier("{\"installationId\":\"" + UUID.randomUUID() + "\",\"platform\":\"ANDROID\"}"))
+				.isEqualTo("BASIC");
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_devices WHERE attestation_status = 'VALID'",
 				Integer.class)).isZero();
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM user_devices WHERE attestation_status = 'UNSUPPORTED'",
+				Integer.class)).isEqualTo(2);
 	}
 
 	@Test
