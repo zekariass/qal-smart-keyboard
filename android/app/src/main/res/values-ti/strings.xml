@@ -195,7 +195,6 @@
     <string name="si_err_google_rejected">ብGoogle ምእታው ኣይተቐበለን። ደጊምኩም ፈትኑ ወይ ቁጽሪ ስልክኹም ተጠቐሙ።</string>
     <string name="si_err_provider">ብGoogle ምእታው ንግዜኡ ኣይርከብን። ደሓር ደጊምኩም ፈትኑ ወይ ቁጽሪ ስልክኹም ተጠቐሙ።</string>
     <string name="si_err_guest_not_allowed">ኣብዚ መሳርሒ ናይ ጋሻ ኣጠቓቕማ ክጅመር ኣይከኣለን። ኣብ ክንድኡ ብቁጽሪ ስልክኹም እተዉ።</string>
-    <string name="si_err_guest_unavailable">ናይ ጋሻ ኣጠቓቕማ ኣብዚ መሳርሒ ወይ ስሪት ኣይርከብን።</string>
     <string name="si_err_session_ended">ኣጠቓቕማኹም ተወዲኡ። በጃኹም ደጊምኩም ፈትኑ።</string>
     <string name="si_err_unexpected">ገለ ጌጋ ተፈጢሩ። ደጊምኩም ፈትኑ።</string>
 

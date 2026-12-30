@@ -195,7 +195,6 @@
     <string name="si_err_google_rejected">Google tiin seenuun hin fudhatamne. Irra deebi\'aa yaalaa ykn lakkoofsa bilbila keessanii fayyadamaa.</string>
     <string name="si_err_provider">Google tiin seenuun yeroof hin argamu. Booda irra deebi\'aa yaalaa ykn lakkoofsa bilbila keessanii fayyadamaa.</string>
     <string name="si_err_guest_not_allowed">Tajaajilli keessummaa meeshaa kana irratti jalqabuu hin dandeenye. Kanaa mannaa lakkoofsa bilbila keessaniitiin seenaa.</string>
-    <string name="si_err_guest_unavailable">Tajaajilli keessummaa meeshaa ykn fooyya\'iinsa kana irratti hin argamu.</string>
     <string name="si_err_session_ended">Yeroon tajaajila keessanii xumurameera. Maaloo irra deebi\'aa yaalaa.</string>
     <string name="si_err_unexpected">Rakkoon uumameera. Irra deebi\'aa yaalaa.</string>
 
