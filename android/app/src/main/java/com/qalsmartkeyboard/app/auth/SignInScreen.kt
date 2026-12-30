@@ -109,7 +109,6 @@ internal fun messageText(m: SignInMessage): String = when (m) {
     SignInMessage.GoogleRejected -> stringResource(R.string.si_err_google_rejected)
     SignInMessage.ProviderUnavailable -> stringResource(R.string.si_err_provider)
     SignInMessage.GuestNotAllowed -> stringResource(R.string.si_err_guest_not_allowed)
-    SignInMessage.GuestUnavailable -> stringResource(R.string.si_err_guest_unavailable)
     SignInMessage.SessionEnded -> stringResource(R.string.si_err_session_ended)
     SignInMessage.Unexpected -> stringResource(R.string.si_err_unexpected)
     SignInMessage.EmailEmpty -> stringResource(R.string.si_err_email_empty)

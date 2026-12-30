@@ -333,10 +333,22 @@ public class UserAccountStore {
 	 * {@code GUEST}, resolved from the account type (SD 15.5), so no subscription row is written.
 	 */
 	public UserAccount createGuest(Instant now) {
+		return createGuest(now, "VERIFIED", false);
+	}
+
+	/**
+	 * A new ACTIVE guest with its trial tier (ADR 0008 amendment 2026-12-30).
+	 *
+	 * @param trialTier         {@code VERIFIED} or {@code BASIC}
+	 * @param connectionLimited created over the per-connection limit (no free credits on its first market day)
+	 */
+	public UserAccount createGuest(Instant now, String trialTier, boolean connectionLimited) {
 		return jdbc.sql("""
-				INSERT INTO users AS u (id, account_type, account_status, last_login_at, created_at, updated_at)
-				VALUES (:id, 'GUEST', 'ACTIVE', :now, :now, :now)
-				RETURNING """ + " " + USER_COLUMNS).param("id", UUID.randomUUID()).param("now", Timestamp.from(now))
+				INSERT INTO users AS u (id, account_type, account_status, guest_trial_tier,
+				                        guest_trial_connection_limited, last_login_at, created_at, updated_at)
+				VALUES (:id, 'GUEST', 'ACTIVE', :tier, :limited, :now, :now, :now)
+				RETURNING """ + " " + USER_COLUMNS).param("id", UUID.randomUUID()).param("tier", trialTier)
+				.param("limited", connectionLimited).param("now", Timestamp.from(now))
 				.query(UserAccountStore::map).single();
 	}
 

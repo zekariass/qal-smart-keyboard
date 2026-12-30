@@ -149,6 +149,20 @@ class GuestMergeIT {
 				.andExpect(jsonPath("$.user.accountType").value("GUEST")).andReturn());
 	}
 
+	/**
+	 * A BASIC guest (ADR 0008 amendment 2026-12-30): created without an attestation, as the direct build or a phone
+	 * without Google Play services does.
+	 */
+	Session newBasicGuest(UUID installation) throws Exception {
+		String ip = newIp();
+		return session(mvc.perform(post("/api/v1/auth/guest").with(r -> {
+			r.setRemoteAddr(ip);
+			return r;
+		}).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"installationId\":\"" + installation + "\",\"platform\":\"ANDROID\"}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.user.accountType").value("GUEST")).andReturn());
+	}
+
 	/** Starts an OTP challenge for the number. @return challenge id and the code that was "sent" */
 	String[] otp(String phone) throws Exception {
 		// leave the 60 s resend cooldown of earlier challenges behind (they stay valid: 5 min TTL)
@@ -342,6 +356,30 @@ class GuestMergeIT {
 		assertThat(events).hasSize(1);
 		assertThat((String) events.get(0).get("payload")).contains("\"mode\": \"UPGRADED\"")
 				.contains("\"method\": \"PHONE\"");
+	}
+
+	@Test
+	void aBasicGuestIsUpgradedInPlaceOrMergedLikeAnyGuest() throws Exception {
+		UUID installation = UUID.randomUUID();
+		Session basic = newBasicGuest(installation);
+		assertThat(user(basic.userId())).containsEntry("guest_trial_tier", "BASIC");
+		String[] challenge = otp(newPhone());
+		Session upgraded = session(verifyOtp(challenge, true, installation, basic.accessToken())
+				.andExpect(status().isOk()).andExpect(jsonPath("$.mergedGuestUserId").value(basic.userId().toString()))
+				.andExpect(jsonPath("$.user.accountType").value("REGISTERED")).andReturn());
+		assertThat(upgraded.userId()).isEqualTo(basic.userId());
+		assertThat(user(basic.userId())).containsEntry("account_type", "REGISTERED");
+
+		// into an existing account: the guest's data moves and the guest row is MERGED
+		String phone = newPhone();
+		UUID other = UUID.randomUUID();
+		Session target = registeredByPhone(phone, UUID.randomUUID());
+		Session second = newBasicGuest(other);
+		session(verifyOtp(otp(phone), null, other, second.accessToken()).andExpect(status().isOk())
+				.andExpect(jsonPath("$.mergedGuestUserId").value(second.userId().toString()))
+				.andExpect(jsonPath("$.user.id").value(target.userId().toString())).andReturn());
+		assertThat(user(second.userId())).containsEntry("account_status", "MERGED")
+				.containsEntry("merged_into_user_id", target.userId());
 	}
 
 	@Test

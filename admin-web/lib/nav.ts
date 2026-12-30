@@ -1,4 +1,4 @@
-import { Gift, LayoutDashboard, Megaphone, Package, Palette, ScrollText, Sparkles, Users, CreditCard, type LucideIcon } from "lucide-react";
+import { Gift, LayoutDashboard, Megaphone, Package, Palette, ScrollText, Sparkles, Users, CreditCard, UserRoundPlus, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; planned?: string };
 export type NavGroup = { title: string; items: NavItem[] };
@@ -18,6 +18,7 @@ export const navigation: NavGroup[] = [
     items: [
       { href: "/packs", label: "Language packs", icon: Package },
       { href: "/billing", label: "Billing catalogue", icon: CreditCard },
+      { href: "/guest-trial", label: "Guest trial", icon: UserRoundPlus },
     ],
   },
   { title: "Governance", items: [{ href: "/audit", label: "Audit log", icon: ScrollText }] },

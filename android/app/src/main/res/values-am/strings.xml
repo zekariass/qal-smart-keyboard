@@ -194,7 +194,6 @@
     <string name="si_err_google_rejected">በGoogle መግባት ተቀባይነት አላገኘም። እንደገና ይሞክሩ ወይም ስልክ ቁጥርዎን ይጠቀሙ።</string>
     <string name="si_err_provider">በGoogle መግባት ለጊዜው አይገኝም። ቆይተው እንደገና ይሞክሩ ወይም ስልክ ቁጥርዎን ይጠቀሙ።</string>
     <string name="si_err_guest_not_allowed">በዚህ ስልክ ላይ የእንግዳ ክፍለ ጊዜ መጀመር አልተቻለም። በምትኩ በስልክ ቁጥርዎ ይግቡ።</string>
-    <string name="si_err_guest_unavailable">የእንግዳ ክፍለ ጊዜዎች በዚህ ስልክ ወይም ስሪት ላይ አይገኙም።</string>
     <string name="si_err_session_ended">ክፍለ ጊዜዎ አብቅቷል። እባክዎ እንደገና ይሞክሩ።</string>
     <string name="si_err_unexpected">የሆነ ችግር ተፈጥሯል። እንደገና ይሞክሩ።</string>
 

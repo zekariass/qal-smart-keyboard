@@ -475,12 +475,21 @@ paths:
     post:
       tags: [Auth]
       operationId: createGuestSession
-      summary: Create an attested guest session for trial AI use
+      summary: Create a guest session for trial AI use
       description: |
-        Creates (or resumes) an anonymous guest account bound to one installation. Requires a
-        valid Play Integrity / App Attest verdict over a nonce from `/auth/attestation-nonces`.
-        Offline typing never needs this call. Guests cannot purchase, sync history or join
-        organisations.
+        Creates an anonymous guest account bound to one installation. Offline typing never needs
+        this call. Guests cannot purchase, sync history or join organisations.
+
+        The attestation is optional and never decides whether a guest is created (2026-12-30): it
+        decides the trial tier. A valid Play Integrity / App Attest verdict over a nonce from
+        `/auth/attestation-nonces` makes a VERIFIED guest (the larger daily free credits). Every
+        other request makes a BASIC guest (smaller daily free credits): no `attestation` member
+        (the client cannot attest), no verifier on the server, or a rejected, unavailable, spent
+        or foreign verdict. A client sends an attestation when it can. The free credits are
+        further bounded by a per-connection limit on new BASIC guests and a daily pool for all
+        guests (admin `/admin/v1/guest-trial/settings`); a guest over them is still created and
+        simply gets no free credits that day. 403 `GUEST_NOT_ALLOWED` means the installation
+        already has a guest.
       security:
         - {}
       parameters:
@@ -4428,6 +4437,55 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  # ---------------------------------------------------------------- Guest trial (admin)
+  /admin/v1/guest-trial/settings:
+    get:
+      tags: [Admin]
+      operationId: getGuestTrialSettings
+      summary: The guest trial numbers (admin)
+      description: |
+        The daily free credits of a VERIFIED guest (valid Play Integrity verdict) and of a BASIC
+        guest (everyone else), the number of new BASIC guests per internet connection and UTC day
+        that still get free credits on their first day, and the daily pool of free credits for all
+        guests together (per market day, in `marketTimeZone`), with what the pool has granted
+        today. Registered users are never affected. Permission `billing:read`.
+      x-internal: true
+      responses:
+        '200':
+          description: The guest trial settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestTrialSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Admin]
+      operationId: replaceGuestTrialSettings
+      summary: Change the guest trial numbers (admin)
+      description: |
+        Replaces all four numbers. `expectedRevision` is the revision last read; a stale one is
+        409 `REVISION_CONFLICT` with `currentRevision`. Applies from the next grant (lots granted
+        today keep their amount). Permission `prices:edit`; audited as
+        `GUEST_TRIAL_SETTINGS_UPDATE` with the numbers before and after.
+      x-internal: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuestTrialSettingsUpdate' }
+      responses:
+        '200':
+          description: The guest trial settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestTrialSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   # ---------------------------------------------------------------- Password manager
   /api/v1/me/password-vault:
     post:
@@ -7008,7 +7066,7 @@ components:
         code: { type: string, pattern: '^[0-9]{6}$', writeOnly: true }
     GuestSessionRequest:
       type: object
-      required: [installationId, platform, attestation]
+      required: [installationId, platform]
       properties:
         installationId: { type: string, format: uuid }
         platform: { $ref: '#/components/schemas/ClientPlatformEnum' }
@@ -9217,6 +9275,36 @@ components:
               offering: { $ref: '#/components/schemas/MarketOffering' }
               enabled: { type: boolean }
               notes: { type: string, maxLength: 1000 }
+
+    # ------------------------------------------------------------ guest trial (admin)
+    GuestTrialSettings:
+      type: object
+      required: [verifiedDailyCredits, basicDailyCredits, basicGuestsPerConnectionPerDay, dailyPoolCredits,
+        revision, poolDay, poolGrantedCredits, marketTimeZone]
+      properties:
+        verifiedDailyCredits: { type: number, minimum: 0, maximum: 1000, description: Free credits per day for a VERIFIED guest. }
+        basicDailyCredits: { type: number, minimum: 0, maximum: 1000, description: Free credits per day for a BASIC guest. }
+        basicGuestsPerConnectionPerDay:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: New BASIC guests per internet connection and UTC day that still get free credits on their first day.
+        dailyPoolCredits: { type: number, minimum: 0, maximum: 10000000, description: Free credits for all guests together per market day; 0 means none. }
+        revision: { type: integer, minimum: 1 }
+        updatedAt: { type: string, format: date-time }
+        poolDay: { type: string, format: date, description: The current market day of the pool. }
+        poolGrantedCredits: { type: number, minimum: 0, description: Credits the pool has granted on poolDay. }
+        marketTimeZone: { type: string, description: 'Time zone of the market day, e.g. Africa/Addis_Ababa.' }
+    GuestTrialSettingsUpdate:
+      type: object
+      required: [expectedRevision, verifiedDailyCredits, basicDailyCredits, basicGuestsPerConnectionPerDay,
+        dailyPoolCredits]
+      properties:
+        expectedRevision: { type: integer, minimum: 0 }
+        verifiedDailyCredits: { type: number, minimum: 0, maximum: 1000 }
+        basicDailyCredits: { type: number, minimum: 0, maximum: 1000 }
+        basicGuestsPerConnectionPerDay: { type: integer, minimum: 1, maximum: 100000 }
+        dailyPoolCredits: { type: number, minimum: 0, maximum: 10000000 }
 
     # ------------------------------------------------------------ organizations
     OrgRole:

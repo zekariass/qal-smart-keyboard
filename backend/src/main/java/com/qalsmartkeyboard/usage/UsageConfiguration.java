@@ -14,6 +14,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
 import com.github.kagkarlsson.scheduler.task.helper.Tasks;
 import com.github.kagkarlsson.scheduler.task.schedule.FixedDelay;
+import com.qalsmartkeyboard.administration.AdminAccess;
+import com.qalsmartkeyboard.administration.AuditTrail;
 import com.qalsmartkeyboard.entitlements.EntitlementResolver;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -44,9 +46,30 @@ class UsageConfiguration {
 	 * recurring pre-funding job below.
 	 */
 	@Bean
-	DailyCreditGrant dailyCreditGrant(JdbcClient jdbc, Credits credits, UsageProperties properties,
-			ObjectProvider<Clock> clock) {
-		return new DailyCreditGrant(jdbc, credits, properties, clock.getIfAvailable(Clock::systemUTC));
+	DailyCreditGrant dailyCreditGrant(JdbcClient jdbc, Credits credits, GuestTrialSettings guestTrialSettings,
+			PlatformTransactionManager transactionManager, UsageProperties properties, ObjectProvider<Clock> clock,
+			ObjectProvider<MeterRegistry> meters) {
+		return new DailyCreditGrant(jdbc, credits, guestTrialSettings, new GuestCreditPool(jdbc),
+				new TransactionTemplate(transactionManager), properties, clock.getIfAvailable(Clock::systemUTC),
+				meters.getIfAvailable());
+	}
+
+	/**
+	 * The owner's guest trial numbers (V43, ADR 0008 amendment 2026-12-30); also the identity module's
+	 * {@link com.qalsmartkeyboard.identity.GuestTrialLimits} port.
+	 */
+	@Bean
+	GuestTrialSettings guestTrialSettings(JdbcClient jdbc) {
+		return new GuestTrialSettings(jdbc);
+	}
+
+	/** {@code /admin/v1/guest-trial/settings}: the guest trial numbers in the admin console. */
+	@Bean
+	GuestTrialAdmin guestTrialAdmin(GuestTrialSettings settings, JdbcClient jdbc,
+			PlatformTransactionManager transactionManager, AdminAccess admin, AuditTrail audit,
+			UsageProperties properties, ObjectProvider<Clock> clock) {
+		return new GuestTrialAdmin(settings, new GuestCreditPool(jdbc), new TransactionTemplate(transactionManager),
+				admin, audit, properties, clock.getIfAvailable(Clock::systemUTC));
 	}
 
 	/** Read side: {@code /me/entitlements} and {@code /me/usage} (B4.5). */

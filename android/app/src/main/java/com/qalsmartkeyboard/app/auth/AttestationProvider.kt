@@ -14,8 +14,9 @@ sealed interface AttestationResult {
 }
 
 /**
- * Produces the device-attestation evidence the server verifies before it creates a guest
- * session (B2.3). The nonce is the single-use server nonce from `/auth/attestation-nonces`
+ * Produces the device-attestation evidence the server checks when it creates a guest session
+ * (B2.3). Since the ADR 0008 amendment of 2026-12-30 the evidence only decides the guest's trial
+ * tier (VERIFIED with a valid verdict, else BASIC): a guest is created without it too. The nonce is the single-use server nonce from `/auth/attestation-nonces`
  * (43 base64url characters, which is also what the Play Integrity API requires of a nonce).
  *
  * Implementations: [MockAttestationProvider] (dev/debug, accepted only by a backend running the
@@ -23,7 +24,7 @@ sealed interface AttestationResult {
  * [UnavailableAttestationProvider] (flavour `direct`, no Play Store).
  */
 interface AttestationProvider {
-    /** False when guest sessions cannot be offered at all (the UI hides "Continue as guest"). */
+    /** False when this build cannot attest at all: guests are then created without evidence (BASIC tier). */
     val isSupported: Boolean
 
     suspend fun attest(nonce: String): AttestationResult

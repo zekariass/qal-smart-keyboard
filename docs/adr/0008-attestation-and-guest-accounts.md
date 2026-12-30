@@ -110,3 +110,64 @@ therefore needs a real Android verifier; until now production had none and refus
   adapter. One trial per phone (device recall) is Phase B of the plan, deferred until Google grants access.
 - **Not yet proven against Google.** The tests use WireMock. The first real check needs a build installed from Play's
   internal testing track, the owner's service-account key, and the Play app-signing certificate digest.
+
+## Amendment 2026-12-30: guest trial tiers, never refuse a guest over Play Integrity
+
+The owner's decision: guests must be able to try AI without signing up, and must sign up to buy. Play Integrity is not
+set up yet (no Play Console setup), and some phones and builds can never attest (the `direct` flavour, phones without
+Google Play services). So attestation no longer decides whether a guest exists; it decides how much free AI it gets.
+This replaces the "fail closed" rule for guests above. Device attestation (`POST /devices/{id}/attestations`) and every
+check of the real verifier are unchanged.
+
+- **Tiers** (`users.guest_trial_tier`, V43; fixed at creation):
+  - `VERIFIED`: a VALID verdict over a fresh server nonce (the real `GooglePlayIntegrityVerifier`, or the dev mock).
+  - `BASIC`: everything else. No `attestation` member (the app cannot attest), no verifier on the server (production
+    today: the startup log says all guests are BASIC), a rejected or unavailable verdict, a spent, expired, foreign or
+    wrong-platform nonce, the wrong provider. The device keeps what the check said (`FAILED`, `UNSUPPORTED`, or
+    `NOT_CHECKED` without evidence); a BASIC guest's device is never `VALID`.
+  - Guests created before the tiers are `VERIFIED` (they all needed a valid verdict); a guest row without a tier counts
+    as `VERIFIED`.
+- **Daily free credits by tier** (the V35 daily grant): VERIFIED 5, BASIC 2 by default. The old setting
+  `qal.usage.daily-grant-guest-credits` is gone; the numbers live in `guest_trial_settings`.
+- **Per-connection limit (BASIC only).** At most N new BASIC guests per client IP and UTC day get free credits on their
+  first day (default **10**; carriers put many users behind one address, so it is not tight). The next ones are still
+  created, marked `guest_trial_connection_limited`, and get no free credits on the market day they were created (the
+  BASIC grant from the next day on). VERIFIED guests neither count nor are limited.
+  - The IP is never stored or logged (ADR 0045). The count is keyed by hex HMAC-SHA-256 over the UTC day and the IP,
+    under a key derived from the OTP secret with its own label (`GuestConnections`), in
+    `guest_connection_daily_counts`. The day inside the MAC rotates the effective key daily, and rows older than
+    yesterday are deleted on the next creation. A database table, not memory, so restarts and several instances agree.
+  - The client IP is the trusted edge's `CF-Connecting-IP` (the same trust check as `CF-IPCountry`:
+    `qal.geo.trusted-proxies` and/or the edge secret), else the peer address (`CountryResolver.clientAddress`). The
+    existing hourly guest limits use it too. Their per-IP default goes from 10/h to 30/h: they only stop floods now.
+- **Daily guest pool.** All guest grants of one market day together are at most the pool (default **2,000 credits**;
+  at 2-5 credits a guest that is 400-1,000 guests' first day of AI, a bounded daily cost while the app is new, and the
+  owner raises it when real use grows). Each guest grant charges `guest_trial_pool_days` in the grant's transaction
+  with one conditional `UPDATE ... WHERE granted + units <= pool`: no overshoot at all, even under concurrent grants; a
+  grant that turns out to be a replay gives its charge back. When the pool is spent, guests get no grant that day and
+  see the app's usual "out of credits / sign up" prompt; the next market day starts a new pool. Registered users never
+  touch the pool.
+  - The pool day is the **market day** (`qal.usage.default-time-zone`, Africa/Addis_Ababa), not UTC: it is the day the
+    grant lots themselves use (they expire at market midnight), so the pool and the daily credits renew at the same
+    moment.
+  - The grant job pre-funds recently active VERIFIED guests only. BASIC guests cost nothing to create, so they draw from
+    the pool only when they use AI (the lazy grant).
+- **The owner edits the numbers** in the admin console ("Guest trial"): `GET`/`PUT /admin/v1/guest-trial/settings`
+  (`getGuestTrialSettings`, `replaceGuestTrialSettings`; `billing:read` / `prices:edit`, so FINANCE and SUPER_ADMIN).
+  Optimistic concurrency on the row's revision (409 `REVISION_CONFLICT`); every change is audited as
+  `GUEST_TRIAL_SETTINGS_UPDATE` with the numbers before and after. A change applies from the next grant. Ranges: daily
+  credits 0-1,000 (0: that tier gets none), per-connection 1-100,000, pool 0-10,000,000 (0: guests get no free credits).
+  The identity module reads the per-connection limit through the `identity.GuestTrialLimits` port (implemented by
+  usage), so identity still never depends on usage.
+- **The endpoint.** `POST /auth/guest` is 200 in every case except a non-native platform (400), the hourly rate limits
+  (429) and an installation that already has a guest (403 `GUEST_NOT_ALLOWED`, the only 403 left). The contract change
+  is additive: `attestation` is no longer required in `GuestSessionRequest`.
+- **The app.** "Continue as guest" and the keyboard's auto-guest are offered in every build. With a working attestation
+  provider the app sends the token over a server nonce; without one (the `direct` flavour, no Cloud project number), or
+  when the nonce call or Play Integrity fails, it sends the request without `attestation`.
+- **Unchanged.** The guest-to-registered merge (ADR 0010), "guests cannot buy" (`GUEST_NOT_ALLOWED` on orders and store
+  purchases), one guest per installation with no resume, nonce single use, and every check of the real Play Integrity
+  verifier. Turning Play Integrity on later only moves genuine Play installs from BASIC to VERIFIED.
+- **Consequences.** Without Play Integrity a reinstall still gives a new BASIC guest; the per-connection limit and the
+  pool bound what that costs. Metrics: `qal.identity.guest.tier{tier,reason,connection_limited}`,
+  `qal.usage.guest_daily_grant{outcome=granted|pool_empty|replay|none}`.
