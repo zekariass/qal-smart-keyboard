@@ -91,8 +91,12 @@ class GuestTrialGrantIT {
 	@Autowired
 	JdbcTemplate jdbc;
 
+	/** The guests this test made: the database is shared by the tests of this class. */
+	final List<UUID> made = new ArrayList<>();
+
 	@BeforeEach
 	void defaults() {
+		made.clear();
 		settings(5, 2, 10, 2000);
 		jdbc.update("DELETE FROM guest_trial_pool_days");
 	}
@@ -111,11 +115,13 @@ class GuestTrialGrantIT {
 
 	UUID guest(String tier, boolean connectionLimited) {
 		Instant created = NOW.get() != null ? NOW.get() : Instant.now();
-		return jdbc.queryForObject("""
+		UUID id = jdbc.queryForObject("""
 				INSERT INTO users (account_type, account_status, guest_trial_tier, guest_trial_connection_limited,
 				                   created_at)
 				VALUES ('GUEST', 'ACTIVE', ?, ?, ?) RETURNING id""", UUID.class, tier, connectionLimited,
 				Timestamp.from(created));
+		made.add(id);
+		return id;
 	}
 
 	BigDecimal balance(UUID user) {
@@ -127,12 +133,18 @@ class GuestTrialGrantIT {
 				(rs, i) -> rs.getBigDecimal(1), day).stream().findFirst().orElse(BigDecimal.ZERO);
 	}
 
+	/** Daily-grant lots of the given market day held by the guests this test made. */
 	BigDecimal grantedLots(LocalDate day) {
-		return jdbc.queryForObject("""
-				SELECT COALESCE(sum(l.initial_units), 0) FROM ai_credit_lots l
-				JOIN ai_credit_accounts a ON a.id = l.credit_account_id JOIN users u ON u.id = a.user_id
-				WHERE u.account_type = 'GUEST' AND l.lot_source = 'GRANT' AND l.expires_at = ?""", BigDecimal.class,
-				Timestamp.from(day.plusDays(1).atStartOfDay(MARKET).toInstant()));
+		Timestamp expiry = Timestamp.from(day.plusDays(1).atStartOfDay(MARKET).toInstant());
+		BigDecimal sum = BigDecimal.ZERO;
+		for (UUID user : made) {
+			sum = sum.add(jdbc.queryForObject("""
+					SELECT COALESCE(sum(l.initial_units), 0) FROM ai_credit_lots l
+					JOIN ai_credit_accounts a ON a.id = l.credit_account_id
+					WHERE a.user_id = ? AND l.lot_source = 'GRANT' AND l.expires_at = ?""", BigDecimal.class,
+					user, expiry));
+		}
+		return sum;
 	}
 
 	// ---------------------------------------------------------------- tiers
