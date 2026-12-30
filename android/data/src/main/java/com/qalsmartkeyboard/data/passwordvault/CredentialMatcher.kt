@@ -50,28 +50,32 @@ object CredentialMatcher {
     }
 
     /**
-     * Browsers whose reported web domain may be trusted, with the SHA-256 digests of their release signing certificates
-     * where they are pinned here. Any other app can call `ViewStructure.setWebDomain()` (or show a page in an embedded
-     * web view) and claim to be any website, so a web domain from any other package is ignored.
+     * Browsers whose reported web domain may be trusted, with the SHA-256 digests of their release signing certificates.
+     * Any other app can call `ViewStructure.setWebDomain()` (or show a page in an embedded web view) and claim to be any
+     * website, so a web domain from any other package is ignored.
+     *
+     * The digests are Google's own list of privileged browsers for Credential Manager
+     * (https://www.gstatic.com/gpm-passkeys-privileged-apps/apps.json, release builds, checked 2026-12-30). An empty set:
+     * the browser is not on that list, so it counts only as a preinstalled app or when installed by Google Play.
      */
     val TRUSTED_BROWSERS: Map<String, Set<String>> = mapOf(
         "com.android.chrome" to setOf("F0FD6C5B410F25CB25C3B53346C8972FAE30F8EE7411DF910480AD6B2D60DB83"),
         "org.mozilla.firefox" to setOf("A78B62A5165B4494B2FEAD9E76A280D22D937FEE6251AECE599446B2EA319B04"),
-        "com.microsoft.emmx" to emptySet(),
-        "com.brave.browser" to emptySet(),
-        "com.opera.browser" to emptySet(),
-        "com.sec.android.app.sbrowser" to emptySet(),
-        "com.duckduckgo.mobile.android" to emptySet(),
-        // Pre-release channels and further browsers (R2-02). Not pinned: like the unpinned browsers above they count
-        // only as a preinstalled app or when installed by Google Play.
-        "com.chrome.beta" to emptySet(),
-        "com.chrome.dev" to emptySet(),
-        "com.chrome.canary" to emptySet(),
-        "org.mozilla.firefox_beta" to emptySet(),
-        "org.mozilla.fenix" to emptySet(),
-        "org.mozilla.focus" to emptySet(),
-        "com.vivaldi.browser" to emptySet(),
-        "com.sec.android.app.sbrowser.beta" to emptySet(),
+        "com.microsoft.emmx" to setOf("01E1999710A82C2749B4D50C445DC85D670B6136089D0A766A73827C82A1EAC9"),
+        "com.brave.browser" to setOf("9C2DB70513515FDBFBBC585B3EDF3D7123D4DC67C94FFD306361C1D79BBF18AC"),
+        "com.opera.browser" to setOf("5D6AFBF87F652AF04647ADA0DF634CF22370900B164B09D50BD23AA2CB5285B8"),
+        "com.sec.android.app.sbrowser" to setOf("34DF0E7A9F1CF1892E45C056B4973CD81CCF148A4050D11AEA4AC5A65F900A42"),
+        "com.duckduckgo.mobile.android" to setOf("BB7BB31C573C46A1DA7FC5C528A6ACF432108456FEEC50810C7F33694EB3D2D4"),
+        // Pre-release channels and further browsers (R2-02).
+        "com.chrome.beta" to setOf("DA633D34B69E63AE2103B49D53CE052FC5F7F3C53AAB94FDC2A208BDFD14249C", "3D7A1223019AA39D9EA0E3436AB7C0896BFB4FB679F4DE5FE7C23F326C8F994A"),
+        "com.chrome.dev" to setOf("9044EE5FEE4BBC5E21DD44665431C4EB1F1F71A32716A0BC927BCBB39233CABF", "3D7A1223019AA39D9EA0E3436AB7C0896BFB4FB679F4DE5FE7C23F326C8F994A"),
+        "com.chrome.canary" to setOf("2019DFA1FB23EFBF70C5BCD1443C5BEAB04F3F2FF4366E9AC1E3457639A24CFC"),
+        "org.mozilla.firefox_beta" to setOf("A78B62A5165B4494B2FEAD9E76A280D22D937FEE6251AECE599446B2EA319B04"),
+        "org.mozilla.fenix" to setOf("5004779088E7F988D5BC5CC5F8798FEBF4F8CD084A1B2A46EFD4C8EE4AEAF211"),
+        "org.mozilla.focus" to setOf("6203A473BE36D64EE37F87FA500EDBC79EAB930610AB9B9FA4CA7D5C1F1B4FFC"),
+        "com.vivaldi.browser" to setOf("E8A78544655BA8C09817F732768F5689B1662EC4B2BC5A0BC0EC138D33CA3D1E"),
+        "com.sec.android.app.sbrowser.beta" to setOf("34DF0E7A9F1CF1892E45C056B4973CD81CCF148A4050D11AEA4AC5A65F900A42"),
+        // Not on Google's list: no pin.
         "com.kiwibrowser.browser" to emptySet(),
         "com.opera.gx" to emptySet(),
     )
