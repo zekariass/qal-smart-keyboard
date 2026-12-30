@@ -36,7 +36,7 @@ docker compose -f infra/compose/docker-compose.yml up -d
 
 # Backend: Flyway applies V1__baseline.sql on startup.
 # `verify` also runs SchemaGuardsIT, which starts its own PostgreSQL via Testcontainers (Docker must be running).
-cd backend && ./mvnw verify          # on JDK 21 only: ./mvnw -Djava.version=21 verify
+cd backend && ./mvnw verify          # requires JDK 25
 cd backend && ./mvnw spring-boot:run # DB_URL / DB_USER / DB_PASSWORD override the defaults
 
 # Android: one APK, two flavours

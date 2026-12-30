@@ -112,7 +112,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "25"
       - uses: gradle/actions/setup-gradle@v4
       # Robolectric downloads its android-all runtimes from Maven Central while the tests run; a failed download
       # fails every test class of that SDK. Keep them between runs (saved even when the job fails, so a partial
