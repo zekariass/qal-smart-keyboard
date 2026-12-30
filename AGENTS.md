@@ -6,6 +6,7 @@
 - Backend test command: `cd backend && JAVA_HOME='/c/Program Files/Java/jdk-25.0.5.1' ./mvnw -q -Dtest=PasswordManagerIT test`
 - Android builds: `cd android && ./gradlew.bat :app:assemblePlayDebug` — full builds take 8-13 min on this machine; do not kill them prematurely. Daemon startup alone can show zero log output for several minutes under load.
 - Never run heavy Gradle and Maven/Testcontainers builds concurrently here — the machine thrashes and Testcontainers' ryuk container then fails to start (`ContainerFetchException` / ryuk `ContainerLaunchException`), which is environmental, not a code failure.
+- Android Gradle runs on Java 25 (`android/gradle/gradle-daemon-jvm.properties`). Any running Java 25 daemon is reused, including VS Code's, which runs on the Red Hat extension's bundled JRE: that JRE has no `jlink`, so `compile*JavaWithJavac` fails in `JdkImageTransform`. Fix once per machine: in VS Code set `java.import.gradle.java.home` to the full JDK 25 (workspace `.vscode/settings.json`). For a one-off command-line build: `./gradlew.bat --no-daemon ... -Dorg.gradle.java.installations.auto-detect=false "-Dorg.gradle.java.installations.paths=C:/Program Files/Java/jdk-25.0.5.1"`.
 - If ryuk is flaky, run tests with `TESTCONTAINERS_RYUK_DISABLED=true` (remember to clean containers manually afterwards).
 
 ## Android device
