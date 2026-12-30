@@ -94,7 +94,8 @@ encoded canonically (`KmsContext.canonicalBytes`: sorted, length-prefixed).
 version N+1. Old ciphertext still decrypts, and new values use N+1. If another rotation finishes at the
 same time, that rotation's key is returned instead of creating a second one. **Re-encrypting existing
 rows to the new version is out of scope** (a later batch job can find them by `key_version`). KEK
-rotation is the KMS's concern. Re-wrapping DEKs under a new KEK id is not implemented.
+rotation is the KMS's concern. Re-wrapping DEKs under a new KEK id is not implemented. (Superseded for KEK
+versions by the re-wrap job, amendment 2026-12-30 below.)
 
 ### Crypto-shred
 - `cryptoShred(userId)` sets every non-destroyed key to `DESTROYED`, with `wrapped_dek = NULL` and
@@ -170,5 +171,59 @@ The owner chose **Google Cloud KMS**. This closes OI-04 **for the KMS**; the hos
   protection level `SOFTWARE` (or `HSM`; the code does not change), automatic rotation, and the role
   `roles/cloudkms.cryptoKeyEncrypterDecrypter` **on that key only** for the backend's service account.
 - **Still open.** Destroying old key versions (ADR 0007 D1) makes every data key wrapped under them unreadable: there
-  is no re-wrap job yet, so do not destroy or disable versions until one exists. Moving data wrapped by the local KMS to
+  is no re-wrap job yet, so do not destroy or disable versions until one exists. (Closed by the re-wrap job below:
+  disable a version only once the job reports no data key on it.) Moving data wrapped by the local KMS to
   Cloud KMS is not supported (a fresh production database starts on Cloud KMS).
+
+## Amendment 2026-12-30: KEK re-wrap job
+
+Google Cloud KMS rotates the key-encryption key by adding a **key version** and making it primary. A data key wrapped
+before the rotation still needs its old version to unwrap, so until now no old version could ever be disabled. The
+re-wrap job removes that constraint: it wraps every live data key again under the current primary version, and reports
+when no data key is left on an old one.
+
+- **What records the version.** V44 adds `user_data_keys.kms_key_version` (nullable, not secret). Every wrap stores the
+  version the KMS reports: Cloud KMS names the CryptoKeyVersion in each encrypt answer
+  (`CloudKmsClient.encryptReportingVersion`, `WrappedKey.keyVersion`); the local dev KMS has one version, its key id.
+  `NULL` means "not known" (wrapped before V44) and counts as old. `kms_key_id` keeps the CryptoKey name that unwrap
+  uses; Cloud KMS still finds the version from the ciphertext.
+- **The primary version** is found without any extra permission: a run first wraps a dummy all-zero key under the
+  context `{purpose: "qal.kek-version-probe"}` (never a data key's context) and keeps only the reported version. If
+  the KMS gives no version, the run stops before touching a row.
+- **One row.** Outside any transaction: unwrap the DEK with the stored `kms_key_id` and the same context
+  `{purpose, userId, keyVersion}` (so the AAD is unchanged), wrap it again under the configured key, unwrap the new blob
+  and compare (constant time) with the DEK. Then one short `REQUIRES_NEW` transaction takes the user's advisory lock
+  (the one creation, rotation and shredding take) and runs `UPDATE ... SET wrapped_dek, kms_key_id, kms_key_version
+  WHERE id = ? AND key_status <> 'DESTROYED' AND wrapped_dek = <old> AND kms_key_id = <old>`. Zero rows changed means
+  someone changed the row meanwhile (a shred, another run): it is **skipped**, never overwritten. A KMS error or a
+  failed check is a **failure**: the row is unchanged and tried again next run. DEK copies are wiped. The DEK does not
+  change, so neither does any `*_ciphertext` value, its `key_version`, or the DEK cache. `key_status` is not touched:
+  ROTATED keys are re-wrapped too (they still decrypt old data); DESTROYED rows are never read.
+- **Batches and resumption.** Rows not on the primary version are read in batches (`batch-size`, default 100) in row
+  id order with keyset paging, so a failing row is tried once per run, with `batch-pause` (100 ms) between batches.
+  Idempotent: a finished run leaves nothing for the next one, which then costs one KMS call and one query. A run cut
+  short (shutdown) is simply continued by the next. If the primary version changes during a run, re-wrapped rows carry
+  whatever version the KMS used and the next run catches up.
+- **Several instances.** A run holds a session-level advisory lock (`pg_try_advisory_lock`, key
+  `qal.crypto.kek-rewrap`) on a connection of its own for its duration; PostgreSQL drops it if the instance dies. A
+  second run anywhere finds it held and does nothing. The per-row optimistic check keeps rows correct even without it.
+  A run executes on the job's own thread, never on the shared single db-scheduler thread, so the outbox is not held
+  up.
+- **How it runs.** `qal.crypto.rewrap.enabled` (env `QAL_KMS_REWRAP_ENABLED`, default **off**) adds a db-scheduler
+  recurring task (`crypto-kek-rewrap`, cron `QAL_KMS_REWRAP_CRON`, default 03:30 UTC) that starts a run. Admins with
+  `data_keys:manage` (SUPER_ADMIN) can start one at any time with `POST /admin/v1/data-keys/rewrap` (202, or 409
+  `REQUEST_IN_PROGRESS`; audited `DATA_KEY_REWRAP_START`) and read `GET /admin/v1/data-keys/wrapping`: rows per key
+  version, the primary version, `rowsOnOtherVersions` and `running`.
+- **Observability.** Each run logs one line with the primary version and the re-wrapped, skipped, failed and remaining
+  counts; a failed row is logged with its row id (`user_data_keys.id`, not the user id) and the exception type, never
+  key material. Metrics `qal.crypto.rewrap.rows{outcome=rewrapped|skipped|failed}`, `qal.crypto.rewrap.runs{outcome}`,
+  timer `qal.crypto.rewrap.run`.
+- **Operating rule.** After a rotation, let a run finish and check that `rowsOnOtherVersions` is 0 (and the log line
+  says `0 data key(s) still on other key versions`). Only then **disable** the old version (reversible). **Destroy** it
+  only later still, once no database backup taken before that run can be restored anymore: such a backup holds data
+  keys wrapped under the old version. Destroying versions on that schedule also makes crypto-shredding reach old
+  backups, which was the open backup point in Consequences.
+- **Not covered.** Rows wrapped by another provider (a `local:` key id in a cloud deployment) cannot be unwrapped by the
+  cloud adapter; they are counted as failures every run (they were unreadable there already). Moving the data keys to a
+  different CryptoKey works the same way (the job wraps under the configured key name) but is not a goal of this
+  amendment and was not tested against Google.
