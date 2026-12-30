@@ -120,7 +120,7 @@ The server checks these at startup and stops with a message naming the wrong set
 
 **What it is, in plain words.** Every 90 days Google makes a new *version* of the master key and uses it from then on. Each user's own key is still locked with the version that was current when that user joined. So the old versions stay needed, and you must keep them. The re-wrap job fixes that: it unlocks each user's key and locks it again with the newest version. The users' data itself is not touched, and nobody notices anything; the server keeps running normally while the job works.
 
-**Turn it on once.** Set `QAL_KMS_REWRAP_ENABLED=true` on the server and restart it. The job then runs every night at 03:30 UTC (change the time with `QAL_KMS_REWRAP_CRON`). On a night with nothing to do it costs one request to Google. After Google rotates the key, the next night's run moves every user key to the new version: about three requests per user key, so about $0.01 for every 1,000 users. You can leave it on for good. Even with it off, you (as SUPER_ADMIN) can start one run by hand: `POST /admin/v1/data-keys/rewrap` on the server API.
+**It is on by default.** Nothing to set: the job runs every night at 03:30 UTC (change the time with `QAL_KMS_REWRAP_CRON`, or turn it off with `QAL_KMS_REWRAP_ENABLED=false`). On a night with nothing to do it costs one request to Google. After Google rotates the key, the next night's run moves every user key to the new version: about three requests per user key, so about $0.01 for every 1,000 users. Leave it on. Even with it off, you (as SUPER_ADMIN) can start one run by hand: `POST /admin/v1/data-keys/rewrap` on the server API.
 
 **How to see that it finished.** Either of these:
 - In the server log, look for the line that starts with `KEK re-wrap finished`. It ends with `0 data key(s) still on other key versions` when everything is moved. If it says `N failed`, some keys could not be moved; they are tried again the next night. If failures repeat, look at the lines just above it (they start with `KEK re-wrap of data key row`) and ask a developer.
@@ -158,7 +158,7 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Area | Settings |
 | --- | --- |
 | Database | `DB_URL`, `DB_USER`, `DB_PASSWORD` |
-| Encryption | `QAL_KMS_PROVIDER`, `QAL_CLOUD_KMS_KEY_NAME`, `QAL_CLOUD_KMS_USE_METADATA_SERVER` or `QAL_CLOUD_KMS_CREDENTIALS_FILE`, `QAL_KMS_REWRAP_ENABLED` (and optional `QAL_KMS_REWRAP_CRON`) |
+| Encryption | `QAL_KMS_PROVIDER`, `QAL_CLOUD_KMS_KEY_NAME`, `QAL_CLOUD_KMS_USE_METADATA_SERVER` or `QAL_CLOUD_KMS_CREDENTIALS_FILE`, optional `QAL_KMS_REWRAP_CRON` / `QAL_KMS_REWRAP_ENABLED` (re-wrap job, on by default) |
 | Sign-in | `QAL_JWT_*`, `QAL_OTP_SECRET_KEY`, `QAL_GOOGLE_CLIENT_IDS` |
 | Email | `QAL_EMAIL_PROVIDER`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS`, `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`, `QAL_EMAIL_VERIFICATION_REQUIRED` |
 | SMS | `QAL_SMS_PROVIDER`, `QAL_SMS_ETHIOPIA_API_KEY` |

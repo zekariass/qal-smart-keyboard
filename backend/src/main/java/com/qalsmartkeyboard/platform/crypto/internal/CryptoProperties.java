@@ -84,7 +84,7 @@ public record CryptoProperties(
 	 * The KEK re-wrap job: wraps every data key again under the KMS key's current primary version, so old versions can
 	 * be disabled (ADR 0005 amendment 2026-12-30). An admin can start a run whatever {@code enabled} says.
 	 *
-	 * @param enabled    run it on a schedule (env {@code QAL_KMS_REWRAP_ENABLED}); off by default
+	 * @param enabled    run it on a schedule (env {@code QAL_KMS_REWRAP_ENABLED}); {@code application.yaml} turns it on
 	 * @param cron       when the scheduled run starts (Spring cron, six fields, UTC; env {@code QAL_KMS_REWRAP_CRON})
 	 * @param batchSize  rows read per batch (env {@code QAL_KMS_REWRAP_BATCH_SIZE}); every row has its own transaction
 	 * @param batchPause wait between two batches, to spare the KMS and the database (env

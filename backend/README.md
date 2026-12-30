@@ -60,7 +60,7 @@ String label = encryption.decryptString(userId, ctx, row.labelCiphertext());
   changes: the data key and every `*_ciphertext` stay as they are. One run at a time across all instances (a
   session-level advisory lock); a row changed meanwhile is skipped, a row the KMS cannot open is counted as failed and
   tried again next run. Never logs key material or user ids.
-  - `QAL_KMS_REWRAP_ENABLED` (`qal.crypto.rewrap.enabled`, default `false`): run it on a schedule,
+  - `QAL_KMS_REWRAP_ENABLED` (`qal.crypto.rewrap.enabled`, `true` in `application.yaml`): run it on a schedule,
     `QAL_KMS_REWRAP_CRON` (default `0 30 3 * * *`, UTC). When nothing is left to do a run costs one KMS call and one
     query, so it can stay on.
   - `QAL_KMS_REWRAP_BATCH_SIZE` (100, at most 10000) rows per batch, each row in its own short transaction;

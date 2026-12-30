@@ -209,7 +209,7 @@ when no data key is left on an old one.
   second run anywhere finds it held and does nothing. The per-row optimistic check keeps rows correct even without it.
   A run executes on the job's own thread, never on the shared single db-scheduler thread, so the outbox is not held
   up.
-- **How it runs.** `qal.crypto.rewrap.enabled` (env `QAL_KMS_REWRAP_ENABLED`, default **off**) adds a db-scheduler
+- **How it runs.** `qal.crypto.rewrap.enabled` (env `QAL_KMS_REWRAP_ENABLED`, **on** in `application.yaml`) adds a db-scheduler
   recurring task (`crypto-kek-rewrap`, cron `QAL_KMS_REWRAP_CRON`, default 03:30 UTC) that starts a run. Admins with
   `data_keys:manage` (SUPER_ADMIN) can start one at any time with `POST /admin/v1/data-keys/rewrap` (202, or 409
   `REQUEST_IN_PROGRESS`; audited `DATA_KEY_REWRAP_START`) and read `GET /admin/v1/data-keys/wrapping`: rows per key

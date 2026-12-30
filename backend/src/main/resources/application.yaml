@@ -33,10 +33,10 @@ qal:
       read-timeout: ${QAL_CLOUD_KMS_READ_TIMEOUT:5s}
     # KEK re-wrap job (ADR 0005 amendment 2026-12-30): wraps every user data key again under the KMS key's current
     # primary version, so an old key version can be disabled once GET /admin/v1/data-keys/wrapping reports
-    # rowsOnOtherVersions 0. The schedule is off by default; an admin can start a run (POST /admin/v1/data-keys/rewrap)
-    # either way. cron is UTC; every row costs three KMS calls and its own short transaction.
+    # rowsOnOtherVersions 0. The nightly schedule is on by default (a night with nothing to do costs one KMS call); an
+    # admin can also start a run (POST /admin/v1/data-keys/rewrap). cron is UTC; every row costs three KMS calls and its own short transaction.
     rewrap:
-      enabled: ${QAL_KMS_REWRAP_ENABLED:false}
+      enabled: ${QAL_KMS_REWRAP_ENABLED:true}
       cron: ${QAL_KMS_REWRAP_CRON:0 30 3 * * *}
       batch-size: ${QAL_KMS_REWRAP_BATCH_SIZE:100}
       batch-pause: ${QAL_KMS_REWRAP_BATCH_PAUSE:100ms}
