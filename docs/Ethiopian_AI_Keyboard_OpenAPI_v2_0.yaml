@@ -9365,7 +9365,7 @@ components:
           format: int64
           minimum: 0
           description: Data keys not on `primaryKeyVersion`; absent with it. 0 means old versions may be disabled.
-        running: { type: boolean, description: A re-wrap run goes on, on any instance. }
+        running: { type: boolean, description: "A re-wrap run is going on, on any instance." }
         versions:
           type: array
           description: The primary version first.
