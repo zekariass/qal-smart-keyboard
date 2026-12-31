@@ -1,0 +1,19 @@
+# Build context of backend/Dockerfile: only what the Maven build needs.
+target/
+.mvn/wrapper/maven-wrapper.jar
+.idea/
+.vscode/
+*.iml
+.env
+.env.*
+*.pem
+*.p12
+*.jks
+*.keystore
+*.json.key
+*-sa.json
+hs_err_pid*.log
+replay_pid*.log
+HELP.md
+README.md
+scripts/
