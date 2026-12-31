@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Arabic (Modern Standard Arabic) UI strings, machine-assisted, not yet reviewed by a native speaker.
+     ADR 0032 (amendment 2026-12-31). -->
+<!-- U2.3 translate language picker (Figma 19:722). -->
+<resources>
+    <string name="translate_section_recent">الأخيرة</string>
+    <string name="translate_section_all">كل اللغات</string>
+    <string name="translate_no_languages_hint">جرّب تهجئة أخرى، أو اسم اللغة بلغتها أو رمزها.</string>
+    <plurals name="translate_search_into">
+        <item quantity="zero">ترجمة إلى… ابحث في %d لغة</item>
+        <item quantity="one">ترجمة إلى… ابحث في لغة واحدة</item>
+        <item quantity="two">ترجمة إلى… ابحث في لغتين</item>
+        <item quantity="few">ترجمة إلى… ابحث في %d لغات</item>
+        <item quantity="many">ترجمة إلى… ابحث في %d لغة</item>
+        <item quantity="other">ترجمة إلى… ابحث في %d لغة</item>
+    </plurals>
+    <plurals name="translate_search_from">
+        <item quantity="zero">ترجمة من… ابحث في %d لغة</item>
+        <item quantity="one">ترجمة من… ابحث في لغة واحدة</item>
+        <item quantity="two">ترجمة من… ابحث في لغتين</item>
+        <item quantity="few">ترجمة من… ابحث في %d لغات</item>
+        <item quantity="many">ترجمة من… ابحث في %d لغة</item>
+        <item quantity="other">ترجمة من… ابحث في %d لغة</item>
+    </plurals>
+</resources>

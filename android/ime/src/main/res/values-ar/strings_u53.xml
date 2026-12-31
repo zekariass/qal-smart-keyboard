@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Arabic (Modern Standard Arabic) UI strings, machine-assisted, not yet reviewed by a native speaker.
+     ADR 0032 (amendment 2026-12-31). -->
+<!-- U5.3 empty and error states of the keyboard panels (Figma 35:605): what happened, what still works, one next step. -->
+<resources>
+    <string name="empty_ai_signed_out_title">سجّل الدخول لاستخدام AI</string>
+    <string name="empty_ai_signed_out_body">يعمل AI على خوادم Zekey، لذا يحتاج إلى حساب. أما الكتابة والصوت وبقية الميزات فتعمل دونه.</string>
+    <string name="empty_ai_sign_in">تسجيل الدخول</string>
+    <string name="empty_not_now">ليس الآن</string>
+    <string name="empty_offline_title">أنت غير متصل</string>
+    <string name="empty_ai_offline_body">يحتاج AI إلى الإنترنت. لا يزال نصك في الحقل — أعد المحاولة عندما تتصل.</string>
+    <string name="empty_try_again">إعادة المحاولة</string>
+    <string name="empty_clip_title">لم تنسخ شيئًا بعد</string>
+    <!-- %1$d is the clipboard retention in hours (ClipboardHistory.TTL_MS), so the words cannot drift from the code. -->
+    <plurals name="empty_clip_body">
+        <item quantity="zero">تظهر هنا الأشياء التي تنسخها لمدة %1$d ساعة. ثبّت ما تريد الاحتفاظ به.</item>
+        <item quantity="one">تظهر هنا الأشياء التي تنسخها لمدة ساعة واحدة. ثبّت ما تريد الاحتفاظ به.</item>
+        <item quantity="two">تظهر هنا الأشياء التي تنسخها لمدة ساعتين. ثبّت ما تريد الاحتفاظ به.</item>
+        <item quantity="few">تظهر هنا الأشياء التي تنسخها لمدة %1$d ساعات. ثبّت ما تريد الاحتفاظ به.</item>
+        <item quantity="many">تظهر هنا الأشياء التي تنسخها لمدة %1$d ساعة. ثبّت ما تريد الاحتفاظ به.</item>
+        <item quantity="other">تظهر هنا الأشياء التي تنسخها لمدة %1$d ساعة. ثبّت ما تريد الاحتفاظ به.</item>
+    </plurals>
+    <string name="empty_voice_title">اسمح باستخدام الميكروفون</string>
+    <string name="empty_voice_body">لا يستمع Zekey إلا أثناء فتح لوحة الصوت، ولا يحتفظ بصوتك أبدًا. خدمة الكلام في هاتفك تحوّله إلى نص.</string>
+    <string name="empty_voice_allow">سماح</string>
+    <string name="empty_vault_locked_title">كلمات المرور مقفلة</string>
+    <string name="empty_vault_locked_body">افتح القفل ببصمتك لتعبئة هذا الحقل.</string>
+</resources>

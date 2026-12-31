@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Arabic (Modern Standard Arabic) UI strings, machine-assisted, not yet reviewed by a native speaker.
+     ADR 0032 (amendment 2026-12-31). -->
+<!-- U5.7 accessibility (Figma 36:948): what TalkBack says. -->
+<resources>
+    <string name="u57_key_starts">%1$s، يبدأ %2$s</string>
+    <string name="u57_key_type_form">اكتب %1$s</string>
+    <string name="u57_key_deleted">تم حذف %1$s</string>
+    <string name="u57_enter_previous_spoken">السابق</string>
+    <string name="u57_suggestion">الاقتراح %1$d من %2$d، %3$s</string>
+    <string name="u57_ai_tools_open">أدوات AI مفتوحة</string>
+    <string name="u57_voice_stopped">متوقف</string>
+</resources>

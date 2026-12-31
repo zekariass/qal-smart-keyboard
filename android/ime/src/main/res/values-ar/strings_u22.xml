@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Arabic (Modern Standard Arabic) UI strings, machine-assisted, not yet reviewed by a native speaker.
+     ADR 0032 (amendment 2026-12-31). -->
+<!-- U2.2 tap to translate (translate mode above the keys). -->
+<resources>
+    <string name="translate_detected">تم اكتشافها</string>
+    <string name="translate_close">إغلاق الترجمة</string>
+    <string name="translate_idle_hint">اكتب رسالتك ثم انقر على «ترجمة».</string>
+    <string name="translate_out_of_date">قديمة</string>
+    <string name="translate_out_of_date_spoken">الترجمة لم تعد محدّثة. انقر على «ترجمة» مرة أخرى.</string>
+    <string name="translate_again">ترجمة مرة أخرى</string>
+    <string name="translate_capped">تُرجم أول %1$s من الأحرف فقط.</string>
+    <string name="translate_err_empty">اكتب رسالة أولًا ثم انقر على «ترجمة».</string>
+    <string name="translate_label_copied_message">الرسالة المنسوخة</string>
+    <string name="translate_dismiss">إغلاق الترجمة</string>
+    <string name="translate_result_spoken">ترجمة %1$s: %2$s</string>
+</resources>
