@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <plurals name="settings_search_results">
+        <item quantity="zero">لا توجد نتائج</item>
+        <item quantity="one">نتيجة واحدة</item>
+        <item quantity="two">نتيجتان</item>
+        <item quantity="few">%1$d نتائج</item>
+        <item quantity="many">%1$d نتيجة</item>
+        <item quantity="other">%1$d نتيجة</item>
+    </plurals>
+    <string name="settings_search_none_title">لم يُعثر على إعدادات</string>
+    <string name="settings_search_none_body">جرّب كلمة أخرى، مثل المفاتيح أو الصوت أو اللغة.</string>
+    <string name="settings_search_hint_body">اعثر على إعداد باسمه أو بما يفعله.</string>
+    <string name="settings_search_try_header">جرّب</string>
+    <string name="settings_search_open_label">فتح هذا الإعداد</string>
+    <string name="sk_hub_languages">لغات, إضافة لغة, إزالة لغة, إعادة ترتيب, ترتيب, اللغة الافتراضية, تبديل اللغة, تخطيطات, لوحات المفاتيح</string>
+    <string name="sk_hub_typing">كتابة, اقتراحات, تصحيح تلقائي, تصحيح ذاتي, إملاء, تدقيق إملائي, توقعات, تعلّم</string>
+    <string name="sk_hub_keys">مفاتيح, تخطيط, ارتفاع المفاتيح, حجم, صف الأرقام, اهتزاز, لمس, معاينة المفتاح, نافذة منبثقة</string>
+    <string name="sk_hub_voice">صوت, إملاء صوتي, كلام, ميكروفون, مايك, تحدث, الكتابة بالصوت</string>
+    <string name="sk_hub_dictionary">قاموس, كلمات, كلمات متعلمة, كلماتي, كلمات مخصصة, مفردات</string>
+    <string name="sk_hub_translate">ترجمة, ترجم, لغة الهدف, الوجهة, لغة, تلقائي</string>
+    <string name="sk_hub_clipboard">حافظة, نسخ, لصق, سجل, نص منسوخ</string>
+    <string name="sk_hub_account">حساب, تسجيل الدخول, تسجيل الخروج, دخول, ملف شخصي, خطة, Premium, ضيف</string>
+    <string name="sk_hub_privacy">خصوصية, بيانات, موافقة, تصدير, حذف الحساب, سجل, أذونات</string>
+    <string name="sk_hub_passwords">كلمات المرور, خزنة, مدير كلمات المرور, بيانات الدخول, تعبئة تلقائية, بصمة, آمن</string>
+    <string name="sk_hub_app_language">لغة التطبيق, لغة الواجهة, لغة العرض, اللغة المحلية, العربية, عربي, الإنجليزية, الأمهرية, التغرينية, الأورومية</string>
+    <string name="sk_hub_setup">تهيئة, إعداد, تفعيل لوحة المفاتيح, اختيار لوحة المفاتيح, طريقة الإدخال, تنشيط, تثبيت</string>
+    <string name="sk_hub_advanced">متقدم, إعادة ضبط, حزم اللغات, بيانات الجوال, الإعدادات الافتراضية</string>
+    <string name="sk_hub_about">حول, إصدار, نسخة, المحرك, إشعار الخصوصية, معلومات</string>
+    <string name="sk_languages_add">إضافة, تفعيل, تشغيل, لغات أكثر, لغة جديدة, إزالة</string>
+    <string name="sk_languages_switch">مفتاح الكرة الأرضية, تبديل اللغة, تغيير اللغة, قائمة اللغات, ضغط مطول, وضع</string>
+    <string name="sk_packs_mobile_data">حزم اللغات, تحديثات, بيانات الجوال, شبكة خلوية, wi-fi, تنزيل, توفير البيانات</string>
+    <string name="sk_language_row">لغة, لغة لوحة المفاتيح, إعادة ترتيب, ترتيب, سحب, افتراضي, تخطيط</string>
+    <string name="sk_lang_mode">وضع الكتابة, صوتي, مفتاحان, ضغط مطول, فيدل, شبكة, abc, لاتيني, تخطيط</string>
+    <string name="sk_lang_numerals">أرقام, أعداد, خانات, غربية, إثيوبية, أرقام جعزية, 123</string>
+    <string name="sk_lang_suggestions">اقتراحات, مرشحات, خيارات الكلمات, شريط الاقتراحات, توقعات, نقحرة</string>
+    <string name="sk_lang_autocorrect">تصحيح تلقائي, تصحيح ذاتي, إملاء, إصلاح الأخطاء, تصحيح</string>
+    <string name="sk_lang_key_layout">تخطيط المفاتيح, qwerty, qwertz, azerty, dvorak, ترتيب, مفاتيح لاتينية</string>
+    <string name="sk_lang_remove">إزالة, حذف, إيقاف, تعطيل, لغة</string>
+    <string name="sk_voice_enable">الكتابة بالصوت, إملاء, ميكروفون, كلام, تشغيل المايك, إيقاف الصوت</string>
+    <string name="sk_voice_follow_ups">متابعة, تصحيح القواعد, ترجمة بعد الإملاء, عروض, اقتراحات بعد الكلام</string>
+    <string name="sk_voice_insert_in">لغة الإملاء, لغة الإدراج, ترجمة الإملاء, كما نُطق, لغة الكلام</string>
+    <string name="sk_account_sign_in">تسجيل الدخول, دخول, رقم الهاتف, حساب google, تسجيل حساب</string>
+    <string name="sk_account_sign_out">تسجيل الخروج, خروج, مغادرة الحساب</string>
+    <string name="sk_account_plans">خطط, Premium, اشتراك, ترقية, أسعار, شراء, رصيد</string>
+    <string name="sk_dict_add">إضافة كلمة, كلمة جديدة, كلمة مخصصة, كلماتي, قاموس</string>
+    <string name="sk_dict_clear">مسح الكلمات المتعلمة, نسيان الكلمات, محو, حذف المتعلَّم, إعادة ضبط التعلّم</string>
+    <string name="sk_dict_sync">مزامنة القاموس, نسخ احتياطي للكلمات, سحابة, أجهزة, حساب</string>
+    <string name="sk_keys_height">ارتفاع المفاتيح, ارتفاع لوحة المفاتيح, حجم, أطول, أقصر, مفاتيح أكبر</string>
+    <string name="sk_keys_number_row">صف الأرقام, أرقام, أرقام فوق الحروف, الصف العلوي</string>
+    <string name="sk_keys_preview">معاينة المفتاح, نافذة منبثقة, فقاعة, تكبير, معاينة الضغط</string>
+    <string name="sk_keys_mode">وضع لوحة المفاتيح, بيد واحدة, عائمة, العرض الكامل, مقسومة, جهاز لوحي</string>
+    <string name="sk_keys_haptics">اهتزاز عند اللمس, اهتزاز, رجّ, استجابة اللمس</string>
+    <string name="sk_typing_next_word">الكلمة التالية, توقع, تنبؤ, اقتراح بعد المسافة</string>
+    <string name="sk_typing_learn">تعلّم الكلمات, تعلّم, تذكّر الكلمات, كلمات شخصية, تكيّف</string>
+    <string name="sk_advanced_reset">إعادة ضبط, افتراضي, استعادة, ضبط المصنع, مسح الإعدادات</string>
+    <string name="sk_about_version">إصدار, إصدار التطبيق, بنية, نسخة</string>
+    <string name="sk_about_core">المحرك الأساسي, النواة الأصلية, إصدار المحرك, مكتبة</string>
+    <string name="sk_about_privacy">إشعار الخصوصية, سياسة الخصوصية, شروط, قانوني</string>
+    <string name="sk_about_word_lists">مصادر قوائم الكلمات, قاموس, ترخيص, رخصة, إسناد, حقوق</string>
+</resources>

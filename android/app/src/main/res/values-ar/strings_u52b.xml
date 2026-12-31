@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_reveal_pw_title">أدخل كلمة المرور الرئيسية</string>
+    <string name="pm_reveal_pw_body">لا يوجد قفل شاشة على هاتفك، لذا يطلب Zekey كلمة المرور الرئيسية لإظهار هذا.</string>
+    <string name="pm_reveal_pw_confirm">تأكيد</string>
+    <string name="pm_reveal_pw_checking">جارٍ التحقق…</string>
+    <plurals name="pm_reveal_pw_wait">
+        <item quantity="zero">محاولات خاطئة كثيرة. حاول بعد %1$d ثانية.</item>
+        <item quantity="one">محاولات خاطئة كثيرة. حاول بعد ثانية واحدة.</item>
+        <item quantity="two">محاولات خاطئة كثيرة. حاول بعد ثانيتين.</item>
+        <item quantity="few">محاولات خاطئة كثيرة. حاول بعد %1$d ثوانٍ.</item>
+        <item quantity="many">محاولات خاطئة كثيرة. حاول بعد %1$d ثانية.</item>
+        <item quantity="other">محاولات خاطئة كثيرة. حاول بعد %1$d ثانية.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pmu_title">كلمات المرور</string>
+    <string name="pmu_unlock_promise">كلمات مرورك مشفّرة على هذا الهاتف. لا أحد غيرك يستطيع فتحها.</string>
+    <string name="pmu_or">أو</string>
+    <plurals name="pmu_search_logins">
+        <item quantity="zero">البحث في بيانات الدخول (%1$d)</item>
+        <item quantity="one">البحث في بيانات دخول واحدة</item>
+        <item quantity="two">البحث في مجموعتي بيانات دخول</item>
+        <item quantity="few">البحث في %1$d من بيانات الدخول</item>
+        <item quantity="many">البحث في %1$d من بيانات الدخول</item>
+        <item quantity="other">البحث في %1$d من بيانات الدخول</item>
+    </plurals>
+    <plurals name="pmu_search_items">
+        <item quantity="zero">البحث في العناصر (%1$d)</item>
+        <item quantity="one">البحث في عنصر واحد</item>
+        <item quantity="two">البحث في عنصرين</item>
+        <item quantity="few">البحث في %1$d عناصر</item>
+        <item quantity="many">البحث في %1$d عنصراً</item>
+        <item quantity="other">البحث في %1$d عنصر</item>
+    </plurals>
+    <plurals name="pmu_health_weak">
+        <item quantity="zero">لا توجد كلمات مرور ضعيفة</item>
+        <item quantity="one">كلمة مرور ضعيفة واحدة</item>
+        <item quantity="two">كلمتا مرور ضعيفتان</item>
+        <item quantity="few">%1$d كلمات مرور ضعيفة</item>
+        <item quantity="many">%1$d كلمة مرور ضعيفة</item>
+        <item quantity="other">%1$d كلمة مرور ضعيفة</item>
+    </plurals>
+    <plurals name="pmu_health_reused">
+        <item quantity="zero">لا توجد كلمات مرور مكرَّرة</item>
+        <item quantity="one">كلمة مرور مكرَّرة واحدة</item>
+        <item quantity="two">كلمتا مرور مكرَّرتان</item>
+        <item quantity="few">%1$d كلمات مرور مكرَّرة</item>
+        <item quantity="many">%1$d كلمة مرور مكرَّرة</item>
+        <item quantity="other">%1$d كلمة مرور مكرَّرة</item>
+    </plurals>
+    <plurals name="pmu_health_reused_short">
+        <item quantity="zero">لا شيء مكرَّر</item>
+        <item quantity="one">واحدة مكرَّرة</item>
+        <item quantity="two">اثنتان مكرَّرتان</item>
+        <item quantity="few">%1$d مكرَّرة</item>
+        <item quantity="many">%1$d مكرَّرة</item>
+        <item quantity="other">%1$d مكرَّرة</item>
+    </plurals>
+    <string name="pmu_health_both">%1$s، %2$s</string>
+    <string name="pmu_health_fix">أصلحها في «الأمان»</string>
+    <string name="pmu_health_ok_title">كلمات مرورك في حالة جيدة</string>
+    <string name="pmu_health_ok_body">إعدادات الأمان والنسخ الاحتياطي</string>
+    <string name="pmu_last_changed">آخر تغيير %1$s</string>
+    <string name="pmu_row_more_label">نسخ اسم المستخدم أو البريد</string>
+    <string name="pmu_length">الطول</string>
+    <string name="pmu_gen_uppercase">أحرف كبيرة (A–Z)</string>
+    <string name="pmu_gen_lowercase">أحرف صغيرة (a–z)</string>
+    <string name="pmu_gen_numbers">أرقام (0–9)</string>
+    <string name="pmu_gen_symbols">رموز (!@#*…)</string>
+    <string name="pmu_gen_lookalikes">تجنّب المتشابهة</string>
+    <string name="pmu_gen_lookalikes_hint">0, O, l, I</string>
+</resources>

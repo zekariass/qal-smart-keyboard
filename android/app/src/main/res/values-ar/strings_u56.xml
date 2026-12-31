@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="settings_pane_empty_title">اختر إعداداً</string>
+    <string name="settings_pane_empty_body">اختر صفاً من القائمة لعرضه وتغييره هنا.</string>
+</resources>

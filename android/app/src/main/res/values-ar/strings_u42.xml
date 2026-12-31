@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="custom_mode_color">لون</string>
+    <string name="custom_mode_photo">صورة</string>
+    <string name="custom_section_key_style">نمط المفاتيح</string>
+    <string name="custom_style_filled">معبّأ</string>
+    <string name="custom_style_outline">محدَّد الإطار</string>
+    <string name="custom_style_flat">بلا حدود</string>
+    <string name="custom_save_apply">حفظ وتطبيق</string>
+    <string name="custom_save_apply_cost">حفظ وتطبيق · %1$s</string>
+    <string name="custom_footer_note">يبقى مظهرك المخصص في المعرض.</string>
+    <string name="custom_photo_choose">اختيار صورة</string>
+    <string name="custom_photo_change">تغيير الصورة</string>
+    <string name="custom_photo_hint">تُقص صورتك وتُعتَّم أولاً لتبقى المفاتيح واضحة.</string>
+    <string name="custom_photo_load_failed">تعذّر فتح هذه الصورة. جرّب صورة أخرى.</string>
+    <string name="custom_photo_missing">تعذّر حفظ صورتك. اخترها مرة أخرى.</string>
+    <string name="custom_crop_title">القص والتعتيم</string>
+    <string name="custom_crop_hint">اسحب الصورة لتحريكها. قرّب بإصبعين أو استخدم المنزلق للتكبير.</string>
+    <string name="custom_crop_zoom">التكبير</string>
+    <string name="custom_crop_dim">التعتيم</string>
+    <string name="custom_crop_use">استخدام الصورة</string>
+    <string name="custom_crop_frame_description">إطار قص الصورة. اسحب لتحريك الصورة.</string>
+    <string name="custom_preset_color">اللون %1$d</string>
+    <string name="custom_preset_gradient">التدرج %1$d</string>
+    <string name="custom_preset_key">لون المفاتيح %1$d</string>
+</resources>

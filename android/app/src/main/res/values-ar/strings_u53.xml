@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="empty_dict_title">لا توجد كلمات بعد</string>
+    <string name="empty_dict_body">تظهر هنا الكلمات التي تضيفها والتي يتعلمها Zekey أثناء كتابتك.</string>
+    <string name="empty_plans_offline_title">أنت غير متصل</string>
+    <string name="empty_plans_offline_body">اتصل بالإنترنت لعرض الخطط.</string>
+    <string name="empty_plans_try_again">إعادة المحاولة</string>
+</resources>
