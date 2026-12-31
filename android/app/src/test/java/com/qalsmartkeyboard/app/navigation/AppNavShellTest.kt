@@ -343,6 +343,34 @@ class AppNavShellTest {
         assertShown(Home)
     }
 
+    @Test fun theHomeTabAlwaysShowsHome() {
+        show()
+        fun tap(label: String) {
+            compose.onNodeWithText(label).performClick()
+            compose.waitForIdle()
+        }
+        // From every other tab, more than once (the second round is where a restored stack would show up).
+        repeat(2) {
+            for (tab in listOf("Settings", "Themes", "Create")) {
+                tap(tab)
+                tap("Home")
+                assertShown(Home)
+                assertEquals(listOf(Home), navigator.stack)
+                compose.onNodeWithText("Home").assertIsSelected()
+            }
+        }
+        // After a keyboard link (the gear opens the settings over Home), then the tabs again.
+        for (action in listOf(DeepLinkAction.SHOW_KEYBOARD_SETTINGS, DeepLinkAction.SHOW_KEYBOARD_THEMES)) {
+            link(action)
+            tap("Home")
+            assertShown(Home)
+            assertEquals(listOf(Home), navigator.stack)
+            tap("Settings")
+            tap("Home")
+            assertShown(Home)
+        }
+    }
+
     private companion object {
         const val SCREEN = "screen"
         const val TAP = "tap"
