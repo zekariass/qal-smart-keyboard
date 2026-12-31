@@ -79,8 +79,8 @@ class TabletKeyboardTest {
         // The same layout as the phone: the keys share the row by weight.
         for (row in k.rows()) {
             val total = row.sumOf { it.first.weight.toDouble() }.toFloat()
-            val unit = (k.w - 2 * (24f - 3f) * d) / total
-            for ((key, r) in row) assertEquals(unit * key.weight - 6f * d, r.width(), 0.5f)
+            val unit = (k.w - 2 * (24f - KeyboardMetrics.KEY_GAP_DP / 2) * d) / total
+            for ((key, r) in row) assertEquals(unit * key.weight - KeyboardMetrics.KEY_GAP_DP * d, r.width(), 0.5f)
         }
     }
 
@@ -121,7 +121,7 @@ class TabletKeyboardTest {
         area.shape = KeyboardShape(KeyboardMode.ONE_HANDED)
         area.measure(View.MeasureSpec.makeMeasureSpec(k.w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         area.layout(0, 0, area.measuredWidth, area.measuredHeight)
-        for (row in k.rows()) assertEquals(3f * d + 3f * d, row.first().second.left, 0.5f)
+        for (row in k.rows()) assertEquals(3f * d + KeyboardMetrics.KEY_GAP_DP / 2 * d, row.first().second.left, 0.5f)
         area.shape = KeyboardShape(KeyboardMode.FULL)
         area.measure(View.MeasureSpec.makeMeasureSpec(k.w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         area.layout(0, 0, area.measuredWidth, area.measuredHeight)

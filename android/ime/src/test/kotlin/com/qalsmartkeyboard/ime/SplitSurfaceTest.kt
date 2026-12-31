@@ -104,7 +104,7 @@ class SplitSurfaceTest {
             val r = right.filter { it.second.top == top }.sortedBy { it.second.left }
             assertEquals("${k.widthDp}: left half at the margin", margin, l.first().second.left, 0.5f)
             assertEquals("${k.widthDp}: right half at the margin", k.w - margin, r.last().second.right, 0.5f)
-            for (half in listOf(l, r)) half.zipWithNext().forEach { (a, b) -> assertEquals(6f * d, b.second.left - a.second.right, 0.5f) }
+            for (half in listOf(l, r)) half.zipWithNext().forEach { (a, b) -> assertEquals(KeyboardMetrics.KEY_GAP_DP * d, b.second.left - a.second.right, 0.5f) }
             widest = maxOf(widest, l.last().second.right - l.first().second.left, r.last().second.right - r.first().second.left)
         }
         assertEquals("${k.widthDp}: the widest half-row", SplitKeyboard.halfWidthDp(k.widthDp.toFloat(), 20f) * d, widest, 1f)
