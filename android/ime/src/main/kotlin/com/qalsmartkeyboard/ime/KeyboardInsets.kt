@@ -73,8 +73,8 @@ object KeyboardMetrics {
     /** Default height (dp) of a key (Dimensions: kb/key-height 48). The user's key-height scale multiplies the row height built from it. */
     const val KEY_HEIGHT_DP = 48f
 
-    /** Gap (dp) between two keys in a row (kb/key-gap 6) and between two rows (kb/row-gap 8). */
-    const val KEY_GAP_DP = 6f
+    /** Gap (dp) between two keys in a row (the design had 6; 4 gives wider keys) and between two rows (kb/row-gap 8). */
+    const val KEY_GAP_DP = 4f
     const val ROW_GAP_DP = 8f
 
     /** Default row height (dp): a key plus the row gap, the pitch the surface divides the key area by. */

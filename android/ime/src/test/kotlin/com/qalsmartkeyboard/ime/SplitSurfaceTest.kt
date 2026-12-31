@@ -104,7 +104,7 @@ class SplitSurfaceTest {
             val r = right.filter { it.second.top == top }.sortedBy { it.second.left }
             assertEquals("${k.widthDp}: left half at the margin", margin, l.first().second.left, 0.5f)
             assertEquals("${k.widthDp}: right half at the margin", k.w - margin, r.last().second.right, 0.5f)
-            for (half in listOf(l, r)) half.zipWithNext().forEach { (a, b) -> assertEquals(6f * d, b.second.left - a.second.right, 0.5f) }
+            for (half in listOf(l, r)) half.zipWithNext().forEach { (a, b) -> assertEquals(KeyboardMetrics.KEY_GAP_DP * d, b.second.left - a.second.right, 0.5f) }
             widest = maxOf(widest, l.last().second.right - l.first().second.left, r.last().second.right - r.first().second.left)
         }
         assertEquals("${k.widthDp}: the widest half-row", SplitKeyboard.halfWidthDp(k.widthDp.toFloat(), 20f) * d, widest, 1f)
@@ -123,10 +123,10 @@ class SplitSurfaceTest {
 
     @Test fun geometryAt1280dp() {
         checkGeometry()
-        // The frame's numbers: a 384 dp half (30 % of 1280), letter keys about 64 dp wide.
+        // The frame's numbers: a 384 dp half (30 % of 1280), letter keys about 64 dp wide with its 6 dp gap, 66.5 dp with 4 dp.
         val k = Keys()
         val q = k.placed.first { it.first.label == "q" }.second
-        assertEquals(64f, q.width() / d, 2f)
+        assertEquals(66.5f, q.width() / d, 1f)
         assertEquals(384f, SplitKeyboard.halfWidthDp(1280f, 20f), 0.01f)
     }
 
@@ -157,8 +157,8 @@ class SplitSurfaceTest {
         val right = k.half(SplitHalf.RIGHT)
         val leftKeys = left.map { it.first }.toSet()
         val rightKeys = right.map { it.first }.toSet()
-        val leftEnd = left.maxOf { it.second.right } + 3f * d
-        val rightStart = right.minOf { it.second.left } - 3f * d
+        val leftEnd = left.maxOf { it.second.right } + KeyboardMetrics.KEY_GAP_DP / 2 * d
+        val rightStart = right.minOf { it.second.left } - KeyboardMetrics.KEY_GAP_DP / 2 * d
         val step = 3f * d
         var y = 0.5f
         var checked = 0

@@ -153,11 +153,11 @@ class KeyboardLandscapeTest {
         // U5.5 (TB2): full width too, and 20 dp side margins; U5.5b: five rows fitted to 40 % of 800 dp with the bar (52.8 dp pitch).
         assertEquals(5 * 52.8f + 6f, k.surface.measuredHeight / d, 0.1f)
         // Widths are the plain weight share of the row (no phone-landscape rule), function keys included.
-        val side = 20f * d - 3f * d
+        val side = (20f - KeyboardMetrics.KEY_GAP_DP / 2) * d
         for (row in rows) {
             val total = row.sumOf { it.first.weight.toDouble() }.toFloat()
             val unit = (k.surface.measuredWidth - 2 * side) / total
-            for ((key, rect) in row) assertEquals(unit * key.weight - 6f * d, rect.width(), 0.5f)
+            for ((key, rect) in row) assertEquals(unit * key.weight - KeyboardMetrics.KEY_GAP_DP * d, rect.width(), 0.5f)
             assertEquals(20f * d, row.first().second.left, 0.5f)
         }
     }
