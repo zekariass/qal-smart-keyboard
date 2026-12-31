@@ -167,6 +167,25 @@ jobs:
           PY
           done | head -30
 
+  # Seconds, no image builds: the images are built by release.yml on a tag (a full server build here would add
+  # several minutes to every PR for what the backend job already compiles and tests).
+  deploy-files:
+    name: Deploy files (compose config, shellcheck, actionlint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compose file is valid with the example settings
+        run: |
+          ZEKEY_ENV_FILE="$PWD/infra/deploy/zekey.env.example" ZEKEY_VERSION=v0.0.0-ci \
+            docker compose --env-file infra/deploy/zekey.env.example -f infra/deploy/docker-compose.yml config --quiet
+          ZEKEY_ENV_FILE="$PWD/infra/deploy/zekey.env.example" ZEKEY_VERSION=v0.0.0-ci \
+            docker compose --env-file infra/deploy/zekey.env.example -f infra/deploy/docker-compose.yml \
+              -f infra/deploy/docker-compose.local-test.yml config --quiet
+      - name: shellcheck
+        run: shellcheck --external-sources --source-path=infra/deploy infra/deploy/*.sh
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
   language-data:
     name: Language data (eval harness, Fidel table)
     runs-on: ubuntu-latest
