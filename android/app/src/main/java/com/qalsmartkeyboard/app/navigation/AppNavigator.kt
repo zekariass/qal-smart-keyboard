@@ -71,7 +71,10 @@ class AppNavigator(
         controller.navigate(tab.route) {
             popUpTo(controller.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
-            restoreState = true
+            // Home is the start destination, and the pop above files the stack being left under Home's id too (Navigation
+            // maps a non-inclusive popUpTo's saved state to that destination): restoring on Home would bring a settings
+            // stack back in place of Home, as after the keyboard's gear. Home has no pages of its own to restore.
+            restoreState = tab != AppTab.HOME
         }
     }
 
