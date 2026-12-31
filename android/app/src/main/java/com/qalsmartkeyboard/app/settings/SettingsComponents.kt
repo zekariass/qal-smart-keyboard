@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.settings
 
 import androidx.annotation.DrawableRes
+import com.qalsmartkeyboard.app.ui.components.ZekeyIcons
 import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -126,7 +127,7 @@ fun SettingsScaffold(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         if (onBack != null) {
-                            IconButton(onClick = onBack) { Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = backDescription) }
+                            IconButton(onClick = onBack) { Icon(ZekeyIcons.Back.painter(), contentDescription = backDescription) }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(

@@ -58,6 +58,7 @@ class CalculatorPanelView(context: Context) : UtilityPanelView(context) {
     internal val displayColor: Int get() = resultView?.currentTextColor ?: 0
 
     override fun build() {
+        column.layoutDirection = View.LAYOUT_DIRECTION_LTR // the pad is a number pad: never mirrored (ADR 0032, Arabic)
         // The display: the expression small and right-aligned over the result (or, before there is one, the expression
         // itself in the large line), then the Insert pill. A number is read left to right even in an RTL UI language; the
         // calculator pad itself is not mirrored.
@@ -83,7 +84,6 @@ class CalculatorPanelView(context: Context) : UtilityPanelView(context) {
         val lines = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_LTR
             addView(expr, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(res, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }

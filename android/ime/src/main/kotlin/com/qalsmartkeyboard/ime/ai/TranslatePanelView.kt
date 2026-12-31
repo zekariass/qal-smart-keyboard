@@ -600,7 +600,7 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
 
         override fun onDraw(canvas: Canvas) {
             val size = sizeDp * resources.displayMetrics.density
-            ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, size, color, paint)
+            ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, size, color, paint, rtl = layoutDirection == LAYOUT_DIRECTION_RTL)
         }
     }
 

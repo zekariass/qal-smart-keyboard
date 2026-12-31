@@ -575,7 +575,7 @@ class StickerPanelView(context: Context) : UtilityPanelView(context) {
                 }
 
                 override fun onDraw(canvas: Canvas) {
-                    ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, 22f * d, tint, paint)
+                    ToolIcons.draw(context, canvas, icon, width / 2f, height / 2f, 22f * d, tint, paint, rtl = layoutDirection == LAYOUT_DIRECTION_RTL)
                 }
             }.apply {
                 minimumHeight = dp(MIN_TARGET_DP)

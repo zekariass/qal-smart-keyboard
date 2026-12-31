@@ -9,6 +9,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.view.View
 import androidx.annotation.DrawableRes
 import androidx.core.graphics.PathParser
 import com.qalsmartkeyboard.ime.R
@@ -167,6 +168,9 @@ object ToolIcons {
         ToolIcon.SHAPES, ToolIcon.SELECT, ToolIcon.FILL, ToolIcon.NEXT, ToolIcon.PREVIOUS,
     )
 
+    /** Icons that point along the reading direction: mirrored in a right-to-left panel (never on the keys). */
+    val MIRRORED_IN_RTL: Set<ToolIcon> = setOf(ToolIcon.BACK, ToolIcon.UNDO, ToolIcon.REDO, ToolIcon.SEND)
+
     /** Vector icons drawn filled as well as stroked (the shift key when on). */
     private val FILLED: Set<ToolIcon> = setOf(ToolIcon.SHIFT_ON)
 
@@ -194,14 +198,16 @@ object ToolIcons {
     /**
      * Draws [icon] centred on ([cx], [cy]), [size] px square, in [color]. [paint] is the caller's scratch paint (its
      * style, colour and stroke are overwritten; nothing is allocated). [strokeScale] thickens small icons (badges).
-     * [context] is only used the first time an icon is drawn, to read its vector drawable.
+     * [context] is only used the first time an icon is drawn, to read its vector drawable. [rtl]: the view drawing it is
+     * right to left, so an icon of [MIRRORED_IN_RTL] is mirrored; the keys leave it false.
      */
-    fun draw(context: Context, canvas: Canvas, icon: ToolIcon, cx: Float, cy: Float, size: Float, color: Int, paint: Paint, strokeScale: Float = 1f) {
+    fun draw(context: Context, canvas: Canvas, icon: ToolIcon, cx: Float, cy: Float, size: Float, color: Int, paint: Paint, strokeScale: Float = 1f, rtl: Boolean = false) {
         val g = glyph(context, icon)
         val s = size / 24f
         canvas.save()
         canvas.translate(cx - size / 2f, cy - size / 2f)
         canvas.scale(s, s)
+        if (rtl && icon in MIRRORED_IN_RTL) canvas.scale(-1f, 1f, 12f, 12f)
         paint.isAntiAlias = true
         paint.color = color
         paint.style = Paint.Style.STROKE
@@ -550,7 +556,7 @@ class ToolIconDrawable(context: Context, private val icon: ToolIcon, private val
 
     override fun draw(canvas: Canvas) {
         val b = bounds
-        ToolIcons.draw(context, canvas, icon, b.exactCenterX(), b.exactCenterY(), b.width().toFloat(), color, paint)
+        ToolIcons.draw(context, canvas, icon, b.exactCenterX(), b.exactCenterY(), b.width().toFloat(), color, paint, rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL)
     }
 
     override fun getIntrinsicWidth() = sizePx

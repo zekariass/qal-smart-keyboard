@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.passwordmanager
 
 import androidx.compose.foundation.layout.Arrangement
+import com.qalsmartkeyboard.app.ui.components.ZekeyIcons
 import com.qalsmartkeyboard.app.ui.components.linesFor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -306,7 +307,7 @@ private fun CategoryRow(category: VaultEntryPayload.Category, onClick: () -> Uni
         ) {
             Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(categoryLabel(category)), color = VaultColors.TextPrimary, modifier = Modifier.weight(1f))
-                Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(16.dp))
+                Icon(ZekeyIcons.Forward.painter(), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -356,7 +357,7 @@ internal fun WebsiteListItem(site: CachedWebsite, onClick: () -> Unit) {
                 Text(site.name, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary, style = MaterialTheme.typography.titleSmall)
                 Text(site.canonicalUrl, style = MaterialTheme.typography.bodySmall, color = VaultColors.TextSecondary, maxLines = linesFor(1))
             }
-            Icon(painterResource(ImeR.drawable.zk_ic_arrow_right), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
+            Icon(ZekeyIcons.Forward.painter(), null, tint = VaultColors.TextSecondary.copy(alpha = 0.6f), modifier = Modifier.size(16.dp))
         }
     }
 }

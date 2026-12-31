@@ -435,7 +435,8 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         val direction = when (s.action) {
             AiAssistAction.TRANSLATE -> {
                 val from = s.result.sourceLanguage?.takeIf { TranslationLanguages.current.isKnown(it) }?.let(AiLanguages::name) ?: context.getString(R.string.translate_detect)
-                "$from → ${AiLanguages.name(s.output ?: "en")}"
+                val arrow = if (context.resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL) "←" else "→" // U+2192 is not bidi-mirrored
+                "$from $arrow ${AiLanguages.name(s.output ?: "en")}"
             }
             else -> if (s.output == null) context.getString(R.string.ai_same_language) else context.getString(R.string.ai_in_language, AiLanguages.name(s.output))
         }

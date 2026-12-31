@@ -50,6 +50,8 @@ internal object ZekeyIcons {
     /** Points to the end of the line; mirrors in right-to-left layouts. */
     val Chevron: ZekeyIcon = ZekeyIcon.drawable(ImeR.drawable.zk_ic_chevron_right, autoMirror = true)
     val Back: ZekeyIcon = ZekeyIcon.drawable(ImeR.drawable.zk_ic_arrow_left, autoMirror = true)
+    /** "Opens this": an arrow to the end of the line. */
+    val Forward: ZekeyIcon = ZekeyIcon.drawable(ImeR.drawable.zk_ic_arrow_right, autoMirror = true)
     val Check: ZekeyIcon = ZekeyIcon.drawable(ImeR.drawable.zk_ic_check)
     val Warning: ZekeyIcon by lazy { ZekeyIcon.vector(glyph("Warning", "M1,21h22L12,2 1,21zM13,18h-2v-2h2v2zM13,14h-2v-4h2v4z")) }
     val Crown: ZekeyIcon = ZekeyIcon.drawable(ImeR.drawable.zk_ic_crown)

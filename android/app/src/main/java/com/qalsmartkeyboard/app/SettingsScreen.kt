@@ -35,6 +35,7 @@ import com.qalsmartkeyboard.app.settings.SettingsHubFilter
 import com.qalsmartkeyboard.app.settings.SettingsListPane
 import com.qalsmartkeyboard.app.settings.SettingsTwoPane
 import com.qalsmartkeyboard.app.settings.searchableSettings
+import com.qalsmartkeyboard.app.ui.components.ltr
 import com.qalsmartkeyboard.app.ui.rememberAppWindowSize
 import com.qalsmartkeyboard.app.settings.SettingsHomePage
 import com.qalsmartkeyboard.app.settings.SettingsHomeState
@@ -153,7 +154,7 @@ fun SettingsScreen(
                     state = SettingsHomeState(
                         keyboardReady = keyboardReady,
                         accountSummary = when (account) {
-                            AccountStatus.Registered -> listOfNotNull(accountLabel, planText).joinToString(" · ").ifEmpty { signedInText }
+                            AccountStatus.Registered -> listOfNotNull(accountLabel?.let(::ltr), planText).joinToString(" · ").ifEmpty { signedInText }
                             AccountStatus.Guest -> guestText
                             is AccountStatus.SignedOut -> signedOutText
                         },

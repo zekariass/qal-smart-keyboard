@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.text.InputType as T
 import android.view.View
+import android.widget.TextView
 import com.qalsmartkeyboard.ime.ai.AiLanguagePrefs
 import com.qalsmartkeyboard.ime.ai.AiMessages
 import com.qalsmartkeyboard.ime.ai.AiOutcome
@@ -22,6 +23,8 @@ import com.qalsmartkeyboard.ime.emoji.EmojiDataTest
 import com.qalsmartkeyboard.ime.emoji.EmojiLoader
 import com.qalsmartkeyboard.ime.emoji.EmojiPanelView
 import com.qalsmartkeyboard.ime.theme.ThemeCatalog
+import com.qalsmartkeyboard.ime.toolbar.CalculatorPanelView
+import com.qalsmartkeyboard.ime.toolbar.ConverterPanelView
 import com.qalsmartkeyboard.ime.toolbar.Tool
 import com.qalsmartkeyboard.ime.toolbar.calendarNames
 import com.qalsmartkeyboard.ime.toolbar.converterModeLabel
@@ -42,8 +45,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
- * ADR 0032: the keyboard's bar, keys and emoji panel build and draw with the am, ti and om resources (no missing
- * resource, no bad format argument), and the labels the pure code uses follow the UI language.
+ * ADR 0032: the keyboard's bar, keys and emoji panel build and draw with the am, ti, om and ar resources (no missing
+ * resource, no bad format argument), and the labels the pure code uses follow the UI language. In Arabic the number pads
+ * of the panels stay left to right.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -211,7 +215,7 @@ class UiLocalisationSmokeTest {
         actions.answer(1, FakeAiActions.fail(com.qalsmartkeyboard.ime.ai.AiFailure.QuotaExceeded(null, true, true)))
         panel.measureAndDraw(w) // the quota banner with its two links
         val texts = ArrayList<String>()
-        fun collect(v: View) { if (v is android.widget.TextView) texts += v.text.toString(); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i)) }
+        fun collect(v: View) { if (v is TextView) texts += v.text.toString(); if (v is android.view.ViewGroup) for (i in 0 until v.childCount) collect(v.getChildAt(i)) }
         collect(panel)
         assertTrue(texts.toString(), texts.none { it == "Send" || it == "Insert" || it == "Reply in" })
     }
@@ -246,6 +250,26 @@ class UiLocalisationSmokeTest {
 
     @Test @Config(qualifiers = "om-w411dp-h891dp-xxhdpi")
     fun oromo() = checkLocale("Afaan Amaaraa")
+
+    @Test @Config(qualifiers = "ar-ldrtl-w411dp-h891dp-xxhdpi")
+    fun arabic() = checkLocale("الأمهرية")
+
+    /** Arabic mirrors the panels, but a number pad reads left to right: 1 stays left of 3 (calculator and converter). */
+    @Test @Config(qualifiers = "ar-ldrtl-w411dp-h891dp-xxhdpi")
+    fun arabicNumberPadsAreNotMirrored() {
+        val w = (411 * ctx.resources.displayMetrics.density).toInt()
+        for (panel in listOf(CalculatorPanelView(ctx), ConverterPanelView(ctx))) {
+            panel.layoutDirection = View.LAYOUT_DIRECTION_RTL
+            panel.heightProvider = { (300 * ctx.resources.displayMetrics.density).toInt() }
+            panel.render()
+            panel.measureAndDraw(w)
+            fun key(label: String) = panel.controls.filterIsInstance<TextView>().first { it.text.toString() == label }
+            fun leftOf(v: View): Int = v.left + ((v.parent as? View)?.takeIf { it !== panel }?.let(::leftOf) ?: 0)
+            for ((a, b) in listOf("1" to "2", "2" to "3", "7" to "8", "8" to "9")) {
+                assertTrue("${panel.javaClass.simpleName}: $a is left of $b", leftOf(key(a)) < leftOf(key(b)))
+            }
+        }
+    }
 
     @Test fun englishResourcesEqualTheBuiltInDefaults() {
         val l = KeyboardLabels.from(ctx)

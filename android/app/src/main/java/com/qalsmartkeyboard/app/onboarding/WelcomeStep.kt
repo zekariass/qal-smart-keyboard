@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import com.qalsmartkeyboard.app.R
@@ -150,6 +153,8 @@ private fun AppLanguageSwitch() {
 @Composable
 private fun Hero(modifier: Modifier = Modifier) {
     val colors = ZekeyTheme.colors
+    // A picture of Latin keys turning into Ge'ez: left to right in every UI language (ADR 0032, Arabic).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(
         modifier.fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
@@ -164,6 +169,7 @@ private fun Hero(modifier: Modifier = Modifier) {
             Text("ሰላም", style = MaterialTheme.typography.headlineMedium, color = colors.accentOnSoft, fontWeight = FontWeight.Bold)
         }
         KeyboardSketch()
+    }
     }
 }
 
