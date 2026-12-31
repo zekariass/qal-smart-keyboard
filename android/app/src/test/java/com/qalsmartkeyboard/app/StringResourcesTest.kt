@@ -9,7 +9,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * ADR 0032: every translation (`values-*`) of the app's and the keyboard's strings matches the English default: the same
  * translatable keys, the same format arguments per key, no unescaped apostrophe or double quote (aapt drops or rejects
- * them), no stray `%`, and every plurals key with the CLDR categories am, ti and om need (one, other).
+ * them), no stray `%`, and every plurals key with the CLDR categories am, ti and om need (one, other). Arabic needs all
+ * six (zero, one, two, few, many, other), and its zero, one and two may leave out the count ("كلمتان", two words).
  */
 class StringResourcesTest {
     private class Entry(val raw: String, val translatable: Boolean, val plurals: Map<String, String>?)
@@ -75,6 +76,8 @@ class StringResourcesTest {
         }
     }
 
+    private val ARABIC_QUANTITIES = listOf("zero", "one", "two", "few", "many", "other")
+
     @Test fun translationsMatchTheDefaultStrings() {
         val errors = ArrayList<String>()
         for (res in modules) {
@@ -95,8 +98,15 @@ class StringResourcesTest {
                     if (b.plurals != null) {
                         val q = t.plurals!!
                         if (!q.keys.containsAll(listOf("one", "other"))) errors += "$dir/$k: plurals need one and other, has ${q.keys}"
+                        val arabic = f.name == "values-ar"
+                        if (arabic && !q.keys.containsAll(ARABIC_QUANTITIES)) errors += "$dir/$k: Arabic plurals need $ARABIC_QUANTITIES, has ${q.keys}"
+                        val wantedArgs = args(b.plurals["other"].orEmpty())
                         q.forEach { (quantity, body) ->
-                            if (args(body) != args(b.plurals["other"].orEmpty())) errors += "$dir/$k[$quantity]: format arguments differ"
+                            // Arabic says "one word" / "two words" / "no words" without the number: those three may drop the
+                            // count (%d) placeholder, never any other.
+                            val countDropped = arabic && quantity in setOf("zero", "one", "two") &&
+                                args(body) == wantedArgs.filterNot { it.endsWith("d") }
+                            if (args(body) != wantedArgs && !countDropped) errors += "$dir/$k[$quantity]: format arguments differ"
                             problems(body).forEach { errors += "$dir/$k[$quantity]: $it" }
                         }
                         continue
