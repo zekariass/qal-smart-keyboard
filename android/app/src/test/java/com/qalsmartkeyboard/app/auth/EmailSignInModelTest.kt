@@ -166,6 +166,8 @@ class EmailSignInModelTest {
         assertEquals(UUID.fromString(challengeId), st().challenge!!.challengeId)
         assertEquals(60L, st().resendSecondsLeft(now))
         assertNull(session.tokens()) // nothing until the mailbox is proven
+        model.setCode("٤٨٢٩١٣") // an Arabic keyboard's digits
+        assertEquals("482913", st().code)
         model.setCode("482913")
         model.submitCode()
         val verify = body(last("/api/v1/auth/email/verify"))
@@ -449,6 +451,8 @@ class EmailSignInModelTest {
         assertTrue(body(last("/api/v1/auth/password/forgot")).contains("selam@example.com"))
         assertEquals(SignInStep.RESET_CODE, st().step)
         assertEquals(SignInNotice.RESET_CODE_SENT, st().notice)
+        model.setResetCode("١٢a٣٤٥٦") // Arabic-Indic digits count as 0-9
+        assertEquals("123456", st().code)
         model.setResetCode("12a3456")
         assertEquals("123456", st().code)
         model.setNewPassword("short")

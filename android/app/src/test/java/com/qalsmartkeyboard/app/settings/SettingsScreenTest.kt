@@ -1,6 +1,7 @@
 package com.qalsmartkeyboard.app.settings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
@@ -91,27 +92,39 @@ class SettingsScreenTest {
         keyboardReady: Boolean = true,
         fromKeyboard: Boolean = false,
         dictionaryWords: Int? = null,
-    ) = compose.setContent {
-        val settings by repository.settings.collectAsState(initial = KeyboardSettings.DEFAULT)
-        SettingsScreen(
-            settings, repository,
-            keyboardReady = keyboardReady,
-            fromKeyboard = fromKeyboard,
-            onBackToTyping = { backToTyping++ },
-            onRunSetup = { setupRuns++ },
-            onOpenPrivacy = { privacyOpens++ },
-            onOpenPasswordManager = { passwordOpens++ },
-            personalWords = FakePersonalWords(), // no native core on the JVM
-            accountContent = { androidx.compose.material3.Text("Account page") },
-            dictionaryWordCount = { dictionaryWords },
-            appVersion = "1.0",
-            coreVersion = "0.1.0",
-        )
+    ) {
+        compose.setContent {
+            val settings by repository.settings.collectAsState(initial = KeyboardSettings.DEFAULT)
+            SideEffect { shown = settings }
+            SettingsScreen(
+                settings, repository,
+                keyboardReady = keyboardReady,
+                fromKeyboard = fromKeyboard,
+                onBackToTyping = { backToTyping++ },
+                onRunSetup = { setupRuns++ },
+                onOpenPrivacy = { privacyOpens++ },
+                onOpenPasswordManager = { passwordOpens++ },
+                personalWords = FakePersonalWords(), // no native core on the JVM
+                accountContent = { androidx.compose.material3.Text("Account page") },
+                dictionaryWordCount = { dictionaryWords },
+                appVersion = "1.0",
+                coreVersion = "0.1.0",
+            )
+        }
+        // The screen starts from the defaults and gets the stored settings a moment later, on a DataStore thread the
+        // test clock does not wait for. Checking at once flaked on CI and the dev PC, so wait until it shows them.
+        val expected = stored()
+        compose.waitUntil(5_000) { shown == expected }
     }
+
+    @Volatile private var shown: KeyboardSettings? = null
 
     private fun stored(): KeyboardSettings = runBlocking { repository.current() }
 
     private fun waitFor(condition: (KeyboardSettings) -> Boolean) = compose.waitUntil(5_000) { condition(stored()) }
+
+    private fun waitForText(text: String) =
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     private fun systemBack() = compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
@@ -164,7 +177,7 @@ class SettingsScreenTest {
         show()
         compose.onNodeWithText("On · insert in Tigrinya").assertExists()
         runBlocking { repository.update { it.copy(voiceTypingEnabled = false) } }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Off").fetchSemanticsNodes().isNotEmpty() }
+        waitForText("Off")
     }
 
     @Test fun clipboardHistoryIsAnInlineSwitchOnTheHub() {

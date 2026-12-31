@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.auth.AccountStatus
+import com.qalsmartkeyboard.app.ui.toAsciiDigits
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
@@ -241,7 +242,7 @@ fun HistoryScreen(
                     }
                     OutlinedTextField(
                         value = days,
-                        onValueChange = { days = it.filter(Char::isDigit).take(3) },
+                        onValueChange = { days = it.toAsciiDigits().filter { c -> c in '0'..'9' }.take(3) },
                         label = { Text(stringResource(R.string.pv_retention_field)) },
                         isError = days.isNotEmpty() && !validDays,
                         supportingText = { Text(stringResource(R.string.pv_retention_hint)) },
