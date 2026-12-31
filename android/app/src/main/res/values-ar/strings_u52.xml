@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_reveal_auth_title">أكّد هويتك</string>
+    <string name="pm_reveal_auth_subtitle">الخزنة مفتوحة منذ أكثر من 5 دقائق. أكّد هويتك لإظهار هذا.</string>
+    <string name="pm_reveal_failed">تعذّر تأكيد هويتك. يبقى مخفياً.</string>
+</resources>

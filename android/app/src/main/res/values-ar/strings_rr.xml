@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="rr_custom_photo_missing_reward_kept">تعذّر حفظ صورتك. اخترها مرة أخرى: ما زال إعلانك محتسباً، فلا يحتاج الحفظ إلى إعلان جديد.</string>
+</resources>

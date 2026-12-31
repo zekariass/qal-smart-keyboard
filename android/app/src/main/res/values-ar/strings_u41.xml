@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="themes_custom_entry_title">اصنع مظهرك</string>
+    <string name="themes_custom_entry_summary">صورتك أو ألوانك</string>
+    <string name="themes_filter_all">الكل</string>
+    <string name="themes_filter_light">فاتحة</string>
+    <string name="themes_filter_dark">داكنة</string>
+    <string name="themes_filter_gradient">متدرجة</string>
+    <string name="themes_filter_ethiopian">إثيوبية</string>
+    <string name="themes_rule_note">ثلاثة مظاهر مجانية. كل مظهر آخر يتطلب إعلاناً قصيراً في كل مرة تنتقل إليه، أو لا شيء مع Premium.</string>
+    <string name="themes_sheet_body">شاهد إعلاناً قصيراً للانتقال إلى %1$s. الانتقال إلى مظهر آخر لاحقاً يتطلب إعلاناً آخر.</string>
+    <string name="themes_sheet_watch">شاهد الإعلان وطبّق</string>
+    <string name="themes_sheet_premium">احصل على Premium — بلا إعلانات</string>
+    <string name="themes_sheet_not_now">ليس الآن</string>
+    <string name="themes_sheet_no_ad">لا يوجد إعلان الآن، حاول لاحقاً. لم يتغير مظهرك.</string>
+    <string name="themes_sheet_closed_early">أُغلق الإعلان قبل انتهائه، لذا لم يُطبَّق شيء.</string>
+</resources>

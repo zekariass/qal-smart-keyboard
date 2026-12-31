@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_search_zekey">البحث في Zekey</string>
+    <string name="pm_search_subtitle">اختر بيانات دخول لـ %1$s</string>
+    <string name="pm_search_cm_subtitle">اختر بيانات دخول من خزنتك</string>
+    <string name="pm_search_title">اختيار بيانات الدخول</string>
+    <string name="pm_search_for">لـ %1$s</string>
+    <string name="pm_search_hint">البحث في بيانات الدخول</string>
+    <string name="pm_search_no_logins">لا تحتوي خزنتك بعد على بيانات دخول يمكن تعبئتها هنا.</string>
+    <string name="pm_search_empty">لا توجد بيانات دخول تطابق بحثك.</string>
+    <string name="pm_search_confirm_title">تعبئة %1$s في %2$s؟</string>
+    <string name="pm_search_site">الموقع: %1$s</string>
+    <string name="pm_search_app_package">حزمة التطبيق: %1$s</string>
+    <string name="pm_search_from_play">مثبَّت من متجر Play</string>
+    <string name="pm_search_not_from_play">غير مثبَّت من متجر Play. تأكد من أنه التطبيق الحقيقي قبل تعبئة كلمة مرور.</string>
+    <string name="pm_search_app_cert">تبدأ شهادة التوقيع بـ %1$s</string>
+    <string name="pm_search_remember_host">التذكّر لـ %1$s</string>
+    <string name="pm_search_remember_app">التذكّر لهذا التطبيق</string>
+    <string name="pm_search_remember_body">في المرة القادمة يعرض Zekey بيانات الدخول هذه هنا مباشرة.</string>
+    <string name="pm_search_fill">تعبئة</string>
+    <string name="pm_search_no_link_readonly">لا يمكن لـ Zekey تذكّر هذا الاختيار ما دامت خزنتك للقراءة فقط.</string>
+    <string name="pm_search_no_link">لا يمكن لـ Zekey تذكّر هذا الاختيار هنا لأنه لا يستطيع التحقق من الجهة الطالبة.</string>
+    <string name="pm_search_link_limit">تمت التعبئة دون تذكّر: بيانات الدخول هذه مرتبطة بالفعل بأقصى عدد مسموح من التطبيقات والمواقع.</string>
+    <string name="pm_search_link_failed">تمت التعبئة، لكن تعذّر على Zekey تذكّر هذا الاختيار.</string>
+    <string name="pm_af_nothing_to_fill">ليس لدى Zekey بيانات دخول يمكن تعبئتها هنا.</string>
+    <string name="pm_af_biometric_lockout">محاولات بصمة كثيرة. استخدم كلمة المرور الرئيسية.</string>
+    <string name="pm_af_biometric_failed">لم ينجح فتح القفل بالبصمة. استخدم كلمة المرور الرئيسية.</string>
+    <string name="pm_af_row_autofill">خدمة التعبئة التلقائية</string>
+    <string name="pm_af_row_credential_manager">مدير بيانات الاعتماد (كلمات مرور التطبيقات)</string>
+    <string name="pm_af_status_on">مفعّلة. اضغط للإدارة</string>
+    <string name="pm_linked_apps_title">التطبيقات المرتبطة</string>
+    <string name="pm_linked_apps_body">يعرض Zekey بيانات الدخول هذه في هذه التطبيقات.</string>
+    <string name="pm_linked_app_remove">إزالة %1$s</string>
+    <string name="pm_linked_app_remove_title">إزالة التطبيق المرتبط؟</string>
+    <string name="pm_linked_app_remove_body">سيتوقف Zekey عن عرض بيانات الدخول هذه في %1$s.</string>
+    <string name="pm_linked_app_remove_confirm">إزالة</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_save_prompt_description">يسألك Zekey مرة أخرى قبل أن يحفظ أي شيء.</string>
+    <string name="pm_save_title">حفظ بيانات الدخول هذه؟</string>
+    <string name="pm_save_update_title">تحديث كلمة المرور المحفوظة؟</string>
+    <string name="pm_save_add_username_title">إضافة اسم المستخدم؟</string>
+    <string name="pm_save_create_body">سيحفظ Zekey بيانات الدخول هذه في خزنتك.</string>
+    <string name="pm_save_update_body">سيستبدل Zekey كلمة المرور المحفوظة لـ %1$s. تبقى كلمة المرور القديمة في سجل بيانات الدخول هذه.</string>
+    <string name="pm_save_add_username_body">سيضيف Zekey اسم المستخدم هذا إلى بيانات الدخول التي أنشأها لـ %1$s.</string>
+    <string name="pm_save_name_label">الاسم</string>
+    <string name="pm_save_username_label">اسم المستخدم</string>
+    <string name="pm_save_no_username">لا يوجد</string>
+    <string name="pm_save_password_label">كلمة المرور</string>
+    <string name="pm_save_update_confirm">تحديث</string>
+    <string name="pm_save_add_username_confirm">إضافة اسم المستخدم</string>
+    <string name="pm_save_not_now">ليس الآن</string>
+    <string name="pm_save_close">إغلاق</string>
+    <string name="pm_save_done">حُفظت في Zekey.</string>
+    <string name="pm_save_updated">تم تحديث كلمة المرور في Zekey.</string>
+    <string name="pm_save_already">بيانات الدخول هذه محفوظة بالفعل في Zekey.</string>
+    <string name="pm_save_gone">لم يعد هذا الحفظ متاحاً. حاول مرة أخرى من التطبيق أو الموقع.</string>
+    <string name="pm_save_unlock_for">افتح القفل لحفظ بيانات دخول لـ %1$s</string>
+    <string name="pm_suggest_password">اقتراح كلمة مرور قوية</string>
+    <string name="pm_suggest_password_subtitle">ينشئها Zekey ويحفظها لـ %1$s</string>
+    <string name="pm_gen_title">كلمة مرور قوية</string>
+    <string name="pm_gen_body">يحفظ Zekey كلمة المرور هذه في خزنتك أولاً ثم يعبّئها. لا تُنسخ إلى الحافظة.</string>
+    <string name="pm_gen_use">استخدام كلمة المرور هذه</string>
+    <string name="pm_gen_note">أُنشئت بمولّد Zekey</string>
+    <string name="pm_cm_create_description">احفظ كلمة المرور هذه في خزنة Zekey.</string>
+</resources>
