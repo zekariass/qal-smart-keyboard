@@ -428,6 +428,8 @@ class MainActivity : FragmentActivity() {
                         navigator = navigator,
                         pendingLink = pendingNav?.let { name -> DeepLinkAction.entries.firstOrNull { it.name == name } },
                         onLinkHandled = { pendingNav = null },
+                        // The first frame comes before the effect above routes the link: covered, so Home does not flash by.
+                        linkResolving = link != null,
                     ) { destination, nav, innerPadding ->
                         when (destination) {
                             // U3.3: the dashboard (keyboard status, try field, tiles, AI allowance, tip). It draws under the
