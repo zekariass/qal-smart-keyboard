@@ -8,8 +8,8 @@ import java.io.File
 
 /**
  * How the app and the keyboard name the Ethiopian typing languages in every UI language (ADR 0032, glossary
- * `docs/l10n/ui-glossary-am-ti-om.md`): Afaan Oromoo by its self-name (Afaan Oromoo, in Ge'ez አፋን ኦሮሞ / ኣፋን ኦሮሞ, in
- * Arabic الأورومية), never an exonym such as ኦሮምኛ or "Oromiffa"; Tigrinya and Amharic always told apart.
+ * `docs/l10n/ui-glossary-am-ti-om.md`): Afaan Oromoo by its self-name (Afaan Oromoo, in Ge'ez አፋን ኦሮሞ / ኣፋን ኦሮሞ; the
+ * Arabic UI writes it in Latin, then الأورومية in brackets), never an exonym such as ኦሮምኛ or "Oromiffa"; Tigrinya and Amharic always told apart.
  */
 class LanguageNamesTest {
     private val modules = listOf(File("src/main/res"), File("../ime/src/main/res"))
@@ -23,7 +23,6 @@ class LanguageNamesTest {
     private fun oromoSelfName(locale: String) = when (locale) {
         "values-am" -> "አፋን ኦሮሞ"
         "values-ti" -> "ኣፋን ኦሮሞ"
-        "values-ar" -> "الأورومية" // the standard Arabic name, not an exonym
         else -> "Afaan Oromoo"
     }
 

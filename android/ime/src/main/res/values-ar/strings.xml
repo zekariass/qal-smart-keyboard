@@ -384,7 +384,7 @@
          settings. Moved out of code; the English values must equal KeyboardLabels.ENGLISH. -->
     <string name="language_name_am">الأمهرية</string>
     <string name="language_name_ti">التغرينية</string>
-    <string name="language_name_om">الأورومية</string>
+    <string name="language_name_om">Afaan Oromoo (الأورومية)</string>
     <string name="language_name_en">الإنجليزية</string>
     <string name="language_name_ar">العربية</string>
     <!-- Writing-mode selector of the bar (am/ti): the modes\' script names — Latin letters that type Ge\'ez, the
