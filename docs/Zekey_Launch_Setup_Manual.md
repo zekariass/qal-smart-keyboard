@@ -475,6 +475,15 @@ Two checks remain before launch:
 
 How to rebuild the lists is in `language-data/README.md`.
 
+### The app's own wording
+
+The app and the keyboard can be shown in five languages: English, Amharic, Tigrinya, Afaan Oromoo and Arabic. People choose one in **Settings → App language**. The Amharic, Tigrinya, Afaan Oromoo and Arabic wording was written by Claude, not by a native speaker, so it needs a check before launch, the same as the word lists:
+
+- **Amharic, Tigrinya, Afaan Oromoo:** `language-data/review/ui-strings-2026-12-30.md` lists the wording that was fixed or is still unsure. A native speaker reads it and marks what sounds wrong.
+- **Arabic:** has no review list yet. The quickest check is for an Arabic speaker to use the app in Arabic for ten minutes: Home, Settings, the plans page and the keyboard's tools. Worth a close look: the word used for "phonetic" typing (صوتي), the Ethiopian month and holiday names, and how credits are counted.
+
+In Arabic the app's screens run right to left. The keyboard's own keys stay left to right on purpose, so the Latin and Fidel layouts look the same in every language.
+
 ## Testing on your phone before launch
 
 Test every flow with sandbox accounts first, on a local server on your computer, then once more against the real server with the internal testing build.
@@ -504,6 +513,7 @@ The local server uses a fake phone check for guests, fake AI unless an OpenAI ke
 - [ ] Buy a plan and a credit pack, global and as ET.
 - [ ] Change to a paid theme: one ad, then the theme applies.
 - [ ] Reset password by email.
+- [ ] Switch **Settings → App language** to each language once, Arabic included; the screens should read naturally and nothing should be cut off.
 
 ## Launch checklist
 
@@ -518,7 +528,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Server**
 
-- [ ] Google Cloud KMS code merged, key created, and `QAL_KMS_PROVIDER=cloud` set (open blocker)
+- [ ] Google Cloud KMS key created and `QAL_KMS_PROVIDER=cloud` set (the code is ready)
 - [ ] Managed PostgreSQL with daily backups, tested restore
 - [ ] Language-pack and export buckets created
 - [ ] Sign-in, entitlement, OTP and pack-signing keys generated and stored in the secrets manager
@@ -556,6 +566,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] OpenAI and Google Translate keys set; AI spending limit set in the OpenAI dashboard
 - [ ] Sentry DSNs in app and server
 - [ ] Word lists checked by a native speaker of am, ti and om; licences looked at
+- [ ] App wording checked by a native speaker of am, ti, om and ar (see "The app's own wording")
 
 **Release build**
 
