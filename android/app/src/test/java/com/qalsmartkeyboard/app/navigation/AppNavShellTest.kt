@@ -58,6 +58,7 @@ class AppNavShellTest {
     private val exits = mutableListOf<Boolean>()
     private var pending by mutableStateOf<DeepLinkAction?>(null)
     private var shellShown by mutableStateOf(true)
+    private var resolving by mutableStateOf(false)
 
     /** The shell with one text per screen (its destination) and a per-entry saved counter; [shellShown] stands for the gates. */
     private fun show(restoration: StateRestorationTester? = null) {
@@ -65,7 +66,7 @@ class AppNavShellTest {
             val nav = rememberAppNavigator { returnToTyping -> exits += returnToTyping }
             navigator = nav
             if (shellShown) {
-                AppNavShell(nav, pendingLink = pending, onLinkHandled = { pending = null }) { destination, _, _ ->
+                AppNavShell(nav, pendingLink = pending, onLinkHandled = { pending = null }, linkResolving = resolving) { destination, _, _ ->
                     var taps by rememberSaveable { mutableIntStateOf(0) }
                     Column {
                         Text("screen:$destination", Modifier.testTag(SCREEN))
@@ -100,12 +101,15 @@ class AppNavShellTest {
 
     private fun barShown(): Boolean = compose.onAllNodesWithTag(BOTTOM_BAR_TAG).fetchSemanticsNodes().isNotEmpty()
 
+    private fun covered(): Boolean = compose.onAllNodesWithTag(LINK_COVER_TAG).fetchSemanticsNodes().isNotEmpty()
+
     @Test fun startsOnHomeWithTheBar() {
         show()
         assertShown(Home)
         assertEquals(listOf(Home), navigator.stack)
         assertTrue(barShown())
         compose.onNodeWithText("Home").assertIsSelected()
+        assertFalse(covered())
     }
 
     @Test fun everyKeyboardLinkOpensItsStackAndBackFollowsIt() {
@@ -132,6 +136,7 @@ class AppNavShellTest {
             val stack = AppLinkStacks.of(action)!!
             assertEquals(action.name, stack, navigator.stack)
             assertShown(stack.last())
+            assertFalse("$action: the cover goes once its screen shows", covered())
             assertNull("$action handled once", pending)
             assertEquals("$action: bar", stack.last().showsBottomBar, barShown())
             for (shownAfterBack in expect.backs) {
@@ -369,6 +374,28 @@ class AppNavShellTest {
             tap("Home")
             assertShown(Home)
         }
+    }
+
+    @Test fun aLinkAtStartIsCoveredUntilItsScreenShows() {
+        // The keyboard's gear on a cold start: the first frame is Home underneath, under the cover.
+        pending = DeepLinkAction.SHOW_KEYBOARD_SETTINGS
+        compose.mainClock.autoAdvance = false
+        show()
+        assertTrue("Home must not flash by before the link's screen", covered())
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertShown(Settings(fromKeyboard = true))
+        assertFalse(covered())
+    }
+
+    @Test fun theCoverStaysWhileTheActivityRoutesALink() {
+        resolving = true
+        show()
+        assertTrue(covered())
+        resolving = false
+        compose.waitForIdle()
+        assertFalse(covered())
+        assertShown(Home)
     }
 
     private companion object {
