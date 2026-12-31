@@ -76,7 +76,7 @@ const val NAV_RAIL_TAG = "zk_nav_rail"
 const val LINK_COVER_TAG = "zk_link_cover"
 
 /** How long the cover waits for a link's screen at most, so a link that lands elsewhere never leaves it up. */
-private const val LINK_COVER_MAX_MS = 1_000L
+private const val LINK_COVER_MAX_MS = 3_000L
 
 /**
  * The tab whose navigation (bottom bar, or rail on tablets) [destination] shows, or null when it is full screen. Tab roots
@@ -124,9 +124,11 @@ fun AppNavShell(
     val shown = top?.appDestination()
     val selectedTab = navigationTab(shown, windowSize)
     val rail = windowSize.showsRail
-    // The screen the last link opens; covered until it is the one shown.
+    // The screen the last link opens; covered until that screen has composed. Not until the back stack shows it: the
+    // NavHost swaps its content a frame or more later, and a first composition can take a while (a cold start), which
+    // left Home on screen in between.
     var linkTarget by remember { mutableStateOf<AppDestination?>(null) }
-    val covered = linkResolving || pendingLink?.let(AppLinkStacks::of) != null || (linkTarget != null && shown != linkTarget)
+    val covered = linkResolving || pendingLink?.let(AppLinkStacks::of) != null || linkTarget != null
 
     Box(modifier.fillMaxSize()) {
         Scaffold(
@@ -183,6 +185,8 @@ fun AppNavShell(
                                 // A keyboard screen or a linked root leaves the app on Back; screens with their own Back handling
                                 // call the same navigator.leave and take precedence (composed later).
                                 BackHandler(enabled = destination.exitsOnBack) { navigator.leave(destination) }
+                            // The link's screen is composed: the cover goes on the next frame, with this screen under it.
+                            if (destination == linkTarget) LaunchedEffect(Unit) { linkTarget = null }
                                 if (navigationTab(destination, windowSize) != null) {
                                     val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
                                     Box(Modifier.fillMaxSize().padding(bottom).consumeWindowInsets(bottom)) {
@@ -204,9 +208,9 @@ fun AppNavShell(
                 onLinkHandled()
             }
         }
-        LaunchedEffect(shown, linkTarget) {
-            val target = linkTarget ?: return@LaunchedEffect
-            if (shown != target) delay(LINK_COVER_MAX_MS)
+        LaunchedEffect(linkTarget) {
+            if (linkTarget == null) return@LaunchedEffect
+            delay(LINK_COVER_MAX_MS)
             linkTarget = null
         }
         if (covered) {
