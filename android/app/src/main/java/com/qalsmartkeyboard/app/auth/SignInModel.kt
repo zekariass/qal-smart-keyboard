@@ -2,6 +2,7 @@ package com.qalsmartkeyboard.app.auth
 
 import com.qalsmartkeyboard.api.ApiError
 import com.qalsmartkeyboard.api.ProblemCodes
+import com.qalsmartkeyboard.app.ui.toAsciiDigits
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -130,7 +131,7 @@ class SignInModel(
     fun setAgeConfirmed(on: Boolean) = _state.update { it.copy(ageConfirmed = on, message = null) }
     fun setCode(text: String) {
         val max = _state.value.challenge?.codeLength ?: MAX_CODE_LENGTH
-        _state.update { it.copy(code = text.filter { c -> c in '0'..'9' }.take(max), message = null) }
+        _state.update { it.copy(code = text.toAsciiDigits().filter { c -> c in '0'..'9' }.take(max), message = null) }
     }
 
     fun setMethod(method: SignInMethod) = _state.update { it.copy(method = method, message = null, notice = null) }
@@ -300,7 +301,7 @@ class SignInModel(
     }
 
     fun setResetCode(text: String) = _state.update {
-        it.copy(code = text.filter { c -> c in '0'..'9' }.take(RESET_CODE_LENGTH), message = null)
+        it.copy(code = text.toAsciiDigits().filter { c -> c in '0'..'9' }.take(RESET_CODE_LENGTH), message = null)
     }
 
     suspend fun submitReset() {

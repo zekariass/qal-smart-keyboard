@@ -1,5 +1,7 @@
 package com.qalsmartkeyboard.app.auth
 
+import com.qalsmartkeyboard.app.ui.toAsciiDigits
+
 /** Result of normalising what the user typed into the phone field. */
 sealed interface PhoneResult {
     data class Valid(val e164: String) : PhoneResult
@@ -27,13 +29,16 @@ object PhoneInput {
     private val ETHIO_TELECOM = Regex("^9[0-9]{8}$")
     private val SAFARICOM = Regex("^7[0-9]{8}$")
 
-    /** Keeps digits (and a leading `+`, so a pasted international number can be recognised) while typing. */
+    /**
+     * Keeps digits (and a leading `+`, so a pasted international number can be recognised) while typing. Arabic-Indic
+     * digits become `0–9` first, so an Arabic keyboard can type the number.
+     */
     fun sanitize(raw: String): String =
-        raw.filterIndexed { i, c -> c in '0'..'9' || (c == '+' && i == 0) }.take(16)
+        raw.toAsciiDigits().filterIndexed { i, c -> c in '0'..'9' || (c == '+' && i == 0) }.take(16)
 
     /** The national significant digits: a pasted country code or a leading trunk `0` removed. */
     fun national(raw: String): String {
-        val d = raw.filter { it in '0'..'9' }
+        val d = raw.toAsciiDigits().filter { it in '0'..'9' }
         return when {
             d.startsWith("00251") -> d.drop(5)
             d.startsWith("251") -> d.drop(3) // no national number starts with 2
@@ -43,7 +48,7 @@ object PhoneInput {
     }
 
     fun normalize(raw: String): PhoneResult {
-        val t = raw.trim()
+        val t = raw.trim().toAsciiDigits()
         if (t.none { it in '0'..'9' }) return PhoneResult.Empty
         val digits = t.filter { it in '0'..'9' }
         val international = (t.startsWith("+") && !digits.startsWith("251")) ||

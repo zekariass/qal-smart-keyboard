@@ -51,9 +51,19 @@ class PhoneInputTest {
         assertEquals(PhoneResult.Empty, PhoneInput.normalize("abc"))
     }
 
-    @Test fun ethiopicAndArabicIndicDigitsAreNotAccepted() {
+    @Test fun ethiopicNumeralsAreNotAccepted() {
         assertEquals(PhoneResult.Empty, PhoneInput.normalize("፱፩፩"))
-        assertEquals("", PhoneInput.sanitize("፱٩abc"))
+        assertEquals("", PhoneInput.sanitize("፱abc"))
+    }
+
+    /** An Arabic keyboard types ٠–٩ (or the Persian ۰–۹): they count as 0–9. */
+    @Test fun arabicIndicDigitsBecomeAsciiDigits() {
+        assertEquals("0911234567", PhoneInput.sanitize("٠٩١١٢٣٤٥٦٧"))
+        assertEquals("+251911", PhoneInput.sanitize("+٢٥١ ٩١١"))
+        assertEquals("911234567", PhoneInput.sanitize("۹۱۱۲۳۴۵۶۷"))
+        assertEquals("+251911234567", valid("٠٩١١ ٢٣٤ ٥٦٧"))
+        assertEquals("+251911234567", valid("٩1١2٣4٥6٧")) // mixed with ASCII
+        assertEquals(PhoneResult.CarrierNotSupported, PhoneInput.normalize("٧١١٢٣٤٥٦٧"))
     }
 
     @Test fun sanitizeKeepsOnlyDigits() {
