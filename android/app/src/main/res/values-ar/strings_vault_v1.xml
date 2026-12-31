@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_recovery_replaced_title">لم يُحفظ مفتاح الاسترداد الجديد</string>
+    <string name="pm_recovery_replaced_body">أنشأ جهاز آخر مفتاح استرداد قبل أن يتمكن هذا الهاتف من رفع مفتاحك. مفتاح الجهاز الآخر هو الذي يعمل. لاستخدام مفتاح جديد، أنشئ واحداً مرة أخرى.</string>
+    <string name="pm_recovery_replaced_ok">حسناً</string>
+</resources>

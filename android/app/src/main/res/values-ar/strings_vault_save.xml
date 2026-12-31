@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_name_required">أدخل اسماً.</string>
+    <string name="pm_saving">جارٍ الحفظ…</string>
+    <string name="pm_kind_change_title">الحفظ كملاحظة آمنة؟</string>
+    <string name="pm_kind_change_body">يُزال الموقع واسم المستخدم والبريد الإلكتروني وكلمة المرور من بيانات الدخول هذه عندما تصبح ملاحظة آمنة.</string>
+    <string name="pm_kind_change_confirm">حفظ كملاحظة</string>
+    <string name="pm_duplicate_login_title">محفوظة بالفعل</string>
+    <string name="pm_duplicate_login_body">لديك بالفعل بيانات دخول لهذا الموقع والحساب. هل تريد حفظ أخرى على أي حال؟</string>
+    <string name="pm_duplicate_login_confirm">الحفظ على أي حال</string>
+</resources>

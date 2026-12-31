@@ -5,7 +5,7 @@
     <string name="pmu_unlock_promise">كلمات مرورك مشفّرة على هذا الهاتف. لا أحد غيرك يستطيع فتحها.</string>
     <string name="pmu_or">أو</string>
     <plurals name="pmu_search_logins">
-        <item quantity="zero">البحث في بيانات الدخول (%1$d)</item>
+        <item quantity="zero">البحث في بيانات الدخول</item>
         <item quantity="one">البحث في بيانات دخول واحدة</item>
         <item quantity="two">البحث في مجموعتي بيانات دخول</item>
         <item quantity="few">البحث في %1$d من بيانات الدخول</item>
@@ -13,7 +13,7 @@
         <item quantity="other">البحث في %1$d من بيانات الدخول</item>
     </plurals>
     <plurals name="pmu_search_items">
-        <item quantity="zero">البحث في العناصر (%1$d)</item>
+        <item quantity="zero">البحث في العناصر</item>
         <item quantity="one">البحث في عنصر واحد</item>
         <item quantity="two">البحث في عنصرين</item>
         <item quantity="few">البحث في %1$d عناصر</item>
@@ -44,7 +44,7 @@
         <item quantity="many">%1$d مكرَّرة</item>
         <item quantity="other">%1$d مكرَّرة</item>
     </plurals>
-    <string name="pmu_health_both">%1$s، %2$s</string>
+    <string name="pmu_health_both">‏%1$s، %2$s</string>
     <string name="pmu_health_fix">أصلحها في «الأمان»</string>
     <string name="pmu_health_ok_title">كلمات مرورك في حالة جيدة</string>
     <string name="pmu_health_ok_body">إعدادات الأمان والنسخ الاحتياطي</string>

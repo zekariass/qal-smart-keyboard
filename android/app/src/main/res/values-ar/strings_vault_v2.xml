@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_search_mismatch_host">بيانات الدخول هذه محفوظة لـ %1$s، لكن هذه الصفحة %2$s. تحقق من العنوان قبل التعبئة.</string>
+    <string name="pm_search_mismatch_app">بيانات الدخول هذه مرتبطة بتطبيق آخر (%1$s)، لا بهذا التطبيق.</string>
+    <string name="pm_linked_sites_title">المواقع المرتبطة</string>
+    <string name="pm_linked_sites_body">يعرض Zekey بيانات الدخول هذه في هذه المواقع أيضاً. أزل أي موقع لا تعرفه.</string>
+    <string name="pm_linked_site_remove_title">إزالة الموقع المرتبط؟</string>
+    <string name="pm_linked_site_remove_body">سيتوقف Zekey عن عرض بيانات الدخول هذه في %1$s.</string>
+    <string name="pm_export_own_reauth_title">أكّد هويتك</string>
+    <string name="pm_export_own_reauth_body">كل من يعرف كلمة مرور التصدير يمكنه فتح هذا الملف. أدخل كلمة المرور الرئيسية أو استخدم بصمتك للتصدير.</string>
+    <string name="pm_edit_merged">تغيّرت بيانات الدخول هذه في مكان آخر أثناء تعديلك. حُفظت تغييراتك، وتحتفظ الحقول التي لم تغيّرها بقيمها الأحدث.</string>
+</resources>

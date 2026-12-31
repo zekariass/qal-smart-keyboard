@@ -39,7 +39,7 @@
     <string name="onb_lang_body">اختر اللغات التي تكتب بها. يبدّل 🌐 بينها، والأولى هي الافتراضية.</string>
     <string name="onb_lang_up_description">نقل %1$s إلى الأعلى</string>
     <string name="onb_lang_down_description">نقل %1$s إلى الأسفل</string>
-    <string name="onb_mode_phonetic">QWERTY صوتي (موصى به)</string>
+    <string name="onb_mode_phonetic">‏QWERTY صوتي (موصى به)</string>
     <string name="onb_mode_phonetic_hint">اكتب بالحروف اللاتينية، مثل selam، لتحصل على ሰላም.</string>
     <string name="onb_mode_fidel">شبكة الفيدل</string>
     <string name="onb_mode_fidel_hint">اضغط على حرف ساكن ثم على مفتاح الحركة.</string>
@@ -416,7 +416,7 @@
     <string name="wordart_app_lang_om">Afaan Oromoo</string>
     <string name="wordart_app_lang_en">الإنجليزية</string>
     <string name="settings_languages_title">اللغات</string>
-    <string name="settings_mode_phonetic">QWERTY صوتي</string>
+    <string name="settings_mode_phonetic">‏QWERTY صوتي</string>
     <string name="settings_layout_arabic">العربية</string>
     <string name="settings_translit_profile">ملف النقحرة: أحدث ملف نشط (تلقائي)</string>
     <string name="settings_show_candidates">إظهار الاقتراحات</string>
@@ -511,7 +511,7 @@
     <string name="pay_term_annual">سنة واحدة</string>
     <string name="pay_with_header">الدفع عبر</string>
     <string name="pay_method_recommended">موصى به</string>
-    <string name="pay_method_hosted">telebirr أو البنوك أو البطاقات في الصفحة التالية</string>
+    <string name="pay_method_hosted">‏telebirr أو البنوك أو البطاقات في الصفحة التالية</string>
     <string name="pay_terms">دفعة واحدة لمدة 30 يوماً أو سنة. لا تتجدد ولا يُخصم أي مبلغ تلقائياً: عند انتهائها يمكنك تجديدها بنفسك.</string>
     <string name="pay_terms_store">يتولى Google Play تحصيل هذا الاشتراك ويجدده حتى تلغيه من Google Play.</string>
     <string name="pay_buy">ادفع %1$s</string>
