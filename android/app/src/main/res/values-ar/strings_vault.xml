@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_password_too_weak">كلمة المرور هذه شائعة أو متوقعة جداً. جرّب عبارة أطول.</string>
+    <string name="pm_recovery_key_stays_valid">يظل مفتاح الاسترداد صالحاً بعد تعيين كلمة مرور رئيسية جديدة.</string>
+    <string name="pm_biometric_unavailable">فتح القفل البيومتري غير متاح. عيّن أولاً قفل شاشة وبصمة إصبع أو فتحاً بالوجه من إعدادات النظام.</string>
+    <string name="pm_this_device">هذا الجهاز</string>
+    <string name="pm_err_wrong_recovery_key">مفتاح الاسترداد هذا غير صحيح.</string>
+</resources>

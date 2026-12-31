@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Arabic (Modern Standard Arabic) UI strings, machine-assisted, not yet reviewed by a native speaker.
+     ADR 0032 (amendment 2026-12-31). -->
+<!-- The keyboard's vault panel (ADR 0051): labels only, never a password. -->
+<resources>
+    <string name="vault_search_field">البحث في بيانات الدخول</string>
+    <string name="vault_search_hint">الاسم أو التطبيق أو الموقع</string>
+    <plurals name="vault_search_count">
+        <item quantity="zero">النتائج: %1$d</item>
+        <item quantity="one">نتيجة واحدة</item>
+        <item quantity="two">نتيجتان</item>
+        <item quantity="few">%1$d نتائج</item>
+        <item quantity="many">%1$d نتيجة</item>
+        <item quantity="other">%1$d نتيجة</item>
+    </plurals>
+    <string name="vault_search">بحث</string>
+    <string name="vault_clear_search">مسح البحث</string>
+    <string name="vault_matches_heading">بيانات الدخول لهذا التطبيق</string>
+    <string name="vault_all_heading">كل بيانات الدخول</string>
+    <string name="vault_results_heading">نتائج «%1$s»</string>
+    <string name="vault_open_app">فتح الخزنة</string>
+    <string name="vault_unlock">فتح القفل</string>
+    <string name="vault_loading">جارٍ تحميل بيانات الدخول…</string>
+    <string name="vault_locked_body">خزنتك مقفلة. افتح قفلها لتعبئة بيانات دخول هنا.</string>
+    <string name="vault_no_vault_body">ليست لديك خزنة كلمات مرور بعد. افتح Zekey لإعدادها.</string>
+    <string name="vault_unavailable_body">لا يمكن الوصول إلى الخزنة من لوحة المفاتيح. افتح Zekey لرؤية بيانات الدخول.</string>
+    <string name="vault_own_app_body">لا يعبّئ Zekey شاشاته الخاصة من الخزنة.</string>
+    <string name="vault_no_text_body">هذا الحقل لا يقبل بيانات دخول.</string>
+    <string name="vault_failed_body">تعذرت قراءة الخزنة. أعد المحاولة أو افتح Zekey.</string>
+    <string name="vault_browser_banner">لا تستطيع لوحة المفاتيح معرفة الموقع المفتوح. تحقق من شريط العنوان قبل التعبئة.</string>
+    <string name="vault_unlinked_banner">لا توجد بيانات دخول مرتبطة بهذا التطبيق. تأكد من تعبئة البيانات الصحيحة.</string>
+    <string name="vault_empty">لم يتم العثور على بيانات دخول.</string>
+    <string name="vault_fill_password">تعبئة كلمة المرور</string>
+    <string name="vault_fill_username">تعبئة اسم المستخدم</string>
+    <string name="vault_next_password">تعبئة كلمة المرور بعد ذلك</string>
+    <!-- Accessibility: one login row. %1$s name, %2$s masked login, %3$s what a tap fills. -->
+    <string name="vault_item_description">%1$s، %2$s. %3$s</string>
+    <string name="vault_notice_field_changed">تغيّر الحقل. عد إليه وأعد المحاولة.</string>
+    <string name="vault_notice_locked">أُقفلت الخزنة. افتح قفلها للتعبئة.</string>
+    <string name="vault_notice_nothing">ليس في بيانات الدخول هذه ما يُعبّأ هنا.</string>
+    <string name="vault_notice_failed">تعذرت تعبئة هذا الحقل.</string>
+    <string name="vault_notice_unlock_failed">لا تزال الخزنة مقفلة.</string>
+    <!-- V2 H1, M1, L2: who the panel fills for, unlinked logins, ambiguous fields, the locked phone. -->
+    <string name="vault_for_app">في %1$s · %2$s</string>
+    <string name="vault_not_from_play">غير مثبّت من متجر Play. تأكد من أنه التطبيق الذي تقصده.</string>
+    <string name="vault_unlinked_body">ابحث في خزنتك عن بيانات الدخول المطلوبة، أو تصفح كل بيانات الدخول.</string>
+    <string name="vault_browser_body">لا يُفصح %1$s عن الموقع المفتوح. تحقق من شريط العنوان، ثم ابحث أو تصفح كل بيانات الدخول.</string>
+    <string name="vault_unlinked_title">لا توجد بيانات دخول مرتبطة بـ %1$s</string>
+    <string name="vault_browser_title">ما هذا الموقع؟</string>
+    <string name="vault_show_all">عرض كل بيانات الدخول</string>
+    <string name="vault_confirm_app">هل تريد تعبئة كلمة مرور %1$s في %2$s (%3$s)؟ بيانات الدخول هذه غير مرتبطة بهذا التطبيق.</string>
+    <string name="vault_confirm_browser">هل تريد تعبئة كلمة مرور %1$s في %2$s؟ تأكد من أن شريط العنوان يعرض موقع بيانات الدخول هذه.</string>
+    <string name="vault_cancel">إلغاء</string>
+    <string name="vault_ambiguous_banner">قد لا يكون هذا حقل كلمة مرور، لذا يعبّئ Zekey اسم المستخدم هنا لا كلمة المرور.</string>
+    <string name="vault_device_locked_body">افتح قفل هاتفك لاستخدام كلمات المرور.</string>
+</resources>

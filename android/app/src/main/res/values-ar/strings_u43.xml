@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pw43_tab_free_credits">رصيد مجاني</string>
+    <string name="pw43_cta_subscribe">اشترك · %1$s</string>
+    <string name="pw43_cta_pay_no_renew">ادفع %1$s · لا يتجدد</string>
+    <string name="pw43_billed_six_months">يُحصَّل كل 6 أشهر</string>
+    <string name="pw43_credits_empty">رصيد الذكاء الاصطناعي غير معروض للبيع هنا بعد.</string>
+</resources>

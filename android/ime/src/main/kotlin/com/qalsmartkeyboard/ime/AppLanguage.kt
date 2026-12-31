@@ -19,7 +19,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  *   it, shows it in the system settings too, and applies it to the whole process (activities restart by themselves).
  * - **Android 7 to 12**: no platform support and no AppCompat in this app, so the choice is stored here and applied by
  *   [wrap] (activities' `attachBaseContext`) and [uiContext] (the keyboard's views).
- * - "" means the system language: when the phone is in Amharic, Tigrinya or Afaan Oromoo the app follows it.
+ * - "" means the system language: when the phone is in Amharic, Tigrinya, Afaan Oromoo or Arabic the app follows it.
+ * - Arabic is written right to left: the app, the bar and the panels mirror; the key rows never do.
  *
  * The keyboard always builds its views on [uiContext], which adds the chosen locale only when the service's own
  * configuration does not have it already (the IME service runs in the app process; on Android 13+ the per-app locale
@@ -27,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 object AppLanguage {
     /** The UI languages offered, in the picker's order ("" = the system language comes first in the UI). */
-    val SUPPORTED: List<String> = listOf("en", "am", "ti", "om")
+    val SUPPORTED: List<String> = listOf("en", "am", "ti", "om", "ar")
 
     private const val TAG = "AppLanguage"
     private const val PREFS = "qal_app_language"
@@ -42,12 +43,13 @@ object AppLanguage {
         "am" -> "አማርኛ"
         "ti" -> "ትግርኛ"
         "om" -> "Afaan Oromoo"
+        "ar" -> "العربية"
         else -> tag
     }
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    /** The chosen language ("en", "am", "ti", "om"), or "" for the system language. */
+    /** The chosen language ("en", "am", "ti", "om", "ar"), or "" for the system language. */
     fun get(c: Context): String {
         if (Build.VERSION.SDK_INT >= 33) {
             val lm = platform(c)

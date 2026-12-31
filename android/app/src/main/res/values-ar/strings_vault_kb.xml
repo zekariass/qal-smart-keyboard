@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_kb_unlock_subtitle">افتح قفل خزنتك لتعبئة بيانات الدخول من لوحة المفاتيح. يبقى التطبيق الذي تكتب فيه مفتوحاً.</string>
+</resources>

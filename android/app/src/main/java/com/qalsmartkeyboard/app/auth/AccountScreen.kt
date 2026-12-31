@@ -49,6 +49,7 @@ import com.qalsmartkeyboard.app.ui.components.Meter
 import com.qalsmartkeyboard.app.ui.components.ZekeyButton
 import com.qalsmartkeyboard.app.ui.components.ZekeyButtonSize
 import com.qalsmartkeyboard.app.ui.components.ZekeyButtonVariant
+import com.qalsmartkeyboard.app.ui.components.ltr
 import com.qalsmartkeyboard.app.ui.theme.ZekeySpacing
 import com.qalsmartkeyboard.app.ui.theme.ZekeyTheme
 import com.qalsmartkeyboard.ime.ai.AiAvailability
@@ -160,7 +161,7 @@ private fun ProfileCard(status: AccountStatus, label: String?, onSignIn: () -> U
                         )
                         AccountStatus.Registered -> if (label != null) {
                             Text(
-                                label,
+                                ltr(label),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = colors.textPrimary,
                                 maxLines = linesFor(2),

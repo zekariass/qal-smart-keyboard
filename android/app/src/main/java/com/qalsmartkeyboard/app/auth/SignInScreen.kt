@@ -45,6 +45,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,8 +58,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
+import com.qalsmartkeyboard.app.ui.components.ltr
 import kotlinx.coroutines.delay
 import com.qalsmartkeyboard.ime.R as ImeR
 
@@ -321,6 +324,8 @@ private fun PhonePrefix() {
 private fun PhoneAuthField(value: String, onValue: (String) -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(16.dp)
+    // "+251" then the digits, in that order, in every UI language (ADR 0032, Arabic).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         Modifier.fillMaxWidth()
             .clip(shape)
@@ -348,6 +353,7 @@ private fun PhoneAuthField(value: String, onValue: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
             )
         }
+    }
     }
 }
 
@@ -537,7 +543,7 @@ private fun CodeStep(state: SignInState, actions: SignInActions) {
     if (email) {
         Text(stringResource(R.string.si_email_code_sent, length, state.email), color = AuthTextMuted, style = MaterialTheme.typography.bodyMedium)
     } else {
-        Text(stringResource(R.string.si_code_sent, length, state.phoneE164.orEmpty()), color = AuthTextMuted, style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.si_code_sent, length, ltr(state.phoneE164.orEmpty())), color = AuthTextMuted, style = MaterialTheme.typography.bodyMedium)
     }
     OutlinedTextField(
         value = state.code,

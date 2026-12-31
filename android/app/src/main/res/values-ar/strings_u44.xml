@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="si_chooser_title">تسجيل الدخول إلى Zekey</string>
+    <string name="si_chooser_body">احتفظ بخطتك ورصيد الذكاء الاصطناعي ونسخة كلمات المرور على أي هاتف. يمكنك الكتابة دون حساب.</string>
+    <string name="si_continue_phone">المتابعة برقم الهاتف</string>
+    <string name="si_continue_email">المتابعة بالبريد الإلكتروني</string>
+    <string name="si_terms">بمتابعتك فإنك توافق على %1$s و%2$s.</string>
+    <string name="si_terms_link">شروط الاستخدام</string>
+    <string name="si_privacy_link">إشعار الخصوصية</string>
+    <string name="si_not_now">ليس الآن</string>
+    <string name="si_close">إغلاق</string>
+    <string name="acct_plan_label">خطتك</string>
+    <string name="acct_get_premium">احصل على Premium</string>
+    <string name="acct_ai_today">إجراءات الذكاء الاصطناعي اليوم</string>
+    <string name="acct_ai_credits">رصيد الذكاء الاصطناعي</string>
+    <string name="acct_profile_signed_in">مسجّل الدخول</string>
+    <string name="acct_menu_plans">الخطط والدفع</string>
+    <string name="acct_menu_history">سجل الرصيد</string>
+    <string name="acct_menu_history_summary">الرصيد الذي اشتريته وكسبته واستخدمته</string>
+    <string name="acct_menu_backup">نسخ كلمات المرور احتياطياً</string>
+    <string name="acct_menu_backup_summary">خزنتك، مشفّرة ومزامَنة</string>
+</resources>

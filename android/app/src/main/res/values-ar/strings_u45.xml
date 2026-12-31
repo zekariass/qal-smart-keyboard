@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pvx_title">الخصوصية والبيانات</string>
+    <string name="pvx_promise">ما تكتبه يبقى على هذا الهاتف. لا يُرسل إلا ما تسمح به أدناه.</string>
+    <string name="pvx_group_ai">الذكاء الاصطناعي</string>
+    <string name="pvx_group_improve">ساعد في تحسين Zekey</string>
+    <string name="pvx_group_more">خيارات أخرى</string>
+    <string name="pvx_group_legal">الشروط والإشعارات</string>
+    <string name="pvx_group_handling">كيف نتعامل مع بياناتك</string>
+    <string name="pvx_group_data">بياناتك</string>
+    <string name="pvx_short_ai">يرسل فقط النص الذي تنفّذ عليه إجراء ذكاء اصطناعي</string>
+    <string name="pvx_short_history">مشفّر · متوقف افتراضياً</string>
+    <string name="pvx_short_style">تتبع نتائج الذكاء الاصطناعي أسلوبك</string>
+    <string name="pvx_short_analytics">يحصي الميزات المستخدمة، لا النصوص</string>
+    <string name="pvx_short_feedback">تعليقات تضيفها إلى تقييمات الذكاء الاصطناعي</string>
+    <string name="pvx_short_audio">لا يُحتفظ بالصوت افتراضياً</string>
+    <string name="pvx_short_community">شارك كلمات وتصحيحات لتحسين اللغات</string>
+    <string name="pvx_short_marketing">أخبار عن الميزات والعروض الجديدة</string>
+    <string name="pvx_short_creative">رسومات منسوخة احتياطياً على خادمنا · ليست مشفّرة من طرف إلى طرف</string>
+    <string name="pvx_short_payment">يُمنح عند إعداد الدفع</string>
+    <string name="pvx_download">تنزيل بياناتي</string>
+    <string name="pvx_delete_account">حذف الحساب</string>
+    <string name="pvx_delete_account_sub">يزيل حسابك وبياناتك السحابية بعد 14 يوماً</string>
+    <string name="pvx_details">التفاصيل</string>
+    <string name="pvx_hide_details">إخفاء التفاصيل</string>
+    <string name="pvx_details_for">التفاصيل: %1$s</string>
+    <string name="pvx_hide_details_for">إخفاء التفاصيل: %1$s</string>
+    <string name="pvx_expanded">موسَّع</string>
+    <string name="pvx_collapsed">مطوي</string>
+</resources>

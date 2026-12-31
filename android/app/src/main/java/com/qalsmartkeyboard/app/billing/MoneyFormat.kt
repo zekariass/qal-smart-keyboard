@@ -14,6 +14,8 @@ import java.util.Locale
  */
 object MoneyFormat {
     fun format(m: Money, locale: Locale = Locale.getDefault()): String {
+        @Suppress("NAME_SHADOWING")
+        val locale = latinDigits(locale)
         val amount = BigDecimal.valueOf(m.amountMinor, m.exponent)
         val currency = try {
             Currency.getInstance(m.currency)
@@ -34,6 +36,10 @@ object MoneyFormat {
         }
         return nf.format(amount)
     }
+
+    /** A server price keeps Latin digits in Arabic too (the other UI languages write them already). */
+    private fun latinDigits(locale: Locale): Locale =
+        if (locale.language == "ar") Locale.Builder().setLocale(locale).setUnicodeLocaleKeyword("nu", "latn").build() else locale
 
     fun date(ms: Long, locale: Locale = Locale.getDefault()): String =
         DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(ms))

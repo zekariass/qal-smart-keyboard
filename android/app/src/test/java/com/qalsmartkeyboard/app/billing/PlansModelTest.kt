@@ -122,6 +122,8 @@ class PlansModelTest {
         assertEquals("ARIFPAY_CHECKOUT", s.selectedMethod)
         assertTrue(s.current!!.isFree)
         assertTrue(MoneyFormat.format(s.offers[0].price, java.util.Locale.US).contains("299.00"))
+        // Arabic keeps Latin digits for a server price (ADR 0032).
+        assertTrue(MoneyFormat.format(s.offers[0].price, java.util.Locale.forLanguageTag("ar")).contains("299"))
     }
 
     // ------------------------------------------------------------ AI credit packs (T8.10)

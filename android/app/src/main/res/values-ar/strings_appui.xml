@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="ad_privacy_title">الإعلانات</string>
+    <string name="ad_privacy_body">يمكنك تغيير موافقتك على الإعلانات أو سحبها في أي وقت.</string>
+    <string name="ad_privacy_button">تغيير خيارات الإعلانات</string>
+    <string name="ad_privacy_failed">تعذّر فتح خيارات الإعلانات. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="themes_reward_success">تم فتح المظهر.</string>
+    <string name="themes_rewarded_disclosure_limited">شاهد إعلاناً واحداً لاستخدام هذا المظهر لمدة محدودة.</string>
+    <string name="themes_rewarded_locked_title">‏%1$s مقفل</string>
+    <plurals name="themes_reward_hours">
+        <item quantity="zero">%1$d ساعة</item>
+        <item quantity="one">ساعة واحدة</item>
+        <item quantity="two">ساعتين</item>
+        <item quantity="few">%1$d ساعات</item>
+        <item quantity="many">%1$d ساعة</item>
+        <item quantity="other">%1$d ساعة</item>
+    </plurals>
+    <plurals name="themes_reward_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومين</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يوماً</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+</resources>

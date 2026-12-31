@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.ui.components.GroupedCard
@@ -363,6 +366,8 @@ fun KeyboardPreview(
             color = colors.textTertiary,
             modifier = Modifier.padding(horizontal = ZekeySpacing.s12),
         )
+        // The key rows are a picture of the keyboard, which is never mirrored (ADR 0032, Arabic).
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         if (split) {
             Row(Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(PREVIEW_SPLIT_HALF), verticalArrangement = Arrangement.spacedBy(PreviewGap)) { PreviewHalf(keyHeight, spaceLabel, left = true) }
@@ -392,6 +397,7 @@ fun KeyboardPreview(
                 Column(Modifier.weight(PREVIEW_KEYS_WEIGHT), verticalArrangement = Arrangement.spacedBy(PreviewGap)) { PreviewKeys(keyHeight, spaceLabel) }
                 if (oneHandedSide == OneHandedSide.LEFT) PreviewRail(keyHeight)
             }
+        }
         }
     }
 }

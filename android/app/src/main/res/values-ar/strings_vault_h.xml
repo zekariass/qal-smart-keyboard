@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_clear_search">مسح البحث</string>
+    <string name="pm_close">إغلاق</string>
+    <string name="pm_check_done">تم</string>
+    <string name="pm_check_not_done">لم يتم بعد</string>
+    <string name="pm_length_shorter">كلمة مرور أقصر</string>
+    <string name="pm_length_longer">كلمة مرور أطول</string>
+    <string name="pm_value_hidden">مخفي</string>
+    <string name="pm_qa_title">إعداد الوصول السريع</string>
+    <string name="pm_qa_row_subtitle">التعبئة التلقائية والمتصفحات والبصمة ولوحة المفاتيح</string>
+    <string name="pm_qa_intro">فعّل هذه لتكون كلمات مرورك في متناولك أينما احتجتها. يطلب منك Android تأكيد معظمها في إعداداته: لا يستطيع Zekey تفعيلها نيابةً عنك، ويخبرك عندما يتعذّر عليه التحقق من إحداها.</string>
+    <string name="pm_qa_first_intro">خزنتك جاهزة. بقيت خطوة واحدة: فعّل الوصول السريع لتكون كلمات مرورك في متناولك أينما احتجتها. يطلب منك Android تأكيد معظمها في إعداداته.</string>
+    <string name="pm_qa_checking">جارٍ التحقق من هاتفك...</string>
+    <string name="pm_qa_summary">المفعّل %1$d من %2$d</string>
+    <string name="pm_qa_refresh_note">تُقرأ الحالة مجدداً عند عودتك من إعدادات Android.</string>
+    <string name="pm_qa_done">تم</string>
+    <string name="pm_qa_state_on">مفعّل</string>
+    <string name="pm_qa_state_off">متوقف</string>
+    <string name="pm_qa_state_cannot_check">يتعذّر التحقق</string>
+    <string name="pm_qa_state_unavailable">غير متاح</string>
+    <string name="pm_qa_autofill_title">التعبئة التلقائية في التطبيقات والمتصفحات</string>
+    <string name="pm_qa_autofill_on">‏Zekey هو خدمة التعبئة التلقائية لديك.</string>
+    <string name="pm_qa_autofill_off">اختيرت خدمة تعبئة تلقائية أخرى، أو لم تُختر أي خدمة.</string>
+    <string name="pm_qa_autofill_unknown">لا يخبر Android تطبيق Zekey بخدمة التعبئة التلقائية المختارة. افتح الإعدادات للاطلاع.</string>
+    <string name="pm_qa_autofill_explain">يملأ Android بيانات الدخول عبر خدمة تعبئة تلقائية واحدة في كل مرة. اختر Zekey في نافذة النظام.</string>
+    <string name="pm_qa_cm_title">كلمات المرور للتطبيقات التي تستخدم مدير بيانات الاعتماد</string>
+    <string name="pm_qa_cm_on">‏Zekey مفعّل كمزوّد لكلمات المرور.</string>
+    <string name="pm_qa_cm_off">‏Zekey غير مفعّل كمزوّد لكلمات المرور.</string>
+    <string name="pm_qa_cm_unknown">لا يسمح هذا الهاتف لـ Zekey بقراءة هذا الإعداد. افتح الإعدادات لترى إن كان Zekey مفعّلاً.</string>
+    <string name="pm_qa_cm_explain">تطلب التطبيقات الأحدث كلمات المرور من Android عبر مدير بيانات الاعتماد (Android 14 والأحدث). فعّل Zekey من «كلمات المرور ومفاتيح المرور والحسابات».</string>
+    <string name="pm_qa_chrome_title">‏Chrome: التعبئة التلقائية عبر خدمة أخرى</string>
+    <string name="pm_qa_chrome_on">يمرّر Chrome نماذج الويب إلى Zekey.</string>
+    <string name="pm_qa_chrome_off">ما زال Chrome يملأ نماذج الويب بنفسه.</string>
+    <string name="pm_qa_chrome_unknown">لا يخبر Chrome التطبيقات الأخرى بهذا الإعداد. افتح إعدادات Chrome للتحقق.</string>
+    <string name="pm_qa_chrome_explain">يملأ Chrome نماذج الويب بنفسه ما لم تسمح بخدمة أخرى. في Chrome افتح «الإعدادات» ثم «خدمات التعبئة التلقائية»، واختر التعبئة التلقائية باستخدام خدمة أخرى.</string>
+    <string name="pm_qa_bio_title">فتح القفل بالبصمة أو الوجه</string>
+    <string name="pm_qa_bio_on">فتح القفل بالبصمة أو الوجه مفعّل لهذه الخزنة.</string>
+    <string name="pm_qa_bio_off">متوقف: تكتب كلمة المرور الرئيسية في كل مرة.</string>
+    <string name="pm_qa_bio_unavailable">لا يوجد في هذا الهاتف فتح بالبصمة أو الوجه يمكن لـ Zekey استخدامه. أعدّه أولاً من إعدادات أمان الهاتف.</string>
+    <string name="pm_qa_bio_explain">يفتح الخزنة بلمسة واحدة. وتبقى كلمة المرور الرئيسية تعمل إذا لم يعمل المستشعر.</string>
+    <string name="pm_qa_kb_title">كلمات المرور على لوحة مفاتيح Zekey</string>
+    <string name="pm_qa_kb_on">‏Zekey هي لوحة مفاتيحك، لذا يتوفر زر «كلمات المرور» فيها.</string>
+    <string name="pm_qa_kb_off">تُستخدم لوحة مفاتيح أخرى، لذا لا يظهر زر «كلمات المرور».</string>
+    <string name="pm_qa_kb_unknown">لا يخبر Android تطبيق Zekey بلوحة المفاتيح المستخدمة.</string>
+    <string name="pm_qa_kb_explain">عندما تكون Zekey لوحة مفاتيحك، يفتح زر «كلمات المرور» خزنتك من حقل تسجيل الدخول ويملأ كلمة المرور بضغطة واحدة.</string>
+    <string name="pm_qa_action_choose_zekey">اختيار Zekey</string>
+    <string name="pm_qa_action_open_settings">فتح الإعدادات</string>
+    <string name="pm_qa_action_open_chrome">فتح إعدادات Chrome</string>
+    <string name="pm_qa_action_turn_on">تفعيل</string>
+    <string name="pm_qa_action_choose_keyboard">اختيار لوحة المفاتيح</string>
+    <string name="pm_qa_action_phone_security">فتح إعدادات أمان الهاتف</string>
+</resources>

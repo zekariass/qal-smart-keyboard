@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_catalogue_offered_on_sites">ستُعرض بيانات الدخول هذه فقط على: %1$s</string>
+    <string name="pm_catalogue_offered_in_apps">وفي هذه التطبيقات: %1$s</string>
+</resources>

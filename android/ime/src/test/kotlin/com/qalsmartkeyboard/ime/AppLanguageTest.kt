@@ -1,5 +1,6 @@
 package com.qalsmartkeyboard.ime
 
+import android.view.View
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -26,6 +27,15 @@ class AppLanguageTest {
         assertEquals("ምድምሳስ", ui.getString(R.string.kb_key_delete))
         assertEquals("ti", AppLanguage.wrap(ctx).resources.configuration.locales[0].language)
         assertEquals("Delete", ctx.getString(R.string.kb_key_delete)) // the service itself is unchanged
+    }
+
+    @Test @Config(sdk = [32])
+    fun arabicIsOfferedAndRightToLeft() {
+        assertEquals("ar", AppLanguage.normalize("ar-EG"))
+        assertEquals("العربية", AppLanguage.selfName("ar"))
+        AppLanguage.set(ctx, "ar")
+        assertEquals(View.LAYOUT_DIRECTION_RTL, AppLanguage.uiContext(ctx).resources.configuration.layoutDirection)
+        assertEquals("حذف", AppLanguage.uiContext(ctx).getString(R.string.kb_key_delete))
     }
 
     @Test @Config(sdk = [34])

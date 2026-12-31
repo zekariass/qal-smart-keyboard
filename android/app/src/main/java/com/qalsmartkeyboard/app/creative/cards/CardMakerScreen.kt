@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import com.qalsmartkeyboard.aiclient.FeatureAccess
 import com.qalsmartkeyboard.app.R
 import com.qalsmartkeyboard.app.themes.LockIcon
+import com.qalsmartkeyboard.app.ui.components.ZekeyIcons
 import com.qalsmartkeyboard.ime.R as ImeR
 
 /**
@@ -105,7 +106,7 @@ fun CardMakerScreen(
                 title = { Text(stringResource(R.string.card_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(painterResource(ImeR.drawable.zk_ic_arrow_left), contentDescription = stringResource(R.string.onb_back))
+                        Icon(ZekeyIcons.Back.painter(), contentDescription = stringResource(R.string.onb_back))
                     }
                 },
                 actions = { TextButton(onClick = onNew) { Text(stringResource(R.string.card_new)) } },

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Modern Standard Arabic UI strings, not yet reviewed by a native-speaker panel. -->
+<resources>
+    <string name="pm_import_title">استيراد كلمات المرور</string>
+    <string name="pm_import_row_subtitle">من متصفحك أو من مدير كلمات مرور آخر</string>
+    <string name="pm_import_intro">اختر ملفاً صدّرته من متصفحك أو من مدير كلمات مرور آخر. يقرأ Zekey هذه الصيغ:</string>
+    <string name="pm_import_plain_warning">معظم ملفات التصدير نصوص عادية يستطيع أي شخص قراءتها. احذف الملف فور انتهاء الاستيراد.</string>
+    <string name="pm_import_choose">اختيار ملف</string>
+    <string name="pm_import_err_unreadable">تعذّر فتح الملف. اختره مرة أخرى أو اختر ملفاً آخر.</string>
+    <string name="pm_import_err_empty">الملف فارغ.</string>
+    <string name="pm_import_err_too_large">الملف كبير جداً. يقرأ Zekey ملفات CSV حتى 5 MB.</string>
+    <string name="pm_import_err_too_many">يحتوي الملف على أكثر من 5,000 صف. قسّمه إلى ملفات أصغر واستوردها واحداً بعد الآخر.</string>
+    <string name="pm_import_err_unrecognised">لا يتعرف Zekey على هذا الملف. يحتاج تصدير CSV إلى صف أول بأسماء الأعمدة، يشمل عمود كلمة المرور وعمود الموقع أو الاسم.</string>
+    <string name="pm_import_err_wrong_password">كلمة المرور هذه لا تفتح ملف التصدير.</string>
+    <string name="pm_import_err_damaged">هذا الملف تالف أو تغيّر بعد تصديره.</string>
+    <string name="pm_import_err_newer">أُنشئ هذا التصدير بإصدار أحدث من Zekey. حدّث التطبيق وحاول مرة أخرى.</string>
+    <string name="pm_import_err_params">يستخدم هذا التصدير إعدادات تشفير لا يقبلها هذا الإصدار من Zekey.</string>
+    <string name="pm_import_zekey_title">تصدير Zekey مشفّر</string>
+    <string name="pm_import_zekey_body">هذا الملف مشفّر. أدخل كلمة المرور التي حُمي بها: كلمة المرور الرئيسية حينها، أو كلمة مرور التصدير التي اخترتها.</string>
+    <string name="pm_export_password">كلمة مرور التصدير</string>
+    <string name="pm_import_zekey_open">فتح ملف التصدير</string>
+    <string name="pm_import_preview_title">جاهز للاستيراد</string>
+    <string name="pm_import_format">الصيغة: %1$s</string>
+    <string name="pm_import_format_chrome">‏Chrome أو مدير كلمات مرور Google ‏(CSV)</string>
+    <string name="pm_import_format_firefox">Firefox ‏(CSV)</string>
+    <string name="pm_import_format_apple">كلمات مرور Apple أو Safari ‏(CSV)</string>
+    <string name="pm_import_format_bitwarden">Bitwarden ‏(CSV)</string>
+    <string name="pm_import_format_generic">ملف CSV يحتوي على عمود كلمة المرور</string>
+    <string name="pm_import_format_zekey">تصدير Zekey مشفّر</string>
+    <string name="pm_import_count_new">كلمات مرور جديدة</string>
+    <string name="pm_import_count_duplicates">موجودة في خزنتك (نفس الموقع واسم المستخدم)</string>
+    <string name="pm_import_count_invalid">لا يمكن استيرادها (بلا كلمة مرور أو بلا اسم)</string>
+    <string name="pm_import_count_too_large">أكبر من أن تكون إدخالاً واحداً</string>
+    <string name="pm_import_count_unsupported">ليست بيانات دخول ولا ملاحظة (بطاقات، هويات)</string>
+    <string name="pm_import_dup_title">إدخالات موجودة في خزنتك</string>
+    <string name="pm_import_dup_skip">تخطيها</string>
+    <string name="pm_import_dup_keep">الاحتفاظ بالاثنين</string>
+    <plurals name="pm_import_note_no_autofill">
+        <item quantity="zero">لا توجد إدخالات بعنوان لا يمكن تعبئته.</item>
+        <item quantity="one">إدخال واحد يحمل عنواناً لا يستطيع Zekey تعبئته تلقائياً (ليس https، أو عنوان IP، أو تطبيقاً). سيُحفظ كنص.</item>
+        <item quantity="two">إدخالان يحملان عنواناً لا يستطيع Zekey تعبئته تلقائياً (ليس https، أو عنوان IP، أو تطبيقاً). سيُحفظان كنص.</item>
+        <item quantity="few">%1$d إدخالات تحمل عنواناً لا يستطيع Zekey تعبئته تلقائياً (ليس https، أو عنوان IP، أو تطبيقاً). ستُحفظ كنص.</item>
+        <item quantity="many">%1$d إدخالاً يحمل عنواناً لا يستطيع Zekey تعبئته تلقائياً (ليس https، أو عنوان IP، أو تطبيقاً). ستُحفظ كنص.</item>
+        <item quantity="other">%1$d إدخال يحمل عنواناً لا يستطيع Zekey تعبئته تلقائياً (ليس https، أو عنوان IP، أو تطبيقاً). ستُحفظ كنص.</item>
+    </plurals>
+    <plurals name="pm_import_note_otp">
+        <item quantity="zero">لا توجد إدخالات برمز لمرة واحدة.</item>
+        <item quantity="one">إدخال واحد يحتوي على مفتاح رمز لمرة واحدة. سيُحفظ في الملاحظات. لا ينشئ Zekey رموزاً.</item>
+        <item quantity="two">إدخالان يحتويان على مفتاح رمز لمرة واحدة. سيُحفظان في الملاحظات. لا ينشئ Zekey رموزاً.</item>
+        <item quantity="few">%1$d إدخالات تحتوي على مفتاح رمز لمرة واحدة. ستُحفظ في الملاحظات. لا ينشئ Zekey رموزاً.</item>
+        <item quantity="many">%1$d إدخالاً يحتوي على مفتاح رمز لمرة واحدة. ستُحفظ في الملاحظات. لا ينشئ Zekey رموزاً.</item>
+        <item quantity="other">%1$d إدخال يحتوي على مفتاح رمز لمرة واحدة. ستُحفظ في الملاحظات. لا ينشئ Zekey رموزاً.</item>
+    </plurals>
+    <string name="pm_import_note_quote">لم تُغلَق علامة اقتباس في الملف، لذا قد يكون الإدخال الأخير خاطئاً. تحقق منه بعد الاستيراد.</string>
+    <string name="pm_import_nothing">لا يوجد شيء لاستيراده.</string>
+    <string name="pm_import_done_title">اكتمل الاستيراد</string>
+    <plurals name="pm_import_done_too_large">
+        <item quantity="zero">لم يُتخطَّ أي إدخال.</item>
+        <item quantity="one">إدخال واحد كان أكبر من أن يُخزَّن وتم تخطيه.</item>
+        <item quantity="two">إدخالان كانا أكبر من أن يُخزَّنا وتم تخطيهما.</item>
+        <item quantity="few">%1$d إدخالات كانت أكبر من أن تُخزَّن وتم تخطيها.</item>
+        <item quantity="many">%1$d إدخالاً كان أكبر من أن يُخزَّن وتم تخطيه.</item>
+        <item quantity="other">%1$d إدخال كان أكبر من أن يُخزَّن وتم تخطيه.</item>
+    </plurals>
+    <string name="pm_import_done_plain">يحتوي الملف الذي استوردته على كلمات مرورك كنص عادي. احذفه الآن، ومن مجلد «التنزيلات» والتخزين السحابي وسلة المهملات أيضاً.</string>
+    <string name="pm_import_done_encrypted">ملف التصدير مشفّر. احفظه في مكان آمن، أو احذفه عندما لا تعود بحاجة إليه.</string>
+    <string name="pm_import_done_action">تم</string>
+    <string name="pm_export_header">تصدير كلمات المرور</string>
+    <string name="pm_export_encrypted_title">نسخة احتياطية مشفّرة (موصى بها)</string>
+    <string name="pm_export_encrypted_body">تحفظ كل كلمات مرورك في ملف واحد لا يُفتح إلا بكلمة مرور، وفي Zekey فقط. تختار مكان حفظه في الخطوة التالية.</string>
+    <string name="pm_export_use_master">كلمة المرور الرئيسية</string>
+    <string name="pm_export_use_own">كلمة مرور أخرى</string>
+    <string name="pm_export_password_confirm">تأكيد كلمة مرور التصدير</string>
+    <string name="pm_export_encrypted_note">احفظ كلمة المرور هذه في مكان آمن. لا يستطيع Zekey استردادها، ولا يمكن فتح الملف دونها.</string>
+    <string name="pm_export_save_encrypted">حفظ الملف المشفّر</string>
+    <string name="pm_export_saved">حُفظ التصدير المشفّر.</string>
+    <string name="pm_export_failed">تعذّر حفظ الملف.</string>
+    <string name="pm_export_empty">لا توجد كلمات مرور لتصديرها.</string>
+    <string name="pm_export_plain_title">‏CSV عادي (غير مشفّر)</string>
+    <string name="pm_export_plain_explain">لنقل كلمات مرورك إلى تطبيق آخر. يحتوي الملف على كل كلمة مرور كنص مقروء. افتحه فقط في التطبيق الذي تنتقل إليه: فقد تشغّل جداول البيانات صيغاً مخفية في أسماء الإدخالات.</string>
+    <string name="pm_export_plain_action">تصدير كملف CSV عادي</string>
+    <string name="pm_export_plain_warning">سيحتوي الملف على كل كلمات مرورك كنص مقروء. كل من يحصل عليه يمكنه قراءتها. احفظه فقط حيث تتحكم في الوصول، واحذفه فور استخدامه. أدخل كلمة المرور الرئيسية أو استخدم بصمتك للمتابعة.</string>
+    <string name="pm_export_plain_confirm">تصدير CSV غير مشفّر</string>
+    <string name="pm_export_plain_saved">تم الحفظ. الملف غير مشفّر: احذفه عند الانتهاء.</string>
+    <plurals name="pm_import_action">
+        <item quantity="zero">استيراد كلمات المرور</item>
+        <item quantity="one">استيراد كلمة مرور واحدة</item>
+        <item quantity="two">استيراد كلمتي مرور</item>
+        <item quantity="few">استيراد %1$d كلمات مرور</item>
+        <item quantity="many">استيراد %1$d كلمة مرور</item>
+        <item quantity="other">استيراد %1$d كلمة مرور</item>
+    </plurals>
+</resources>

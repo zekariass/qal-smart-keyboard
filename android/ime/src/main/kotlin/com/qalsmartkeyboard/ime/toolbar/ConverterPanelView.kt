@@ -176,6 +176,7 @@ class ConverterPanelView(context: Context) : UtilityPanelView(context) {
                 hbox(digit(1) to 1f, digit(2) to 1f, digit(3) to 1f, dot to 1f) to 1f,
                 hbox(neg to 1f, digit(0) to 2f, spacer() to 1f) to 1f,
             )
+            pad.layoutDirection = View.LAYOUT_DIRECTION_LTR // a number pad is never mirrored (ADR 0032, Arabic)
             val side = stack(
                 units to 1f,
                 display to 2f,
