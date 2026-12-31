@@ -71,7 +71,7 @@ class StringResourcesTest {
     @Test fun theLaunchLanguagesAreTranslatedInBothModules() {
         for (res in modules) {
             val names = translations(res).map { it.name }
-            assertTrue("$res: $names", names.containsAll(listOf("values-am", "values-ti", "values-om")))
+            assertTrue("$res: $names", names.containsAll(listOf("values-am", "values-ti", "values-om", "values-ar")))
         }
     }
 

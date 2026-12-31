@@ -46,8 +46,8 @@ import java.io.File
 import java.nio.file.Files
 
 /**
- * ADR 0032: the settings (hub, Settings search U3.7, App language, Languages & layouts, a language page, Typing & autocorrect, Personal dictionary, Keys & layout, Advanced; ADR 0036, U3.4, U3.5, U3.6) render in Amharic, Tigrinya
- * and Afaan Oromoo with no missing resource; App language names every option in its own language.
+ * ADR 0032: the settings (hub, Settings search U3.7, App language, Languages & layouts, a language page, Typing & autocorrect, Personal dictionary, Keys & layout, Advanced; ADR 0036, U3.4, U3.5, U3.6) render in Amharic, Tigrinya,
+ * Afaan Oromoo and Arabic (right to left) with no missing resource; App language names every option in its own language.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h3000dp")
@@ -105,7 +105,7 @@ class SettingsLocalisationTest {
         // App language: every option in its own language.
         compose.onNodeWithText(c.getString(R.string.settings_app_language_title)).performScrollTo().performClick()
         compose.onNodeWithText(c.getString(R.string.settings_app_language_system)).assertExists()
-        for (self in listOf("English", "አማርኛ", "ትግርኛ", "Afaan Oromoo")) compose.onNodeWithText(self).assertExists()
+        for (self in listOf("English", "አማርኛ", "ትግርኛ", "Afaan Oromoo", "العربية")) compose.onNodeWithText(self).assertExists()
         compose.onNodeWithContentDescription(c.getString(R.string.onb_back)).performClick() // the pages not yet restyled keep the old bar
         // Languages & layouts: the section labels, the add button and the switching hint.
         compose.onNodeWithText(hubLanguages).performScrollTo().performClick()
@@ -217,4 +217,7 @@ class SettingsLocalisationTest {
 
     @Test @Config(qualifiers = "om-w411dp-h3000dp")
     fun oromo() = renders()
+
+    @Test @Config(qualifiers = "ar-ldrtl-w411dp-h3000dp")
+    fun arabic() = renders()
 }

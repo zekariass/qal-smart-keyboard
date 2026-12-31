@@ -83,3 +83,19 @@ low-risk, and the English fallback is one setting away.
   and the existing views already ellipsize or scroll.
 - Not covered: store listing, notification channels (none yet), server-generated text (AI errors come from resources;
   server messages stay as sent), and the language-pack data (ADR 0007).
+
+## Amendment 2026-12-31: Arabic, the first right-to-left UI language
+Arabic (Modern Standard Arabic, tag `ar`) is added as a UI language: `AppLanguage.SUPPORTED`, `locales_config.xml`,
+`values-ar` in both modules (DRAFT under N9, machine-assisted, not yet reviewed by a native speaker) and the tests of
+decision 5. The typing language Arabic (ADR 0034) is separate and unchanged.
+
+- **What mirrors:** the companion app, and the keyboard's panels and their headers. Icons that point along the reading
+  direction (back, undo, redo, send, chevrons) are mirrored with them.
+- **What never mirrors:** the key rows and their popups (drawn at fixed positions), the one-handed and floating placement
+  (physical sides, U2.9/U2.10), the number pads of the calculator and converter, and the app's drawings of a keyboard
+  (welcome screen, Keys & layout preview).
+- **Left-to-right content inside Arabic text:** phone numbers and account labels are bidi-isolated; the "+251" phone field
+  is laid out left to right; server prices are written with Latin digits (`ar-u-nu-latn`).
+- **Plurals:** Arabic has all six CLDR categories; every Arabic plural lists them.
+- The bar above the keys is drawn at fixed positions and is not mirrored (only its Arabic suggestions already swap sides,
+  ADR 0039).

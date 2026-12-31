@@ -5,4 +5,5 @@
     <locale android:name="am" />
     <locale android:name="ti" />
     <locale android:name="om" />
+    <locale android:name="ar" />
 </locale-config>
