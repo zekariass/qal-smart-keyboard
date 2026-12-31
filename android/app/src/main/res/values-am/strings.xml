@@ -59,7 +59,7 @@
     <string name="onb_tutorial_title">ይሞክሩት</string>
     <string name="onb_tutorial_field_label">Zekeyን ለመሞከር እዚህ ይተይቡ…</string>
     <string name="onb_tip_phonetic">የሚደገፉ የገዕዝ ፊደላትን ለመፍጠር በላቲን ፊደላት ይተይቡ፤ ለምሳሌ selam።</string>
-    <string name="onb_tip_globe_long">የሉል ቁልፍ፦ በአሁኑ ቋንቋ ሰሌዳዎች መካከል ለመቀያየር (ለምሳሌ ፎነቲክ፣ ፊደል እና ABC) ተጭነው ይያዙ።</string>
+    <string name="onb_tip_globe_long">ቋንቋዎችንና የአጻጻፍ ዘዴዎችን ለመቀየር 🌐 ን ተጭነው ይያዙ።</string>
     <string name="onb_tip_space">የክፍተት ቁልፍ፦ ከዝርዝር ቋንቋ ለመምረጥ ተጭነው ይያዙ።</string>
     <string name="onb_finish">ማዋቀሩን ይጨርሱ</string>
 
@@ -973,7 +973,7 @@
     <string name="pw_empty_body">እነዚህ ምርቶች እስካሁን በመደብሩ ውስጥ አይገኙም። እባክዎ ቆይተው እንደገና ይሞክሩ።</string>
     <string name="pm_title">የዚኪ የይለፍ ቃል መቆጣጠሪ</string>
     <string name="pm_back">ተመለስ</string>
-    <string name="pm_lock">መንታ</string>
+    <string name="pm_lock">ቆልፍ</string>
     <string name="pm_create_vault">ካዝና ፍጠር</string>
     <string name="pm_unlock_existing">ያለውን ካዝና ክፈት</string>
     <string name="pm_setup_title">ዋና የይለፍ ቃልዎን ያዘጋጁ</string>
@@ -997,7 +997,7 @@
     <string name="pm_add_password">የይለፍ ቃል ጨምር</string>
     <string name="pm_choose_website">ድረ ገጽ ይምረጡ</string>
     <string name="pm_add_custom_website">ብጁ ድረ ገጽ ጨምር</string>
-    <string name="pm_cancel">ሰርዝ</string>
+    <string name="pm_cancel">ይቅር</string>
     <string name="pm_edit_credential">መለያ አስተካክል</string>
     <string name="pm_website_name">የድረ ገጽ ስም</string>
     <string name="pm_username">የተጠቃሚ ስም</string>

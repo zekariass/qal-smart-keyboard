@@ -714,8 +714,8 @@
     <string name="cal_previous">%1$s darbe</string>
     <string name="cal_insert">Guyyaa galchaa</string>
     <string name="cal_out_of_range">Guyyaan daangaa ala</string>
-    <string name="cal_era_ec">E.C.</string>
-    <string name="cal_era_gc">G.C.</string>
+    <string name="cal_era_ec">A.L.I.</string>
+    <string name="cal_era_gc">A.L.A.</string>
     <string name="cal_date_description">Guyyaa %1$s: %2$s</string>
     <string name="qr_kind_text">Barreeffama</string>
     <string name="qr_kind_url">Hidhaa</string>
