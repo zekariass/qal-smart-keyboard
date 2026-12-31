@@ -9,6 +9,8 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.Map;
 
+import javax.sql.DataSource;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +20,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import com.github.kagkarlsson.scheduler.task.helper.RecurringTask;
+import com.qalsmartkeyboard.platform.crypto.DataKeyRewrap;
 import com.qalsmartkeyboard.platform.crypto.UserDataEncryption;
 import com.qalsmartkeyboard.platform.crypto.kms.CloudKeyManagementService;
 import com.qalsmartkeyboard.platform.crypto.kms.CloudKmsClient;
@@ -34,6 +38,7 @@ class CryptoConfigurationTest {
 	private final ApplicationContextRunner runner = new ApplicationContextRunner()
 			.withUserConfiguration(CryptoConfiguration.class)
 			.withBean(JdbcClient.class, () -> mock(JdbcClient.class))
+			.withBean(DataSource.class, () -> mock(DataSource.class))
 			.withBean(PlatformTransactionManager.class, NoOpTransactionManager::new);
 
 	private static byte[] randomBytes(int n) {
@@ -51,6 +56,23 @@ class CryptoConfigurationTest {
 	@Test
 	void noProviderFailsStartup() {
 		runner.run(context -> assertStartupFails(context, "qal.crypto.kms.provider is not set"));
+	}
+
+	/** ADR 0005 amendment 2026-12-30: the re-wrap job always exists (admin start), its schedule only when enabled. */
+	@Test
+	void theRewrapJobIsScheduledOnlyWhenEnabled() {
+		ApplicationContextRunner local = runner.withPropertyValues("qal.crypto.kms.provider=local",
+				"qal.crypto.local-kms.kek=" + KEK);
+		local.run(context -> assertThat(context).hasNotFailed().hasSingleBean(DataKeyRewrap.class)
+				.doesNotHaveBean(RecurringTask.class));
+		local.withPropertyValues("qal.crypto.rewrap.enabled=true").run(context -> {
+			assertThat(context).hasNotFailed().hasSingleBean(RecurringTask.class);
+			assertThat(context.getBean(RecurringTask.class).getName()).isEqualTo(CryptoConfiguration.REWRAP_TASK);
+		});
+		local.withPropertyValues("qal.crypto.rewrap.batch-size=0")
+				.run(context -> assertStartupFails(context, "qal.crypto.rewrap.batch-size must be 1-10000"));
+		local.withPropertyValues("qal.crypto.rewrap.batch-pause=-1s")
+				.run(context -> assertStartupFails(context, "qal.crypto.rewrap.batch-pause must be 0-1m"));
 	}
 
 	@Test

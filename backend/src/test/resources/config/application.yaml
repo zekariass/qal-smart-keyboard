@@ -8,6 +8,9 @@ qal:
       provider: local
     local-kms:
       allow-ephemeral-kek: true
+    # The nightly KEK re-wrap (a db-scheduler task) is off in tests; KekRewrapIT runs it directly.
+    rewrap:
+      enabled: false
   # B2.1: random per-JVM OTP secret and the logging SMS mock (body not logged).
   identity:
     otp:

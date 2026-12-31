@@ -12,13 +12,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param localKms settings of the development KMS ({@code provider=local})
  * @param cloudKms settings of the cloud KMS adapter ({@code provider=cloud})
  * @param dekCache in-memory cache of unwrapped data keys
+ * @param rewrap   the KEK re-wrap job (ADR 0005 amendment 2026-12-30)
  */
 @ConfigurationProperties("qal.crypto")
 public record CryptoProperties(
 		@DefaultValue Kms kms,
 		@DefaultValue LocalKms localKms,
 		@DefaultValue CloudKms cloudKms,
-		@DefaultValue DekCache dekCache) {
+		@DefaultValue DekCache dekCache,
+		@DefaultValue Rewrap rewrap) {
 
 	/** @param provider {@code local} (development/tests only) or {@code cloud}; no default, startup fails if unset */
 	public record Kms(String provider) {
@@ -76,5 +78,28 @@ public record CryptoProperties(
 	 * @param ttl        lifetime of a cached key; 0 disables the cache
 	 */
 	public record DekCache(@DefaultValue("10000") int maxEntries, @DefaultValue("5m") Duration ttl) {
+	}
+
+	/**
+	 * The KEK re-wrap job: wraps every data key again under the KMS key's current primary version, so old versions can
+	 * be disabled (ADR 0005 amendment 2026-12-30). An admin can start a run whatever {@code enabled} says.
+	 *
+	 * @param enabled    run it on a schedule (env {@code QAL_KMS_REWRAP_ENABLED}); {@code application.yaml} turns it on
+	 * @param cron       when the scheduled run starts (Spring cron, six fields, UTC; env {@code QAL_KMS_REWRAP_CRON})
+	 * @param batchSize  rows read per batch (env {@code QAL_KMS_REWRAP_BATCH_SIZE}); every row has its own transaction
+	 * @param batchPause wait between two batches, to spare the KMS and the database (env
+	 *                   {@code QAL_KMS_REWRAP_BATCH_PAUSE})
+	 */
+	public record Rewrap(@DefaultValue("false") boolean enabled, @DefaultValue("0 30 3 * * *") String cron,
+			@DefaultValue("100") int batchSize, @DefaultValue("100ms") Duration batchPause) {
+
+		public Rewrap {
+			if (batchSize < 1 || batchSize > 10_000) {
+				throw new IllegalArgumentException("qal.crypto.rewrap.batch-size must be 1-10000");
+			}
+			if (batchPause == null || batchPause.isNegative() || batchPause.compareTo(Duration.ofMinutes(1)) > 0) {
+				throw new IllegalArgumentException("qal.crypto.rewrap.batch-pause must be 0-1m");
+			}
+		}
 	}
 }

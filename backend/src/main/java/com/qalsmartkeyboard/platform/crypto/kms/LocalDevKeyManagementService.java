@@ -18,7 +18,8 @@ import com.qalsmartkeyboard.platform.crypto.KeyManagementException;
  * refuses to create this adapter under the {@code prod}, {@code production} or {@code staging} profiles.
  *
  * <p>Wrapped format: {@code 0x01 || nonce(12) || AES-GCM(KEK, dek) || tag(16)}; associated data is
- * {@code "qal.local-kms.v1" || len||keyId || canonical(context)}.
+ * {@code "qal.local-kms.v1" || len||keyId || canonical(context)}. The KEK has a single version, so the key
+ * version this adapter reports ({@code kms_key_version}) is its key id.
  */
 public final class LocalDevKeyManagementService implements KeyManagementService {
 
@@ -62,7 +63,7 @@ public final class LocalDevKeyManagementService implements KeyManagementService 
 		out[0] = FORMAT_V1;
 		System.arraycopy(nonce, 0, out, 1, nonce.length);
 		System.arraycopy(sealed, 0, out, 1 + nonce.length, sealed.length);
-		return new WrappedKey(keyId, out);
+		return new WrappedKey(keyId, out, keyId);
 	}
 
 	@Override

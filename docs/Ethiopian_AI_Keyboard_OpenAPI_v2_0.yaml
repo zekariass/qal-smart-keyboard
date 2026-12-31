@@ -4486,6 +4486,51 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  # ---------------------------------------------------------------- Data key re-wrap (admin)
+  /admin/v1/data-keys/wrapping:
+    get:
+      tags: [Admin]
+      operationId: getDataKeyWrapping
+      summary: Which key-encryption key versions wrap the users' data keys (admin)
+      description: |
+        Counts the users' data keys that are not destroyed (`user_data_keys`), grouped by the key version of the
+        key-encryption key (Google Cloud KMS: `projects/../cryptoKeys/../cryptoKeyVersions/N`) that wraps them, and
+        names the version new wraps use now (`primaryKeyVersion`, found with one KMS call). `rowsOnOtherVersions` is
+        what the re-wrap job still has to move: an old key version may be disabled only once it is 0 (ADR 0005
+        amendment 2026-12-30, re-wrap job). Without an answer from the KMS, `primaryKeyVersion` and
+        `rowsOnOtherVersions` are absent and the counts are still given. `running` is true while a re-wrap run goes
+        on, on any server instance. Permission `data_keys:manage`.
+      x-internal: true
+      responses:
+        '200':
+          description: The data keys per key version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DataKeyWrapping' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/v1/data-keys/rewrap:
+    post:
+      tags: [Admin]
+      operationId: startDataKeyRewrap
+      summary: Start re-wrapping the data keys under the current key version (admin)
+      description: |
+        Starts one run of the re-wrap job in the background and answers at once: every data key that is not destroyed
+        and not on the current primary key version is wrapped again under it, one key at a time. Only the wrapped key
+        changes, never the user's data or the data key itself. Follow it with `getDataKeyWrapping` until
+        `running` is false and `rowsOnOtherVersions` is 0; keys the KMS could not open stay where they are and the
+        server log names them by row id. 409 `REQUEST_IN_PROGRESS` when a run goes on already (on any instance);
+        nothing is started then. Audited as `DATA_KEY_REWRAP_START`. Permission `data_keys:manage`.
+      x-internal: true
+      responses:
+        '202':
+          description: The run started.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   # ---------------------------------------------------------------- Password manager
   /api/v1/me/password-vault:
     post:
@@ -9305,6 +9350,38 @@ components:
         basicDailyCredits: { type: number, minimum: 0, maximum: 1000 }
         basicGuestsPerConnectionPerDay: { type: integer, minimum: 1, maximum: 100000 }
         dailyPoolCredits: { type: number, minimum: 0, maximum: 10000000 }
+
+    # ------------------------------------------------------------ data key re-wrap (admin)
+    DataKeyWrapping:
+      type: object
+      required: [versions, running]
+      properties:
+        primaryKeyVersion:
+          type: string
+          maxLength: 512
+          description: The key version new wraps use now; absent when the KMS could not be asked.
+        rowsOnOtherVersions:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Data keys not on `primaryKeyVersion`; absent with it. 0 means old versions may be disabled.
+        running: { type: boolean, description: "A re-wrap run is going on, on any instance." }
+        versions:
+          type: array
+          description: The primary version first.
+          items: { $ref: '#/components/schemas/DataKeyWrappingVersion' }
+    DataKeyWrappingVersion:
+      type: object
+      required: [rows, primary]
+      properties:
+        keyVersion:
+          type: string
+          maxLength: 512
+          description: |
+            The key version (Google Cloud KMS: the CryptoKeyVersion name; the local development KMS: its key id).
+            Absent for data keys wrapped before the version was recorded; the re-wrap job moves those too.
+        rows: { type: integer, format: int64, minimum: 1 }
+        primary: { type: boolean }
 
     # ------------------------------------------------------------ organizations
     OrgRole:

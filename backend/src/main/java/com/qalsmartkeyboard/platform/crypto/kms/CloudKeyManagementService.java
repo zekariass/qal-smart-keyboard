@@ -8,7 +8,8 @@ import com.qalsmartkeyboard.platform.crypto.KeyManagementException;
 /**
  * Cloud KMS adapter: data keys are wrapped by a key that never leaves the managed KMS (or HSM). The stored
  * {@code kms_key_id} is the configured key name (GCP CryptoKey resource name, AWS key ARN); unwrap uses the
- * name stored with the row, so changing the configured key later only affects new wraps.
+ * name stored with the row, so changing the configured key later only affects new wraps. The key version the
+ * provider reports on wrap goes to {@code kms_key_version}.
  */
 public final class CloudKeyManagementService implements KeyManagementService {
 
@@ -31,7 +32,8 @@ public final class CloudKeyManagementService implements KeyManagementService {
 	@Override
 	public WrappedKey wrap(byte[] plaintextKey, Map<String, String> context) {
 		try {
-			return new WrappedKey(keyName, client.encrypt(keyName, plaintextKey, context));
+			CloudKmsClient.Encrypted encrypted = client.encryptReportingVersion(keyName, plaintextKey, context);
+			return new WrappedKey(keyName, encrypted.ciphertext(), encrypted.keyVersion());
 		} catch (RuntimeException e) {
 			// Only the exception type is kept: provider messages could echo request fields.
 			throw new KeyManagementException("Cloud KMS encrypt failed (" + e.getClass().getSimpleName() + ")");

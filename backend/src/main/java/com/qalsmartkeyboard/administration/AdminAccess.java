@@ -29,13 +29,18 @@ import com.qalsmartkeyboard.platform.ApiException;
 @Component
 public class AdminAccess {
 
-	/** Permission strings of the V1 {@code admin_roles} seed, plus {@code signing_keys:manage} (SUPER_ADMIN only). */
+	/**
+	 * Permission strings of the V1 {@code admin_roles} seed, plus {@code signing_keys:manage} and
+	 * {@code data_keys:manage} (SUPER_ADMIN only, through {@code *}).
+	 */
 	public static final String RESOURCES_UPLOAD = "resources:upload";
 	public static final String RESOURCES_EDIT = "resources:edit";
 	public static final String RESOURCES_APPROVE = "resources:approve";
 	public static final String RESOURCES_PUBLISH = "resources:publish";
 	public static final String LANGUAGES_READ = "languages:read";
 	public static final String SIGNING_KEYS_MANAGE = "signing_keys:manage";
+	/** The KEK re-wrap job of the users' data keys (ADR 0005 amendment 2026-12-30). */
+	public static final String DATA_KEYS_MANAGE = "data_keys:manage";
 
 	/** {@code qal.admin.*}: {@code enabled} switches the interim admin surface on (default off). */
 	@ConfigurationProperties("qal.admin")

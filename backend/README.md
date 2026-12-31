@@ -50,8 +50,30 @@ String label = encryption.decryptString(userId, ctx, row.labelCiphertext());
     `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key. Optional: `QAL_CLOUD_KMS_API_BASE_URL` (default
     `https://cloudkms.googleapis.com`; https required under `prod`/`production`/`staging`, plain http elsewhere only to
     a loopback host), `QAL_CLOUD_KMS_CONNECT_TIMEOUT` (2s) and `QAL_CLOUD_KMS_READ_TIMEOUT` (5s), each at most 30s.
-    Incomplete or unsafe settings stop startup. Do not destroy old key versions: no re-wrap job exists yet.
+    Incomplete or unsafe settings stop startup. Disable an old key version only after the re-wrap job (below) reports
+    no data key left on it; never destroy one while database backups that predate the re-wrap may still be restored.
 - Cache of unwrapped keys: `qal.crypto.dek-cache.max-entries` (10000) and `qal.crypto.dek-cache.ttl` (5m).
+- **KEK re-wrap job** (ADR 0005 amendment 2026-12-30, "Re-wrap job"): Cloud KMS rotates the key by adding versions,
+  and `user_data_keys.kms_key_version` (V44) records the version that wrapped each data key. The job wraps every
+  non-destroyed data key again under the current primary version (unwrap, wrap with the same context, check, then an
+  optimistic per-row update under the user's advisory lock), so old versions can be disabled. Only the wrapped key
+  changes: the data key and every `*_ciphertext` stay as they are. One run at a time across all instances (a
+  session-level advisory lock); a row changed meanwhile is skipped, a row the KMS cannot open is counted as failed and
+  tried again next run. Never logs key material or user ids.
+  - `QAL_KMS_REWRAP_ENABLED` (`qal.crypto.rewrap.enabled`, `true` in `application.yaml`): run it on a schedule,
+    `QAL_KMS_REWRAP_CRON` (default `0 30 3 * * *`, UTC). When nothing is left to do a run costs one KMS call and one
+    query, so it can stay on.
+  - `QAL_KMS_REWRAP_BATCH_SIZE` (100, at most 10000) rows per batch, each row in its own short transaction;
+    `QAL_KMS_REWRAP_BATCH_PAUSE` (100ms, at most 1m) between batches. Each row costs three KMS calls (unwrap, wrap,
+    check).
+  - Admin (permission `data_keys:manage`, SUPER_ADMIN): `GET /admin/v1/data-keys/wrapping` (rows per key version, the
+    primary version, `rowsOnOtherVersions`, `running`) and `POST /admin/v1/data-keys/rewrap` (starts a run in the
+    background, 202; 409 `REQUEST_IN_PROGRESS` when one is going on; audited `DATA_KEY_REWRAP_START`). Works whether
+    the schedule is on or not.
+  - Every run ends with one log line `KEK re-wrap finished: primary key version ...; N data key(s) re-wrapped, N
+    skipped (changed meanwhile), N failed; N data key(s) still on other key versions`. Metrics:
+    `qal.crypto.rewrap.rows{outcome=rewrapped|skipped|failed}`, `qal.crypto.rewrap.runs{outcome}`, timer
+    `qal.crypto.rewrap.run`. Alert on `failed`.
 
 ## Outbox (B1.4)
 

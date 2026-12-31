@@ -286,6 +286,8 @@ class GoogleCloudKmsClientTest {
 		CloudKeyManagementService service = new CloudKeyManagementService(client(), KEY);
 		WrappedKey wrapped = service.wrap(dek, CONTEXT);
 		assertThat(wrapped.kmsKeyId()).isEqualTo(KEY);
+		// the version Google names in the encrypt answer is recorded with the row (kms_key_version, re-wrap job)
+		assertThat(wrapped.keyVersion()).isEqualTo(KEY + "/cryptoKeyVersions/3");
 		assertThat(service.unwrap(wrapped, CONTEXT)).isEqualTo(dek);
 		Map<String, String> otherUser = new HashMap<>(CONTEXT);
 		otherUser.put("userId", "00000000-0000-4000-8000-000000000000");
