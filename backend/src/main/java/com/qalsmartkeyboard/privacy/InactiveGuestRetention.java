@@ -31,9 +31,13 @@ import com.qalsmartkeyboard.platform.retention.RetentionRule;
  * token of at most 15 minutes, and a new one is only issued by rotating the refresh token, which stamps the old session
  * row ({@code last_used_at}, {@code rotated_at}) and inserts a new one ({@code created_at}). So the last activity is the
  * newest of those three columns over the guest's sessions, and of {@code users.created_at} and
- * {@code users.last_login_at} (the guest's creation, for a guest whose sessions were already purged). AI requests, usage,
- * settings sync and ad rewards all happen inside such a session and need no separate check. A guest idle for more than
- * the 60-day refresh-token lifetime can no longer get in anyway (there is no resume, ADR 0008).
+ * {@code users.last_login_at} (the guest's creation). AI requests, usage, settings sync and ad rewards all happen inside
+ * such a session. With the default settings a session family is kept 90 days after its last use (60-day refresh token,
+ * then {@code user-sessions} 30 days later), so the sessions alone are enough; because those periods are configurable,
+ * two durable records count as well: {@code user_devices.last_seen_at} and the guest's credit ledger
+ * ({@code ai_credit_transactions.created_at}, every AI use and grant; not {@code EXPIRY} rows, which a sweep writes
+ * without the guest). A guest idle for more than the refresh-token lifetime can no longer get in anyway (there is no
+ * resume, ADR 0008).
  *
  * <p><b>Never deleted</b> (the guest stays until a person looks at it):
  * <ul>
@@ -67,7 +71,10 @@ class InactiveGuestRetention implements RetentionParticipant {
 	private static final String USED_SINCE_CUTOFF = """
 			(GREATEST(u.created_at, u.last_login_at) >= :cutoff
 			 OR EXISTS (SELECT 1 FROM user_sessions s WHERE s.user_id = u.id
-			            AND (s.created_at >= :cutoff OR s.last_used_at >= :cutoff OR s.rotated_at >= :cutoff)))
+			            AND (s.created_at >= :cutoff OR s.last_used_at >= :cutoff OR s.rotated_at >= :cutoff))
+			 OR EXISTS (SELECT 1 FROM user_devices d WHERE d.user_id = u.id AND d.last_seen_at >= :cutoff)
+			 OR EXISTS (SELECT 1 FROM ai_credit_accounts a JOIN ai_credit_transactions t ON t.credit_account_id = a.id
+			            WHERE a.user_id = u.id AND t.transaction_type <> 'EXPIRY' AND t.created_at >= :cutoff))
 			""";
 
 	private static final String DELETABLE_GUEST = """
@@ -107,7 +114,8 @@ class InactiveGuestRetention implements RetentionParticipant {
 		return List.of(new RetentionRule(INACTIVE_GUESTS, "privacy", RetentionAction.DELETE, Duration.ofDays(90),
 				"ADR 0020 (owner decision 2027-01-01); deleted through the ADR 0015 executor",
 				"ACTIVE guest accounts never merged and without session activity, counted from the newest of "
-						+ "users.created_at/last_login_at and user_sessions.created_at/last_used_at/rotated_at; never "
+						+ "users.created_at/last_login_at, user_sessions.created_at/last_used_at/rotated_at, "
+						+ "user_devices.last_seen_at and ai_credit_transactions.created_at (not EXPIRY); never "
 						+ "guests with a payment, store purchase, subscription or paid credits"));
 	}
 

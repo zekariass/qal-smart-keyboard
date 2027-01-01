@@ -143,10 +143,13 @@ merged stayed forever. Rule `inactive-guest-accounts` (`InactiveGuestRetention`,
 - **"Unused"** is measured on sessions, because nothing reaches the server without one: every call needs an access token
   of at most 15 minutes, and a new token is only issued by rotating the refresh token, which stamps the old session row
   (`last_used_at`, `rotated_at`) and inserts a new one (`created_at`). The last activity is the newest of those three over
-  the guest's sessions and of `users.created_at` / `users.last_login_at` (for a guest whose sessions were already purged).
-  AI requests, usage, settings sync and ad rewards all run inside a session, so they need no check of their own. A guest
-  is due when that time is strictly older than `now - period`; the period is 90 days, longer than the 60-day refresh
-  token, so a due guest can no longer be signed in to anyway (there is no resume, ADR 0008).
+  the guest's sessions and of `users.created_at` / `users.last_login_at`. AI requests, usage, settings sync and ad rewards
+  all run inside a session. With the defaults a session family stays 90 days after its last use (60-day refresh token,
+  then `user-sessions` 30 days later), so sessions alone suffice; because both periods are configurable, two durable
+  records count too: `user_devices.last_seen_at` and the guest's credit ledger (`ai_credit_transactions.created_at`,
+  every AI use and grant, but not `EXPIRY` rows, which a sweep writes without the guest). A guest is due when the newest
+  of all these is strictly older than `now - period`; the period is 90 days, longer than the 60-day refresh token, so a
+  due guest can no longer be signed in to anyway (there is no resume, ADR 0008).
 - **Reuse of the account deletion, not a second purge.** The rule deletes no table itself. For each due guest it makes
   the same request a person makes (`DeletionRequestService.scheduleInactiveGuest`: `DELETION_PENDING`, every session
   family ended, a `user_deletion_requests` row `SCHEDULED` and due at once, no grace period, event

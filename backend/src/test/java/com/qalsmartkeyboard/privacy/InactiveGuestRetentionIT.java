@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -277,7 +278,26 @@ class InactiveGuestRetentionIT {
 		session(newSession, cutoff().plusSeconds(1), null);
 		UUID rotatedAtCutoff = guest(old);
 		UUID s = session(rotatedAtCutoff, old, null);
-		jdbc.update("UPDATE user_sessions SET rotated_at = ? WHERE id = ?", ts(cutoff()), s);
+		// a rotation at the cutoff: the family lives on (its successor expires 60 days later), so user-sessions keeps it
+		jdbc.update("UPDATE user_sessions SET rotated_at = ?, expires_at = ? WHERE id = ?", ts(cutoff()),
+				ts(cutoff().plus(Duration.ofDays(60))), s);
+		// sessions already purged (shorter periods configured), but the device or the credit ledger saw it lately
+		UUID deviceSeen = guest(old);
+		jdbc.update("INSERT INTO user_devices (user_id, installation_id, platform, last_seen_at) VALUES (?, ?, 'ANDROID', ?)",
+				deviceSeen, UUID.randomUUID(), ts(NOW.minus(Duration.ofDays(20))));
+		UUID usedCredits = guest(old);
+		UUID account = creditAccount(usedCredits);
+		UUID grant = lot(account, "GRANT", null);
+		jdbc.update("INSERT INTO ai_credit_transactions (credit_account_id, lot_id, transaction_type, delta_units,"
+				+ " balance_after, created_at) VALUES (?, ?, 'CONSUMPTION', -1, 4, ?)", account, grant,
+				ts(NOW.minus(Duration.ofDays(5))));
+		// an expiry written lately by a sweep is not use
+		UUID onlyExpired = guest(old);
+		UUID expiredAccount = creditAccount(onlyExpired);
+		UUID expiredLot = lot(expiredAccount, "GRANT", null);
+		jdbc.update("INSERT INTO ai_credit_transactions (credit_account_id, lot_id, transaction_type, delta_units,"
+				+ " balance_after, created_at) VALUES (?, ?, 'EXPIRY', -5, 0, ?)", expiredAccount, expiredLot,
+				ts(NOW.minus(Duration.ofDays(1))));
 		UUID youngNoSession = guest(cutoff().plusSeconds(1));
 		UUID signedInLately = guest(old);
 		jdbc.update("UPDATE users SET last_login_at = ? WHERE id = ?", ts(cutoff()), signedInLately);
@@ -286,11 +306,14 @@ class InactiveGuestRetentionIT {
 
 		run();
 
-		for (UUID kept : List.of(recentlyUsed, newSession, rotatedAtCutoff, youngNoSession, signedInLately,
-				registeredIdle)) {
-			assertThat(status(kept)).isEqualTo("ACTIVE");
-			assertThat(requests(kept)).isZero();
-		}
+		Map<String, UUID> kept = Map.of("recentlyUsed", recentlyUsed, "newSession", newSession, "rotatedAtCutoff",
+				rotatedAtCutoff, "youngNoSession", youngNoSession, "signedInLately", signedInLately, "registeredIdle",
+				registeredIdle, "deviceSeen", deviceSeen, "usedCredits", usedCredits);
+		kept.forEach((name, id) -> {
+			assertThat(status(id)).as(name).isEqualTo("ACTIVE");
+			assertThat(requests(id)).as(name).isZero();
+		});
+		assertThat(status(onlyExpired)).isEqualTo("DELETION_PENDING");
 	}
 
 	@Test
