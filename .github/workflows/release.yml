@@ -95,10 +95,13 @@ jobs:
           provenance: false
 
       - name: Summary
+        env:
+          IMAGE: ${{ matrix.image }}
+          TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           {
-            echo "### ${{ matrix.image }}"
+            echo "### $IMAGE"
             echo '```'
-            echo "${{ steps.meta.outputs.tags }}"
+            printf '%s\n' "$TAGS"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
