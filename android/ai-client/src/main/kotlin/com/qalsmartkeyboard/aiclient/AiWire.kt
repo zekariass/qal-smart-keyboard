@@ -7,6 +7,7 @@ import com.qalsmartkeyboard.ime.ai.AiAlternative
 import com.qalsmartkeyboard.ime.ai.AiEmailMode
 import com.qalsmartkeyboard.ime.ai.AiEmailSpec
 import com.qalsmartkeyboard.ime.ai.AiFailure
+import com.qalsmartkeyboard.ime.ai.AiReportReason
 import com.qalsmartkeyboard.ime.ai.AiRequest
 import com.qalsmartkeyboard.ime.ai.AiResult
 import com.qalsmartkeyboard.ime.ai.AiTask
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -119,6 +121,28 @@ internal object AiWire {
     }
 
     /**
+     * `FeedbackRequest` (`POST /ai/feedback`) for the "Report" of an AI answer: a negative rating of [requestId] with the
+     * reason's code. No comment, no `includeContent`, no text, so it needs no `FEEDBACK_TEXT` consent.
+     */
+    fun report(baseUrl: String, requestId: String, reason: AiReportReason): Request {
+        val code = when (reason) {
+            AiReportReason.OFFENSIVE -> "OFFENSIVE"
+            AiReportReason.WRONG -> "WRONG_MEANING"
+            AiReportReason.OTHER -> "OTHER"
+        }
+        val body = buildJsonObject {
+            put("aiRequestId", requestId)
+            put("rating", "NEGATIVE")
+            putJsonArray("reasonCodes") { add(code) }
+        }
+        return Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/api/v1/ai/feedback")
+            .header("Accept", "application/json")
+            .post(Json.encodeToString(JsonObject.serializer(), body).toRequestBody(JSON))
+            .build()
+    }
+
+    /**
      * `ChatRequest` (T8.5): the window of turns (oldest first), the reply language when the user chose one, the host
      * field's text only when the user attached it, and `saveToHistory: false` (the server refuses `true`).
      */
@@ -184,6 +208,7 @@ internal object AiWire {
             language = str(o, if (task is AiTask.Translate) "destinationLanguage" else "language"),
             sourceLanguage = if (task is AiTask.Translate) str(o, "detectedSourceLanguage") ?: str(o, "sourceLanguage") else null,
             creditBalance = creditBalance(usage),
+            requestId = str(o, "requestId"),
         )
     }
 
@@ -208,6 +233,7 @@ internal object AiWire {
             language = str(o, "language"),
             suggestions = suggestions,
             creditBalance = creditBalance(usage),
+            requestId = str(o, "requestId"),
         )
     }
 
@@ -225,6 +251,7 @@ internal object AiWire {
             language = str(o, "language"),
             truncated = str(o, "finishReason") == "LENGTH",
             creditBalance = creditBalance(usage),
+            requestId = str(o, "requestId"),
         )
     }
 
@@ -242,6 +269,7 @@ internal object AiWire {
             subject = str(o, "subject")?.takeIf { it.isNotBlank() },
             placeholders = (o["placeholders"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull },
             creditBalance = creditBalance(usage),
+            requestId = str(o, "requestId"),
         )
     }
 

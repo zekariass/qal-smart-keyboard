@@ -51,7 +51,7 @@ class AiFeedback {
 	static final int MAX_INPUT = 5000;
 	static final int MAX_OUTPUT = 10000;
 	static final Set<String> REASONS = Set.of("WRONG_MEANING", "WRONG_TONE", "WRONG_GENDER_OR_FORMALITY", "UNNATURAL",
-			"SPELLING", "NAME_CHANGED", "WRONG_SCRIPT", "TOO_SLOW", "OTHER");
+			"SPELLING", "NAME_CHANGED", "WRONG_SCRIPT", "TOO_SLOW", "OFFENSIVE", "OTHER");
 
 	/** A parsed request; it holds text, so {@code toString} prints ids only. */
 	record Request(UUID aiRequestId, int rating, List<String> reasons, String comment, boolean includeContent,

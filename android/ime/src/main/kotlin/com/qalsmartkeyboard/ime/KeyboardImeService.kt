@@ -2295,7 +2295,7 @@ class KeyboardImeService : InputMethodService() {
         // the task (nothing is lost) and shows the AI tools it came from, else the keys.
         val tb = aiToolbar
         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0 && tb != null && tb.showing) {
-            leaveAiTask()
+            if (!tb.report.dismiss()) leaveAiTask() // the report sheet closes first
             return true
         }
         val tr = translate

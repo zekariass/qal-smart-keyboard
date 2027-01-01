@@ -3,6 +3,7 @@ package com.qalsmartkeyboard.app.email
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -19,6 +20,9 @@ import com.qalsmartkeyboard.ime.ai.AiGate
 import com.qalsmartkeyboard.ime.ai.AiLanguages
 import com.qalsmartkeyboard.ime.ai.AiLength
 import com.qalsmartkeyboard.ime.ai.AiOutcome
+import com.qalsmartkeyboard.ime.ai.AiReportReason
+import com.qalsmartkeyboard.ime.ai.AiReportSheet
+import com.qalsmartkeyboard.ime.ai.AiReporter
 import com.qalsmartkeyboard.ime.ai.AiRequest
 import com.qalsmartkeyboard.ime.ai.AiTask
 import com.qalsmartkeyboard.ime.ai.AiTaskKind
@@ -63,6 +67,44 @@ class EmailWriterModel(
     var notes by mutableStateOf<List<String>>(emptyList())
         private set
     private var serverPlaceholders: List<String> = emptyList()
+
+    /** The server's id of the request that wrote the shown result, what "Report" names; null: nothing to report. */
+    var resultRequestId by mutableStateOf<String?>(null)
+        private set
+
+    private var reporter: AiReporter? = null
+
+    /** Bumped on every change of the (plain) report state, so Compose reads it again. */
+    private var reportChanges by mutableIntStateOf(0)
+
+    /** The open report sheet of the shown result, or null. */
+    val reportSheet: AiReportSheet?
+        get() {
+            reportChanges
+            return reporter?.sheet
+        }
+
+    /** The shown result was reported. */
+    val reported: Boolean
+        get() {
+            reportChanges
+            return reporter?.isReported(resultRequestId) == true
+        }
+
+    fun openReport() {
+        val id = resultRequestId ?: return
+        val a = actions ?: return
+        val r = reporter ?: AiReporter(a, post, { reportChanges++ }) { it == resultRequestId }.also { reporter = it }
+        r.open(id)
+    }
+
+    fun sendReport(reason: AiReportReason) {
+        reporter?.send(reason)
+    }
+
+    fun dismissReport() {
+        reporter?.dismiss()
+    }
 
     private var call: AiCall? = null
     private var generation = 0L
@@ -183,6 +225,7 @@ class EmailWriterModel(
                         body = outcome.result.text
                         notes = outcome.result.notes
                         serverPlaceholders = outcome.result.placeholders
+                        resultRequestId = outcome.result.requestId
                         step = EmailStep.PREVIEW
                     }
                     is AiOutcome.Failure -> fail(outcome.failure)

@@ -99,6 +99,9 @@ class AiToolbarController(
 ) {
     private var hold = RetryHold(clock)
 
+    /** "Report" on the answer under review. */
+    val report = AiReporter(actions, post, { onChanged() }) { id -> (panel as? AiPanel.Review)?.result?.requestId == id }
+
     var visible: Boolean = false
         private set
     var panel: AiPanel = AiPanel.Closed

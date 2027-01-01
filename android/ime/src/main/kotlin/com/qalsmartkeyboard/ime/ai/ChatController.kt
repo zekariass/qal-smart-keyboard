@@ -52,8 +52,11 @@ object ChatWindow {
     }
 }
 
-/** One message of the transcript. [cutOff]: the assistant's reply ended at the provider's output limit ("Continue"). */
-class ChatEntry(val id: Int, val role: ChatRole, val text: String, val cutOff: Boolean = false) {
+/**
+ * One message of the transcript. [cutOff]: the assistant's reply ended at the provider's output limit ("Continue").
+ * [requestId]: the server's id of the request that wrote an assistant's reply, for "Report".
+ */
+class ChatEntry(val id: Int, val role: ChatRole, val text: String, val cutOff: Boolean = false, val requestId: String? = null) {
     val turn: ChatTurn get() = ChatTurn(role, text)
     override fun toString() = "ChatEntry($id, $role)"
 }
@@ -110,6 +113,9 @@ class ChatController(
 ) {
     private val runner = AiRunner(actions, post, newKey)
     private val hold = RetryHold(clock)
+
+    /** "Report" on a reply of the assistant. */
+    val report = AiReporter(actions, post, { onChanged() }) { id -> isOpen && entries.any { it.requestId == id } }
 
     /** The last turn sent came from the input (not "Continue"): a refused one goes back into the input (AI-05). */
     private var sentFromInput = false
@@ -395,8 +401,8 @@ class ChatController(
         onChanged()
     }
 
-    private fun append(role: ChatRole, text: String, cutOff: Boolean = false) {
-        val next = items + ChatEntry(nextId++, role, text, cutOff)
+    private fun append(role: ChatRole, text: String, cutOff: Boolean = false, requestId: String? = null) {
+        val next = items + ChatEntry(nextId++, role, text, cutOff, requestId)
         items = if (next.size > MAX_ENTRIES) next.takeLast(MAX_ENTRIES) else next
     }
 
@@ -418,7 +424,7 @@ class ChatController(
         runner.start(request) { outcome ->
             when (outcome) {
                 is AiOutcome.Success -> {
-                    append(ChatRole.ASSISTANT, outcome.result.text, cutOff = outcome.result.truncated)
+                    append(ChatRole.ASSISTANT, outcome.result.text, cutOff = outcome.result.truncated, requestId = outcome.result.requestId)
                     step = ChatStep.Idle
                     lastRequest = null
                 }

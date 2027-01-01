@@ -84,6 +84,9 @@ enum class ToolIcon {
 
     /** The empty and error states (U5.3): a person (signed out) and a fingerprint (the vault's Unlock). */
     PERSON, FINGERPRINT,
+
+    /** Report an AI answer. */
+    FLAG,
 }
 
 object ToolIcons {
@@ -157,6 +160,7 @@ object ToolIcons {
         put(ToolIcon.MAXIMIZE, R.drawable.zk_ic_maximize)
         put(ToolIcon.PERSON, R.drawable.zk_ic_user)
         put(ToolIcon.FINGERPRINT, R.drawable.zk_ic_fingerprint)
+        put(ToolIcon.FLAG, R.drawable.zk_ic_flag)
     }
 
     /** Icons with no equal in the Zekey set that keep their hand-built outline (see [build]). */

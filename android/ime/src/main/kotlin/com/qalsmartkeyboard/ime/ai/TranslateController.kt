@@ -105,6 +105,9 @@ class TranslateController(
     private val onChanged: () -> Unit = {},
 ) {
     private val runner = AiRunner(actions, post, newKey)
+
+    /** "Report" on the shown translation. */
+    val report = AiReporter(actions, post, { onChanged() }) { id -> isOpen && (step as? TranslateStep.Result)?.result?.requestId == id }
     private val hold = RetryHold()
 
     /** The translation language catalogue (ADR 0040): the server's when fetched, else the five keyboard languages. */
@@ -682,6 +685,7 @@ class TranslateController(
         when {
             searching -> stopSearchTyping()
             picker != TranslatePicker.NONE -> closePicker()
+            report.dismiss() -> Unit
             else -> return false
         }
         return true

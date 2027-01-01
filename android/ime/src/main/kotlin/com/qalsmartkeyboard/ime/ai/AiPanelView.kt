@@ -282,6 +282,23 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         })
     }
 
+    // ------------------------------------------------------------------ Report
+
+    /** The report sheet in place of the result and its buttons. */
+    private fun reportStep(ui: AiUi, report: AiReporter) {
+        val sheet = report.sheet ?: return
+        val card = ui.card().apply { addView(ui.reportSheet(sheet, { report.send(it) }, { report.dismiss() })) }
+        body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (6f * d).toInt() })
+    }
+
+    /** "Report", quietly at the end of a result. */
+    private fun reportRow(ui: AiUi, report: AiReporter, requestId: String?) {
+        if (requestId == null) return
+        val row = ui.row(Gravity.END)
+        row.addView(ui.reportButton(report.isReported(requestId)) { report.open(requestId) })
+        body.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
     // ------------------------------------------------------------------ AI Assist
 
     /** Returns the step key and the announcement for a step change. */
@@ -300,8 +317,13 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 "working" to line
             }
             is AiAssistStep.Result -> {
-                assistResult(ui, a, s, buttons)
-                "result" to context.getString(R.string.ai_result_ready)
+                if (a.report.sheet != null) {
+                    reportStep(ui, a.report)
+                    "report" to context.getString(R.string.ai_report_title)
+                } else {
+                    assistResult(ui, a, s, buttons)
+                    "result" to context.getString(R.string.ai_result_ready)
+                }
             }
             is AiAssistStep.Failed -> {
                 failed(ui, s.failure, a.availability, { a.retry() }, { a.backToEdit() }, buttons)
@@ -478,6 +500,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
             body.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         s.result.notes.take(3).forEach { body.addView(ui.label(it, 12f, secondary = true).apply { setPadding(0, (4f * d).toInt(), 0, 0) }) }
+        reportRow(ui, a.report, s.result.requestId)
         notice(ui, a.notice)
         // U2.1 C: labelled actions; Replace text only when the original can be proven, Insert at cursor always.
         if (a.canReplaceSelection || a.canReplaceField || a.canReplaceBeforeCursor) {
@@ -510,8 +533,13 @@ class AiPanelView(context: Context) : LinearLayout(context) {
                 "working" to line
             }
             AiEmailStep.Preview -> {
-                emailPreview(ui, e, buttons)
-                "preview" to context.getString(R.string.ai_email_ready)
+                if (e.report.sheet != null) {
+                    reportStep(ui, e.report)
+                    "report" to context.getString(R.string.ai_report_title)
+                } else {
+                    emailPreview(ui, e, buttons)
+                    "preview" to context.getString(R.string.ai_email_ready)
+                }
             }
             is AiEmailStep.Failed -> {
                 failed(ui, s.failure, e.availability, { e.retry() }, { e.backToCompose() }, buttons)
@@ -688,6 +716,7 @@ class AiPanelView(context: Context) : LinearLayout(context) {
         val fill = e.placeholders
         if (fill.isNotEmpty()) body.addView(ui.label(context.getString(R.string.ai_email_fill_in, fill.joinToString(", ")), 13f, warn = true))
         e.result?.notes?.take(3)?.forEach { body.addView(ui.label(it, 12f, secondary = true)) }
+        reportRow(ui, e.report, e.result?.requestId)
         body.addView(
             ui.chip(context.getString(R.string.ai_email_insert_subject), if (e.insertSubject) AiIcons.CHECK else null, selected = e.insertSubject) { e.toggleInsertSubject() }
                 .apply { (layoutParams as LayoutParams).topMargin = (6f * d).toInt() },

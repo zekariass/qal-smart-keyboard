@@ -273,8 +273,15 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
             transcript.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         val lastAssistant = entries.lastOrNull { it.role == ChatRole.ASSISTANT }
+        val sheet = c.report.sheet
+        var sheetView: View? = null
         for (e in entries) {
             transcript.addView(bubble(ui, c, e, live = e === lastAssistant && e === entries.last()))
+            if (sheet != null && e.requestId == sheet.requestId) {
+                val card = ui.card().apply { addView(ui.reportSheet(sheet, { c.report.send(it) }, { c.report.dismiss() })) }
+                transcript.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4f) })
+                sheetView = card
+            }
         }
         if (c.canContinue) {
             val row = ui.row().apply { setPadding(dp(2f), 0, dp(2f), 0) }
@@ -290,7 +297,14 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
         val moved = entries.size != lastEntryCount || sending != lastSending
         lastEntryCount = entries.size
         lastSending = sending
-        transcriptScroll.post { if (moved) transcriptScroll.fullScroll(View.FOCUS_DOWN) else transcriptScroll.scrollTo(0, keepScroll) }
+        val report = sheetView
+        transcriptScroll.post {
+            when {
+                report != null -> transcriptScroll.scrollTo(0, report.top) // the sheet is seen from its title down
+                moved -> transcriptScroll.fullScroll(View.FOCUS_DOWN)
+                else -> transcriptScroll.scrollTo(0, keepScroll)
+            }
+        }
         val newest = entries.lastOrNull()
         if (newest != null && newest.role == ChatRole.ASSISTANT && newest.id > announcedId) {
             announcedId = newest.id
@@ -323,12 +337,21 @@ class ChatPanelView(context: Context) : LinearLayout(context) {
             userBubbles += text
         } else {
             assistantBubbles += text
-            val actions = ui.row(Gravity.CENTER_VERTICAL or Gravity.END)
+            // Wraps: Copy, Insert and the flag do not fit one line of a 360 dp bubble in every language.
+            // The flag comes last, so that it is the one that moves down.
+            val actions = WrapRow(context)
             val copied = c.notice == AiNotice.COPIED && c.entries.lastOrNull { it.role == ChatRole.ASSISTANT }?.id == e.id
             val copy = ui.button(context.getString(if (copied) R.string.ai_copied else R.string.ai_copy), AiIcons.COPY) { tap { c.copy(e.id) } }
             val insert = ui.button(context.getString(R.string.ai_insert), AiIcons.INSERT, primary = true) { tap { onApplied(c.insert(e.id)) } }
             actions.addView(copy)
             actions.addView(insert)
+            e.requestId?.let { id ->
+                val flag = ui.reportButton(c.report.isReported(id), iconOnly = true) { tap { c.report.open(id) } }
+                flag.minHeight = dp(48f)
+                flag.minimumHeight = dp(48f)
+                (flag.layoutParams as LayoutParams).topMargin = dp(4f) // level with the buttons beside it
+                actions.addView(flag)
+            }
             copyButtons += copy
             insertButtons += insert
             box.addView(actions, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })

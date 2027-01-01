@@ -298,7 +298,13 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
     }
 
     /** The translation: the label ("ENGLISH", "· OUT OF DATE"), the text, Replace / Copy / Translate again; then alternatives and notes. */
-    private fun renderResult(c: TranslateController, r: TranslateStep.Result): String {
+    private fun renderResult(c: TranslateController, r: TranslateStep.Result): String? {
+        val sheet = c.report.sheet
+        if (sheet != null) {
+            // The report sheet in place of the translation; closing it brings the card back as it was.
+            card.addView(AiUi(context, theme).reportSheet(sheet, { c.report.send(it) }, { c.report.dismiss() }, compact = wide))
+            return lastAnnounced
+        }
         val fromClip = r.target is TranslateTarget.Clipboard
         val stale = c.outOfDate
         val langName = AiLanguages.name(r.language)
@@ -363,6 +369,10 @@ class TranslatePanelView(context: Context) : LinearLayout(context) {
                     .also { copyButtonView = it }
             }
             else -> action(context.getString(R.string.ai_replace), primary = true, icon = ToolIcon.CHECK) { onApplied(c.replace()) }.also { replaceButtonView = it }
+        }
+        r.result.requestId?.let { id ->
+            val flag = AiUi(context, theme).reportButton(c.report.isReported(id), iconOnly = true) { tap { c.report.open(id) } }
+            main.addView(flag, LayoutParams(dp(40f), dp(48f)))
         }
         main.addView(button)
         card.addView(main, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
