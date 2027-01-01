@@ -28,7 +28,7 @@
   (`direct` has `Unavailable`). Public key from `qal.revenuecatAndroidKey` (empty = hidden; `sk_`/`atk_` fails the
   build). App user id = backend user id (`sub`) — **to be confirmed by A2**. Shown only when options say
   `STORE_BILLING` with a `REVENUECAT`/`APP_STORE` method. Purchases go to `POST /billing/store-purchases`; the plan comes
-  from the server (also after a RevenueCat webhook). Logs at ERROR, no device-identifier collection; `AD_ID` removed.
+  from the server (also after a RevenueCat webhook). Logs at ERROR, no device-identifier collection by RevenueCat. `AD_ID` is kept: rewarded ads use it through play-services-ads, and it is declared on Google Play (2027-01-01; an earlier library-level removal never took effect in the merged manifest).
 - **Return:** `AiLink.UPGRADE` (keyboard lock badges, "See plans") opens the plans screen; leaving it returns to the
   typing app; in-app openers (themes, privacy, account row) return to their screen.
 
