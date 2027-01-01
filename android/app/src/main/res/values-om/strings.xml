@@ -397,7 +397,7 @@
     <string name="pv_delete_pending_note">Hanga sanatti dhiisuu fi akkaawuntii keessan eeguu dandeessu. Amaloonni AI cufamaniiru.</string>
     <string name="pv_delete_cancel_button">Haquu dhiisaa</string>
     <string name="pv_delete_started">Haquun jalqabeera, kana booda dhiifamuu hin danda\'u.</string>
-    <string name="pv_delete_signed_out_info">Akkaawuntii keessan haquuf ykn haquu gaafattan dhiisuuf seenaa. Yoo akkaawuntii gonkumaa hin qabaanne, sarvarii keenya irratti waa\'ee keessan homtuu hin kuufamu.</string>
+    <string name="pv_delete_signed_out_info">Akkaawuntii keessan haquuf ykn haquu gaafattan dhiisuuf seenaa. Osoo hin seenin meeshaalee AI yoo fayyadamtan, akkaawuntiin keessummaa kireeditii keessan qabata; guyyoota 90f itti hin fayyadamne yoo ta\'e ofumaan haqama.</string>
 
     <string name="pv_hours">%1$d sa\'a</string>
     <string name="pv_minutes">%1$d daq</string>

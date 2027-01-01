@@ -396,7 +396,7 @@
     <string name="pv_delete_pending_note">እስከዚያ ድረስ መሰረዙን ሰርዘው መለያዎን ማቆየት ይችላሉ። የAI ባህሪያት ጠፍተዋል።</string>
     <string name="pv_delete_cancel_button">መሰረዙን ይሰርዙ</string>
     <string name="pv_delete_started">መሰረዙ ተጀምሯል፣ ከአሁን በኋላ ሊሰረዝ አይችልም።</string>
-    <string name="pv_delete_signed_out_info">መለያዎን ለመሰረዝ ወይም የጠየቁትን መሰረዝ ለመሰረዝ ይግቡ። መለያ ኖሮዎት የማያውቅ ከሆነ በአገልጋዮቻችን ላይ ስለእርስዎ የተቀመጠ ምንም ነገር የለም።</string>
+    <string name="pv_delete_signed_out_info">መለያዎን ለመሰረዝ ወይም የጠየቁትን መሰረዝ ለመሰረዝ ይግቡ። ሳይገቡ የAI መሣሪያዎችን ከተጠቀሙ፣ ክሬዲቶችዎን የያዘ የእንግዳ መለያ አለ፤ ለ90 ቀናት ጥቅም ላይ ካልዋለ በራስ-ሰር ይሰረዛል።</string>
 
     <string name="pv_hours">%1$d ሰዓት</string>
     <string name="pv_minutes">%1$d ደቂቃ</string>

@@ -194,6 +194,14 @@ qal:
     enabled: ${QAL_RETENTION_ENABLED:true}
     cron: ${QAL_RETENTION_CRON:0 0 3 * * *}
     batch-size: ${QAL_RETENTION_BATCH_SIZE:1000}
+    # Unused guest accounts (ADR 0020): a guest never merged into an account and without any session activity for the
+    # period is deleted through the normal account deletion (ADR 0015: data keys shredded, every module's rows purged,
+    # financial records kept pseudonymised). Guests with a payment, store purchase, subscription or paid credits are
+    # never deleted. enabled=false keeps every guest.
+    inactive-guests:
+      enabled: ${QAL_RETENTION_INACTIVE_GUESTS_ENABLED:true}
+    periods:
+      inactive-guest-accounts: ${QAL_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS:90d}
   # AI provider SPI (B5.1, ADR 0014). The mock and the WireMock-shaped HTTP adapter are for development only (refused
   # under prod/production/staging). Real vendors (ADR 0007 D46, ADR 0023): OpenAI and Google Cloud Translation; each
   # adapter exists only when its key is set, and keys come from the environment only. Their ai_providers rows (V19) stay

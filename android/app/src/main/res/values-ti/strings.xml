@@ -397,7 +397,7 @@
     <string name="pv_delete_pending_note">ክሳብ ሽዑ ሰሪዝኩም ኣካውንትኩም ክትዕቅቡ ትኽእሉ ኢኹም። ባህርያት AI ጠፊኦም ኣለዉ።</string>
     <string name="pv_delete_cancel_button">ምድምሳስ ሰርዙ</string>
     <string name="pv_delete_started">ምድምሳስ ጀሚሩ፣ ድሕሪ ሕጂ ክስረዝ ኣይክእልን።</string>
-    <string name="pv_delete_signed_out_info">ኣካውንትኩም ንምድምሳስ ወይ ዝሓተትኩምዎ ምድምሳስ ንምስራዝ እተዉ። ኣካውንት ፈጺሙ እንተ ዘይነበረኩም፣ ብዛዕባኹም ኣብ ሰርቨራትና ዝተዓቀበ የለን።</string>
+    <string name="pv_delete_signed_out_info">ኣካውንትኩም ንምድምሳስ ወይ ዝሓተትኩምዎ ምድምሳስ ንምስራዝ እተዉ። ከይኣቶኹም ናይ AI መሳርሒታት እንተ ተጠቒምኩም፣ ክረዲትኩም ዝሓዘ ናይ ጋሻ ኣካውንት ኣሎ፤ ን90 መዓልቲ እንተ ዘይተጠቐምኩምሉ ባዕሉ ይድምሰስ።</string>
 
     <string name="pv_hours">%1$d ሰ</string>
     <string name="pv_minutes">%1$d ደ</string>

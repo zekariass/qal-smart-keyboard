@@ -22,7 +22,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 
 /** Retention (B6.3, ADR 0020): the policy registry, the job and its db-scheduler task. */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(RetentionProperties.class)
+@EnableConfigurationProperties({ RetentionProperties.class, InactiveGuestProperties.class })
 class RetentionConfiguration {
 
 	/** db-scheduler task name of the retention job. */
