@@ -36,18 +36,18 @@ Some values are public and safe to put in the app: the Google web client id, the
 A short map of the pieces, so the rest of this manual makes sense.
 
 ```
- Phone                                  Your VPS (Docker, project "zekey")
- ┌──────────────────────┐              ┌──────────────────────────────────────────┐
- │ Zekey keyboard       │              │ cloudflared ──► server (Java 25)          │
- │  (types offline)     │   HTTPS      │                 │   └─► PostgreSQL 18     │
- │ Zekey app            │ ──► Cloudflare ─(tunnel)──►   │                          │
- │  (settings, account) │              │ cloudflared ──► admin console (Next.js)  │
- └──────────────────────┘              └──────────────────────────────────────────┘
-                                                         │
-          Outside services the server calls:  Google Cloud KMS (master key), ZeptoMail (email codes),
-          SMS Ethiopia, OpenAI and Google Translate (AI), RevenueCat / ArifPay / Chapa (payments),
-          Cloudflare R2 (packs, exports, backups), Sentry (crash reports)
+Phone: Zekey keyboard + Zekey app
+   │  HTTPS
+   ▼
+Cloudflare: api.<your domain>, admin.<your domain>
+   │  tunnel
+   ▼
+Your VPS, Docker project "zekey":
+   cloudflared ─► server (Java 25) ─► PostgreSQL 18
+   cloudflared ─► admin console (Next.js)
 ```
+
+The server also calls: Google Cloud KMS (the master key), ZeptoMail (email codes), SMS Ethiopia, OpenAI and Google Translate (AI), RevenueCat, ArifPay and Chapa (payments), Cloudflare R2 (packs, exports, backups) and Sentry (crash reports).
 
 - **The keyboard** does all typing on the phone, with its word lists built in. It works with no internet. It never talks to the server itself; the app does that for it.
 - **The app** (the companion app) holds settings, the account, themes, the password vault and the AI tools. It talks to the server for sign-in, AI, sync, payments and downloads.
