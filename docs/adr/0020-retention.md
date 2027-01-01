@@ -51,7 +51,7 @@ A db-scheduler `RecurringTask` `privacy-retention` (cron `qal.retention.cron`, d
   `qal.retention.skipped{rule}`, timer `qal.retention.run`. Logs: rule code and row count.
 - Rules run in participant order: platform 50, privacy 100, AI 300, usage 400, languages 500, administration 600,
   module-less tables 800, identity 900 (the consents of a deleted account go before its tombstone row, so the counts are
-  accurate).
+  accurate), inactive guests 950 (D6).
 
 ### D3. The table
 
@@ -65,6 +65,7 @@ period counts from; a row is due when that column is **strictly older** than `no
 | `password-reset-tokens` | `password_reset_tokens` | identity | 24 h after `expires_at` | delete | **UNDEFINED** (V1 note 10; no writer yet) |
 | `user-sessions` | `user_sessions`, whole token families | identity | 30 days after the family's last `expires_at` | delete | **UNDEFINED** |
 | `merged-guest-accounts` | `users` rows with status `MERGED` (+ cascade: sessions, devices, consents, counters, ...) | identity | 30 days after the merge (`updated_at`) | delete unless a RESTRICT FK points at it | SD 19.2 "life of account + 30 days", ADR 0010 |
+| `inactive-guest-accounts` | `ACTIVE` guest accounts never merged and unused (D6) | privacy | **90 days** after the last session activity | **deleted through the account deletion** (ADR 0015); never a guest with a payment, store purchase, subscription or paid credits | owner decision 2027-01-01 (SD 19.2 gives none for guests) |
 | `deleted-account-tombstones` | anonymised `users` rows, status `DELETED` (+ cascade: `user_deletion_requests`, key records) | identity | 30 days after `deleted_at` | delete unless a RESTRICT FK points at it (financial rows keep it) | SD 19.2, ADR 0015, ADR 0007 D1 |
 | `user-consents-deleted-accounts` | `user_consents` of `DELETED` accounts | privacy | 30 days after `deleted_at` | delete (append-only bypass); a consent a payment mandate points at stays | SD 19.2, ADR 0015 D3 |
 | `user-history-items` | `user_history_items` | privacy | from `expires_at` (the user's 1-365 days; grace 0); favourites have none | delete | SD 11.7, 19.2 |
@@ -133,6 +134,50 @@ column `user_dictionary_sync_state.tombstone_floor` (V16) to the highest `sync_v
   account deletion; the 7-day bucket lifecycle of SD 8.1 / D39 is the backstop (a row delete cannot delete a file); the
   row purge (30 days after the link expires) only removes the record. Voice rows whose audio object still exists are never
   purged for the same reason.
+
+### D6. Unused guest accounts (added 2027-01-01)
+Opening the keyboard's AI tools while signed out creates a `GUEST` account (SD 9.1) without asking: it holds the free trial
+credits, rewarded-ad theme unlocks and synced settings. Until now only merged guests had a rule, so a guest that was never
+merged stayed forever. Rule `inactive-guest-accounts` (`InactiveGuestRetention`, privacy, order 950):
+
+- **"Unused"** is measured on sessions, because nothing reaches the server without one: every call needs an access token
+  of at most 15 minutes, and a new token is only issued by rotating the refresh token, which stamps the old session row
+  (`last_used_at`, `rotated_at`) and inserts a new one (`created_at`). The last activity is the newest of those three over
+  the guest's sessions and of `users.created_at` / `users.last_login_at`. AI requests, usage, settings sync and ad rewards
+  all run inside a session. With the defaults a session family stays 90 days after its last use (60-day refresh token,
+  then `user-sessions` 30 days later), so sessions alone suffice; because both periods are configurable, two durable
+  records count too: `user_devices.last_seen_at` and the guest's credit ledger (`ai_credit_transactions.created_at`,
+  every AI use and grant, but not `EXPIRY` rows, which a sweep writes without the guest). A guest is due when the newest
+  of all these is strictly older than `now - period`; the period is 90 days, longer than the 60-day refresh token, so a
+  due guest can no longer be signed in to anyway (there is no resume, ADR 0008).
+- **Reuse of the account deletion, not a second purge.** The rule deletes no table itself. For each due guest it makes
+  the same request a person makes (`DeletionRequestService.scheduleInactiveGuest`: `DELETION_PENDING`, every session
+  family ended, a `user_deletion_requests` row `SCHEDULED` and due at once, no grace period, event
+  `privacy.account.deletion_requested` with `reason: INACTIVE_GUEST`). The ADR 0015 executor then closes the account,
+  crypto-shreds its data keys, runs every `UserDeletionParticipant` and anonymises the row; `deleted-account-tombstones`
+  removes the row after 30 days unless a RESTRICT row keeps it. So the legal retention is the one of every deletion:
+  the credit ledger, reward sessions, consents and audit rows stay pseudonymised on the anonymised id.
+- **Never deleted** (the guest simply stays): a row in any table that references the account with `ON DELETE RESTRICT`
+  (payment orders, mandates, attempts, store purchases, subscriptions; read from `pg_constraint`, so a later billing table
+  is respected), except the free-tier tables `ai_credit_accounts`, `reward_sessions` and `user_theme_entitlements`, which
+  get narrower checks instead: a credit lot that is not free (anything but `GRANT`, `PROMOTION`, `REWARDED_AD`, `REFUND`,
+  or a lot tied to a payment order or store purchase), a credit transaction tied to a payment, a theme unlocked by a
+  subscription. Also never: an open deletion request, or an account that is not an `ACTIVE`, unmerged guest. Guests
+  cannot buy today (`OrderService` and `StorePurchases` answer `GUEST_NOT_ALLOWED`, and the app asks a guest to sign in
+  first), but a store webhook names any existing account, so the check is kept as a safety net.
+- **A merge in progress is never cut.** There is no stored "pending merge": the merge (or upgrade in place) runs inside
+  the sign-in transaction, holding the guest row lock (`FOR NO KEY UPDATE`). The rule locks candidates the same way with
+  `SKIP LOCKED`, so a guest being merged is skipped; afterwards it is `MERGED` or `REGISTERED` and no longer matches. Under
+  the lock every candidate is checked again, so a refresh or a purchase committed meanwhile keeps the guest.
+- **Batches**: up to `qal.retention.batch-size` guests per transaction, like every rule. Safe to re-run: a scheduled guest
+  is `DELETION_PENDING` and no longer matches. Log line per batch: how many were scheduled and how many were skipped.
+- **Configuration**: `qal.retention.periods.inactive-guest-accounts` (default `90d`,
+  `QAL_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS`) and the switch `qal.retention.inactive-guests.enabled` (default
+  `true`, `QAL_RETENTION_INACTIVE_GUESTS_ENABLED`); with `false` the rule stays in the registry and keeps every guest.
+- `InactiveGuestRetentionIT` is the done-when: an idle guest goes the whole deletion path (keys shredded, personal rows
+  gone, credit ledger kept), active guests and the period boundary stay, guests with an order, a store purchase, a
+  subscription, purchased or adjusted credits stay, a locked guest is skipped, re-runs change nothing, the switch works,
+  and merged guests still go by `merged-guest-accounts`.
 
 ## Consequences
 - **V16 migration**: `user_dictionary_sync_state.tombstone_floor` (+ CHECK) and purge indexes (`user_sessions.expires_at`,

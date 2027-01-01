@@ -42,6 +42,8 @@ class DeletionRequestService {
 	static final String REQUESTED_EVENT = "privacy.account.deletion_requested";
 	static final String CANCELLED_EVENT = "privacy.account.deletion_cancelled";
 	static final String CANCELLED_BY_USER = "USER_CANCELLED";
+	/** {@code reason} of a {@value #REQUESTED_EVENT} the retention job made for an unused guest. */
+	static final String INACTIVE_GUEST = "INACTIVE_GUEST";
 
 	private final JdbcClient jdbc;
 	private final TransactionTemplate tx;
@@ -103,6 +105,39 @@ class DeletionRequestService {
 		log.info("Account {} requested deletion {}; purge scheduled for {}", userId, created.id(),
 				created.scheduledPurgeAt());
 		return created;
+	}
+
+	/**
+	 * Retention of unused guests ({@link InactiveGuestRetention}, ADR 0020): the same request as {@link #request}, made
+	 * by the system for an {@code ACTIVE} guest and due at once (no grace period: nobody can be told, and the guest has
+	 * been unused for months). The account becomes {@code DELETION_PENDING}, every session family ends, and the
+	 * {@link DeletionExecutor} carries the deletion out on its next run exactly like a person's own request. Joins the
+	 * caller's transaction; the caller holds the {@code users} row lock.
+	 *
+	 * @return whether a deletion was scheduled; {@code false} when the account is no longer an {@code ACTIVE} account
+	 *         (nothing changed)
+	 */
+	boolean scheduleInactiveGuest(UUID userId, Instant now) {
+		Boolean scheduled = tx.execute(status -> {
+			if (accounts.requestDeletion(userId, null, now) != AccountDeletion.RequestOutcome.STARTED) {
+				return false;
+			}
+			UUID id = UUID.randomUUID();
+			jdbc.sql("""
+					INSERT INTO user_deletion_requests (id, user_id, request_status, requested_at, scheduled_purge_at,
+					                                    updated_at)
+					VALUES (:id, :user, 'SCHEDULED', :now, :now, :now)
+					""").param("id", id).param("user", userId).param("now", Timestamp.from(now)).update();
+			outbox.publish("user", userId.toString(), REQUESTED_EVENT, Map.of("requestId", id.toString(), "userId",
+					userId.toString(), "scheduledPurgeAt", now.toString(), "reason", INACTIVE_GUEST));
+			return true;
+		});
+		if (Boolean.TRUE.equals(scheduled)) {
+			entitlements.invalidate(userId);
+			count("inactive_guest");
+			return true;
+		}
+		return false;
 	}
 
 	/**

@@ -369,7 +369,7 @@
     <string name="pv_delete_pending_note">حتى ذلك الحين يمكنك الإلغاء والاحتفاظ بحسابك. ميزات الذكاء الاصطناعي متوقفة.</string>
     <string name="pv_delete_cancel_button">إلغاء الحذف</string>
     <string name="pv_delete_started">بدأ الحذف ولم يعد من الممكن إلغاؤه.</string>
-    <string name="pv_delete_signed_out_info">سجّل الدخول لحذف حسابك أو لإلغاء حذف طلبته. إذا لم يكن لديك حساب قط، فلا شيء مخزّن عنك على خوادمنا.</string>
+    <string name="pv_delete_signed_out_info">سجّل الدخول لحذف حسابك أو لإلغاء حذف طلبته. إذا استخدمت أدوات الذكاء الاصطناعي دون تسجيل الدخول، فإن حساب ضيف يحتفظ برصيدك، ويُحذف تلقائيًا بعد 90 يومًا دون استخدام.</string>
     <string name="pv_hours">%1$d س</string>
     <string name="pv_minutes">%1$d د</string>
     <string name="pv_seconds">%1$d ث</string>

@@ -399,7 +399,7 @@
     <string name="pv_delete_pending_note">Until then you can cancel and keep your account. AI features are switched off.</string>
     <string name="pv_delete_cancel_button">Cancel deletion</string>
     <string name="pv_delete_started">The deletion has started and can no longer be cancelled.</string>
-    <string name="pv_delete_signed_out_info">Sign in to delete your account or to cancel a deletion you asked for. If you never had an account, nothing is stored about you on our servers.</string>
+    <string name="pv_delete_signed_out_info">Sign in to delete your account or to cancel a deletion you asked for. If you used AI tools without signing in, a guest account holds your credits; it is deleted automatically after 90 days without use.</string>
 
     <string name="pv_hours">%1$d h</string>
     <string name="pv_minutes">%1$d min</string>
