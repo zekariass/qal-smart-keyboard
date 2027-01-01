@@ -69,7 +69,7 @@ The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a 
 
 1. Create a free account at cloudflare.com and add your domain.
 2. At your domain registrar, replace the nameservers with the two Cloudflare gives you. This can take up to 24 hours.
-3. You do not add an address for `api` or `admin` by hand: the tunnel does it in "Deploying the server on your VPS", step 1. You also need no certificate on the server; Cloudflare handles HTTPS.
+3. You do not add an address for `api`, `admin` or the bare domain by hand: the tunnel does it in "Deploying the server on your VPS", step 1. You also need no certificate on the server; Cloudflare handles HTTPS.
 4. In **SSL/TLS → Overview**, choose **Full (strict)**.
 5. In **Network**, turn **IP Geolocation** on. This adds `CF-IPCountry` to every request.
 6. Make the edge secret: a random string of at least 24 characters, for example from `openssl rand -base64 32`. Keep it with your other secrets.
@@ -83,9 +83,10 @@ The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a 
 | `QAL_GEO_EDGE_SECRET` | the edge secret from step 6 (at least 24 characters in production) |
 | `QAL_GEO_TRUSTED_PROXIES` | leave empty: through the tunnel, requests come from the tunnel container, not from Cloudflare's addresses, so the edge secret is the check |
 | `QAL_PUBLIC_BASE_URL` | `https://api.<your domain>`, used for payment callback addresses |
+| `QAL_PUBLIC_CONTACT_EMAIL` | a public address for privacy questions, for example `privacy@<your domain>`; shown on the home, privacy, terms and account deletion pages |
 | `QAL_BILLING_MIN_COUNTRY_CONFIDENCE` | leave at the default `MEDIUM` |
 
-The app also sends the phone's network and SIM country as hints. Hints alone never unlock a country. The server never stores or logs an IP address.
+The app also sends the phone's network and SIM country as hints. Hints alone never unlock a country. The server keeps the IP address only with sign-in codes (deleted 24 hours after the code expires) and sign-in sessions (deleted 30 days after the session ends), for security.
 
 ## Server hosting and settings
 
@@ -196,6 +197,8 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Email | `QAL_EMAIL_PROVIDER`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS`, `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`, `QAL_EMAIL_VERIFICATION_REQUIRED` |
 | SMS | `QAL_SMS_PROVIDER`, `QAL_SMS_ETHIOPIA_API_KEY` |
 | Guest trial | `QAL_PLAY_INTEGRITY_ENABLED`, `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE`, `QAL_PLAY_INTEGRITY_CERT_DIGESTS` |
+| Guest cleanup | `QAL_RETENTION_INACTIVE_GUESTS_ENABLED` (default `true`; `false` keeps every guest), `QAL_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS` (default `90d`) |
+| Public pages | `QAL_PUBLIC_CONTACT_EMAIL` |
 | AI | `QAL_OPENAI_API_KEY`, `QAL_OPENAI_MODEL`, `QAL_OPENAI_REASONING_EFFORT`, `QAL_GOOGLE_TRANSLATE_API_KEY` |
 | Country | `QAL_GEO_EDGE_SECRET`, `QAL_GEO_TRUSTED_PROXIES` |
 | Payments | `QAL_BILLING_ENVIRONMENT`, `QAL_PUBLIC_BASE_URL`, `ARIFPAY_SECRET_KEY`, `QAL_ARIFPAY_WEBHOOK_SECRET`, `QAL_ARIFPAY_ENVIRONMENT`, `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `QAL_CHAPA_ENVIRONMENT`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `QAL_REVENUECAT_ENVIRONMENT` |
@@ -225,10 +228,11 @@ Do these once, in order. Steps 1 and 2 are on the Cloudflare website, step 3 is 
 **1. Create the Cloudflare Tunnel.**
 1. In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel**, choose **Cloudflared**, name it `zekey`.
 2. On the install page, do not run the command it shows. Copy only the **token** (the long text after `--token`). It is a secret.
-3. Add two **public hostnames**:
+3. Add three **public hostnames**:
     - `api.<your domain>` → type **HTTP**, URL `server:8080`
     - `admin.<your domain>` → type **HTTP**, URL `admin:3000`
-4. Save. Cloudflare adds the `api` and `admin` addresses to your DNS itself. The tunnel shows "Down" until step 10; that is expected.
+    - `<your domain>` (leave the subdomain empty) → type **HTTP**, URL `server:8080`. This serves the home page, `/privacy`, `/terms` and `/delete-account`.
+4. Save. Cloudflare adds the `api`, `admin` and bare-domain addresses to your DNS itself. If the bare domain already points somewhere else (for example a ZEY Drive site), the tunnel cannot take it: use `www.<your domain>` instead and read that address wherever this manual says `https://<your domain>/...`. The tunnel shows "Down" until step 10; that is expected.
 
 **2. Create the R2 buckets.** In Cloudflare, **R2 → Create bucket**, three times: `zekey-packs`, `zekey-exports` and `zekey-backups`. On `zekey-exports`, add a lifecycle rule that deletes objects after 7 days. Then **R2 → Manage API tokens → Create**, twice, each with **Object Read & Write**:
 - `zekey-server`, limited to `zekey-packs` and `zekey-exports`. Its keys go into all the `QAL_PACKS_S3_*` and `QAL_EXPORTS_S3_*` settings (the read and the write pack settings can use the same keys).
@@ -353,7 +357,7 @@ These are made in the admin console and take effect at once, without a new versi
 
 ## Day-to-day running
 
-**Backups.** Every night the database is backed up, locked with your backup key, kept on the VPS (the last 7) and copied to the `zekey-backups` bucket. Every deploy also makes one, plus an unlocked "rollback point" that only the VPS keeps (the newest only, in a folder only `zekey` can read), so a rollback works without your backup key. `status.sh` shows the age of the newest; if it is over a day old, look at `/opt/zekey/logs/backup.log`. In R2, add a lifecycle rule on `zekey-backups` that deletes backups after 35 days, so deleted accounts are truly gone from old backups within about a month.
+**Backups.** Every night the database is backed up, locked with your backup key, kept on the VPS (the last 7) and copied to the `zekey-backups` bucket. Every deploy also makes one, plus an unlocked "rollback point" that only the VPS keeps (the newest only, in a folder only `zekey` can read), so a rollback works without your backup key. `status.sh` shows the age of the newest; if it is over a day old, look at `/opt/zekey/logs/backup.log`. In R2, add a lifecycle rule on `zekey-backups` that deletes backups after 30 days, so deleted accounts are truly gone from old backups within 30 days (the account deletion page promises this).
 
 **Test a restore once a month.** It takes five minutes and is the only proof the backups work. Copy your backup key to the VPS for the test only, then delete it. From your computer: `scp zekey-backup-key.txt <you>@<VPS address>:/tmp/`. Then on the VPS:
 
@@ -563,6 +567,8 @@ Two limits stop one person from making endless guests:
 
 Change the four numbers at any time, with no new release, in **admin console → Platform → Guest trial**: verified credits, basic credits, basic guests per connection, and the daily pool. Each change is written to the audit log.
 
+**Unused guests are deleted.** A guest that never signs in to a real account and is not used for 90 days is deleted, the same way as an account whose owner asks for deletion. Guests that ever paid, or hold bought credits or a subscription, are never deleted. It is on by default; the settings are in the "Guest cleanup" row of "All server settings by area". On the first night after launch, every guest already idle for 90 days is deleted in one go, so the server is busy for a while.
+
 A rough guide: most AI actions (a rewrite, a translation) cost one credit; AI chat costs 2 a turn. If AI costs you too much, lower the basic credits or the daily pool first. If many people in one school or office share a connection and complain, raise the per-connection number.
 
 ## Payments
@@ -741,11 +747,11 @@ A check of the code against Google's rules (31 December 2026) found these. Each 
 
 | Problem | Why Play cares | Who |
 | --- | --- | --- |
-| The privacy policy and terms links in the app still point to `zekeysmartkeyboard.example` | Play needs a real privacy policy URL; the release build also refuses to finish | You publish both pages on your domain (I can draft them); then the two links in `strings.xml` change |
-| No web page to ask for account deletion | Apps with accounts must offer deletion in the app (Zekey has it) **and** on the web | I can add a simple page on your domain |
-| The advertising ID is sent, although the code says it is removed (the ads library adds it back) | The Advertising ID declaration and Data safety must say so | Your choice: declare it (simplest; rewarded ads work better) or really remove it |
-| No way to report an offensive AI answer inside the app | Play's AI-Generated Content policy requires in-app reporting | I can add a Report button on AI results |
-| Opening the AI tools quietly creates a guest account, yet the Privacy screen says "nothing is stored about you"; unused guest accounts are never deleted | Data safety and the privacy policy must match what happens | I can fix the wording and delete unused guest accounts after a set time (your choice how long) |
+| The privacy policy and terms links in the app still point to `zekeysmartkeyboard.example` | Play needs a real privacy policy URL; the release build also refuses to finish | **Pages done** (PR #32): the server serves `https://<your domain>/privacy` and `/terms` with draft text. You fill in the `[brackets]` (your name, address, contact, law) in `backend/src/main/resources/public-pages/privacy.html` and `terms.html`, ideally with a lawyer's read, and ship a release. Then tell me your domain and I change the two links in `strings.xml` |
+| No web page to ask for account deletion | Apps with accounts must offer deletion in the app (Zekey has it) **and** on the web | **Done** (PR #32): `https://<your domain>/delete-account`. People sign in with their phone code or email and password, then ask for deletion or cancel it. Google accounts and guests are told to use the app |
+| The advertising ID is sent, although the code said it was removed (the ads library adds it back) | The Advertising ID declaration and Data safety must say so | **Decided: keep and declare it** (PR #29). Answer **Yes** in App content → Advertising ID |
+| No way to report an offensive AI answer inside the app | Play's AI-Generated Content policy requires in-app reporting | **Done** (PR #30): every AI answer has a Report button (a flag in chat and Translate) |
+| Opening the AI tools quietly creates a guest account, yet the Privacy screen said "nothing is stored about you"; unused guest accounts were never deleted | Data safety and the privacy policy must match what happens | **Done** (PR #31): the wording now explains guest accounts, and guests unused for 90 days are deleted |
 | OpenAI keeps requests for up to 30 days for abuse checks (no zero-retention agreement yet) | You must not claim "not stored" for AI text | Say it in the privacy policy; optionally ask OpenAI for zero retention |
 | Crash reports may store the sender's IP address in Sentry | Data safety lists crash reports as "no personal data" only if IPs are off | You: in Sentry, project **Settings → Security & Privacy → Prevent Storing of IP Addresses** |
 
@@ -764,7 +770,7 @@ In Play Console, **Grow users → Store presence → Store listings → Default 
 | Tablet screenshots | The 3 in `docs/store/screenshots-2026-12/tablet/` |
 | Category | **Tools** |
 | Contact email | A public address for support (not your private Gmail) |
-| Website | `https://<your domain>` |
+| Website | `https://<your domain>` (a small home page with links to the three pages below) |
 | Privacy policy | `https://<your domain>/privacy` |
 
 **Full description, draft** (edit freely; keep the privacy paragraph true):
@@ -802,7 +808,7 @@ From the check of the code. "Shared" means sent to another company for its own u
 **General questions:**
 - Does the app collect or share any of the required user data types? **Yes.**
 - Is all user data encrypted in transit? **Yes** (the app allows HTTPS only).
-- Do you provide a way for users to request that their data is deleted? **Yes**, in the app (**Settings → Privacy & data → Delete account**) and on the web link.
+- Do you provide a way for users to request that their data is deleted? **Yes**, in the app (**Settings → Privacy & data → Delete my account**) and on the web link.
 
 **Data types.** Everything not listed here: **not collected** (precise location, contacts, calendar, photos, audio, files, SMS, health, financial info other than purchases, web browsing, search history).
 
@@ -819,7 +825,7 @@ From the check of the code. "Shared" means sent to another company for its own u
 | Installed apps (only apps you made a translation rule for) | Yes | No | App functionality | Optional |
 | Other user-generated content (text sent to AI tools, synced dictionary words, opt-in drawing backup and AI history) | Yes | No | App functionality | Optional |
 | Other actions (synced settings, consents, theme unlocks) | Yes | No | App functionality | Optional |
-| App interactions (AI usage counts, no text; ad views) | Yes | Yes (ads) | App functionality, Fraud prevention, Advertising, Analytics | Optional |
+| App interactions (AI usage counts and reports of AI answers, no text; ad views) | Yes | Yes (ads) | App functionality, Fraud prevention, Advertising, Analytics | Optional |
 | Crash logs | Yes | Yes (ads) | Analytics, App functionality | Optional |
 | Diagnostics | Yes | Yes (ads) | Analytics, App functionality | Optional |
 | Device or other IDs (installation ID, Play Integrity check, advertising ID) | Yes | Yes (ads) | Fraud prevention, Account management, App functionality, Advertising, Analytics | Optional |
@@ -855,7 +861,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 **Accounts and domain**
 
 - [ ] Domain on Cloudflare, SSL Full (strict), IP Geolocation on
-- [ ] Cloudflare Tunnel `zekey` with `api` and `admin` hostnames, showing "Healthy"
+- [ ] Cloudflare Tunnel `zekey` with `api`, `admin` and bare-domain hostnames, showing "Healthy"
 - [ ] Edge-secret header rule in Cloudflare
 - [ ] Play Console developer account, app created, payments profile set
 - [ ] Privacy policy published on your domain and linked in Play and the OAuth consent screen
@@ -868,7 +874,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] The three GitHub packages made public after the first release
 - [ ] First deploy green; `https://api.<your domain>/actuator/health` says `UP`
 - [ ] Nightly backup running, copied to R2, and one `restore.sh --test` passed; backup key stored offline too
-- [ ] Language-pack, export and backup buckets created, with the 7-day and 35-day lifecycle rules
+- [ ] Language-pack, export and backup buckets created, with the 7-day and 30-day lifecycle rules
 - [ ] Sign-in, entitlement, OTP and pack-signing keys generated and kept with your other secrets
 - [ ] `SPRING_PROFILES_ACTIVE=prod`; `QAL_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
 - [ ] `QAL_GEO_EDGE_SECRET` and `QAL_PUBLIC_BASE_URL` set
@@ -916,7 +922,9 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Google Play submission**
 
-- [ ] The blockers in "Submitting to Google Play" fixed (privacy and terms pages, deletion page, advertising ID, AI report button, guest accounts, Sentry IPs)
+- [ ] `[brackets]` in the privacy policy and terms filled in, `QAL_PUBLIC_CONTACT_EMAIL` set, and `https://<your domain>/`, `/privacy`, `/terms` and `/delete-account` open in a browser
+- [ ] The two links in `strings.xml` point to your domain (tell me the domain)
+- [ ] Sentry set to not store IP addresses
 - [ ] Store listing complete: icon, feature graphic, screenshots, descriptions
 - [ ] Every App content item ticked, Data safety as in the table
 - [ ] Reviewer test account with a plan on the real server
