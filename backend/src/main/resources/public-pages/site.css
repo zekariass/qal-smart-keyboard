@@ -88,3 +88,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 [hidden] { display: none !important; }
 footer { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1rem; font-size: 0.9rem; color: var(--muted); }
 footer a { margin-right: 1rem; }
+table { border-collapse: collapse; width: 100%; margin: 0.8rem 0 1.2rem; font-size: 0.95rem; }
+th, td { text-align: start; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+th { background: var(--card); }

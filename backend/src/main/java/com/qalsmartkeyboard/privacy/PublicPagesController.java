@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 
 /**
  * The public web pages Google Play asks for, served by the server itself so no separate website is needed:
+ a small home page at {@code /} (what the store listing's "Website" field and the OAuth consent screen point at),
  * {@code /privacy}, {@code /terms} and {@code /delete-account}, plus the two files they share
  * ({@code /assets/site.css}, {@code /assets/delete-account.js}). Anonymous and GET only
  * ({@code identity.security.ApiPaths.PUBLIC_PAGES}); nothing else of the server becomes public.
@@ -51,6 +52,7 @@ class PublicPagesController {
 	private record Page(byte[] body, MediaType type) {
 	}
 
+	private final Page home;
 	private final Page privacy;
 	private final Page terms;
 	private final Page deleteAccount;
@@ -60,11 +62,17 @@ class PublicPagesController {
 	PublicPagesController(PublicPagesProperties properties, DeletionProperties deletion) {
 		Map<String, String> values = Map.of("contact", contact(properties.contactEmail()), "deletionWindow",
 				duration(deletion.gracePeriod()));
+		this.home = html("index.html", values);
 		this.privacy = html("privacy.html", values);
 		this.terms = html("terms.html", values);
 		this.deleteAccount = html("delete-account.html", values);
 		this.css = new Page(read("site.css").getBytes(StandardCharsets.UTF_8), CSS);
 		this.script = new Page(read("delete-account.js").getBytes(StandardCharsets.UTF_8), JAVASCRIPT);
+	}
+
+	@GetMapping("/")
+	ResponseEntity<byte[]> home() {
+		return serve(home);
 	}
 
 	@GetMapping("/privacy")

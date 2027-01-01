@@ -81,25 +81,33 @@ class PublicPagesIT {
 	// ---------------------------------------------------------------- pages
 
 	@ParameterizedTest
-	@CsvSource({ "/privacy, Privacy policy", "/terms, Terms of use", "/delete-account, Delete your Zekey account" })
+	@CsvSource({ "/, Zekey Smart Keyboard", "/privacy, Privacy policy", "/terms, Terms of use", "/delete-account, Delete your Zekey account" })
 	void pagesAreHtmlWithStrictSecurityHeaders(String path, String heading) throws Exception {
 		String body = page(get(path)).andExpect(content().contentType("text/html;charset=UTF-8"))
 				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		// links to other sites are fine; nothing may be loaded from one
+		String loaded = body.replaceAll("<a href=\"https://[^\"<>]+\">", "<a>");
 		assertThat(body).startsWith("<!DOCTYPE html>").contains("<h1>" + heading + "</h1>")
 				.contains("<a href=\"mailto:privacy@example.com\">privacy@example.com</a>")
 				.contains("<link rel=\"stylesheet\" href=\"/assets/site.css\">")
 				// placeholders filled, editing notes removed, nothing inline the CSP would block
 				.doesNotContain("{{").doesNotContain("<!--").doesNotContain("<style").doesNotContain("style=\"")
-				.doesNotContain("http://").doesNotContain("https://");
+				.doesNotContain("http://");
+		assertThat(loaded).doesNotContain("https://");
 		assertThat(body.replace("<script src=\"/assets/delete-account.js\" defer></script>", "")).doesNotContain("<script");
 	}
 
 	@Test
-	void privacyAndTermsAreMarkedAsPlaceholders() throws Exception {
-		for (String path : List.of("/privacy", "/terms")) {
-			assertThat(page(get(path)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8))
-					.contains("This page is being written.");
-		}
+	void privacyAndTermsCarryTheTextAndTheServerValues() throws Exception {
+		String privacy = page(get("/privacy")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)
+				.replaceAll("\\s+", " ");
+		assertThat(privacy).contains("What you type stays on your phone.")
+				.contains("Deletion takes effect after 14 days").contains("deleted automatically after 90 days")
+				.contains("<a href=\"/delete-account\">our account deletion page</a>");
+		String terms = page(get("/terms")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)
+				.replaceAll("\\s+", " ");
+		assertThat(terms).contains("Check it before you send or rely on it").contains("<strong>Report</strong>")
+				.contains("<a href=\"/privacy\">our privacy policy</a>");
 	}
 
 	@Test
@@ -142,7 +150,7 @@ class PublicPagesIT {
 	// ---------------------------------------------------------------- nothing else became public
 
 	@ParameterizedTest
-	@ValueSource(strings = { "/", "/index.html", "/privacy.html", "/privacy/", "/privacy/x", "/terms.html",
+	@ValueSource(strings = { "/index.html", "/privacy.html", "/privacy/", "/privacy/x", "/terms.html",
 			"/delete-account/", "/delete-account.html", "/delete-account.js", "/site.css", "/assets", "/assets/",
 			"/assets/other.css", "/assets/site.css.map", "/public-pages/privacy.html", "/public-pages/delete-account.js",
 			"/static/privacy.html", "/api/v1/me", "/api/v1/me/deletion-request", "/admin/v1/guest-trial/settings",

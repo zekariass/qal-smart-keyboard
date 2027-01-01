@@ -70,13 +70,13 @@ class ApiSecurityComponentsTest {
 	/** The public pages are exact GET paths: no other method, no neighbouring path, no folder. */
 	@Test
 	void publicPagesMatchOnlyTheirOwnGetPaths() {
-		for (String path : new String[] { "/privacy", "/terms", "/delete-account", "/assets/site.css",
+		for (String path : new String[] { "/", "/privacy", "/terms", "/delete-account", "/assets/site.css",
 				"/assets/delete-account.js" }) {
 			assertThat(ApiPaths.PUBLIC_PAGES.matches(new MockHttpServletRequest("GET", path))).as(path).isTrue();
 			assertThat(ApiPaths.PUBLIC_PAGES.matches(new MockHttpServletRequest("POST", path))).as("POST " + path)
 					.isFalse();
 		}
-		for (String path : new String[] { "/", "/privacy/", "/privacy.html", "/privacy/x", "/assets", "/assets/",
+		for (String path : new String[] { "/index.html", "/privacy/", "/privacy.html", "/privacy/x", "/assets", "/assets/",
 				"/assets/x.css", "/delete-account.js", "/api/v1/me" }) {
 			assertThat(ApiPaths.PUBLIC_PAGES.matches(new MockHttpServletRequest("GET", path))).as(path).isFalse();
 		}

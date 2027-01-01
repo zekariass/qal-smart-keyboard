@@ -26,9 +26,79 @@
 <header class="site"><div>Zekey</div></header>
 <main>
 <h1>Privacy policy</h1>
-<p class="notice"><strong>This page is being written.</strong> The full privacy policy will be published here.</p>
-<p>Questions about your data: {{contact}}.</p>
-<p>To delete your account and its data, see <a href="/delete-account">Delete your Zekey account</a>.</p>
+<p>Last updated: [date you publish it]</p>
+<p>Zekey Smart Keyboard ("Zekey") is a keyboard and companion app for Android, provided by [your name or business name], [city, country] ("we"). Contact: {{contact}}.</p>
+<h2>In short</h2>
+<ul>
+<li><strong>What you type stays on your phone.</strong> The keyboard never sends your typing anywhere.</li>
+<li>Text leaves your phone only when <strong>you</strong> tap an AI tool, and then only that text.</li>
+<li>You can use Zekey without an account. If you make one, you can export or delete it at any time.</li>
+<li>We do not sell your data.</li>
+</ul>
+<h2>What happens to your data, feature by feature</h2>
+<p><strong>Typing.</strong> Suggestions and word learning run on your phone. Words the keyboard learns are stored encrypted on your phone. It never learns from password fields, incognito fields or apps that ask keyboards not to learn. If you have an account and turn on <strong>dictionary sync</strong>, your personal words are copied to our server so your other phones get them.</p>
+<p><strong>Voice typing.</strong> Voice typing uses your phone's own speech recognition service (for example Google's). Zekey never receives or stores the audio. The speech service's own privacy policy applies to it.</p>
+<p><strong>AI tools</strong> (fix grammar, translate, rewrite, tone, email writer, chat, smart replies, and others). When you tap one, the text you chose is sent to our server and on to our AI provider: OpenAI, or Google Cloud Translation for some translations. The reply comes back to your phone.</p>
+<ul>
+<li>We do not keep the text by default. An encrypted copy of the answer is kept for up to 10 minutes, so a reply lost on a bad connection can be sent again.</li>
+<li>If you turn on <strong>AI history</strong>, your requests and answers are kept, encrypted, for the period you choose (1 to 365 days, 30 by default). Items you mark as favourites stay until you delete them.</li>
+<li>OpenAI may keep requests for up to 30 days to detect abuse, and then deletes them. OpenAI does not use them to train its models.</li>
+<li>If you <strong>report</strong> an answer, we receive the reason you picked and the request it belongs to, not your text or the answer. Reports are kept for 13 months.</li>
+<li>For 13 months we keep usage counts for each AI request (which tool, how many characters, whether it worked), without any of the text. We use them for credits, limits and abuse prevention.</li>
+</ul>
+<p><strong>Account.</strong> You can sign in with a phone number (we send a code by SMS), an email address (we send a code by email), or Google. We keep the phone number or email, the name you give or your Google name, and an account ID.</p>
+<p><strong>Guest use.</strong> If you use AI tools without signing in, we create a guest account. It holds your free credits and is identified by a random installation ID. We also use Google Play's check that the app is genuine, to set the free-trial size. A guest account is deleted automatically after 90 days without use.</p>
+<p><strong>Sync.</strong> With a session, your settings are copied to our server so they follow you to a new phone: typing languages and modes, theme, numerals, haptics and similar. So are your consents and theme unlocks. Rules you make for particular apps are stored with the app's name hashed.</p>
+<p><strong>Password manager.</strong> Your vault is encrypted on your phone with a key only you hold (end-to-end encryption). We store it but cannot read it. We also store each phone's model name, so you can tell your devices apart.</p>
+<p><strong>Drawing backup</strong> (if you turn it on). Your drawings are stored encrypted on our server, with a key we manage.</p>
+<p><strong>Purchases.</strong> Subscriptions and credit packs are bought through Google Play (handled with RevenueCat) or, in Ethiopia, through Chapa or ArifPay. We receive the purchase record, never your card or bank details. We keep purchase records for 10 years, as accounting and tax law requires. After an account is deleted, they are kept without your name, phone or email.</p>
+<p><strong>Ads.</strong> Some themes are unlocked by watching a rewarded ad, shown by Google AdMob. When you watch one, Google collects your advertising ID, your approximate location from your IP address, and information about the ad and your device. It uses them for advertising and analytics, under <a href="https://policies.google.com/privacy">Google's privacy policy</a>. Where the law requires it, you are asked for consent first. You can reset or delete your advertising ID in your phone's settings.</p>
+<p><strong>Crash reports.</strong> If the app crashes, a report goes to Sentry, our error-tracking service. It holds the error, the app version and the phone model, and never what you typed. You can turn crash reports off in <strong>Settings</strong>.</p>
+<p><strong>Country and security.</strong> Our network provider (Cloudflare) tells our server which country you are connecting from. We use it to show the right prices and payment methods. Your app may also tell us your phone network's and SIM card's country. For security, we record the IP address used for sign-in codes (deleted 24 hours after the code expires) and for each sign-in session (deleted 30 days after the session ends).</p>
+<h2>Who processes your data for us</h2>
+<p>We use these providers to run Zekey. They may use your data only to provide their service to us.</p>
+<table>
+<tr><th>Provider</th><th>What for</th></tr>
+<tr><td>OVHcloud</td><td>Hosting our server ([country of the data centre])</td></tr>
+<tr><td>Cloudflare</td><td>Network and security in front of our server; file storage for language packs, data exports and backups</td></tr>
+<tr><td>Google Cloud</td><td>Encryption key management; translation (Cloud Translation); Play Integrity</td></tr>
+<tr><td>OpenAI</td><td>AI tools</td></tr>
+<tr><td>ZeptoMail (Zoho)</td><td>Sending email codes</td></tr>
+<tr><td>SMS Ethiopia</td><td>Sending SMS codes</td></tr>
+<tr><td>Google Play, RevenueCat</td><td>In-app purchases</td></tr>
+<tr><td>Chapa, ArifPay</td><td>Payments in Ethiopia</td></tr>
+<tr><td>Sentry</td><td>Crash reports</td></tr>
+<tr><td>Google AdMob</td><td>Rewarded ads (Google is an independent controller for ads data)</td></tr>
+</table>
+<p>Some of these providers process data outside your country, including in the European Union and the United States. [Add the legal basis for transfers that applies to you, e.g. standard contractual clauses.]</p>
+<h2>How long we keep data</h2>
+<ul>
+<li>Until you delete your account, unless stated otherwise above.</li>
+<li>Guest accounts: 90 days after last use.</li>
+<li>AI usage counts (no text): 13 months.</li>
+<li>Purchase records: 10 years, without your identity after deletion.</li>
+<li>Audit records of administrative actions: 2 years for security events, 7 years for financial ones.</li>
+<li>Server logs: 30 days.</li>
+<li>Encrypted database backups: replaced within 30 days, so copies there are gone by then.</li>
+</ul>
+<h2>Your choices and rights</h2>
+<p>In the app, under <strong>Settings → Privacy &amp; data</strong>, you can:</p>
+<ul>
+<li>download a copy of your data (export);</li>
+<li>delete your AI history;</li>
+<li>withdraw consents;</li>
+<li>delete your account.</li>
+</ul>
+<p>You can also ask for account deletion on the web at <a href="/delete-account">our account deletion page</a>. Deletion takes effect after {{deletionWindow}}, so you can change your mind; after that your data is erased, apart from the records the law makes us keep (above).</p>
+<p>You may also have rights to access, correct or object to the use of your data under the law where you live, including Ethiopia's Personal Data Protection Proclamation (No. 1321/2024). Write to {{contact}}. You may also complain to your data protection authority.</p>
+<h2>Children</h2>
+<p>Zekey is not meant for children under 13, or under the age of digital consent where you live if that is higher. Creating an account asks you to confirm your age.</p>
+<h2>Security</h2>
+<p>All connections use HTTPS. Stored personal data on our server is encrypted with a key for each user, and that key is protected by Google Cloud's key management. No system is perfectly secure. If a breach affects you, we will tell you as the law requires.</p>
+<h2>Changes</h2>
+<p>If we change this policy, we will update the date above, and tell you in the app for important changes.</p>
+<h2>Contact</h2>
+<p>[Your name or business name], [postal address], {{contact}}.</p>
 <footer>
 <a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/delete-account">Delete your account</a>
 </footer>
