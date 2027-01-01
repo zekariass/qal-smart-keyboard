@@ -4,6 +4,7 @@ import com.qalsmartkeyboard.data.KeyboardSettings
 import com.qalsmartkeyboard.data.NumeralStyle
 import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.shape
 import com.qalsmartkeyboard.ime.KeyboardShapes.Companion.withShape
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Bridges the settings store (A1.5) to the controller: the enabled languages and every other
@@ -115,28 +116,45 @@ class SettingsPreferences(
     /**
      * U2.9: the keyboard shape per orientation, saved from the Layout panel and the one-handed rail like the values above: the
      * keyboard uses the new shape at once, the store answers a moment later. U5.5: several quick changes are all in flight
-     * at once; the store answering with one of them (an earlier one landing first) keeps the newest in force. Dropped when
-     * the newest has landed, or when the stored value becomes something none of them wrote (the app changed it meanwhile).
+     * at once, and the store may run them in any order (they are launched on a thread pool). So each write saves the newest
+     * shape at the moment it runs, not the one of its own tap: whichever runs last leaves the newest on disk. The newest stays
+     * in force until every write has run and the store shows it; a store still showing an older write, or the value before
+     * them, never shows over it (also when a tap goes back to that value: Floating, One-handed, Floating). Dropped early only
+     * when the stored value becomes something none of them wrote (the app changed it meanwhile).
      */
-    private class PendingShapes(val base: KeyboardShape, val writes: MutableList<KeyboardShape>)
+    private class PendingShapes(val base: KeyboardShape) {
+        /** Every shape chosen while pending (main thread only). */
+        val writes = ArrayList<KeyboardShape>()
+
+        /** The newest choice; read by the writes when they run, on the store's thread. */
+        @Volatile var newest: KeyboardShape = base
+
+        /** Writes launched but not yet run. */
+        val unsaved = AtomicInteger()
+    }
 
     private val pendingShape = HashMap<Boolean, PendingShapes>()
 
     override fun keyboardShape(landscape: Boolean): KeyboardShape {
         val stored = settings().shape(landscape)
         val pending = pendingShape[landscape] ?: return stored
-        val newest = pending.writes.last()
-        if (stored == newest || (stored != pending.base && stored !in pending.writes)) {
+        val saved = pending.unsaved.get() <= 0 && stored == pending.newest
+        if (saved || (stored != pending.base && stored !in pending.writes)) {
             pendingShape.remove(landscape)
             return stored
         }
-        return newest
+        return pending.newest
     }
 
     override fun setKeyboardShape(landscape: Boolean, shape: KeyboardShape) {
         if (keyboardShape(landscape) == shape) return
-        val pending = pendingShape.getOrPut(landscape) { PendingShapes(settings().shape(landscape), ArrayList()) }
+        val pending = pendingShape.getOrPut(landscape) { PendingShapes(settings().shape(landscape)) }
         pending.writes += shape
-        saveSettings { it.withShape(landscape, shape) }
+        pending.newest = shape
+        pending.unsaved.incrementAndGet()
+        saveSettings {
+            pending.unsaved.decrementAndGet()
+            it.withShape(landscape, pending.newest)
+        }
     }
 }
