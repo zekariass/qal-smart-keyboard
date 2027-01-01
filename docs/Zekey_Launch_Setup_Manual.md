@@ -727,6 +727,127 @@ The local server uses a fake phone check for guests, fake AI unless an OpenAI ke
 - [ ] Reset password by email.
 - [ ] Switch **Settings → App language** to each language once, Arabic included; the screens should read naturally and nothing should be cut off.
 
+## Submitting to Google Play
+
+The first public release takes about three to four weeks, mostly waiting: fix the blockers below, fill in the Play Console, run an internal test, run the 14-day closed test Google requires for personal accounts, then apply for production and wait for review. Later updates skip all of this and follow "Shipping an app update (Google Play)".
+
+```
+Fix blockers ─► Store listing + App content ─► Internal test ─► Closed test, 12+ testers, 14 days ─► Apply for production ─► Review (up to 7 days) ─► Staged rollout
+```
+
+### Fix these first
+
+A check of the code against Google's rules (31 December 2026) found these. Each would make the Play forms untrue or break a Play rule, so they come before anything else.
+
+| Problem | Why Play cares | Who |
+| --- | --- | --- |
+| The privacy policy and terms links in the app still point to `zekeysmartkeyboard.example` | Play needs a real privacy policy URL; the release build also refuses to finish | You publish both pages on your domain (I can draft them); then the two links in `strings.xml` change |
+| No web page to ask for account deletion | Apps with accounts must offer deletion in the app (Zekey has it) **and** on the web | I can add a simple page on your domain |
+| The advertising ID is sent, although the code says it is removed (the ads library adds it back) | The Advertising ID declaration and Data safety must say so | Your choice: declare it (simplest; rewarded ads work better) or really remove it |
+| No way to report an offensive AI answer inside the app | Play's AI-Generated Content policy requires in-app reporting | I can add a Report button on AI results |
+| Opening the AI tools quietly creates a guest account, yet the Privacy screen says "nothing is stored about you"; unused guest accounts are never deleted | Data safety and the privacy policy must match what happens | I can fix the wording and delete unused guest accounts after a set time (your choice how long) |
+| OpenAI keeps requests for up to 30 days for abuse checks (no zero-retention agreement yet) | You must not claim "not stored" for AI text | Say it in the privacy policy; optionally ask OpenAI for zero retention |
+| Crash reports may store the sender's IP address in Sentry | Data safety lists crash reports as "no personal data" only if IPs are off | You: in Sentry, project **Settings → Security & Privacy → Prevent Storing of IP Addresses** |
+
+### 1. Store listing
+
+In Play Console, **Grow users → Store presence → Store listings → Default store listing**.
+
+| Field | What to put |
+| --- | --- |
+| App name (30 characters) | `Zekey Smart Keyboard` |
+| Short description (80) | `Type Amharic, Tigrinya and Afaan Oromoo phonetically. Offline, private, with AI.` |
+| Full description (4,000) | Draft below |
+| App icon | 512 × 512 PNG, no transparency: export the launcher icon from the Figma file |
+| Feature graphic | 1024 × 500 PNG or JPG, no text near the edges: make it in Figma from the Home screen and the logo |
+| Phone screenshots | The 5 in `docs/store/screenshots-2026-12/phone/` (at least 2 needed); add an AI result and the sign-in screen from a run against the real server if you like |
+| Tablet screenshots | The 3 in `docs/store/screenshots-2026-12/tablet/` |
+| Category | **Tools** |
+| Contact email | A public address for support (not your private Gmail) |
+| Website | `https://<your domain>` |
+| Privacy policy | `https://<your domain>/privacy` |
+
+**Full description, draft** (edit freely; keep the privacy paragraph true):
+
+> Zekey is a keyboard for Amharic (አማርኛ), Tigrinya (ትግርኛ), Afaan Oromoo, Arabic and English.
+>
+> Type the way you speak: write "selam" and get ሰላም. Or use the ሀለመ layout to pick each fidel directly. Ethiopic numerals, punctuation and word suggestions are built in, and everything works offline.
+>
+> Optional AI tools fix grammar, translate, change the tone, write emails and answer in a chat, right inside the keyboard. They run only when you tap them.
+>
+> Also: themes, a floating and one-handed keyboard, a split keyboard on tablets, voice typing, a clipboard, and a password manager protected by end-to-end encryption.
+>
+> Your typing stays on your phone. The keyboard never sends what you type. Only text you choose to send to an AI tool leaves the phone, to Zekey's server and its AI provider. You can delete your account and data at any time in the app or at <your domain>/delete-account.
+
+Google shows a warning when anyone turns on a new keyboard ("this keyboard may be able to collect all the text you type"). That is normal for every keyboard; the privacy paragraph above is there to answer it.
+
+### 2. App content
+
+In Play Console, **Policy and programs → App content**. Fill in every item; Play will not review the app until they all show a tick.
+
+- **Privacy policy:** the URL above.
+- **Ads:** Yes, the app contains ads (rewarded ads for themes).
+- **App access:** "All or some functionality is restricted". Give the reviewers a test account: an email address and password on the real server, with a plan, so they can reach AI, the vault and paid themes. Ask me before you submit and I will set one up.
+- **Content rating:** answer the questionnaire honestly. Choose the **Utility, Productivity, Communication or other** category. Answer **yes** where it asks whether the app has AI-generated content or lets users create content, and **no** to violence, sexual content, gambling and drugs.
+- **Target audience:** 13 and over (13–15, 16–17, 18 and over). Not under 13: Zekey is not made for children, and choosing an under-13 age group brings the Families rules.
+- **Advertising ID:** if you keep it (see the blockers), **Yes**, for **Advertising or marketing** and **Analytics**.
+- **Data safety:** the next section.
+- **Government app, financial features, health, news:** No, none.
+- **Account deletion:** in the Data safety form, the web link `https://<your domain>/delete-account`.
+
+### 3. Data safety answers
+
+From the check of the code. "Shared" means sent to another company for its own use: here only the ads library (AdMob) counts. OpenAI, Google Translate, Sentry, RevenueCat, ZeptoMail, SMS Ethiopia, Chapa, ArifPay and Cloudflare work for Zekey under contract, so Play treats them as service providers, not sharing (this needs their data processing agreements in place before launch).
+
+**General questions:**
+- Does the app collect or share any of the required user data types? **Yes.**
+- Is all user data encrypted in transit? **Yes** (the app allows HTTPS only).
+- Do you provide a way for users to request that their data is deleted? **Yes**, in the app (**Settings → Privacy & data → Delete account**) and on the web link.
+
+**Data types.** Everything not listed here: **not collected** (precise location, contacts, calendar, photos, audio, files, SMS, health, financial info other than purchases, web browsing, search history).
+
+| Data type | Collected | Shared | Purposes | Required or optional |
+| --- | --- | --- | --- | --- |
+| Approximate location (the country, from the network) | Yes | Yes (ads) | App functionality, Fraud prevention, Advertising | Optional |
+| Name | Yes | No | Account management, App functionality | Optional |
+| Email address | Yes | No | Account management, App functionality, Fraud prevention | Optional |
+| User IDs | Yes | No | Account management, App functionality, Fraud prevention | Optional |
+| Phone number | Yes | No | Account management, Fraud prevention | Optional |
+| Purchase history | Yes | No | App functionality, Account management, Fraud prevention | Optional |
+| Emails (the email writer: the email you answer and your draft) | Yes | No | App functionality | Optional |
+| Other in-app messages (AI chat, smart replies) | Yes | No | App functionality | Optional |
+| Installed apps (only apps you made a translation rule for) | Yes | No | App functionality | Optional |
+| Other user-generated content (text sent to AI tools, synced dictionary words, opt-in drawing backup and AI history) | Yes | No | App functionality | Optional |
+| Other actions (synced settings, consents, theme unlocks) | Yes | No | App functionality | Optional |
+| App interactions (AI usage counts, no text; ad views) | Yes | Yes (ads) | App functionality, Fraud prevention, Advertising, Analytics | Optional |
+| Crash logs | Yes | Yes (ads) | Analytics, App functionality | Optional |
+| Diagnostics | Yes | Yes (ads) | Analytics, App functionality | Optional |
+| Device or other IDs (installation ID, Play Integrity check, advertising ID) | Yes | Yes (ads) | Fraud prevention, Account management, App functionality, Advertising, Analytics | Optional |
+
+For every type, "Is this data processed ephemerally?" is **No**. The password vault is not declared: it is end-to-end encrypted, so Zekey cannot read it, which Play exempts.
+
+### 4. Internal test, then the closed test
+
+Google makes new personal developer accounts prove the app with real testers before it can go public: **at least 12 testers, opted in for 14 days in a row**. Production stays locked until then.
+
+1. **Internal test first** (no waiting time): **Testing → Internal testing**, upload the release `.aab`, add your own account, install from the Play link and try every flow in "What to try".
+2. **Create the closed test:** **Testing → Closed testing → Create track**. Add testers by email list or a Google Group. Invite **15 to 20 people**, not 12: if anyone leaves, the 14 days start again.
+3. **Send them the opt-in link** (the track's **Testers** tab). Each tester opens it on their phone, taps **Become a tester**, then installs Zekey from the Play Store. Ask them to really use it (type, try an AI tool) and to send feedback through the Play Store listing.
+4. **Wait 14 days.** The dashboard counts the days and opted-in testers. Fix what testers find and upload new builds to the same track meanwhile.
+
+Friends, family and colleagues who use Android are the usual testers. They need a Google account and Android; they do not need to know anything about apps.
+
+### 5. Apply for production and the review
+
+1. When the dashboard allows it, **Dashboard → Apply for production**. Google asks how you found testers, what feedback came back and what you changed; answer in a few plain sentences.
+2. Google reviews the application, usually in **7 days or less**.
+3. After approval: **Production → Create new release**, the same bundle, **countries and regions** (start with Ethiopia and the countries where Ethiopian and Eritrean communities live, or all countries), and a **staged rollout** as in "Shipping an app update (Google Play)".
+4. The app itself is then reviewed once more, usually within a few days.
+
+**If Google rejects something**, Play Console shows it under **Policy and programs → Policy status**, and an email names the policy. Fix it, upload a new build if needed, and resubmit. If you think the reviewer is wrong, the same page has **Appeal**. Tell me the exact wording and I will help with the fix.
+
+Sources: [App testing requirements for new personal developer accounts](https://support.google.com/googleplay/android-developer/answer/14151465?hl=en), [Account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en), [AI-Generated Content policy](https://support.google.com/googleplay/android-developer/answer/14094294?hl=en), [Target API level requirements](https://support.google.com/googleplay/android-developer/answer/11926878) (Zekey already targets Android 16, API 36, which new apps need from 31 August 2026).
+
 ## Launch checklist
 
 Tick each item before the first real user. The server refuses to start under `prod` while many of them are missing, which is a safety net, not a substitute for this list.
@@ -792,3 +913,12 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] `bundlePlayRelease` builds without a placeholder warning
 - [ ] `versionCode` raised; R8 mapping uploaded to Sentry and a copy kept
 - [ ] Internal testing run of every flow in the previous section, then closed testing, then production
+
+**Google Play submission**
+
+- [ ] The blockers in "Submitting to Google Play" fixed (privacy and terms pages, deletion page, advertising ID, AI report button, guest accounts, Sentry IPs)
+- [ ] Store listing complete: icon, feature graphic, screenshots, descriptions
+- [ ] Every App content item ticked, Data safety as in the table
+- [ ] Reviewer test account with a plan on the real server
+- [ ] Closed test: 12 or more testers opted in for 14 days in a row
+- [ ] Production access approved
