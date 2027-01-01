@@ -53,7 +53,8 @@ class ApiSecurityComponentsTest {
 		for (String[] call : new String[][] { { "POST", "/api/v1/auth/refresh" },
 				{ "POST", "/api/v1/billing/webhooks/CHAPA/main" },
 				{ "POST", "/api/v1/billing/store-notifications/GOOGLE_PLAY" }, { "GET", "/partner/v1/languages" },
-				{ "GET", "/actuator/health" } }) {
+				{ "GET", "/actuator/health" }, { "GET", "/privacy" }, { "GET", "/terms" }, { "GET", "/delete-account" },
+				{ "GET", "/assets/site.css" }, { "GET", "/assets/delete-account.js" } }) {
 			MockHttpServletRequest request = new MockHttpServletRequest(call[0], call[1]);
 			request.addHeader("Authorization", "Bearer abc.def.ghi");
 			assertThat(resolver.resolve(request)).as(call[1]).isNull();
@@ -64,5 +65,20 @@ class ApiSecurityComponentsTest {
 		MockHttpServletRequest protectedCall = new MockHttpServletRequest("GET", "/api/v1/me");
 		protectedCall.addHeader("Authorization", "Bearer abc.def.ghi");
 		assertThat(resolver.resolve(protectedCall)).isEqualTo("abc.def.ghi");
+	}
+
+	/** The public pages are exact GET paths: no other method, no neighbouring path, no folder. */
+	@Test
+	void publicPagesMatchOnlyTheirOwnGetPaths() {
+		for (String path : new String[] { "/privacy", "/terms", "/delete-account", "/assets/site.css",
+				"/assets/delete-account.js" }) {
+			assertThat(ApiPaths.PUBLIC_PAGES.matches(new MockHttpServletRequest("GET", path))).as(path).isTrue();
+			assertThat(ApiPaths.PUBLIC_PAGES.matches(new MockHttpServletRequest("POST", path))).as("POST " + path)
+					.isFalse();
+		}
+		for (String path : new String[] { "/", "/privacy/", "/privacy.html", "/privacy/x", "/assets", "/assets/",
+				"/assets/x.css", "/delete-account.js", "/api/v1/me" }) {
+			assertThat(ApiPaths.PUBLIC_PAGES.matches(new MockHttpServletRequest("GET", path))).as(path).isFalse();
+		}
 	}
 }

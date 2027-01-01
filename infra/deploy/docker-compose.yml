@@ -6,6 +6,7 @@
 #   - Tunnel routes (Cloudflare dashboard -> the tunnel -> Public hostnames):
 #       api.<domain>   -> http://server:8080
 #       admin.<domain> -> http://admin:3000
+#       <domain>       -> http://server:8080   (public pages: /privacy, /terms, /delete-account)
 #
 # Normally driven by deploy.sh / rollback.sh, which pass --env-file and ZEKEY_VERSION. By hand, as the zekey user:
 #   cd /opt/zekey/app/infra/deploy && ZEKEY_VERSION=$(tail -n1 /opt/zekey/versions | cut -f2) \
