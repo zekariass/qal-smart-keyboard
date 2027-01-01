@@ -33,6 +33,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // The container image (admin-web/Dockerfile) sets ADMIN_WEB_STANDALONE=1 to get a self-contained server.js; a plain
+  // `npm run build && npm start` keeps the default output.
+  ...(process.env.ADMIN_WEB_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   poweredByHeader: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

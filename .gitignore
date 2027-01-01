@@ -57,3 +57,10 @@ replay_pid*.log
 
 # Local dev secrets (run-backend-dev.sh); .env.* does not match this name
 infra/scripts/.dev-secrets.env
+
+# Deploy (infra/deploy): real settings, key files and backups never go in git (zekey.env.example is the template)
+infra/deploy/*.env
+infra/deploy/secrets/
+*.dump
+*.dump.age
+*-sa.json

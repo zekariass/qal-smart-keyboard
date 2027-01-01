@@ -1,0 +1,151 @@
+# Zekey production stack for one VPS that also runs another, unrelated app (see README.md in this folder).
+#
+#   - Own Compose project "zekey": containers, networks and volumes are all prefixed zekey_, so nothing collides.
+#   - No service publishes a host port: the other app may own 80/443/5432. Traffic arrives only through the
+#     Cloudflare Tunnel (cloudflared dials out to Cloudflare; nothing listens on the VPS's public address).
+#   - Tunnel routes (Cloudflare dashboard -> the tunnel -> Public hostnames):
+#       api.<domain>   -> http://server:8080
+#       admin.<domain> -> http://admin:3000
+#
+# Normally driven by deploy.sh / rollback.sh, which pass --env-file and ZEKEY_VERSION. By hand, as the zekey user:
+#   cd /opt/zekey/app/infra/deploy && ZEKEY_VERSION=$(tail -n1 /opt/zekey/versions | cut -f2) \
+#     docker compose --env-file /opt/zekey/zekey.env ps
+# Read-only commands also work by project name alone: docker compose -p zekey logs -f server
+name: zekey
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "${ZEKEY_LOG_MAX_SIZE:-20m}"
+    max-file: "${ZEKEY_LOG_MAX_FILES:-5}"
+
+services:
+  postgres:
+    image: ${ZEKEY_POSTGRES_IMAGE:-postgres:18}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: qal
+      POSTGRES_USER: ${ZEKEY_DB_USER:-zekey}
+      POSTGRES_PASSWORD: ${ZEKEY_DB_PASSWORD:?set ZEKEY_DB_PASSWORD in zekey.env}
+    volumes:
+      # postgres:18 keeps its data under /var/lib/postgresql/18/docker; mounting the parent keeps major upgrades
+      # (pg_upgrade --link) possible inside the same volume.
+      - pgdata:/var/lib/postgresql
+    networks: [db]
+    shm_size: 128m
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d qal"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${ZEKEY_POSTGRES_MEMORY:-512M}
+    logging: *logging
+
+  server:
+    image: ${ZEKEY_IMAGE_REPO:?set ZEKEY_IMAGE_REPO in zekey.env}-server:${ZEKEY_VERSION:?ZEKEY_VERSION is set by deploy.sh}
+    build:
+      context: ../../backend
+    restart: unless-stopped
+    env_file:
+      - path: ${ZEKEY_ENV_FILE:-/opt/zekey/zekey.env}
+        required: true
+    environment:
+      SPRING_PROFILES_ACTIVE: ${ZEKEY_SPRING_PROFILES:-prod}
+      SERVER_PORT: "8080"
+      DB_URL: jdbc:postgresql://postgres:5432/qal
+      DB_USER: ${ZEKEY_DB_USER:-zekey}
+      DB_PASSWORD: ${ZEKEY_DB_PASSWORD}
+      # Requests reach the server from the cloudflared container (a private Docker address), never directly from
+      # the client. Tomcat's RemoteIpValve takes the client address from CF-Connecting-IP (set by Cloudflare's edge,
+      # which a client cannot override) when the direct peer is a private address (Spring Boot's default
+      # internal-proxies list: 10/8, 172.16/12, 192.168/16, ...). Without this, every user would share the
+      # cloudflared container's address and the per-address limits (guest trial, sign-in) would lump them together.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER: CF-Connecting-IP
+      # The country header CF-IPCountry is trusted through the edge secret alone (QAL_GEO_EDGE_SECRET, added by a
+      # Cloudflare Transform Rule). The peer-address check must stay off here: after the valve above the "peer" is
+      # the client's own address, so a list of Cloudflare ranges would never match.
+      QAL_GEO_TRUSTED_PROXIES: ""
+      JAVA_OPTS: ${ZEKEY_SERVER_JAVA_OPTS:--XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError}
+    volumes:
+      # Service-account key files (Cloud KMS, Play Integrity). Host folder root:10001 0750, files 0640 (install.sh);
+      # 10001 is the server image's user.
+      - ${ZEKEY_SECRETS_DIR:-/opt/zekey/secrets}:/run/secrets/zekey:ro
+    networks: [db, edge]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 180s
+    deploy:
+      resources:
+        limits:
+          memory: ${ZEKEY_SERVER_MEMORY:-1536M}
+    logging: *logging
+
+  admin:
+    image: ${ZEKEY_IMAGE_REPO}-admin:${ZEKEY_VERSION}
+    build:
+      context: ../../admin-web
+      args:
+        NEXT_PUBLIC_QAL_API_BASE_URL: ${ZEKEY_ADMIN_API_BASE_URL:-}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${ZEKEY_ADMIN_GOOGLE_CLIENT_ID:-}
+    restart: unless-stopped
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${ZEKEY_ADMIN_MEMORY:-256M}
+    logging: *logging
+
+  cloudflared:
+    image: ${ZEKEY_CLOUDFLARED_IMAGE:-cloudflare/cloudflared:2026.12.2}
+    restart: unless-stopped
+    # Remotely managed tunnel: the routes live in the Cloudflare dashboard, the token is the only local setting.
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in zekey.env}
+      TUNNEL_METRICS: 127.0.0.1:20241
+    networks: [edge]
+    depends_on:
+      server:
+        condition: service_started
+      admin:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: ${ZEKEY_CLOUDFLARED_MEMORY:-64M}
+    logging: *logging
+
+networks:
+  # Database traffic only; "internal" = no route to the internet, and only postgres and server are on it.
+  db:
+    internal: true
+  # cloudflared, server, admin. Needs outbound internet (Cloudflare, Google KMS, AI and payment providers).
+  edge: {}
+
+volumes:
+  pgdata: {}

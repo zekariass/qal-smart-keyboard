@@ -1,6 +1,6 @@
 # Zekey launch setup manual
 
-As of 2026-12-30.
+As of 2026-12-31.
 
 ## How to use this manual
 
@@ -9,7 +9,7 @@ This manual lists every outside account and setting Zekey needs before real user
 Set things up in this order. Later steps need values from earlier ones.
 
 1. Domain and Cloudflare. The domain comes first, because email, payment callbacks and the app all point at it.
-2. The server and its database.
+2. The server on your VPS ("Deploying the server on your VPS").
 3. Email codes (ZeptoMail) and SMS codes.
 4. Google sign-in and the Google Play Console.
 5. Payments: RevenueCat and Play billing for most countries, ArifPay and Chapa for Ethiopia.
@@ -19,8 +19,9 @@ Set things up in this order. Later steps need values from earlier ones.
 What you need before you start:
 
 - A domain name you own, for example `zekey.app`.
-- A server host that can run Java 25 and PostgreSQL. A managed database is easier than running your own.
-- S3-compatible file storage for language packs and data exports.
+- Your OVHcloud VPS with Docker, about 2.5 GB of free memory and 10 GB of free disk. Zekey runs next to your other app without touching it.
+- A GitHub account (you have one): GitHub builds each new version and deploys it when you press a button.
+- Cloudflare R2 (or other S3-compatible storage) for language packs, data exports and database backups.
 - A Google account for the Play Console ($25 one-time fee) and Google Cloud.
 - A business or personal account with each payment provider you will use.
 
@@ -30,29 +31,57 @@ A secret is any key, token or password that lets someone act as Zekey. Secrets g
 
 Some values are public and safe to put in the app: the Google web client id, the RevenueCat `goog_` key, the AdMob app id and the Sentry DSN. They still differ per environment, so they go in `android/local.properties`, never in git.
 
+## How Zekey is built
+
+A short map of the pieces, so the rest of this manual makes sense.
+
+```
+Phone: Zekey keyboard + Zekey app
+   │  HTTPS
+   ▼
+Cloudflare: api.<your domain>, admin.<your domain>
+   │  tunnel
+   ▼
+Your VPS, Docker project "zekey":
+   cloudflared ─► server (Java 25) ─► PostgreSQL 18
+   cloudflared ─► admin console (Next.js)
+```
+
+The server also calls: Google Cloud KMS (the master key), ZeptoMail (email codes), SMS Ethiopia, OpenAI and Google Translate (AI), RevenueCat, ArifPay and Chapa (payments), Cloudflare R2 (packs, exports, backups) and Sentry (crash reports).
+
+- **The keyboard** does all typing on the phone, with its word lists built in. It works with no internet. It never talks to the server itself; the app does that for it.
+- **The app** (the companion app) holds settings, the account, themes, the password vault and the AI tools. It talks to the server for sign-in, AI, sync, payments and downloads.
+- **The server** is one Java program. It holds accounts, plans and credits, runs the AI requests, checks purchases and keeps each user's synced data locked with their own key. That key is locked by the master key in Google Cloud KMS.
+- **The database** (PostgreSQL) holds everything the server stores. The server creates and updates its tables itself when it starts.
+- **The admin console** is a website for you only, at `admin.<your domain>`: prices, themes, ads, language packs, guest trial numbers.
+- **Cloudflare** is the front door. Phones reach `api.<your domain>`, Cloudflare passes the request through the tunnel to the server, and adds the country the phone is in (that picks the payment method).
+- **GitHub** holds the code, tests every change, builds each release into ready-to-run images, and deploys them to the VPS when you press Deploy.
+
+The design in full detail is in `docs/Ethiopian_AI_Keyboard_System_Design_v2_0.md`; you do not need it to run Zekey.
+
 ## Domain and Cloudflare
 
 Cloudflare sits in front of the server and tells it which country each request comes from. The server uses that country to pick the payment method: ArifPay or Chapa in Ethiopia, Play billing through RevenueCat everywhere else. Without Cloudflare, every user is treated as "global" and Ethiopian payments never show. The free plan is enough.
 
-The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a secret header) → your server. The server trusts the country header only when the secret header matches, so nobody can fake their country by sending the header themselves.
+The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a secret header) → the tunnel → your server. The server trusts the country header only when the secret header matches, so nobody can fake their country by sending the header themselves.
 
 ### Steps
 
 1. Create a free account at cloudflare.com and add your domain.
 2. At your domain registrar, replace the nameservers with the two Cloudflare gives you. This can take up to 24 hours.
-3. In **DNS**, add an `A` record (or `CNAME`) named `api` that points to your server. Set it to **Proxied** (orange cloud). A grey cloud skips Cloudflare and the country header is lost.
-4. In **SSL/TLS → Overview**, choose **Full (strict)**. The server needs its own valid certificate; a free Cloudflare Origin Certificate works.
+3. You do not add an address for `api` or `admin` by hand: the tunnel does it in "Deploying the server on your VPS", step 1. You also need no certificate on the server; Cloudflare handles HTTPS.
+4. In **SSL/TLS → Overview**, choose **Full (strict)**.
 5. In **Network**, turn **IP Geolocation** on. This adds `CF-IPCountry` to every request.
 6. Make the edge secret: a random string of at least 24 characters, for example from `openssl rand -base64 32`. Keep it with your other secrets.
 7. In **Rules → Transform Rules → Modify Request Header**, create a rule for all requests to `api.<your domain>`: **Set static** header `X-Qal-Edge-Secret` to the edge secret.
-8. On the server's firewall, allow web traffic only from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/), so nobody can reach the server directly.
+8. Nothing to open on the VPS firewall. The tunnel connects out to Cloudflare, so Zekey needs no open port, and nobody can reach it except through Cloudflare.
 
 ### Server settings
 
 | Setting | Value |
 | --- | --- |
 | `QAL_GEO_EDGE_SECRET` | the edge secret from step 6 (at least 24 characters in production) |
-| `QAL_GEO_TRUSTED_PROXIES` | optional: Cloudflare's IP ranges, comma separated. When both are set, both must pass. |
+| `QAL_GEO_TRUSTED_PROXIES` | leave empty: through the tunnel, requests come from the tunnel container, not from Cloudflare's addresses, so the edge secret is the check |
 | `QAL_PUBLIC_BASE_URL` | `https://api.<your domain>`, used for payment callback addresses |
 | `QAL_BILLING_MIN_COUNTRY_CONFIDENCE` | leave at the default `MEDIUM` |
 
@@ -62,7 +91,7 @@ The app also sends the phone's network and SIM country as hints. Hints alone nev
 
 The server is one Java 25 application (Spring Boot) with a PostgreSQL database and S3-compatible file storage. It does not use Redis. It runs with the `prod` profile (`SPRING_PROFILES_ACTIVE=prod`). Under `prod` it refuses to start when a required setting is missing, or when a test-only option is on.
 
-> ⚠️ **Before production: the master key.** Production cannot start until the Google Cloud KMS code (branch `feat/gcp-cloud-kms`) is merged and the key is set up as in "The key vault" below.
+All the settings below go into one file on the VPS, `/opt/zekey/zekey.env`, and key files go into `/opt/zekey/secrets/`. "Deploying the server on your VPS" shows where each goes.
 
 ### The key vault (Google Cloud KMS)
 
@@ -99,7 +128,7 @@ The free allowance (100 keys and 10,000 requests a month) covers only keys made 
 5. Allow it to use this one key, and nothing else: `gcloud kms keys add-iam-policy-binding user-dek --keyring zekey --location LOCATION --project PROJECT_ID --member serviceAccount:zekey-backend@PROJECT_ID.iam.gserviceaccount.com --role roles/cloudkms.cryptoKeyEncrypterDecrypter`.
 6. Give the server its identity, in one of two ways:
     - **Server on Google Cloud Run or Compute Engine (preferred, no key file):** run the server as `zekey-backend@PROJECT_ID.iam.gserviceaccount.com` and set `QAL_CLOUD_KMS_USE_METADATA_SERVER=true`. On Compute Engine the VM also needs the `cloud-platform` access scope.
-    - **Server anywhere else:** make a key file: `gcloud iam service-accounts keys create /secure/path/zekey-kms-sa.json --iam-account zekey-backend@PROJECT_ID.iam.gserviceaccount.com`. Keep it outside the repository, readable only by the server's user, and set `QAL_CLOUD_KMS_CREDENTIALS_FILE` to its path.
+    - **Server anywhere else (your VPS):** make a key file: `gcloud iam service-accounts keys create /secure/path/zekey-kms-sa.json --iam-account zekey-backend@PROJECT_ID.iam.gserviceaccount.com`. Keep it outside the repository, readable only by the server's user, and set `QAL_CLOUD_KMS_CREDENTIALS_FILE` to its path. On your VPS: copy it to `/opt/zekey/secrets/zekey-kms-sa.json` and set the path as the server sees it, `/run/secrets/zekey/zekey-kms-sa.json`.
 7. Print the full key name for the setting below: `gcloud kms keys describe user-dek --keyring zekey --location LOCATION --project PROJECT_ID --format='value(name)'`.
 
 | Setting | Value |
@@ -135,10 +164,14 @@ Never disable or destroy the version marked **Primary** in the console, and neve
 
 ### What to run
 
-- **App server:** any host that runs a Java 25 container or JAR, behind Cloudflare (previous section).
-- **PostgreSQL:** a managed database. The server creates and updates the tables itself (Flyway) on start.
-- **File storage:** two S3 buckets, one for language packs and one for data exports. Cloudflare R2, AWS S3 or similar.
-- **Admin console** (`admin-web`): a Next.js site for you only. Host it on its own subdomain, for example `admin.<your domain>`.
+Everything runs on your VPS in Docker, as one project named `zekey`, separate from your other app:
+
+- **server**: the Java server.
+- **postgres**: its own PostgreSQL 18 database, with its data in a Docker volume. Not shared with your other app, and not open to the internet.
+- **admin**: the admin console, at `admin.<your domain>`.
+- **cloudflared**: the Cloudflare Tunnel that brings requests in.
+
+Each has a memory limit, so Zekey can never take memory your other app needs. File storage stays outside the VPS: two Cloudflare R2 buckets (language packs, data exports) and a third for database backups.
 
 ### Keys to generate once
 
@@ -173,6 +206,185 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Crash reports | `QAL_SENTRY_DSN`, `QAL_SENTRY_ENVIRONMENT` |
 
 Every setting and its default is in `backend/src/main/resources/application.yaml`. The details for each area are in `backend/README.md`.
+
+## Deploying the server on your VPS
+
+**How it works, in plain words.** You never copy code to the VPS or compile anything there. When a version is ready, it gets a version number (a git tag such as `v1.0.0`). GitHub then builds the server and the admin console into ready-to-run packages ("images") and keeps them in GitHub's package store. When you press **Deploy** in GitHub and approve it, GitHub logs in to the VPS and runs one script there. The script downloads the new images, stops the server, backs up the database, starts the new version and checks that it is healthy. Your other app keeps running the whole time.
+
+```
+You:    tag v1.0.0 ─► GitHub builds the images ─► you press Deploy and Approve
+VPS:    download images ─► stop server ─► back up database ─► start new version ─► health check
+```
+
+Merging code never puts it live. Only your Deploy click does.
+
+### One-time setup
+
+Do these once, in order. Steps 1 and 2 are on the Cloudflare website, step 3 is on your computer, steps 4 to 7 are on the VPS (log in with `ssh` as you do for your other app), step 8 connects your computer, the VPS and GitHub, and step 9 is on the GitHub website.
+
+**1. Create the Cloudflare Tunnel.**
+1. In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel**, choose **Cloudflared**, name it `zekey`.
+2. On the install page, do not run the command it shows. Copy only the **token** (the long text after `--token`). It is a secret.
+3. Add two **public hostnames**:
+    - `api.<your domain>` → type **HTTP**, URL `server:8080`
+    - `admin.<your domain>` → type **HTTP**, URL `admin:3000`
+4. Save. Cloudflare adds the `api` and `admin` addresses to your DNS itself. The tunnel shows "Down" until step 10; that is expected.
+
+**2. Create the R2 buckets.** In Cloudflare, **R2 → Create bucket**, three times: `zekey-packs`, `zekey-exports` and `zekey-backups`. On `zekey-exports`, add a lifecycle rule that deletes objects after 7 days. Then **R2 → Manage API tokens → Create**, twice, each with **Object Read & Write**:
+- `zekey-server`, limited to `zekey-packs` and `zekey-exports`. Its keys go into all the `QAL_PACKS_S3_*` and `QAL_EXPORTS_S3_*` settings (the read and the write pack settings can use the same keys).
+- `zekey-backups`, limited to `zekey-backups`. Its keys go into `ZEKEY_BACKUP_S3_ACCESS_KEY` and `ZEKEY_BACKUP_S3_SECRET_KEY`.
+
+For each, note the access key and the secret key. The endpoint is the same for both: `https://<account id>.r2.cloudflarestorage.com`.
+
+**3. Make the backup key pair, on your own computer.** Backups are locked with a key whose secret half never goes on the VPS, so someone who breaks into the VPS cannot read old backups. Install `age` (on Windows: `winget install FiloSottile.age`), then run `age-keygen -o zekey-backup-key.txt`. It prints a line starting `Public key: age1...`. Keep `zekey-backup-key.txt` safe, with a second copy offline (a USB stick in a drawer). Without it, no backup can ever be restored.
+
+**4. Check the VPS has room.** On the VPS run `free -h; df -h /; uname -m; docker --version; docker compose version`. You need about 2.5 GB of memory free ("available"), 10 GB of disk free, `x86_64` from `uname -m` (the images are built for that; tell me if it says `aarch64`), and Docker with the compose plugin. ZEY Drive already uses Docker, so it is probably there.
+
+**5. Get the Zekey files onto the VPS.**
+
+```
+sudo git clone https://github.com/zekariass/qal-smart-keyboard.git /opt/zekey/app
+sudo bash /opt/zekey/app/infra/deploy/install.sh
+```
+
+`install.sh` makes a separate `zekey` user that owns everything under `/opt/zekey`, makes the `secrets` and `backups` folders, and copies the settings template to `/opt/zekey/zekey.env`. It checks Docker but never installs or changes anything your other app uses. The first time, it stops with a list of settings still to fill in; that is expected.
+
+**6. Fill in the settings.** Open `/opt/zekey/zekey.env` (`sudo nano /opt/zekey/zekey.env`). Each line has a short comment, and every value you must fill in says `CHANGE_ME`. The values come from:
+- this step: `ZEKEY_IMAGE_REPO` is `ghcr.io/zekariass/qal-smart-keyboard`; the database password `ZEKEY_DB_PASSWORD` is one you make up now with `openssl rand -base64 24`;
+- step 1 (tunnel token), step 2 (R2 keys) and step 3 (the backup public key, `age1...`, into `ZEKEY_BACKUP_AGE_RECIPIENT`);
+- the earlier sections of this manual: the keys you generated ("Keys to generate once"), Google Cloud KMS, ZeptoMail, SMS, Google sign-in, the admin console, payments, AI and Sentry.
+
+The server will not start under `prod` without SMS Ethiopia, ZeptoMail, the Google client ids and the pack and export buckets, so have those ready. Two typing rules: a key in PEM form (`-----BEGIN ...`) goes on one line, with or without the BEGIN and END lines; and a value that contains a `$` must be put in single quotes (`'like$this'`).
+
+Then copy the key files into `/opt/zekey/secrets/` (the KMS key file `zekey-kms-sa.json`, and the Play Integrity one if you use it) and run `sudo bash /opt/zekey/app/infra/deploy/install.sh` again. It sets the right owner and permissions on the key files, and refuses to go on while a value still says `CHANGE_ME`. Repeat until it says **the settings look complete**.
+
+**7. Turn on nightly backups.** When the settings are complete, `install.sh` prints one line to add with `sudo crontab -u zekey -e`:
+
+```
+30 2 * * * /opt/zekey/app/infra/deploy/backup.sh >> /opt/zekey/logs/backup.log 2>&1
+```
+
+It runs the backup every night at 02:30, before the 03:30 UTC key job. The time is in the VPS's own clock zone; `install.sh` prints that zone, and if it is not UTC, change the `2` to the hour that is 02:30 UTC there.
+
+**8. Make the deploy key and give it to GitHub.** GitHub needs to log in to the VPS to deploy. It gets its own key that can only run the deploy and rollback scripts, nothing else.
+1. On your computer: `ssh-keygen -t ed25519 -f zekey-deploy -C zekey-deploy` (no passphrase). This makes `zekey-deploy` (secret) and `zekey-deploy.pub`.
+2. On the VPS, add the public key for the `zekey` user: `sudo -u zekey nano ~zekey/.ssh/authorized_keys` and paste one line in the form `install.sh` printed at the end, with your `zekey-deploy.pub` content in place of `ssh-ed25519 AAAA...`:
+
+    ```
+    command="/opt/zekey/app/infra/deploy/ssh-gate.sh",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 AAAA... zekey-deploy
+    ```
+
+    The `command=` part is what limits this key: whatever GitHub asks, the VPS only runs deploy, rollback or status. The `zekey` user can control Docker, which is as powerful as the server's administrator, so this limit matters.
+3. Still on your computer: `ssh-keyscan -p <ssh port> <VPS address>` and keep the output (it lets GitHub check it is really your VPS).
+
+**9. Set up GitHub.** In the repository → **Settings**:
+1. **Environments → New environment**, name it `production`. Tick **Required reviewers** and add yourself: every deploy and rollback then waits until you click **Approve**. Under **Deployment branches and tags**, choose **Selected** and allow `main` only.
+2. Still in the `production` environment, **Add environment secret**, five times: `ZEKEY_SSH_KEY` (the whole `zekey-deploy` file from step 8), `ZEKEY_SSH_HOST` (the VPS address), `ZEKEY_SSH_PORT` (usually `22`), `ZEKEY_SSH_USER` (`zekey`) and `ZEKEY_SSH_KNOWN_HOSTS` (the `ssh-keyscan` output). Then delete `zekey-deploy` from your computer, or keep it with your other secrets.
+3. **Secrets and variables → Actions → Variables → New repository variable**, twice: `ZEKEY_API_BASE_URL` = `https://api.<your domain>` and `ZEKEY_GOOGLE_WEB_CLIENT_ID` = the Google web client id (from "Google sign-in"). They are built into the admin console; they are public, not secrets. A new domain later means a new release.
+4. **Rules → Rulesets → New tag ruleset**: target tags matching `v*`, restrict creation, update and deletion to you. A version tag decides what code runs on your VPS, so only you may make one.
+
+**10. The first deploy.** Follow "Shipping a server update" below with the version `v1.0.0`, with one extra step after the Release workflow turns green (first release only): GitHub makes the three new packages private. Open your GitHub profile → **Packages**, and for each of `qal-smart-keyboard-server`, `-admin` and `-tools`: **Package settings → Change visibility → Public**. They hold no secrets. Then run Deploy. The first start takes a minute or two longer, because the server creates all its tables. When it finishes, the tunnel in Cloudflare shows "Healthy".
+
+**11. Check it.** Open `https://api.<your domain>/actuator/health` in a browser: it should say `UP`. Open `https://admin.<your domain>` and sign in. On the VPS, `sudo -u zekey /opt/zekey/app/infra/deploy/status.sh` shows each part, its memory, free disk and the age of the last backup. Then sign up one test account from the release app and check its email code arrives.
+
+If the server refuses to start, the deploy stops, puts the previous version back if there was one, and says so. `sudo -u zekey docker compose -p zekey logs server --tail 80` shows why: look for the last line that starts with `Caused by: java.lang.IllegalStateException`. Under `prod` it names the exact setting that is missing or wrong, for example:
+
+```
+Caused by: java.lang.IllegalStateException: The Cloud KMS service-account key file does not exist or is not readable (qal.crypto.cloud-kms.credentials-file, env QAL_CLOUD_KMS_CREDENTIALS_FILE)
+```
+
+The server stops at the first wrong setting, so fix that one in `/opt/zekey/zekey.env`, deploy again, and repeat if another is named.
+
+### Shipping a server update
+
+The server and the admin console always go out together, as one version.
+
+1. Make sure every change you want is merged into `main` and its checks passed.
+2. Give it a version number. In GitHub, **Releases → Draft a new release → Choose a tag**, type the next number (for example `v1.0.1`), target `main`, and **Publish release**. (Or ask me to tag it.) Use the next number each time: the last part for fixes, the middle part for new features.
+3. Wait for the **Release** workflow in the **Actions** tab to turn green (about 10 minutes). It has built the images.
+4. **Actions → Deploy → Run workflow**, type the version (`v1.0.1`), action `deploy`, **Run**.
+5. GitHub asks for your approval: open the run, **Review deployments → Approve**.
+6. Wait for the run to turn green (about 2 minutes). It has downloaded the new version, backed up the database, started the new version and checked its health. If the health check fails, the script puts the previous version back by itself (and the database too, if the new version had already changed it) and the run turns red.
+7. Open the app once and check the thing you changed.
+
+The server is off for about 30 to 60 seconds while the backup runs and the new version starts. Meanwhile the app shows "can't reach the server" for AI and sync. Typing is never affected. Pick a quiet hour.
+
+To see what is running without changing anything: **Actions → Deploy → Run workflow**, action `status`.
+
+**Old apps keep working.** People update the app at their own pace, so the server must keep working for older app versions. That is how the code is written; for you it means: deploy the server **before** releasing an app version that needs a new server feature.
+
+### Rolling back
+
+If a new version misbehaves:
+
+1. **Actions → Deploy → Run workflow**, action `rollback` (no version needed), **Run**, then approve.
+2. It puts the previous version back, usually in under a minute.
+
+One limit: the database only moves forward. Most updates do not change the database, and the rollback just swaps the version. If the update you are undoing did change it, the rollback stops (the run turns red) and explains. You then choose:
+- **Fix forward** (better): leave the new version running and ship a fixed one.
+- **Go back anyway:** run the rollback again with **restore_backup** ticked. It first saves a copy of the database as it is now, then restores the backup taken just before that update. **Anything users saved after that update (new accounts, purchases, synced data) is then lost.**
+
+By hand on the VPS: `sudo -u zekey /opt/zekey/app/infra/deploy/rollback.sh`, and `rollback.sh --restore-backup` for the second choice. On the VPS it asks you to type `RESTORE` first.
+
+### When GitHub is down
+
+The same scripts run by hand on the VPS:
+
+```
+sudo -u zekey /opt/zekey/app/infra/deploy/deploy.sh v1.0.1
+```
+
+If GitHub's package store is down too, add `--build`. The VPS then builds the images itself, which takes about 10 minutes and uses 1 to 2 GB of memory; ZEY Drive may feel slower meanwhile.
+
+### Shipping an app update (Google Play)
+
+1. If the update needs a new server feature, ship the server update first.
+2. Raise `versionCode` (and `versionName`) in `android/app/build.gradle.kts`.
+3. Build: `cd android && ./gradlew.bat :app:bundlePlayRelease`. Upload the R8 mapping to Sentry ("Readable crash reports from the release app").
+4. In Play Console, **Testing → Internal testing → Create new release**, upload the `.aab`, and install it on your phone from the Play Store link. Try sign-in, typing in each language, AI and one purchase screen.
+5. **Production → Create new release**, same bundle, and choose a **staged rollout** of 10%.
+6. Watch Sentry and the Play Console (crashes, ANRs, ratings) for a day or two. If fine, raise it to 50%, then 100%. If not, **Halt rollout**: nobody new gets it while you fix it. (Play cannot take an update back from phones that already have it; a fixed version with a higher `versionCode` replaces it.)
+
+The keyboard's word lists are built into the app, so new word lists go out as an app update too ("Keyboard word lists").
+
+### Changes that need no deploy
+
+These are made in the admin console and take effect at once, without a new version: prices and plans, themes and which are free, ads and reward rules, guest trial limits, payment providers per country, and language packs (upload, approve by a second admin, publish).
+
+## Day-to-day running
+
+**Backups.** Every night the database is backed up, locked with your backup key, kept on the VPS (the last 7) and copied to the `zekey-backups` bucket. Every deploy also makes one, plus an unlocked "rollback point" that only the VPS keeps (the newest only, in a folder only `zekey` can read), so a rollback works without your backup key. `status.sh` shows the age of the newest; if it is over a day old, look at `/opt/zekey/logs/backup.log`. In R2, add a lifecycle rule on `zekey-backups` that deletes backups after 35 days, so deleted accounts are truly gone from old backups within about a month.
+
+**Test a restore once a month.** It takes five minutes and is the only proof the backups work. Copy your backup key to the VPS for the test only, then delete it. From your computer: `scp zekey-backup-key.txt <you>@<VPS address>:/tmp/`. Then on the VPS:
+
+```
+sudo chown zekey /tmp/zekey-backup-key.txt
+sudo -u zekey ls -t /opt/zekey/backups/          # the newest zekey-*.dump.age is first
+sudo -u zekey /opt/zekey/app/infra/deploy/restore.sh --test /opt/zekey/backups/<newest file> --key /tmp/zekey-backup-key.txt
+sudo rm /tmp/zekey-backup-key.txt
+```
+
+It restores into a throw-away database next to the real one, checks the tables and the number of accounts, and removes it again. Your real data is not touched.
+
+**A real restore** (after a disaster) is the same command without `--test`. It saves a copy of the current database first, then asks you to type `RESTORE`, because it replaces the live database.
+
+**Moving to another server later.** On the new server, do one-time setup steps 4 to 7, copy `/opt/zekey/zekey.env` and `/opt/zekey/secrets/`, restore the newest backup, change `ZEKEY_SSH_HOST` in GitHub, and deploy. Cloudflare follows the tunnel, so the app needs no change.
+
+**What to look at, and where.**
+
+| What | Where |
+| --- | --- |
+| Is everything running, memory, disk, last backup | `sudo -u zekey /opt/zekey/app/infra/deploy/status.sh`, or Actions → Deploy → action `status`. It lists anything wrong at the bottom |
+| Server errors | Sentry, project for the server |
+| The server's log | `sudo -u zekey docker compose -p zekey logs server --since 1h` |
+| App crashes | Sentry (app project) and Play Console → Quality |
+| The tunnel | Cloudflare Zero Trust → Networks → Tunnels (should be "Healthy") |
+| AI spend | OpenAI dashboard (set a monthly limit there) and admin console |
+| The key job after a rotation | "After a key rotation: the re-wrap job" above |
+
+**Disk.** Logs are capped by Docker, and only 7 local backups are kept, so Zekey's disk use grows only with the database. Keep at least 5 GB free on the VPS for both apps; `status.sh` warns below that.
+
+**Security updates.** Keep the VPS's own updates on (Ubuntu or Debian: `sudo apt install unattended-upgrades`). Zekey's own updates come with each new version, which also picks up a patched Java and PostgreSQL image.
 
 ## Email codes with ZeptoMail
 
@@ -521,17 +733,22 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Accounts and domain**
 
-- [ ] Domain on Cloudflare, `api` record proxied, SSL Full (strict), IP Geolocation on
-- [ ] Edge-secret header rule in Cloudflare; server firewall open to Cloudflare only
+- [ ] Domain on Cloudflare, SSL Full (strict), IP Geolocation on
+- [ ] Cloudflare Tunnel `zekey` with `api` and `admin` hostnames, showing "Healthy"
+- [ ] Edge-secret header rule in Cloudflare
 - [ ] Play Console developer account, app created, payments profile set
 - [ ] Privacy policy published on your domain and linked in Play and the OAuth consent screen
 
 **Server**
 
 - [ ] Google Cloud KMS key created and `QAL_KMS_PROVIDER=cloud` set (the code is ready)
-- [ ] Managed PostgreSQL with daily backups, tested restore
-- [ ] Language-pack and export buckets created
-- [ ] Sign-in, entitlement, OTP and pack-signing keys generated and stored in the secrets manager
+- [ ] VPS set up as in "Deploying the server on your VPS"; `/opt/zekey/zekey.env` complete; key files in `/opt/zekey/secrets/` readable only by `zekey`
+- [ ] GitHub `production` environment: you as required reviewer, `main` only, the five `ZEKEY_SSH_*` secrets; the two repository variables; the `v*` tag ruleset
+- [ ] The three GitHub packages made public after the first release
+- [ ] First deploy green; `https://api.<your domain>/actuator/health` says `UP`
+- [ ] Nightly backup running, copied to R2, and one `restore.sh --test` passed; backup key stored offline too
+- [ ] Language-pack, export and backup buckets created, with the 7-day and 35-day lifecycle rules
+- [ ] Sign-in, entitlement, OTP and pack-signing keys generated and kept with your other secrets
 - [ ] `SPRING_PROFILES_ACTIVE=prod`; `QAL_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
 - [ ] `QAL_GEO_EDGE_SECRET` and `QAL_PUBLIC_BASE_URL` set
 - [ ] Admin console on its own subdomain, `QAL_ADMIN_ENABLED=true`, CORS limited to it

@@ -1,0 +1,17 @@
+# Build context of admin-web/Dockerfile.
+node_modules/
+.next/
+out/
+build/
+coverage/
+.env
+.env.*
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.vercel/
+Dockerfile
+.dockerignore
+README.md
+AGENTS.md

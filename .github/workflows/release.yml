@@ -1,0 +1,107 @@
+# Release: builds the Zekey server, admin console and ops-tools images for a version tag and pushes them to GHCR:
+#   ghcr.io/<owner>/<repo>-server:<tag>, -admin:<tag>, -tools:<tag>   (each also tagged sha-<short commit>)
+# Runs on every pushed v* tag, including a tag made by publishing a GitHub Release in the web UI. (A tag pushed by
+# another workflow with GITHUB_TOKEN does not trigger it; start it by hand then.) Deploying is a separate, manual
+# step: the Deploy workflow (deploy.yml).
+#
+# The images are public like the repository and contain no secrets. The admin console's two public build settings
+# come from repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables):
+#   ZEKEY_API_BASE_URL           https://api.<your domain>
+#   ZEKEY_GOOGLE_WEB_CLIENT_ID   the web OAuth client id (<...>.apps.googleusercontent.com)
+# First release only: GitHub creates the three packages as private. Make each one public (package page -> Package
+# settings -> Change visibility), or the VPS cannot pull without a login.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Build and push ${{ matrix.image }} image
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: server
+            context: backend
+          - image: admin
+            context: admin-web
+          - image: tools
+            context: infra/deploy/tools
+    steps:
+      - name: Only tags are released
+        if: github.ref_type != 'tag'
+        run: |
+          echo "::error::Run this workflow on a v* tag (choose the tag in 'Use workflow from'), not on a branch."
+          exit 1
+
+      - name: Admin console build settings
+        if: matrix.image == 'admin'
+        env:
+          API: ${{ vars.ZEKEY_API_BASE_URL }}
+          CLIENT: ${{ vars.ZEKEY_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          [[ "$API" == https://* ]] || { echo "::error::Repository variable ZEKEY_API_BASE_URL must be set to https://api.<your domain>"; exit 1; }
+          [[ -n "$CLIENT" ]] || { echo "::error::Repository variable ZEKEY_GOOGLE_WEB_CLIENT_ID must be set"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        id: meta
+        with:
+          images: ${{ steps.name.outputs.image }}
+          tags: |
+            type=ref,event=tag
+            type=sha,prefix=sha-
+          labels: |
+            org.opencontainers.image.title=zekey-${{ matrix.image }}
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            NEXT_PUBLIC_QAL_API_BASE_URL=${{ matrix.image == 'admin' && vars.ZEKEY_API_BASE_URL || '' }}
+            NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ matrix.image == 'admin' && vars.ZEKEY_GOOGLE_WEB_CLIENT_ID || '' }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          provenance: false
+
+      - name: Summary
+        env:
+          IMAGE: ${{ matrix.image }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### $IMAGE"
+            echo '```'
+            printf '%s\n' "$TAGS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
