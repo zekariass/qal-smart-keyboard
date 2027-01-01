@@ -9,6 +9,7 @@ import com.qalsmartkeyboard.ime.ai.AiCall
 import com.qalsmartkeyboard.ime.ai.AiDestination
 import com.qalsmartkeyboard.ime.ai.AiFailure
 import com.qalsmartkeyboard.ime.ai.AiOutcome
+import com.qalsmartkeyboard.ime.ai.AiReportReason
 import com.qalsmartkeyboard.ime.ai.AiRequest
 import com.qalsmartkeyboard.ime.ai.AiTaskKind
 import com.qalsmartkeyboard.ime.ai.TranslationCatalog
@@ -491,6 +492,31 @@ class ServerAiActions(
         entitlements.recordUsage(request.task.kind, result.remaining, result.resetsAtMs, result.creditBalance)
         return AiOutcome.Success(result)
     }
+
+    /**
+     * `POST /ai/feedback` for an answer the user reported: one attempt on OkHttp's dispatcher, bounded by the call
+     * timeout. Offline, refused or failed all answer false; nothing is kept or retried (sending again replaces the
+     * earlier report on the server, so the user's own second try is safe).
+     */
+    override fun report(requestId: String, reason: AiReportReason, onDone: (Boolean) -> Unit) {
+        if (!connectivity.isOnline()) {
+            onDone(false)
+            return
+        }
+        val call = try {
+            reportClient.newCall(AiWire.report(baseUrl, requestId, reason))
+        } catch (e: RuntimeException) {
+            onDone(false) // a malformed base URL: nothing was sent
+            return
+        }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = onDone(false)
+
+            override fun onResponse(call: Call, response: Response) = response.use { onDone(it.isSuccessful) }
+        })
+    }
+
+    private val reportClient: OkHttpClient by lazy { withTimeout(AiTimeouts.FAST_SECONDS) }
 
     override fun appRuleDestination(packageName: String?): AiDestination? {
         val (profiles, rules) = snapshot

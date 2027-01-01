@@ -1916,6 +1916,10 @@ paths:
         (otherwise 403 `CONSENT_REQUIRED` with `consentCode`, and nothing is stored) and are
         stored encrypted. Without `includeContent` the texts are ignored. Feedback is never used
         to train third-party models.
+
+        This is also the in-app report of an AI answer (Google Play AI-Generated Content): the apps send
+        `rating` `NEGATIVE` with `OFFENSIVE` (offensive or harmful), `WRONG_MEANING` (wrong or misleading)
+        or `OTHER`, and no text.
       requestBody:
         required: true
         content:
@@ -8289,7 +8293,7 @@ components:
           maxItems: 8
           items:
             type: string
-            enum: [WRONG_MEANING, WRONG_TONE, WRONG_GENDER_OR_FORMALITY, UNNATURAL, SPELLING, NAME_CHANGED, WRONG_SCRIPT, TOO_SLOW, OTHER]
+            enum: [WRONG_MEANING, WRONG_TONE, WRONG_GENDER_OR_FORMALITY, UNNATURAL, SPELLING, NAME_CHANGED, WRONG_SCRIPT, TOO_SLOW, OFFENSIVE, OTHER]
         comment: { type: string, maxLength: 1000, description: Requires FEEDBACK_TEXT consent; encrypted. }
         includeContent: { type: boolean, default: false, description: "Attach the input/output text (client-supplied) with FEEDBACK_TEXT consent; without it inputText and outputText are ignored." }
         inputText: { type: string, maxLength: 5000 }

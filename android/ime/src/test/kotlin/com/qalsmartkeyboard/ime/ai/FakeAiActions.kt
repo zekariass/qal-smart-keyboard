@@ -46,6 +46,12 @@ class FakeAiActions : AiActions {
 
     override fun refresh() { refreshCount++ }
 
+    class Reported(val requestId: String, val reason: AiReportReason, val onDone: (Boolean) -> Unit)
+
+    val reports = ArrayList<Reported>()
+
+    override fun report(requestId: String, reason: AiReportReason, onDone: (Boolean) -> Unit) { reports += Reported(requestId, reason, onDone) }
+
     override fun addAvailabilityListener(listener: () -> Unit): AutoCloseable {
         listeners += listener
         return AutoCloseable { listeners -= listener }
@@ -58,5 +64,8 @@ class FakeAiActions : AiActions {
     companion object {
         fun ok(text: String, vararg alternatives: AiAlternative) = AiOutcome.Success(AiResult(text, alternatives.toList()))
         fun fail(f: AiFailure) = AiOutcome.Failure(f)
+
+        /** A success the server named [requestId], so it can be reported. */
+        fun named(text: String, requestId: String = "req-1") = AiOutcome.Success(AiResult(text, requestId = requestId))
     }
 }

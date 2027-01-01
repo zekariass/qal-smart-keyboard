@@ -22,6 +22,7 @@ import com.qalsmartkeyboard.ime.ai.AiEmailTone
 import com.qalsmartkeyboard.ime.ai.AiFailure
 import com.qalsmartkeyboard.ime.ai.AiLink
 import com.qalsmartkeyboard.ime.ai.AiOutcome
+import com.qalsmartkeyboard.ime.ai.AiReportReason
 import com.qalsmartkeyboard.ime.ai.AiRequest
 import com.qalsmartkeyboard.ime.ai.AiResult
 import com.qalsmartkeyboard.ime.ai.AiTask
@@ -54,6 +55,8 @@ class EmailWriterScreenTest {
             return AiCall { cancelled++ }
         }
         override fun refresh() {}
+        val reports = ArrayList<Triple<String, AiReportReason, (Boolean) -> Unit>>()
+        override fun report(requestId: String, reason: AiReportReason, onDone: (Boolean) -> Unit) { reports += Triple(requestId, reason, onDone) }
         override fun addAvailabilityListener(listener: () -> Unit) = AutoCloseable {}
     }
 
@@ -81,6 +84,25 @@ class EmailWriterScreenTest {
     private fun spec(i: Int = actions.submitted.lastIndex) = (actions.submitted[i].first.task as AiTask.Email).spec
 
     private fun field(label: String) = compose.onAllNodes(hasSetTextAction() and hasText(label, substring = true)).onFirst()
+
+    @Test fun theWrittenEmailCanBeReported() {
+        show()
+        model.instructions = "invite the team"
+        compose.onNodeWithText("Generate email").performScrollTo().performClick()
+        actions.submitted.single().second(AiOutcome.Success(AiResult("Hello team", requestId = "req-7")))
+        compose.onNodeWithText("Report").performScrollTo().performClick()
+        compose.onNodeWithText("Report this answer").assertExists()
+        compose.onNodeWithText("Offensive or harmful").performClick()
+        assertEquals("req-7", actions.reports.single().first)
+        assertEquals(AiReportReason.OFFENSIVE, actions.reports.single().second)
+        actions.reports.single().third(false)
+        compose.onNodeWithText("Couldn't send the report. Check your connection and try again.").assertExists()
+        compose.onNodeWithText("Wrong or misleading").performClick()
+        actions.reports.last().third(true)
+        compose.onNodeWithText("Thanks, reported").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Reported").assertExists()
+    }
 
     /** A4-06: the document kind chosen in the keyboard panel survives "Open full editor". */
     @Test fun theHandedOverDocumentTypeIsKeptShownAndSent() {

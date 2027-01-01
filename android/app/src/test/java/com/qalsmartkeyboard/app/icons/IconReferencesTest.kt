@@ -36,6 +36,6 @@ class IconReferencesTest {
         val kept = setOf("ic_settings_build", "ic_settings_tune", "ic_pw_coins", "ic_pw_infinity", "ic_pw_layers", "ic_pw_play", "ic_pw_restore")
         val old = appDrawables.filter { it.startsWith("ic_settings_") || it.startsWith("ic_pw_") }.toSet()
         assertTrue("replaced icons are back or kept ones are gone: $old", old == kept)
-        assertTrue(imeDrawables.count { it.startsWith("zk_ic_") } == 68)
+        assertTrue(imeDrawables.count { it.startsWith("zk_ic_") } == 69)
     }
 }

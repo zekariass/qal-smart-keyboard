@@ -57,6 +57,13 @@ interface AiActions {
      */
     fun refresh()
 
+    /**
+     * The user reported an AI answer as [reason] (the "Report" action, Google Play's AI-Generated Content policy).
+     * [requestId] is [AiResult.requestId]. Carries no text: neither the user's nor the answer. [onDone] is called exactly
+     * once, on any thread, with whether the server took it. One attempt: nothing is queued or sent again by itself.
+     */
+    fun report(requestId: String, reason: AiReportReason, onDone: (Boolean) -> Unit) = onDone(false)
+
     /** [listener] runs on any thread when [availability] changed. Close the handle to remove it. */
     fun addAvailabilityListener(listener: () -> Unit): AutoCloseable
 }
@@ -260,6 +267,8 @@ class AiResult(
     val truncated: Boolean = false,
     /** The server's exact prepaid credit balance after this request (`usage.creditBalance`), when it reported one. */
     val creditBalance: Double? = null,
+    /** The server's id of this request (`requestId`), what a report of the answer names; null: nothing to report against. */
+    val requestId: String? = null,
 ) {
     override fun toString() = "AiResult"
 }

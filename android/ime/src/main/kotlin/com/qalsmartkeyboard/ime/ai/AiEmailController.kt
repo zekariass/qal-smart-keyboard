@@ -41,6 +41,9 @@ class AiEmailController(
     private val onChanged: () -> Unit = {},
 ) {
     private val runner = AiRunner(actions, post, newKey)
+
+    /** "Report" on the e-mail in the preview. */
+    val report = AiReporter(actions, post, { onChanged() }) { id -> step == AiEmailStep.Preview && result?.requestId == id }
     private val hold = RetryHold()
 
     val instructions = AiTextField(AiEmailRules.MAX_INSTRUCTIONS) { onChanged() }

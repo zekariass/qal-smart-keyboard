@@ -15,6 +15,8 @@ expired history. This ADR fixes the rules the code follows.
 ### Feedback
 1. **Wire values follow the contract**, not the SD wording: `rating` `POSITIVE` / `NEGATIVE` (stored as +1 / -1), reason codes
    from `FeedbackRequest` (which has `WRONG_GENDER_OR_FORMALITY` and `TOO_SLOW`; V17 widens the V1 CHECK, the old codes stay).
+   The apps' "Report" of an AI answer (Google Play, AI-Generated Content) is this endpoint: `NEGATIVE` with `OFFENSIVE`
+   (already allowed by V17), `WRONG_MEANING` or `OTHER`, and never a comment or content, so it needs no consent.
 2. **Target:** a `SUCCEEDED` `ai_requests` row of the caller; anything else is 404 (no oracle for other users' ids).
 3. **One rating per (request, user), replace on resend** (the unique key already exists). 409 would force the client to track
    whether it already sent one; a changed mind is normal for thumbs. A resend replaces rating, reasons, comment and content.

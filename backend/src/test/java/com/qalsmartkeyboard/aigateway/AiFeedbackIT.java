@@ -249,6 +249,32 @@ class AiFeedbackIT {
 	}
 
 	@Test
+	void theAppsReportOfAnAnswerIsANegativeRatingWithoutText() throws Exception {
+		UUID user = user("REGISTERED");
+		String requestId = translated(user, false).get("requestId").asString();
+
+		// exactly what the app's "Report" sends: no comment, no content, so no consent is needed
+		feedback(user, feedbackBody(requestId, "NEGATIVE", ",\"reasonCodes\":[\"OFFENSIVE\"]"))
+				.andExpect(status().isAccepted());
+		Map<String, Object> row = jdbc.queryForMap("SELECT * FROM ai_feedback WHERE user_id = ?", user);
+		assertThat(((Number) row.get("rating")).intValue()).isEqualTo(-1);
+		assertThat(row.get("comment_ciphertext")).isNull();
+		assertThat(row.get("output_ciphertext")).isNull();
+		assertThat(jdbc.queryForObject("SELECT array_to_string(reason_codes, ',') FROM ai_feedback WHERE user_id = ?",
+				String.class, user)).isEqualTo("OFFENSIVE");
+
+		// a guest can report too: Play asks it of every user who sees an AI answer
+		UUID guest = user("GUEST");
+		String guestRequest = ok(translate(guest, "GUEST", key(), IN_EN, false)).get("requestId").asString();
+		mvc.perform(post("/api/v1/ai/feedback").header("Authorization", bearer(guest, "GUEST"))
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(feedbackBody(guestRequest, "NEGATIVE", ",\"reasonCodes\":[\"WRONG_MEANING\"]")
+						.getBytes(StandardCharsets.UTF_8)))
+				.andExpect(status().isAccepted());
+		assertThat(feedbackRows(guest)).isEqualTo(1L);
+	}
+
+	@Test
 	void feedbackNeedsAnOwnedSucceededRequest() throws Exception {
 		UUID owner = user("REGISTERED");
 		UUID other = user("REGISTERED");

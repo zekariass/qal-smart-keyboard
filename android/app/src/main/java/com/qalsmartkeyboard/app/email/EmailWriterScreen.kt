@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -29,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -57,6 +61,8 @@ import com.qalsmartkeyboard.ime.ai.AiGate
 import com.qalsmartkeyboard.ime.ai.AiLanguages
 import com.qalsmartkeyboard.ime.ai.AiLength
 import com.qalsmartkeyboard.ime.ai.AiLink
+import com.qalsmartkeyboard.ime.ai.AiReportReason
+import com.qalsmartkeyboard.ime.ai.AiReportStage
 import com.qalsmartkeyboard.ime.ai.AiMessages
 import com.qalsmartkeyboard.ime.ai.ClipAvailability
 import com.qalsmartkeyboard.ime.ai.SystemAiClipboard
@@ -255,8 +261,68 @@ private fun Preview(model: EmailWriterModel, host: EmailWriterHost, dictation: D
         OutlinedButton(onClick = { host.share(model.subject, model.body) }) { Text(stringResource(R.string.email_share)) }
         OutlinedButton(onClick = model::regenerate) { Text(stringResource(ImeR.string.ai_regenerate)) }
     }
+    if (model.resultRequestId != null) ReportAction(model)
     Text(stringResource(R.string.email_paste_hint), style = MaterialTheme.typography.bodySmall)
     Spacer(Modifier.width(1.dp))
+}
+
+/** "Report" for the AI-written result (Google Play, AI-Generated Content): the quiet action and its dialog. */
+@Composable
+private fun ReportAction(model: EmailWriterModel) {
+    val reported = model.reported
+    val title = stringResource(ImeR.string.ai_report_title)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(
+            onClick = model::openReport,
+            enabled = !reported,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        ) {
+            Icon(painterResource(if (reported) ImeR.drawable.zk_ic_check else ImeR.drawable.zk_ic_flag), contentDescription = null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(if (reported) ImeR.string.ai_report_done else ImeR.string.ai_report))
+        }
+    }
+    val sheet = model.reportSheet ?: return
+    AlertDialog(
+        onDismissRequest = model::dismissReport,
+        title = { Text(title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val status = when (sheet.stage) {
+                    AiReportStage.CHOOSING -> null
+                    AiReportStage.SENDING -> ImeR.string.ai_report_sending
+                    AiReportStage.SENT -> ImeR.string.ai_report_sent
+                    AiReportStage.FAILED -> ImeR.string.ai_report_failed
+                }
+                if (status != null) {
+                    Text(
+                        stringResource(status),
+                        color = if (sheet.stage == AiReportStage.FAILED) MaterialTheme.colorScheme.error else Color.Unspecified,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                if (sheet.stage != AiReportStage.SENT) {
+                    listOf(
+                        AiReportReason.OFFENSIVE to ImeR.string.ai_report_offensive,
+                        AiReportReason.WRONG to ImeR.string.ai_report_wrong,
+                        AiReportReason.OTHER to ImeR.string.ai_report_other,
+                    ).forEach { (reason, label) ->
+                        OutlinedButton(
+                            onClick = { model.sendReport(reason) },
+                            enabled = sheet.stage != AiReportStage.SENDING,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(label)) }
+                    }
+                    Text(stringResource(ImeR.string.ai_report_privacy), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = model::dismissReport) {
+                Text(stringResource(if (sheet.stage == AiReportStage.SENT) ImeR.string.ai_close else ImeR.string.ai_cancel))
+            }
+        },
+    )
 }
 
 /** A multi-line field with a Paste button (the clipboard is read only on that tap; a sensitive clip is not offered). */

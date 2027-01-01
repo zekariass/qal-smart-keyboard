@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Arabic (Modern Standard Arabic), report an AI answer. Not yet reviewed by a native speaker. -->
+<resources>
+    <string name="ai_report">إبلاغ</string>
+    <string name="ai_report_title">الإبلاغ عن هذه الإجابة</string>
+    <string name="ai_report_offensive">مسيئة أو ضارة</string>
+    <string name="ai_report_wrong">خاطئة أو مضللة</string>
+    <string name="ai_report_other">سبب آخر</string>
+    <string name="ai_report_sending">جارٍ إرسال البلاغ…</string>
+    <string name="ai_report_sent">شكرًا، تم الإبلاغ</string>
+    <string name="ai_report_failed">تعذر إرسال البلاغ. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="ai_report_privacy">لا يُرسل سوى السبب ورقم الطلب، وليس نصك أو الإجابة.</string>
+    <string name="ai_report_done">تم الإبلاغ</string>
+</resources>

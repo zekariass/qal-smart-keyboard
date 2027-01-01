@@ -186,7 +186,8 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
      * result), then the keyboard button.
      */
     private fun header(ui: AiUi, title: String, live: Boolean, vararg extra: View) {
-        header.addView(ui.iconButton(AiIcons.BACK, context.getString(R.string.ai_panel_back)) { onBack() })
+        // Back closes an open report sheet first, as the system's Back does.
+        header.addView(ui.iconButton(AiIcons.BACK, context.getString(R.string.ai_panel_back)) { if (controller?.report?.dismiss() != true) onBack() })
         header.addView(ui.sparkle(if (shortLandscape) 22f else 26f))
         header.addView(
             ui.label(title, 16f, bold = true).apply {
@@ -238,6 +239,13 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
     // ------------------------------------------------------------------ C · result
 
     private fun reviewPanel(ui: AiUi, c: AiToolbarController, p: AiPanel.Review) {
+        val sheet = c.report.sheet
+        if (sheet != null) {
+            header(ui, titleFor(p.task), live = false)
+            val card = ui.card().apply { addView(ui.reportSheet(sheet, { c.report.send(it) }, { c.report.dismiss() }, shortLandscape)) }
+            bodyBox.addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            return
+        }
         val usage = AiMessages.usage(context, c.availability)?.let { ui.pill(it) }
         val again = ui.iconButton(AiIcons.REFRESH, context.getString(R.string.ai_regenerate)) { c.retry() }
         header(ui, titleFor(p.task), live = false, *listOfNotNull(usage, again).toTypedArray())
@@ -266,6 +274,11 @@ class AiToolbarView(context: Context) : LinearLayout(context) {
         }
         p.result.notes.take(2).forEach {
             bodyBox.addView(ui.label(it, 12f, secondary = true).apply { setPadding(dp(2f), dp(2f), dp(2f), 0) })
+        }
+        p.result.requestId?.let { id ->
+            val row = ui.row(Gravity.END)
+            row.addView(ui.reportButton(c.report.isReported(id)) { c.report.open(id) })
+            bodyBox.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
         buttons.addView(ui.button(context.getString(R.string.ai_replace_text), AiIcons.CHECK, primary = true) { feedback(c.replace()) })
         buttons.addView(ui.button(context.getString(R.string.ai_insert_at_cursor), ToolIcon.PLUS) { feedback(c.insert()) })

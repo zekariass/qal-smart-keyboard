@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Report an AI answer (Google Play, AI-Generated Content). -->
+<resources>
+    <string name="ai_report">Report</string>
+    <string name="ai_report_title">Report this answer</string>
+    <string name="ai_report_offensive">Offensive or harmful</string>
+    <string name="ai_report_wrong">Wrong or misleading</string>
+    <string name="ai_report_other">Other</string>
+    <string name="ai_report_sending">Sending the report…</string>
+    <string name="ai_report_sent">Thanks, reported</string>
+    <string name="ai_report_failed">Couldn\'t send the report. Check your connection and try again.</string>
+    <string name="ai_report_privacy">Only the reason and a request number are sent, not your text or the answer.</string>
+    <string name="ai_report_done">Reported</string>
+</resources>

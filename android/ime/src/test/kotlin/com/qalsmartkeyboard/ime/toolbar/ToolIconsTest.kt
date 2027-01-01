@@ -62,7 +62,7 @@ class ToolIconsTest {
     @Test
     fun everyZkIconFileIsAValidLucideVectorOnA24Grid() {
         val files = resDir.listFiles { f -> f.name.startsWith("zk_ic_") && f.name.endsWith(".xml") }!!
-        assertEquals("the set has 68 icons", 68, files.size)
+        assertEquals("the set has 69 icons", 69, files.size)
         for (f in files) {
             val text = f.readText()
             assertTrue("${f.name}: 24 dp viewport", text.contains("android:viewportWidth=\"24\"") && text.contains("android:viewportHeight=\"24\""))

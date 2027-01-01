@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Afaan Oromoo, report an AI answer. Not yet reviewed by a native speaker. -->
+<resources>
+    <string name="ai_report">Gabaasaa</string>
+    <string name="ai_report_title">Deebii kana gabaasaa</string>
+    <string name="ai_report_offensive">Arrabsoo ykn miidhaa kan qabu</string>
+    <string name="ai_report_wrong">Dogoggora ykn kan nama dogoggorsu</string>
+    <string name="ai_report_other">Kan biraa</string>
+    <string name="ai_report_sending">Gabaasni ergamaa jira…</string>
+    <string name="ai_report_sent">Galatoomaa, gabaafameera</string>
+    <string name="ai_report_failed">Gabaasa erguun hin danda\'amne. Walqunnamtii keessan mirkaneessaatii irra deebi\'aa yaalaa.</string>
+    <string name="ai_report_privacy">Sababaa fi lakkoofsi gaaffii qofatu ergama; barreeffamni keessan yookaan deebiin hin ergamu.</string>
+    <string name="ai_report_done">Gabaafameera</string>
+</resources>

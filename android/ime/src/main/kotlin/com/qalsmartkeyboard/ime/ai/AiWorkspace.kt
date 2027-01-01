@@ -250,10 +250,11 @@ class AiWorkspace(
     fun back(): Boolean {
         when (screen) {
             AiScreen.CLOSED -> return false
-            AiScreen.ASSIST -> if (assist.typing != null) assist.endTyping() else return false
-            AiScreen.EMAIL -> if (email.typing != null) email.endTyping() else return false
+            AiScreen.ASSIST -> if (assist.typing != null) assist.endTyping() else return assist.report.dismiss()
+            AiScreen.EMAIL -> if (email.typing != null) email.endTyping() else return email.report.dismiss()
             AiScreen.CHAT -> when {
                 chat.typing -> chat.endTyping()
+                chat.report.dismiss() -> Unit
                 chat.languagePickerOpen -> chat.toggleLanguagePicker()
                 else -> return false
             }

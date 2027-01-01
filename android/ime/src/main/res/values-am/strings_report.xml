@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Amharic, report an AI answer. Not yet reviewed by a native speaker. -->
+<resources>
+    <string name="ai_report">ሪፖርት ያድርጉ</string>
+    <string name="ai_report_title">ይህን መልስ ሪፖርት ያድርጉ</string>
+    <string name="ai_report_offensive">አጸያፊ ወይም ጎጂ</string>
+    <string name="ai_report_wrong">የተሳሳተ ወይም አሳሳች</string>
+    <string name="ai_report_other">ሌላ</string>
+    <string name="ai_report_sending">ሪፖርቱ እየተላከ ነው…</string>
+    <string name="ai_report_sent">እናመሰግናለን፣ ሪፖርት ተደርጓል</string>
+    <string name="ai_report_failed">ሪፖርቱን መላክ አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።</string>
+    <string name="ai_report_privacy">ምክንያቱና የጥያቄ ቁጥር ብቻ ይላካሉ፤ ጽሑፍዎ ወይም መልሱ አይላክም።</string>
+    <string name="ai_report_done">ሪፖርት ተደርጓል</string>
+</resources>

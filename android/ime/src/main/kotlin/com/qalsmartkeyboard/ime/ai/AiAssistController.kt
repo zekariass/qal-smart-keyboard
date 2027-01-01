@@ -127,6 +127,9 @@ class AiAssistController(
     private val runner = AiRunner(actions, post, newKey)
     private val hold = RetryHold()
 
+    /** "Report" on the shown result. */
+    val report = AiReporter(actions, post, { onChanged() }) { id -> (step as? AiAssistStep.Result)?.result?.requestId == id }
+
     val source = AiTextField(MAX_TEXT) { onChanged() }
     val note = AiTextField(MAX_NOTE) { onChanged() }
 

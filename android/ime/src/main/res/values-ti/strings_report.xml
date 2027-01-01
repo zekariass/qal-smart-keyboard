@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DRAFT (rule N9): Tigrinya, report an AI answer. Not yet reviewed by a native speaker. -->
+<resources>
+    <string name="ai_report">ሪፖርት ግበሩ</string>
+    <string name="ai_report_title">ነዚ መልሲ ሪፖርት ግበሩ</string>
+    <string name="ai_report_offensive">ጸያፍ ወይ ጎዳኢ</string>
+    <string name="ai_report_wrong">ጌጋ ወይ ኣደናጋሪ</string>
+    <string name="ai_report_other">ካልእ</string>
+    <string name="ai_report_sending">ሪፖርት ይለኣኽ ኣሎ…</string>
+    <string name="ai_report_sent">የቐንየልና፣ ሪፖርት ተገይሩ</string>
+    <string name="ai_report_failed">ሪፖርት ክለኣኽ ኣይተኻእለን። ምትእስሳርኩም ኣረጋጊጽኩም ደጊምኩም ፈትኑ።</string>
+    <string name="ai_report_privacy">እቲ ምኽንያትን ቁጽሪ ሕቶን ጥራይ ይለኣኽ፤ ጽሑፍኩም ወይ እቲ መልሲ ኣይለኣኽን።</string>
+    <string name="ai_report_done">ሪፖርት ተገይሩ</string>
+</resources>
