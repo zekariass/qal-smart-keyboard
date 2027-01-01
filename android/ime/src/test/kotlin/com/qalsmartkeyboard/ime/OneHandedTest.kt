@@ -400,6 +400,38 @@ class OneHandedTest {
         assertEquals("FULL", s.settings.keyboardModePortrait)
     }
 
+    /** Going back to the stored shape while a write is in flight: that older write never shows over it, nor ends on disk. */
+    @Test fun goingBackToTheStoredShapeKeepsItWhileAnOlderWriteLands() {
+        val s = Store()
+        s.shapes.choose(KeyboardMode.FLOATING)
+        s.flush()
+        s.shapes.choose(KeyboardMode.ONE_HANDED)
+        s.shapes.choose(KeyboardMode.FLOATING) // the same as the store holds, with One-handed still in flight
+        assertEquals(KeyboardMode.FLOATING, s.shapes.current.mode)
+        for (save in s.saves.toList()) {
+            s.settings = save(s.settings)
+            assertEquals(KeyboardMode.FLOATING, s.shapes.current.mode)
+        }
+        s.saves.clear()
+        assertEquals("FLOATING", s.settings.keyboardModePortrait)
+        assertEquals(KeyboardMode.FLOATING, s.shapes.current.mode)
+    }
+
+    /** The store may run quick writes in any order (a thread pool): the newest is in force throughout and ends on disk. */
+    @Test fun writesRunningInAnyOrderLeaveTheNewestShape() {
+        val s = Store()
+        s.shapes.choose(KeyboardMode.ONE_HANDED)
+        s.shapes.choose(KeyboardMode.FLOATING)
+        s.shapes.choose(KeyboardMode.FULL)
+        for (save in s.saves.reversed()) {
+            s.settings = save(s.settings)
+            assertEquals(KeyboardMode.FULL, s.shapes.current.mode)
+        }
+        s.saves.clear()
+        assertEquals("FULL", s.settings.keyboardModePortrait)
+        assertEquals(KeyboardMode.FULL, s.shapes.current.mode)
+    }
+
     @Test fun theAppChangingTheStoredShapeWinsOverAPendingKeyboardWrite() {
         val s = Store()
         s.shapes.choose(KeyboardMode.ONE_HANDED) // pending, not yet stored
