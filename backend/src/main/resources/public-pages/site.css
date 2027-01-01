@@ -1,0 +1,93 @@
+/* Shared style of the public pages (/privacy, /terms, /delete-account). Same-origin file: the pages' CSP allows no
+   inline styles. Light and dark follow the phone's setting. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1b1d21;
+  --muted: #5b616b;
+  --line: #dde1e6;
+  --card: #f5f7f9;
+  --accent: #0b6e63;
+  --accent-fg: #ffffff;
+  --danger: #b3261e;
+  --danger-fg: #ffffff;
+  --ok-bg: #e5f4ee;
+  --warn-bg: #fdf1e1;
+  --err-bg: #fbe9e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121417;
+    --fg: #e8eaed;
+    --muted: #a3a9b2;
+    --line: #2e3238;
+    --card: #1b1e22;
+    --accent: #5fd1c1;
+    --accent-fg: #06201c;
+    --danger: #f2b8b5;
+    --danger-fg: #3b0907;
+    --ok-bg: #12302a;
+    --warn-bg: #33270f;
+    --err-bg: #3a1614;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Ethiopic", sans-serif;
+}
+main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1.1rem 3rem; }
+header.site { border-bottom: 1px solid var(--line); }
+header.site div { max-width: 42rem; margin: 0 auto; padding: 0.9rem 1.1rem; font-weight: 700; font-size: 1.1rem; }
+h1 { font-size: 1.7rem; line-height: 1.25; margin: 0.4rem 0 1rem; }
+h2 { font-size: 1.2rem; margin: 2rem 0 0.6rem; }
+h3 { font-size: 1.05rem; margin: 1.2rem 0 0.4rem; }
+p, ul, ol { margin: 0 0 0.9rem; }
+li { margin: 0.25rem 0; }
+a { color: var(--accent); }
+small, .muted { color: var(--muted); }
+.notice { background: var(--warn-bg); border-radius: 10px; padding: 0.8rem 1rem; margin: 0 0 1.2rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; margin: 1rem 0; }
+.status { border-radius: 10px; padding: 0.75rem 1rem; margin: 0.8rem 0; }
+.status.ok { background: var(--ok-bg); }
+.status.err { background: var(--err-bg); }
+.status:empty { display: none; }
+label { display: block; font-weight: 600; margin: 0.8rem 0 0.3rem; }
+label.check { display: flex; gap: 0.6rem; align-items: flex-start; font-weight: 400; }
+label.check input { margin-top: 0.3rem; width: 1.15rem; height: 1.15rem; flex: none; }
+input[type="tel"], input[type="email"], input[type="password"], input[type="text"] {
+  width: 100%;
+  font: inherit;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--fg);
+}
+input.code { letter-spacing: 0.3em; font-size: 1.3rem; max-width: 12rem; }
+button {
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7rem 1.3rem;
+  margin: 0.9rem 0.5rem 0 0;
+  background: var(--accent);
+  color: var(--accent-fg);
+  cursor: pointer;
+}
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+button.danger { background: var(--danger); color: var(--danger-fg); }
+button:disabled { opacity: 0.5; cursor: default; }
+.tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0 0.2rem; }
+.tabs button { margin: 0; }
+.tabs button[aria-pressed="false"] { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+[hidden] { display: none !important; }
+footer { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1rem; font-size: 0.9rem; color: var(--muted); }
+footer a { margin-right: 1rem; }
+table { border-collapse: collapse; width: 100%; margin: 0.8rem 0 1.2rem; font-size: 0.95rem; }
+th, td { text-align: start; vertical-align: top; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line); }
+th { background: var(--card); }

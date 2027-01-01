@@ -38,8 +38,9 @@ import jakarta.servlet.DispatcherType;
  * <ul>
  * <li>No HTTP session, no CSRF (no cookies; every call carries a bearer token), no form/basic login, no request
  * cache.</li>
- * <li>Anonymous access exactly where the contract's operation {@code security} allows it ({@link ApiPaths}); every
- * other request (including unknown paths) needs a valid ES256 access token.</li>
+ * <li>Anonymous access exactly where the contract's operation {@code security} allows it ({@link ApiPaths}), plus the
+ * public web pages ({@link ApiPaths#PUBLIC_PAGES}); every other request (including unknown paths) needs a valid ES256
+ * access token.</li>
  * <li>401 and 403 are contract Problems with correlation id ({@link ApiAuthenticationEntryPoint}, access-denied
  * handler) written by the platform's {@link ProblemResponseWriter}.</li>
  * <li>CORS only for the Admin API (plus session refresh and logout) and only for the configured admin-console origins
@@ -77,7 +78,7 @@ public class ApiSecurityConfiguration {
 				.requestCache(c -> c.disable())
 				.authorizeHttpRequests(a -> a.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(ApiPaths.PARTNER).denyAll()
-						.requestMatchers(ApiPaths.OPTIONAL_BEARER, ApiPaths.NO_BEARER).permitAll()
+						.requestMatchers(ApiPaths.OPTIONAL_BEARER, ApiPaths.NO_BEARER, ApiPaths.PUBLIC_PAGES).permitAll()
 						.anyRequest().authenticated())
 				.oauth2ResourceServer(o -> o.bearerTokenResolver(bearerTokenResolver())
 						.jwt(j -> j.decoder(accessTokenDecoder)
@@ -145,10 +146,13 @@ public class ApiSecurityConfiguration {
 				new ApiException(ApiErrorCode.FORBIDDEN, HttpStatus.FORBIDDEN, null, List.of(), Map.of()));
 	}
 
-	/** Bearer tokens from the {@code Authorization} header only, and never on the no-bearer and partner paths. */
+	/**
+	 * Bearer tokens from the {@code Authorization} header only, and never on the no-bearer, public-page and partner
+	 * paths.
+	 */
 	static BearerTokenResolver bearerTokenResolver() {
 		DefaultBearerTokenResolver header = new DefaultBearerTokenResolver();
-		return request -> ApiPaths.NO_BEARER.matches(request) || ApiPaths.PARTNER.matches(request) ? null
-				: header.resolve(request);
+		return request -> ApiPaths.NO_BEARER.matches(request) || ApiPaths.PUBLIC_PAGES.matches(request)
+				|| ApiPaths.PARTNER.matches(request) ? null : header.resolve(request);
 	}
 }

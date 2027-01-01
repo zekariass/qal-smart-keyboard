@@ -164,6 +164,10 @@ qal:
     max-total-bytes: ${QAL_CREATIVE_BACKUP_MAX_TOTAL_BYTES:33554432}
     rate-limit: ${QAL_CREATIVE_BACKUP_RATE_LIMIT:600}
     rate-limit-period: ${QAL_CREATIVE_BACKUP_RATE_LIMIT_PERIOD:1h}
+  # Public web pages /privacy, /terms and /delete-account (privacy.PublicPagesController; text in
+  # src/main/resources/public-pages/). The contact address the pages show; blank = they point to the store listing.
+  public-pages:
+    contact-email: ${QAL_PUBLIC_CONTACT_EMAIL:}
   # Account deletion (B6.2, ADR 0015): cancellable grace period (SD 19.4: 14 days) and the executor's db-scheduler task.
   privacy:
     deletion:

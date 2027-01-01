@@ -52,7 +52,9 @@ need the file (`up`, `config`): `cd /opt/zekey/app/infra/deploy && ZEKEY_VERSION
 ## Cloudflare Tunnel and the client's country / address
 
 Remotely managed tunnel (token in `CLOUDFLARE_TUNNEL_TOKEN`). Public hostnames: `api.<domain>` → `http://server:8080`,
-`admin.<domain>` → `http://admin:3000`. Keep **IP Geolocation** on and the Transform Rule that sets
+`admin.<domain>` → `http://admin:3000`, and the bare `<domain>` → `http://server:8080` for the public pages
+`/privacy`, `/terms` and `/delete-account` (Google Play links to them; their text is in
+`backend/src/main/resources/public-pages/`, the contact address in `QAL_PUBLIC_CONTACT_EMAIL`). Keep **IP Geolocation** on and the Transform Rule that sets
 `X-Qal-Edge-Secret` on `api.<domain>`. Requests then arrive from the cloudflared container, so:
 
 - the server trusts `CF-IPCountry` through `QAL_GEO_EDGE_SECRET` only; `QAL_GEO_TRUSTED_PROXIES` is forced empty

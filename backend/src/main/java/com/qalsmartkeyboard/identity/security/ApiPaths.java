@@ -19,6 +19,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * (webhook and store callbacks may send their own, and refresh must work with an expired access token around).</li>
  * <li>{@link #PARTNER} ({@code partnerApiKey}): partner API keys are not implemented yet, so it is closed (401
  * {@code API_KEY_INVALID}); user access tokens are never accepted there.</li>
+ * <li>{@link #PUBLIC_PAGES}: the public web pages ({@code privacy.PublicPagesController}), GET only, anonymous, the
+ * {@code Authorization} header ignored. They are HTML, not API operations, so they are not in the contract. Exact paths:
+ * no folder of files is public.</li>
  * </ul>
  * Actuator health is anonymous (probes); everything else needs a valid access token.
  */
@@ -45,6 +48,9 @@ final class ApiPaths {
 			PATHS.matcher("/actuator/health"), PATHS.matcher("/actuator/health/**")));
 
 	static final RequestMatcher PARTNER = PATHS.matcher("/partner/v1/**");
+
+	static final RequestMatcher PUBLIC_PAGES = new OrRequestMatcher(List.of(get("/"), get("/privacy"), get("/terms"),
+			get("/delete-account"), get("/assets/site.css"), get("/assets/delete-account.js")));
 
 	private ApiPaths() {
 	}
