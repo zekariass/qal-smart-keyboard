@@ -212,9 +212,8 @@ Every setting and its default is in `backend/src/main/resources/application.yaml
 **How it works, in plain words.** You never copy code to the VPS or compile anything there. When a version is ready, it gets a version number (a git tag such as `v1.0.0`). GitHub then builds the server and the admin console into ready-to-run packages ("images") and keeps them in GitHub's package store. When you press **Deploy** in GitHub and approve it, GitHub logs in to the VPS and runs one script there. The script downloads the new images, stops the server, backs up the database, starts the new version and checks that it is healthy. Your other app keeps running the whole time.
 
 ```
- you: tag v1.0.0 ─► GitHub builds images ─► you: Actions → Deploy → approve
-                                                      │
-           VPS: download images ─► stop server ─► back up database ─► start new version ─► health check ─► done
+You:    tag v1.0.0 ─► GitHub builds the images ─► you press Deploy and Approve
+VPS:    download images ─► stop server ─► back up database ─► start new version ─► health check
 ```
 
 Merging code never puts it live. Only your Deploy click does.
@@ -277,6 +276,7 @@ It runs the backup every night at 02:30, before the 03:30 UTC key job. The time 
 
     The `command=` part is what limits this key: whatever GitHub asks, the VPS only runs deploy, rollback or status. The `zekey` user can control Docker, which is as powerful as the server's administrator, so this limit matters.
 3. Still on your computer: `ssh-keyscan -p <ssh port> <VPS address>` and keep the output (it lets GitHub check it is really your VPS).
+
 **9. Set up GitHub.** In the repository → **Settings**:
 1. **Environments → New environment**, name it `production`. Tick **Required reviewers** and add yourself: every deploy and rollback then waits until you click **Approve**. Under **Deployment branches and tags**, choose **Selected** and allow `main` only.
 2. Still in the `production` environment, **Add environment secret**, five times: `ZEKEY_SSH_KEY` (the whole `zekey-deploy` file from step 8), `ZEKEY_SSH_HOST` (the VPS address), `ZEKEY_SSH_PORT` (usually `22`), `ZEKEY_SSH_USER` (`zekey`) and `ZEKEY_SSH_KNOWN_HOSTS` (the `ssh-keyscan` output). Then delete `zekey-deploy` from your computer, or keep it with your other secrets.
