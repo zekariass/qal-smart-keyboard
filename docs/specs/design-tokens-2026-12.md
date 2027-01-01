@@ -63,7 +63,7 @@ update this file in the same change as the code.
 | radius/full | 999 (pills, chips, toggles) |
 | kb/key-height | 48 (landscape phone 38, tablet portrait 60) |
 | kb/row-gap | 8 |
-| kb/key-gap | 6 |
+| kb/key-gap | 4 |
 | kb/bar-height | 48 (landscape phone 40) |
 
 ## Type (sp; Figma uses Inter, the app uses the system font per ADR 0053 §12)
