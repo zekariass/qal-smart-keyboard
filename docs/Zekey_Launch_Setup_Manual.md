@@ -1382,6 +1382,7 @@ The local server uses a fake phone check for guests, fake AI unless an OpenAI ke
 - [ ] Sign up with email (6-digit code), with phone (SMS code) and with Google.
 - [ ] Buy a plan and a credit pack, global and as ET.
 - [ ] Change to a paid theme: one ad, then the theme applies.
+- [ ] With an account that has no Premium, save 3 passwords in the vault: the 4th is refused and the app offers Premium. Give that account Premium in **admin console → Platform → Users**, then save the 4th.
 - [ ] Reset password by email.
 - [ ] Switch **Settings → App language** to each language once, Arabic included; the screens should read naturally and nothing should be cut off.
 
