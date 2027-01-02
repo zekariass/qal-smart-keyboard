@@ -55,7 +55,7 @@ The server also calls: Google Cloud KMS (the master key), ZeptoMail (email codes
 - **The app** (the companion app) holds settings, the account, themes, the password vault and the AI tools. It talks to the server for sign-in, AI, sync, payments and downloads.
 - **The server** is one Java program. It holds accounts, plans and credits, runs the AI requests, checks purchases and keeps each user's synced data locked with their own key. That key is locked by the master key in Google Cloud KMS.
 - **The database** (PostgreSQL) holds everything the server stores. The server creates and updates its tables itself when it starts.
-- **The admin console** is a separate website for you only, at `admin.zekeysmartkeyboard.com`: prices, themes, ads, language packs, guest trial numbers. What you can do there is in "Admin guide".
+- **The admin console** is a separate website for you only, at `admin.zekeysmartkeyboard.com`: prices, themes, ads, language packs, guest trial numbers, free passwords, and giving someone Premium. What you can do there is in "Admin guide".
 - **Cloudflare** is the front door. Phones reach `api.zekeysmartkeyboard.com`, Cloudflare passes the request through the tunnel to the server, and adds the country the phone is in (that picks the payment method).
 - **GitHub** holds the code, tests every change, builds each release into ready-to-run images, and deploys them to the VPS when you press Deploy.
 
@@ -355,7 +355,7 @@ The keyboard's word lists are built into the app, so new word lists go out as an
 
 ### Changes that need no deploy
 
-These are made in the admin console and take effect at once, without a new version: prices and products, what is sold in each country, payment providers per country, themes, ads and reward rules, guest trial limits, and language packs. Each one is explained in "Admin guide". AI limits and help for single users need no new version either; they are done in the database.
+These are made in the admin console and take effect at once, without a new version: prices and products, what is sold in each country, payment providers per country, themes, ads and reward rules, guest trial limits, the number of free passwords, Premium given by hand, and language packs. Each one is explained in "Admin guide". AI limits, credits and refunds for single users need no new version either; they are done in the database.
 
 Which themes are free (System, Classic Light, Classic Dark) is fixed inside the app, so changing that needs an app update.
 
@@ -542,12 +542,13 @@ Each admin needs four things. Do them in this order:
 | Role | What they can do in the console |
 | --- | --- |
 | `SUPER_ADMIN` | everything. Only for you, and one person you fully trust |
-| `FINANCE` | prices, products, market offerings, provider routes, guest trial; also ads, reward rules and themes |
+| `FINANCE` | prices, products, market offerings, provider routes, guest trial, free password limit; also ads, reward rules and themes |
 | `AI_OPERATOR` | ads, reward rules and themes |
 | `LANGUAGE_EDITOR` | upload language packs and register datasets |
 | `LANGUAGE_REVIEWER` | approve, publish and retire language packs |
-| `AUDITOR` | look at everything, including the audit log; change nothing |
-| `PASSWORD_CATALOG_MANAGER`, `POLICY_REVIEWER`, `SUPPORT` | exist, but have no screen in the console yet |
+| `AUDITOR` | look at everything except Users, including the audit log; change nothing |
+| `SUPPORT` | find a user and see their plan; cannot give Premium |
+| `PASSWORD_CATALOG_MANAGER`, `POLICY_REVIEWER` | exist, but have no screen in the console yet |
 
 Only `SUPER_ADMIN` and `AUDITOR` can read the audit log, so the "Recent activity" box on the Overview is refused for the others. That is normal. A person may hold several roles: run the SQL once per role.
 
@@ -597,15 +598,17 @@ This chapter covers everything you can change while Zekey is running. Find the t
 | Stop or start selling in a country | Console → Billing catalogue → Market offerings |
 | Put Chapa before ArifPay, or switch one off | Console → Billing catalogue → Provider routes |
 | Change the free credits of guests | Console → Guest trial |
+| Change how many passwords are free | Console → Password vault |
+| Find a user, see their plan, give or remove free Premium | Console → Users |
 | Publish a language pack | Console → Language packs |
 | See who changed what | Console → Audit log, and SQL |
 | Turn on AI, limit its cost, stop it in an emergency | SQL → "AI: switch on, limit, stop" |
 | Look at reports of bad AI answers | SQL → "Reports of bad AI answers" |
-| Help a user: find, give Premium or credits, refund, block | SQL → "Helping a user" |
+| Help a user: payment problems, credits, refunds, blocking | SQL → "Helping a user" |
 | Add a site to the password manager's list | SQL → "Password manager: the list of sites" |
 | Add or remove an admin | "Adding and removing admins" above |
 
-"AI operations" and "User lookup" are greyed out in the menu: they are planned, not built. Their work is in the SQL sections here.
+"AI operations" is greyed out in the menu: it is planned, not built. Its work is in the SQL sections here.
 
 ### Good to know before you change anything
 
@@ -762,6 +765,30 @@ Four numbers: credits a day for a verified guest, for a basic guest, new basic g
 - **The pool is used up every day before evening:** raise it, if you can pay for it.
 - **Stop free AI for guests completely:** set both credit numbers to `0`. Typing still works.
 
+### Password vault
+
+One number: how many passwords an account **without Premium** can save. It starts at **3**. Premium has no limit. Secure notes count too, because the server cannot see what an entry is.
+
+Change the number and press **Save**. It counts from the next password someone adds, with no new app version. `0` means saving any password needs Premium.
+
+Nobody ever loses a password. If you lower the number, or someone's Premium ends, everything they saved can still be used, edited and deleted. Only adding new ones needs Premium.
+
+### Users
+
+Find an account, see its plan, and give or remove free Premium.
+
+**Find someone.** Type the start of their e-mail address or phone number, at least 3 characters, and press **Search**. `0911…` and `+251911…` both work. Press **Open** on the right account. You see their contact details, whether the account is active, the plan they have now, and every subscription they ever had with where it came from. Nothing they typed or saved is ever shown. Guests have no address, so you can find a guest only by the full account id.
+
+**Give Premium for free,** for example to a tester, a partner or the Google Play reviewer account:
+
+1. They must have signed up in the app. Guests and blocked accounts cannot get it.
+2. Open the account. Under **Give Premium**, choose the last day (or press 1 month, 3 months or 1 year) and a reason.
+3. Press **Give Premium**. It stops by itself at the end of that day.
+
+To move the end, choose another date and press **Change the end date**. To end it now, press **Remove**. A subscription the person paid for is never touched. Only `SUPER_ADMIN` can give or remove Premium; `SUPPORT` can only look.
+
+**Copy id** on the account gives you the `USER_ID` for the commands in "Helping a user".
+
 ### Language packs
 
 The keyboard's word lists and layouts are built into the app, so **you can launch without this screen**. It is for sending a better word list or layout without an app update. Building a pack is a developer's job (`language-data/README.md`).
@@ -794,7 +821,7 @@ ORDER BY r.created_at DESC LIMIT 20;
 
 It shows who changed ads, reward rules, regions and themes, and when. Search by text, record type or outcome. `SUCCESS` means it happened, `DENIED` that the person had no right, `FAILURE` that it went wrong. Nobody can change the log; entries are kept for 7 years (2 years for language packs).
 
-The screen does not show old and new values, and it does not show prices, guest limits, language packs or sign-ins. Those are recorded too. Read them with SQL:
+The screen does not show old and new values, and it does not show prices, guest limits, the free password limit, Premium given by hand, language packs or sign-ins. Those are recorded too. Read them with SQL:
 
 ```sql
 SELECT a.created_at, i.provider_email AS who, a.action_code, a.entity_id, a.outcome, a.metadata
@@ -882,22 +909,11 @@ GROUP BY 1, 2, 3 ORDER BY 1 DESC, 4 DESC;
 
 Ask the user for the e-mail or phone number of their account. Never ask for a password or a sign-in code.
 
-**1. Find the account.** Every step below needs the `id` this shows:
+**1. Find the account** in Console → **Users**. It shows their plan and subscriptions. Press **Copy id**: every command below needs that id.
+
+**2. See their credits and payments.** Replace `USER_ID` everywhere:
 
 ```sql
-SELECT u.id, u.account_status, u.email, u.phone_e164, u.market_country_code, u.created_at, u.last_login_at
-FROM users u LEFT JOIN user_auth_identities i ON i.user_id = u.id
-WHERE u.email_normalized = lower('user@example.com') OR lower(i.provider_email) = lower('user@example.com')
-   OR u.phone_e164 = '+251911000000';
-```
-
-**2. See what they have.** Replace `USER_ID` everywhere:
-
-```sql
-SELECT p.plan_code, s.subscription_status, s.source_type, s.current_period_end
-FROM user_subscriptions s JOIN subscription_plans p ON p.id = s.plan_id
-WHERE s.user_id = 'USER_ID' ORDER BY s.created_at DESC;
-
 SELECT balance_units AS credits FROM ai_credit_accounts WHERE user_id = 'USER_ID';
 
 SELECT order_reference, order_status, amount_minor / 100.0 AS amount, currency_code, created_at, paid_at
@@ -907,7 +923,7 @@ SELECT purchase_type, purchase_status, purchased_at, expires_at
 FROM store_purchases WHERE user_id = 'USER_ID' ORDER BY purchased_at DESC LIMIT 10;
 ```
 
-The third shows ArifPay and Chapa payments, the fourth Google Play purchases.
+The second shows ArifPay and Chapa payments, the third Google Play purchases.
 
 **"I paid but got nothing"**
 
@@ -915,25 +931,10 @@ The third shows ArifPay and Chapa payments, the fourth Google Play purchases.
 | --- | --- | --- |
 | Order `PAID` | the payment arrived, and the plan or credits were given | ask them to close and open the app while online; check they are signed in to **this** account |
 | Order `AWAITING_PAYMENT` | the payment company has not confirmed yet | wait 15 minutes; the server asks again by itself. Then look the payment up in the ArifPay or Chapa dashboard |
-| Order `FAILED`, `CANCELLED` or `EXPIRED` | no payment arrived | if the dashboard says it was paid, refund it there, or give the plan by hand |
+| Order `FAILED`, `CANCELLED` or `EXPIRED` | no payment arrived | if the dashboard says it was paid, refund it there, or give them Premium in Console → Users |
 | No Play purchase listed | they bought with another account, or Play has not reported it | ask them to sign in to the right account and open the plans page again; look them up in RevenueCat by `USER_ID` |
 
-**Give Premium for free**, for example 30 days to a tester, a partner or the Google Play reviewer account:
-
-```sql
-INSERT INTO user_subscriptions (user_id, plan_id, source_type, billing_mode, subscription_status,
-                                current_period_start, current_period_end, started_at, metadata)
-SELECT 'USER_ID', id, 'ADMIN_GRANT', 'GRANT', 'ACTIVE',
-       now(), now() + INTERVAL '30 days', now(), '{"note": "support grant"}'
-FROM subscription_plans WHERE plan_code = 'PREMIUM';
-```
-
-It ends by itself. To end it earlier:
-
-```sql
-UPDATE user_subscriptions SET subscription_status = 'REVOKED', revoked_at = now(), updated_at = now()
-WHERE user_id = 'USER_ID' AND source_type = 'ADMIN_GRANT' AND subscription_status = 'ACTIVE';
-```
+**Give Premium for free:** Console → **Users**, see above.
 
 **Give AI credits.** This gives 50 credits for 90 days. Paste all of it: the credits, the record and the balance must change together.
 
@@ -970,7 +971,7 @@ UPDATE payment_orders SET order_status = 'REFUNDED', updated_at = now()
 WHERE order_reference = 'ORDER_REFERENCE' AND order_status = 'PAID';
 ```
 
-3. If it was **Premium**, end the plan. First `SELECT id, source_type, started_at, current_period_end FROM user_subscriptions WHERE user_id = 'USER_ID';` and pick the right row, then:
+3. If it was **Premium**, end the plan (the **Remove** button in Users is only for Premium you gave by hand). First `SELECT id, source_type, started_at, current_period_end FROM user_subscriptions WHERE user_id = 'USER_ID';` and pick the right row, then:
 
 ```sql
 UPDATE user_subscriptions SET subscription_status = 'REVOKED', revoked_at = now(), updated_at = now()
@@ -1182,7 +1183,7 @@ When you change the model or the price changes, close the old price first (`UPDA
 
 ## Payments
 
-Zekey sells one plan, Premium (1 month, 6 months or 1 year), and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Everything is seeded **off**. Nothing is sold until you switch it on, as below.
+Zekey sells one plan, Premium (1 month, 6 months or 1 year), and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Premium also lifts the limit on saved passwords ("Password vault" in the Admin guide). Everything is seeded **off**. Nothing is sold until you switch it on, as below.
 
 | Market | How users pay | Accounts needed |
 | --- | --- | --- |
@@ -1444,7 +1445,7 @@ In Play Console, **Policy and programs → App content**. Fill in every item; Pl
 
 - **Privacy policy:** the URL above.
 - **Ads:** Yes, the app contains ads (rewarded ads for themes).
-- **App access:** "All or some functionality is restricted". Give the reviewers a test account: an email address and password on the real server, with a plan, so they can reach AI, the vault and paid themes. Ask me before you submit and I will set one up.
+- **App access:** "All or some functionality is restricted". Give the reviewers a test account so they can reach AI, the vault and paid themes: sign up in the release app with an email address and password made only for this, then give that account Premium for a year in **admin console → Platform → Users** (reason **App store reviewer**). Enter the email address and password in Play Console, never in the project files. Before you submit, sign in with it once on a phone that has never used it, to check that it does not ask for a code only you can read.
 - **Content rating:** answer the questionnaire honestly. Choose the **Utility, Productivity, Communication or other** category. Answer **yes** where it asks whether the app has AI-generated content or lets users create content, and **no** to violence, sexual content, gambling and drugs.
 - **Target audience:** 13 and over (13–15, 16–17, 18 and over). Not under 13: Zekey is not made for children, and choosing an under-13 age group brings the Families rules.
 - **Advertising ID:** if you keep it (see the blockers), **Yes**, for **Advertising or marketing** and **Analytics**.
@@ -1553,6 +1554,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] RevenueCat project, products, entitlements, offering; webhook test event received
 - [ ] ArifPay and Chapa live keys and webhooks; `ZEKEY_BILLING_ENVIRONMENT=PRODUCTION`
 - [ ] Final prices set; Premium and the three credit packs `ACTIVE`
+- [ ] Free password limit checked in admin console → Platform → Password vault (starts at 3)
 - [ ] ET and ZZ market policies approved; providers switched on
 - [ ] One real purchase in each market, then refunded
 

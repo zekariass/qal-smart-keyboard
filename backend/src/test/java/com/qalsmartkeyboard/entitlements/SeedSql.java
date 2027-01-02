@@ -12,8 +12,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads the seed straight out of {@code V1__baseline.sql}, {@code V18__premium_themes.sql} and
- * {@code V27__extended_tools_feature_catalog.sql} (plans, feature catalogue and the PROVISIONAL_V2 allowances),
+ * Reads the seed straight out of {@code V1__baseline.sql}, {@code V18__premium_themes.sql},
+ * {@code V27__extended_tools_feature_catalog.sql} and {@code V46__free_vault_entry_limit.sql} (plans, feature catalogue and the PROVISIONAL_V2 allowances),
  * so the tests compare the resolver with the migration itself and cannot drift from it. The migration states the
  * rule for the rest: rows listed in {@code enabled_seed} are enabled, every other (plan, gated feature) pair is
  * inserted disabled (included 0 for metered features, NULL for NONE, reset NONE).
@@ -41,6 +41,7 @@ final class SeedSql {
 			cached = new SeedSql(readMigration("V1__baseline.sql"));
 			cached.parseFeatures(readMigration("V18__premium_themes.sql"));
 			cached.parseFeatures(readMigration("V27__extended_tools_feature_catalog.sql"));
+			cached.parseFeatures(readMigration("V46__free_vault_entry_limit.sql"));
 		}
 		return cached;
 	}

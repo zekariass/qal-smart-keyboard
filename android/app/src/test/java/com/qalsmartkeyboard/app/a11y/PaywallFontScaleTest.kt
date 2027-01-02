@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 class PaywallFontScaleTest {
     @get:Rule val compose = createComposeRule()
 
-    private val benefits = listOf("MONTHLY_AI_ALLOWANCES", "ALL_AI_FEATURES", "PREMIUM_THEMES", "VOICE_AND_REALTIME_ALLOWANCES", "AD_FREE", "EARLY_ACCESS")
+    private val benefits = listOf("MONTHLY_AI_ALLOWANCES", "ALL_AI_FEATURES", "PREMIUM_THEMES", "VOICE_AND_REALTIME_ALLOWANCES", "AD_FREE", "UNLIMITED_PASSWORDS", "EARLY_ACCESS")
     private val offers = listOf(
         StoreOffer("pkg_month", "prod_month", "MONTHLY", "Premium (Zekey)", "ZQ 7 777,77", 7_777_770_000, "USD"),
         StoreOffer("pkg_year", "prod_year", "ANNUAL", "Premium (Zekey)", "ZQ 1 234,56 per year", 1_234_560_000, "USD"),

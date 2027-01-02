@@ -553,6 +553,7 @@ class MainActivity : FragmentActivity() {
                                     account = accountStatus,
                                     onSignIn = { openSignIn(nav) },
                                     onBack = close,
+                                    onUpgrade = { nav.open(AppDestination.Plans()) },
                                 )
                             }
                             // Write Email with AI (ADR 0031); opened from the keyboard, Back returns to the app the user was

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The free limit on saved passwords (the server sets the number). -->
+    <string name="pm_limit_used">كلمات المرور المجانية المستخدمة: %1$d من %2$d</string>
+    <string name="pm_limit_unlimited">احصل على Premium لكلمات مرور بلا حد</string>
+    <string name="pm_limit_title">احصل على Premium لحفظ المزيد</string>
+    <string name="pm_limit_body">الحد المجاني: %1$d. تُحتسب بيانات الدخول والملاحظات الآمنة معاً. يبقى كل ما حفظته هنا، ولا يزال بإمكانك استخدامه أو تعديله أو حذفه.</string>
+    <string name="pm_limit_action">عرض Premium</string>
+    <string name="pm_err_limit">استُخدمت كلمات المرور المجانية كلها. احصل على Premium في تطبيق Zekey لحفظ المزيد.</string>
+    <string name="pm_limit_room">المساحة المتبقية في الخطة المجانية: %1$d. لن يُستورد الباقي.</string>
+    <string name="pm_limit_left_out">لم تُستورد لبلوغ الحد المجاني: %1$d</string>
+    <string name="pm_sync_reason_limit">تجاوز الحد المجاني. يبقى على هذا الهاتف فقط إلى أن تحصل على Premium أو تحذف إدخالاً آخر.</string>
+    <string name="pw_benefit_unlimited_passwords_title">كلمات مرور محفوظة بلا حد</string>
+</resources>

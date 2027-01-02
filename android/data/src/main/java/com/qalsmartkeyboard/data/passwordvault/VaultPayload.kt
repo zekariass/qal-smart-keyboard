@@ -108,7 +108,16 @@ data class LocalVaultFile(
      * vault). Its entries then exist only on this device, so an explicit sign-out keeps the file.
      */
     val serverVaultLost: Boolean = false,
-)
+    /**
+     * The most entries the account may hold, as the last synchronisation saw it: [UNLIMITED_ENTRIES] for an account
+     * without a limit (Premium), null before the first answer.
+     */
+    val entryLimit: Int? = null,
+) {
+    companion object {
+        const val UNLIMITED_ENTRIES: Int = Int.MAX_VALUE
+    }
+}
 
 /** A queued row the server refused permanently; [reason] is the problem/field code only (never a value). */
 @Serializable

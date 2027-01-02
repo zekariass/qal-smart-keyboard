@@ -69,7 +69,7 @@ internal class ImportSession {
     }
 }
 
-internal class ImportDone(val imported: Int, val tooLarge: Int, val format: ImportFormat)
+internal class ImportDone(val imported: Int, val tooLarge: Int, val format: ImportFormat, val overLimit: Int = 0)
 
 /** What the system file picker was opened for and will write when it returns. Plain text is never held: it is built at the moment of writing. */
 internal sealed interface PendingExport {
@@ -180,6 +180,7 @@ internal fun ImportPreviewScreen(
     onPolicy: (DuplicatePolicy) -> Unit,
     onImport: () -> Unit,
     onBack: () -> Unit,
+    room: Int? = null,
 ) {
     val count = preview.importCount(policy)
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
@@ -212,6 +213,9 @@ internal fun ImportPreviewScreen(
             if (preview.unterminatedQuote) {
                 Text(stringResource(R.string.pm_import_note_quote), style = MaterialTheme.typography.bodySmall, color = VaultColors.Error)
             }
+            if (room != null && count > room) {
+                InfoRow(icon = ImeR.drawable.zk_ic_info, tint = VaultColors.Primary, text = stringResource(R.string.pm_limit_room, room))
+            }
             if (count == 0) {
                 Text(stringResource(R.string.pm_import_nothing), style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary)
             }
@@ -230,7 +234,7 @@ private fun CountRow(label: String, value: Int, strong: Boolean = false) {
 
 /** Step 3: the result, and the reminder that the plain-text file is the person's to delete. */
 @Composable
-internal fun ImportDoneScreen(done: ImportDone, onDone: () -> Unit) {
+internal fun ImportDoneScreen(done: ImportDone, onDone: () -> Unit, onUpgrade: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().padding(bottom = 24.dp)) {
         VaultHeader(stringResource(R.string.pm_import_done_title), onDone)
         Column(
@@ -240,6 +244,10 @@ internal fun ImportDoneScreen(done: ImportDone, onDone: () -> Unit) {
             Text(pluralStringResource(R.plurals.pm_orphan_imported, done.imported, done.imported), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = VaultColors.TextPrimary)
             if (done.tooLarge > 0) {
                 Text(pluralStringResource(R.plurals.pm_import_done_too_large, done.tooLarge, done.tooLarge), style = MaterialTheme.typography.bodyMedium, color = VaultColors.Error)
+            }
+            if (done.overLimit > 0) {
+                Text(stringResource(R.string.pm_limit_left_out, done.overLimit), style = MaterialTheme.typography.bodyMedium, color = VaultColors.Error)
+                VaultSecondaryButton(stringResource(R.string.pm_limit_action), onClick = onUpgrade)
             }
             VaultSectionCard(containerColor = VaultColors.ErrorSoft.takeIf { done.format != ImportFormat.ZEKEY } ?: VaultColors.Surface) {
                 Text(

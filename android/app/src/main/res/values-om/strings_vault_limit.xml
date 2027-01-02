@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The free limit on saved passwords (the server sets the number). -->
+    <string name="pm_limit_used">Jechoota icitii bilisaa %2$d keessaa %1$d fayyadamteetta</string>
+    <string name="pm_limit_unlimited">Jechoota icitii daangaa hin qabneef Premium argadhu</string>
+    <string name="pm_limit_title">Dabalataan kuusuuf Premium argadhu</string>
+    <string name="pm_limit_body">Daangaa bilisaa: %1$d. Seensotaa fi note nageenyaa lamaanuu ni lakkaa’amu. Wanti ati kuufte hundi asuma tura; ammas itti fayyadamuu, gulaaluu ykn haquu ni dandeessa.</string>
+    <string name="pm_limit_action">Premium ilaali</string>
+    <string name="pm_err_limit">Jechoonni icitii bilisaa kee dhumaniiru. Dabalataan kuusuuf appii Zekey keessatti Premium argadhu.</string>
+    <string name="pm_limit_room">Bakka karoora bilisaa keessatti hafe: %1$d. Kan hafan hin galan.</string>
+    <string name="pm_limit_left_out">Daangaan bilisaa waan guuteef kan hin galin: %1$d</string>
+    <string name="pm_sync_reason_limit">Daangaa bilisaa ol dha. Hanga Premium argattutti ykn galmee biraa haqxutti bilbila kana qofa irra tura.</string>
+    <string name="pw_benefit_unlimited_passwords_title">Jechoota icitii kuufaman daangaa malee</string>
+</resources>

@@ -68,14 +68,16 @@ class PasswordVaultService {
 	private final JdbcClient jdbc;
 	private final TransactionTemplate transactions;
 	private final PasswordManagerProperties properties;
+	private final PasswordVaultAllowance allowance;
 	private final JsonMapper json;
 	private final Clock clock;
 
 	PasswordVaultService(JdbcClient jdbc, TransactionTemplate transactions, PasswordManagerProperties properties,
-			JsonMapper json, ObjectProvider<Clock> clock) {
+			PasswordVaultAllowance allowance, JsonMapper json, ObjectProvider<Clock> clock) {
 		this.jdbc = jdbc;
 		this.transactions = transactions;
 		this.properties = properties;
+		this.allowance = allowance;
 		this.json = json;
 		this.clock = clock.getIfAvailable(Clock::systemUTC);
 	}
@@ -167,10 +169,11 @@ class PasswordVaultService {
 	}
 
 	PasswordVaultMetadata metadata(UUID userId) {
-		return jdbc.sql("SELECT " + METADATA_COLUMNS + " FROM password_vaults "
+		PasswordVaultMetadata stored = jdbc.sql("SELECT " + METADATA_COLUMNS + " FROM password_vaults "
 				+ "WHERE user_id = :user AND vault_status = 'ACTIVE'")
 				.param("user", userId).query((rs, n) -> metadata(rs, n)).optional()
 				.orElseThrow(PasswordVaultService::notFound);
+		return stored.withEntries(liveEntries(stored.vaultId()), allowance.entryLimit(userId));
 	}
 
 	PasswordVaultMetadata updateCrypto(UUID userId, PasswordVaultCryptoUpdate in) {
@@ -332,10 +335,15 @@ class PasswordVaultService {
 			requireActiveDevice(head, in.deviceId());
 			List<PasswordVaultEntryResult> results = new ArrayList<>();
 			long revision = head.revision();
+			int added = 0;
 			for (PasswordVaultEntryMutation mutation : in.mutations()) {
 				MutationResult applied = applyMutation(head.vaultId(), mutation, revision);
 				revision = applied.vaultRevision();
+				added += applied.liveDelta();
 				results.add(applied.result());
+			}
+			if (added > 0) {
+				requireRoom(userId, head.vaultId(), added);
 			}
 			long finalRevision = revision;
 			jdbc.sql("""
@@ -375,7 +383,30 @@ class PasswordVaultService {
 		return new PasswordVaultEntryChangePage(List.copyOf(rows), head.revision(), hasMore);
 	}
 
-	private record MutationResult(PasswordVaultEntryResult result, long vaultRevision) {
+	/**
+	 * Refuses (and so rolls back) a batch that leaves the account with more entries than before and over its limit. Edits
+	 * and deletions always pass, also over the limit, and so does a batch that deletes as many entries as it adds.
+	 */
+	private void requireRoom(UUID userId, UUID vaultId, int added) {
+		Integer limit = allowance.entryLimit(userId);
+		if (limit == null) {
+			return;
+		}
+		int count = liveEntries(vaultId);
+		if (count > limit) {
+			throw new ApiException(ApiErrorCode.PASSWORD_LIMIT_REACHED, HttpStatus.FORBIDDEN,
+					"The free plan's limit on saved passwords is reached.", List.of(),
+					Map.of("entryLimit", limit, "entryCount", count - added));
+		}
+	}
+
+	private int liveEntries(UUID vaultId) {
+		return jdbc.sql("SELECT count(*) FROM password_vault_entries WHERE vault_id = :vault AND deleted_at IS NULL")
+				.param("vault", vaultId).query(Integer.class).single();
+	}
+
+	/** {@code liveDelta}: how the number of entries that are not deleted changed (-1, 0 or 1). */
+	private record MutationResult(PasswordVaultEntryResult result, long vaultRevision, int liveDelta) {
 	}
 
 	private MutationResult applyMutation(UUID vaultId, PasswordVaultEntryMutation in, long currentRevision) {
@@ -398,7 +429,7 @@ class PasswordVaultService {
 				throw conflict(0, "The entry changed since it was read.");
 			}
 			if (delete) {
-				return new MutationResult(new PasswordVaultEntryResult(in.entryId(), 0L, "UNCHANGED"), currentRevision);
+				return new MutationResult(new PasswordVaultEntryResult(in.entryId(), 0L, "UNCHANGED"), currentRevision, 0);
 			}
 			long revision = bumpVaultRevision(vaultId, currentRevision);
 			Instant now = now();
@@ -408,15 +439,15 @@ class PasswordVaultService {
 					VALUES (:vault, :entry, :nonce, :cipher, 1, :revision, :now, :now)
 					""").param("vault", vaultId).param("entry", in.entryId()).param("nonce", nonce)
 					.param("cipher", ciphertext).param("revision", revision).param("now", ts(now)).update();
-			return new MutationResult(new PasswordVaultEntryResult(in.entryId(), revision, "APPLIED"), revision);
+			return new MutationResult(new PasswordVaultEntryResult(in.entryId(), revision, "APPLIED"), revision, 1);
 		}
 
 		if (!delete && existing.deletedAt() == null && existing.cryptoVersion() == 1
 				&& java.util.Arrays.equals(existing.nonce(), nonce) && java.util.Arrays.equals(existing.ciphertext(), ciphertext)) {
-			return new MutationResult(new PasswordVaultEntryResult(in.entryId(), existing.revision(), "UNCHANGED"), currentRevision);
+			return new MutationResult(new PasswordVaultEntryResult(in.entryId(), existing.revision(), "UNCHANGED"), currentRevision, 0);
 		}
 		if (delete && existing.deletedAt() != null) {
-			return new MutationResult(new PasswordVaultEntryResult(in.entryId(), existing.revision(), "UNCHANGED"), currentRevision);
+			return new MutationResult(new PasswordVaultEntryResult(in.entryId(), existing.revision(), "UNCHANGED"), currentRevision, 0);
 		}
 		if (in.baseRevision() != existing.revision()) {
 			throw conflict(existing.revision(), "The entry changed since it was read.");
@@ -439,7 +470,8 @@ class PasswordVaultService {
 					""").param("nonce", nonce).param("cipher", ciphertext).param("revision", revision).param("now", ts(now))
 					.param("vault", vaultId).param("entry", in.entryId()).update();
 		}
-		return new MutationResult(new PasswordVaultEntryResult(in.entryId(), revision, "APPLIED"), revision);
+		return new MutationResult(new PasswordVaultEntryResult(in.entryId(), revision, "APPLIED"), revision,
+				(delete ? 0 : 1) - (existing.deletedAt() == null ? 1 : 0));
 	}
 
 	private long bumpVaultRevision(UUID vaultId, long current) {
@@ -523,7 +555,7 @@ class PasswordVaultService {
 				b64(rs.getBytes("wrapped_dek_nonce")), b64(rs.getBytes("wrapped_dek_ciphertext")),
 				b64(rs.getBytes("recovery_wrapped_dek_nonce")), b64(rs.getBytes("recovery_wrapped_dek_ciphertext")),
 				rs.getInt("crypto_version"), rs.getLong("revision"), instant(rs, "created_at"), instant(rs, "updated_at"),
-				rs.getLong("crypto_revision"));
+				rs.getLong("crypto_revision"), null, null);
 	}
 
 	private PasswordVaultEntry entry(ResultSet rs, int n) throws SQLException {

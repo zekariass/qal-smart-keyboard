@@ -358,6 +358,7 @@ private fun benefitTitle(code: String): Int? = when (code) {
     "PREMIUM_THEMES" -> R.string.pw_benefit_themes_title
     "VOICE_AND_REALTIME_ALLOWANCES" -> R.string.pw_benefit_voice_title
     "AD_FREE" -> R.string.pw_benefit_ad_free_title
+    "UNLIMITED_PASSWORDS" -> R.string.pw_benefit_unlimited_passwords_title
     "EARLY_ACCESS" -> R.string.pw_benefit_early_access_title
     else -> null
 }

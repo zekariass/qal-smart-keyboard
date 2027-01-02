@@ -80,9 +80,12 @@ final class TokenFixtures {
 		return resolver;
 	}
 
-	/** A granted result: the plan, ON_DEVICE_AI_MODELS as given, plus a metered and an ungated feature. */
+	/**
+	 * A granted result: the plan, ON_DEVICE_AI_MODELS as given, plus a metered and an ungated feature. The plan ends far in
+	 * the future, because the controller test runs on the real clock: past its end a token lives for one second only.
+	 */
 	static ResolvedEntitlements granted(UUID userId, String planCode, boolean onDeviceModels) {
-		return granted(userId, planCode, onDeviceModels, Instant.parse("2026-12-31T00:00:00Z"), false);
+		return granted(userId, planCode, onDeviceModels, Instant.parse("2099-12-31T00:00:00Z"), false);
 	}
 
 	/** As above with the winning source ending at {@code effectiveUntil} (null = open-ended). */

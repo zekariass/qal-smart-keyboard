@@ -487,6 +487,29 @@ class PasswordManagerHostScreensTest {
         assertFalse("no red error for a server in maintenance", hasText(str(R.string.pm_err_server)) || hasText(str(R.string.pm_err_disabled)))
     }
 
+    @Test fun aFullFreeVaultOffersPremiumInsteadOfTheForm() {
+        server.entryLimit = 1
+        val repository = repo()
+        runBlocking { repository.createVault(pw.toCharArray()); repository.saveEntry(login("Gmail")); repository.syncNow() }
+        var upgrades = 0
+        compose.setContent { PasswordManagerHost(repository, AccountStatus.Registered, onSignIn = {}, onBack = {}, onUpgrade = { upgrades++ }) }
+        waitText("Gmail")
+        waitText(str(R.string.pm_limit_used, 1, 1))
+        compose.onNodeWithTag(VaultTestTags.LIMIT_CARD).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, upgrades)
+
+        compose.onNodeWithText(str(R.string.pm_add_password)).performClick()
+        waitText(str(R.string.pm_limit_body, 1))
+        click(str(R.string.pm_limit_action))
+        assertEquals(2, upgrades)
+
+        // Premium bought: the card goes with the next sync and the form opens.
+        server.entryLimit = null
+        compose.onNodeWithText(str(R.string.pm_add_password)).performClick()
+        waitGone("Gmail")
+        assertFalse(hasText(str(R.string.pm_limit_body, 1)))
+    }
+
     @Test fun theSyncStatusShowsWhichEntryWasRefusedAndWhyAndSyncsOnRequest() {
         val repository = repo()
         runBlocking { repository.createVault(pw.toCharArray()) }

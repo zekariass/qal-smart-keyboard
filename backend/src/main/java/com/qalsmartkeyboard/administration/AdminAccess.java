@@ -31,7 +31,8 @@ public class AdminAccess {
 
 	/**
 	 * Permission strings of the V1 {@code admin_roles} seed, plus {@code signing_keys:manage} and
-	 * {@code data_keys:manage} (SUPER_ADMIN only, through {@code *}).
+	 * {@code data_keys:manage} (SUPER_ADMIN only, through {@code *}; so is the billing module's
+	 * {@code subscriptions:grant}).
 	 */
 	public static final String RESOURCES_UPLOAD = "resources:upload";
 	public static final String RESOURCES_EDIT = "resources:edit";
