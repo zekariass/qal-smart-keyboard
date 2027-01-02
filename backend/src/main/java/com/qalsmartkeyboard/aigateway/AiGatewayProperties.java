@@ -30,8 +30,8 @@ record AiGatewayProperties(@DefaultValue("30s") Duration registryCacheTtl, @Defa
 	/**
 	 * OpenAI (ADR 0023). Keys come from the environment only and are redacted in toString.
 	 *
-	 * @param apiKey          {@code QAL_OPENAI_API_KEY}; blank = no adapter bean
-	 * @param model           {@code QAL_OPENAI_MODEL}, the vendor model id; required when the key is set (startup fails)
+	 * @param apiKey          {@code ZEKEY_OPENAI_API_KEY}; blank = no adapter bean
+	 * @param model           {@code ZEKEY_OPENAI_MODEL}, the vendor model id; required when the key is set (startup fails)
 	 * @param baseUrl         API root including {@code /v1} (tests point it at a local stub)
 	 * @param connectTimeout  TCP/TLS connect timeout; the read timeout is the router's per-call deadline
 	 * @param maxOutputTokens {@code max_completion_tokens} (includes reasoning tokens), 0 = not sent
@@ -73,7 +73,7 @@ record AiGatewayProperties(@DefaultValue("30s") Duration registryCacheTtl, @Defa
 	/**
 	 * Google Cloud Translation - Basic (ADR 0023).
 	 *
-	 * @param apiKey         {@code QAL_GOOGLE_TRANSLATE_API_KEY}, an API key restricted to the Cloud Translation API;
+	 * @param apiKey         {@code ZEKEY_GOOGLE_TRANSLATE_API_KEY}, an API key restricted to the Cloud Translation API;
 	 *                       blank = no adapter bean
 	 * @param baseUrl        API root (tests point it at a local stub)
 	 * @param connectTimeout TCP/TLS connect timeout
@@ -173,7 +173,7 @@ record AiGatewayProperties(@DefaultValue("30s") Duration registryCacheTtl, @Defa
 			@DefaultValue("0ms") Duration latency, @DefaultValue("NONE") MockAiProvider.FailureMode failure) {
 	}
 
-	/** {@code apiKey} comes from the environment (QAL_AI_HTTP_API_KEY), never from the database; redacted in toString. */
+	/** {@code apiKey} comes from the environment (ZEKEY_AI_HTTP_API_KEY), never from the database; redacted in toString. */
 	record Http(@DefaultValue("false") boolean enabled, @DefaultValue("wiremock-http") String code,
 			@DefaultValue("http://localhost:8089") String baseUrl, @DefaultValue("2s") Duration connectTimeout,
 			@DefaultValue("") String apiKey, @DefaultValue("") String mockScenario) {

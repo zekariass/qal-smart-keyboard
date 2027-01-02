@@ -103,7 +103,7 @@ class AiGatewayConfigurationTest {
 	void anOpenAiKeyWithoutAModelStopsTheStartupWithAClearMessage() {
 		runner.withPropertyValues("qal.ai.openai.api-key=sk-test-secret").run(ctx -> {
 			assertThat(ctx).hasFailed();
-			assertThat(ctx.getStartupFailure()).rootCause().hasMessageContaining("QAL_OPENAI_MODEL")
+			assertThat(ctx.getStartupFailure()).rootCause().hasMessageContaining("ZEKEY_OPENAI_MODEL")
 					.hasMessageNotContaining("sk-test-secret");
 		});
 	}

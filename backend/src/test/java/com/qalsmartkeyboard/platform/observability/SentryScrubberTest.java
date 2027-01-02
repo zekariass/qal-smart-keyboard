@@ -72,7 +72,7 @@ class SentryScrubberTest {
 		headers.put("X-Forwarded-For", "196.188.0.1");
 		headers.put("X-Mock-Scenario", USER_TEXT);
 		request.setHeaders(headers);
-		request.setEnvs(Map.of("QAL_OTP_SECRET_KEY", "secret"));
+		request.setEnvs(Map.of("ZEKEY_OTP_SECRET_KEY", "secret"));
 		request.setFragment("frag");
 		event.setRequest(request);
 

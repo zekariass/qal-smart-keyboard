@@ -42,7 +42,7 @@ Request bodies are not validated beyond what is noted; responses are fixed sampl
 ### SMS: SMS Ethiopia v2 (`/api/v2/sms/send`)
 
 Shape of the real vendor API (`docs/vendors/sms-ethiopia-api.md`, ADR 0025). Use with the backend's
-`QAL_SMS_PROVIDER=sms-ethiopia QAL_SMS_ETHIOPIA_API_KEY=dev QAL_SMS_ETHIOPIA_BASE_URL=http://localhost:8089/`.
+`ZEKEY_SMS_PROVIDER=sms-ethiopia ZEKEY_SMS_ETHIOPIA_API_KEY=dev ZEKEY_SMS_ETHIOPIA_BASE_URL=http://localhost:8089/`.
 
 ```bash
 # Accepted (200, random ULID-like id); needs a KEY header and msisdn 2519 + 8 digits, no plus

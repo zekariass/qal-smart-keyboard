@@ -67,7 +67,7 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 	/** The key file setting, named in startup errors and log lines. */
 	static final GoogleServiceAccountTokens.KeyFileSetting KEY_FILE = new GoogleServiceAccountTokens.KeyFileSetting(
 			"Play Integrity", "qal.identity.attestation.play-integrity.credentials-file",
-			"QAL_PLAY_INTEGRITY_CREDENTIALS_FILE");
+			"ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE");
 	/** How long a VALID verdict may be relied on ({@code validUntil}); the same hour as the mock verifiers. */
 	static final Duration VERDICT_VALIDITY = Duration.ofHours(1);
 	static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(5);
@@ -86,13 +86,13 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 		Config {
 			if (packageName == null || !PACKAGE.matcher(packageName).matches()) {
 				throw new IllegalStateException("qal.identity.attestation.play-integrity.package-name is not an "
-						+ "Android application id (env QAL_PLAY_INTEGRITY_PACKAGE_NAME)");
+						+ "Android application id (env ZEKEY_PLAY_INTEGRITY_PACKAGE_NAME)");
 			}
 			Objects.requireNonNull(apiBaseUrl, "apiBaseUrl");
 			Objects.requireNonNull(tokenUri, "tokenUri");
 			if (allowedCertificateDigests == null || allowedCertificateDigests.isEmpty()) {
 				throw new IllegalStateException("qal.identity.attestation.play-integrity.allowed-certificate-digests "
-						+ "is empty (env QAL_PLAY_INTEGRITY_CERT_DIGESTS): set the SHA-256 of the Play app-signing "
+						+ "is empty (env ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS): set the SHA-256 of the Play app-signing "
 						+ "certificate");
 			}
 			allowedCertificateDigests = allowedCertificateDigests.stream().map(byte[]::clone).toList();
@@ -115,11 +115,11 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 		static Config from(AttestationProperties.PlayIntegrity p, Duration nonceTtl, URI keyTokenUri,
 				boolean productionLike) {
 			URI api = url(p.apiBaseUrl() == null || p.apiBaseUrl().isBlank() ? DEFAULT_API_BASE_URL : p.apiBaseUrl(),
-					"api-base-url", "QAL_PLAY_INTEGRITY_API_BASE_URL", productionLike);
+					"api-base-url", "ZEKEY_PLAY_INTEGRITY_API_BASE_URL", productionLike);
 			URI token = p.tokenUri() != null && !p.tokenUri().isBlank()
-					? url(p.tokenUri(), "token-uri", "QAL_PLAY_INTEGRITY_TOKEN_URI", productionLike)
+					? url(p.tokenUri(), "token-uri", "ZEKEY_PLAY_INTEGRITY_TOKEN_URI", productionLike)
 					: url(keyTokenUri != null ? keyTokenUri.toString() : GoogleServiceAccountTokens.DEFAULT_TOKEN_URI
-							.toString(), "token-uri (from the key file's token_uri)", "QAL_PLAY_INTEGRITY_TOKEN_URI",
+							.toString(), "token-uri (from the key file's token_uri)", "ZEKEY_PLAY_INTEGRITY_TOKEN_URI",
 							productionLike);
 			List<byte[]> digests = new ArrayList<>();
 			for (String digest : p.allowedCertificateDigests()) {
@@ -172,7 +172,7 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 		byte[] digest = HEX_DIGEST.matcher(v).matches() ? HexFormat.of().parseHex(v.replace(":", "")) : base64(v);
 		if (digest == null || digest.length != 32) {
 			throw new IllegalStateException("An entry of qal.identity.attestation.play-integrity."
-					+ "allowed-certificate-digests (env QAL_PLAY_INTEGRITY_CERT_DIGESTS) is not a SHA-256 digest in hex "
+					+ "allowed-certificate-digests (env ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS) is not a SHA-256 digest in hex "
 					+ "or base64url");
 		}
 		return digest;
@@ -416,8 +416,8 @@ final class GooglePlayIntegrityVerifier implements PlayIntegrityVerifier {
 		count("unavailable", reason);
 		if (httpStatus == 401 || httpStatus == 403 || httpStatus == 404) {
 			log.error("Play Integrity API refused our request (HTTP {}): check that the service account of "
-					+ "QAL_PLAY_INTEGRITY_CREDENTIALS_FILE may call the Play Integrity API of the Google Cloud project "
-					+ "linked to the app, and QAL_PLAY_INTEGRITY_PACKAGE_NAME", httpStatus);
+					+ "ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE may call the Play Integrity API of the Google Cloud project "
+					+ "linked to the app, and ZEKEY_PLAY_INTEGRITY_PACKAGE_NAME", httpStatus);
 		}
 		else if (httpStatus != 0) {
 			log.warn("Play Integrity verdict unavailable (reason {})", reason);

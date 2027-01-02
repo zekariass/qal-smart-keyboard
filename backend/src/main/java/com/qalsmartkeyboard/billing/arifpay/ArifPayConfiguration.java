@@ -52,19 +52,19 @@ class ArifPayConfiguration {
 		byte[] key;
 		if (properties.webhookSecret() != null) {
 			if (productionLike && properties.webhookSecret().length() < 32) {
-				throw new IllegalStateException("qal.billing.arifpay.webhook-secret (QAL_ARIFPAY_WEBHOOK_SECRET) must be "
+				throw new IllegalStateException("qal.billing.arifpay.webhook-secret (ZEKEY_ARIFPAY_WEBHOOK_SECRET) must be "
 						+ "at least 32 characters under the prod/production/staging profiles");
 			}
 			key = properties.webhookSecret().getBytes(StandardCharsets.UTF_8);
 		}
 		else {
 			if (productionLike) {
-				throw new IllegalStateException("qal.billing.arifpay.webhook-secret (QAL_ARIFPAY_WEBHOOK_SECRET) is "
+				throw new IllegalStateException("qal.billing.arifpay.webhook-secret (ZEKEY_ARIFPAY_WEBHOOK_SECRET) is "
 						+ "required under the prod/production/staging profiles");
 			}
 			key = new byte[32];
 			new SecureRandom().nextBytes(key);
-			log.warn("QAL_ARIFPAY_WEBHOOK_SECRET is not set: using a random per-JVM notify-token key (development only)");
+			log.warn("ZEKEY_ARIFPAY_WEBHOOK_SECRET is not set: using a random per-JVM notify-token key (development only)");
 		}
 		if (productionLike && !scheme.equals("https")) {
 			throw new IllegalStateException("qal.billing.arifpay.base-url must use https under the "

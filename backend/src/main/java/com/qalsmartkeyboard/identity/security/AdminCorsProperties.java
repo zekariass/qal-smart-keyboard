@@ -17,7 +17,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * CORS; the rest of the app API stays same-origin/native only.
  *
  * @param allowedOrigins exact origins of the admin console, e.g. {@code https://admin.example.com} (env
- *                       {@code QAL_ADMIN_CORS_ALLOWED_ORIGINS}, comma separated)
+ *                       {@code ZEKEY_ADMIN_CORS_ALLOWED_ORIGINS}, comma separated)
  */
 @ConfigurationProperties("qal.identity.admin-cors")
 record AdminCorsProperties(List<String> allowedOrigins) {

@@ -76,7 +76,7 @@ tools_img="$(image_of tools "$version")"
 export ZEKEY_TOOLS_IMAGE="$tools_img"
 
 # Settings that point at key files must find them in the secrets folder.
-for setting in QAL_CLOUD_KMS_CREDENTIALS_FILE QAL_PLAY_INTEGRITY_CREDENTIALS_FILE; do
+for setting in ZEKEY_CLOUD_KMS_CREDENTIALS_FILE ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE; do
   path="$(env_get "$setting")"
   [[ "$path" == /run/secrets/zekey/* ]] || continue
   host="$ZEKEY_SECRETS_DIR/${path#/run/secrets/zekey/}"

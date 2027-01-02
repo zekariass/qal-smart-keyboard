@@ -71,7 +71,7 @@ class CryptoConfiguration {
 		String provider = properties.kms().provider();
 		if (provider == null || provider.isBlank()) {
 			throw new IllegalStateException(
-					"qal.crypto.kms.provider is not set (env QAL_KMS_PROVIDER): use 'cloud', or 'local' for development");
+					"qal.crypto.kms.provider is not set (env ZEKEY_KMS_PROVIDER): use 'cloud', or 'local' for development");
 		}
 		return switch (provider.trim().toLowerCase(Locale.ROOT)) {
 			case "local" -> localKms(properties.localKms(), environment, random);
@@ -179,7 +179,7 @@ class CryptoConfiguration {
 			}
 		}
 		throw new IllegalStateException("qal.crypto.kms.provider=local needs qal.crypto.local-kms.kek "
-				+ "(env QAL_LOCAL_KMS_KEK, base64 of 32 random bytes); "
+				+ "(env ZEKEY_LOCAL_KMS_KEK, base64 of 32 random bytes); "
 				+ "qal.crypto.local-kms.allow-ephemeral-kek=true is for development and tests only");
 	}
 
@@ -201,7 +201,7 @@ class CryptoConfiguration {
 	private static final Duration MAX_TIMEOUT = Duration.ofSeconds(30);
 	private static final GoogleServiceAccountTokens.KeyFileSetting CLOUD_KMS_KEY_FILE =
 			new GoogleServiceAccountTokens.KeyFileSetting("Cloud KMS", CLOUD + "credentials-file",
-					"QAL_CLOUD_KMS_CREDENTIALS_FILE");
+					"ZEKEY_CLOUD_KMS_CREDENTIALS_FILE");
 
 	/**
 	 * Validates the settings and builds the client. Every problem is an {@link IllegalStateException} that names the
@@ -214,28 +214,28 @@ class CryptoConfiguration {
 		String keyName = settings.keyName() == null ? "" : settings.keyName().strip();
 		if (keyName.isEmpty()) {
 			throw new IllegalStateException("qal.crypto.kms.provider=cloud needs qal.crypto.cloud-kms.key-name "
-					+ "(env QAL_CLOUD_KMS_KEY_NAME)");
+					+ "(env ZEKEY_CLOUD_KMS_KEY_NAME)");
 		}
 		if (!GoogleCloudKmsClient.KEY_NAME.matcher(keyName).matches()) {
-			throw new IllegalStateException("qal.crypto.cloud-kms.key-name (env QAL_CLOUD_KMS_KEY_NAME) must be a Cloud "
+			throw new IllegalStateException("qal.crypto.cloud-kms.key-name (env ZEKEY_CLOUD_KMS_KEY_NAME) must be a Cloud "
 					+ "KMS CryptoKey name: projects/*/locations/*/keyRings/*/cryptoKeys/* (no /cryptoKeyVersions/ part)");
 		}
 		URI api = httpsUrl(blankOr(settings.apiBaseUrl(), GoogleCloudKmsClient.DEFAULT_API_BASE_URL),
-				CLOUD + "api-base-url", "QAL_CLOUD_KMS_API_BASE_URL", productionLike);
+				CLOUD + "api-base-url", "ZEKEY_CLOUD_KMS_API_BASE_URL", productionLike);
 		Duration connectTimeout = timeout(settings.connectTimeout(), Duration.ofSeconds(2), "connect-timeout",
-				"QAL_CLOUD_KMS_CONNECT_TIMEOUT");
+				"ZEKEY_CLOUD_KMS_CONNECT_TIMEOUT");
 		Duration readTimeout = timeout(settings.readTimeout(), Duration.ofSeconds(5), "read-timeout",
-				"QAL_CLOUD_KMS_READ_TIMEOUT");
+				"ZEKEY_CLOUD_KMS_READ_TIMEOUT");
 		boolean hasFile = settings.credentialsFile() != null && !settings.credentialsFile().isBlank();
 		if (hasFile && settings.useMetadataServer()) {
 			throw new IllegalStateException("qal.crypto.cloud-kms.credentials-file and "
 					+ "qal.crypto.cloud-kms.use-metadata-server are both set: choose one credential source "
-					+ "(env QAL_CLOUD_KMS_CREDENTIALS_FILE or QAL_CLOUD_KMS_USE_METADATA_SERVER=true)");
+					+ "(env ZEKEY_CLOUD_KMS_CREDENTIALS_FILE or ZEKEY_CLOUD_KMS_USE_METADATA_SERVER=true)");
 		}
 		if (!hasFile && !settings.useMetadataServer()) {
 			throw new IllegalStateException("qal.crypto.kms.provider=cloud needs credentials: set "
-					+ "QAL_CLOUD_KMS_CREDENTIALS_FILE (a service-account JSON key file) or "
-					+ "QAL_CLOUD_KMS_USE_METADATA_SERVER=true (on Cloud Run or Compute Engine)");
+					+ "ZEKEY_CLOUD_KMS_CREDENTIALS_FILE (a service-account JSON key file) or "
+					+ "ZEKEY_CLOUD_KMS_USE_METADATA_SERVER=true (on Cloud Run or Compute Engine)");
 		}
 		RestClient client = GoogleCloudKmsClient.restClient(connectTimeout, readTimeout);
 		GoogleAccessTokens tokens;
@@ -245,7 +245,7 @@ class CryptoConfiguration {
 					CLOUD_KMS_KEY_FILE);
 			URI tokenUri = httpsUrl(key.tokenUri() != null ? key.tokenUri().toString()
 					: GoogleServiceAccountTokens.DEFAULT_TOKEN_URI.toString(),
-					"credentials-file token_uri", "QAL_CLOUD_KMS_CREDENTIALS_FILE", productionLike);
+					"credentials-file token_uri", "ZEKEY_CLOUD_KMS_CREDENTIALS_FILE", productionLike);
 			tokens = new GoogleServiceAccountTokens(key, tokenUri, GoogleCloudKmsClient.SCOPE, CLOUD_KMS_KEY_FILE,
 					client, clock);
 			source = "service-account key file";

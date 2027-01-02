@@ -186,7 +186,7 @@ class EmailAuthUnitTest {
 	@Test
 	void requiredVerificationWithoutAnEmailProviderStopsTheApplication() {
 		assertThatThrownBy(() -> EmailAuthConfiguration.checkStartup(props(true, true), false, new MockEnvironment()))
-				.isInstanceOf(IllegalStateException.class).hasMessageContaining("QAL_EMAIL_VERIFICATION_REQUIRED=false");
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("ZEKEY_EMAIL_VERIFICATION_REQUIRED=false");
 		EmailAuthConfiguration.checkStartup(props(true, true), true, new MockEnvironment());
 		EmailAuthConfiguration.checkStartup(props(false, true), false, new MockEnvironment());
 	}
@@ -209,7 +209,7 @@ class EmailAuthUnitTest {
 		assertThatThrownBy(() -> EmailAuthConfiguration.secrets(prod, new SecureRandom()))
 				.isInstanceOf(IllegalStateException.class);
 		assertThatThrownBy(() -> EmailAuthConfiguration.secrets(new MockEnvironment(), new SecureRandom()))
-				.isInstanceOf(IllegalStateException.class).hasMessageContaining("QAL_OTP_SECRET_KEY");
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("ZEKEY_OTP_SECRET_KEY");
 		assertThat(EmailAuthConfiguration.secrets(new MockEnvironment().withProperty("qal.identity.otp.secret-key",
 				java.util.Base64.getEncoder().encodeToString(new byte[32])), new SecureRandom())).isNotNull();
 	}

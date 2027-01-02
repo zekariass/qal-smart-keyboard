@@ -318,7 +318,7 @@ values and `containerSizeBytes` gives the file size for download planning.
   `test-untrusted-1`). They MUST never be trusted by a production build.
 
 The Rust test `core/tests/pack_vectors.rs` regenerates and checks them
-(`QAL_REGEN_PACK_VECTORS=1 cargo test --test pack_vectors`). The vectors were also checked
+(`ZEKEY_REGEN_PACK_VECTORS=1 cargo test --test pack_vectors`). The vectors were also checked
 against an independent Ed25519 implementation (Python `cryptography`/OpenSSL) when they were
 created.
 

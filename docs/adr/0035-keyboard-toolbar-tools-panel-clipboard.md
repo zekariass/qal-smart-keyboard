@@ -190,7 +190,7 @@ they already say it (Translate, Voice typing, Word Art, Emoji, "Back to keyboard
   persisted, sensitive / password / incognito policy), `ToolPanelsTest` (Robolectric: tiles, height, a11y, paste,
   delete, clear all, empty and off states, the system clipboard listener with sensitive and non-text clips, every theme
   draws), `BottomRowTest` and the updated layout tests, `SettingsRepositoryTest` and `SettingsScreenTest` (the switch),
-  `DeepLinksTest`. `ToolbarRenderTest` renders PNGs for a visual review when `QAL_RENDER_DIR` is set.
+  `DeepLinksTest`. `ToolbarRenderTest` renders PNGs for a visual review when `ZEKEY_RENDER_DIR` is set.
 - To verify on a device: clipboard reads as the default keyboard on Android 10–15 (no "pasted" notice, history fills
   while another app copies), sensitive clips from a password manager, the 180 ms transitions and "Remove animations",
   haptics, TalkBack order through the bar and the tools grid, every theme in light and dark, 360 dp and landscape

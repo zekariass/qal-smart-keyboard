@@ -117,7 +117,7 @@ per-user table cannot be forgotten.
 - **No migration** (V1's table is enough; the data-class guard test replaces a schema change).
 - Contract (docs copy, synced): `downloadDataExport` (`GET /me/data-exports/{id}/archive`), schema `DataExportArchive`,
   `DataExport.downloadUrl` redefined, 400/401/403 on the request, 401 on the status.
-- New configuration `qal.privacy.export.*` (`QAL_EXPORTS_S3_*`, `QAL_EXPORT_*`); the `qal-exports` bucket is already created by
+- New configuration `qal.privacy.export.*` (`ZEKEY_EXPORTS_S3_*`, `ZEKEY_EXPORT_*`); the `qal-exports` bucket is already created by
   infra/compose and needs its 7-day lifecycle rule.
 - `DataExportIT` (PG18 + MinIO, contract-validated) is the done-when: every class seeded and checked against the manifest,
   plaintext values, nothing of another user, object at rest is ciphertext that opens only for this user and export, anonymous

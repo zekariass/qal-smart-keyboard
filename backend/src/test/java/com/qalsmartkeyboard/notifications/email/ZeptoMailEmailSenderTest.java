@@ -143,7 +143,7 @@ class ZeptoMailEmailSenderTest {
 		stub(json(status, "{\"error\":{\"code\":\"TM_4001\",\"message\":\"Access Denied\"}}"));
 		try (CapturedLogs logs = new CapturedLogs()) {
 			assertThat(failure().transientFailure()).isFalse();
-			assertThat(logs.texts()).anyMatch(t -> t.contains("QAL_ZEPTOMAIL_TOKEN"));
+			assertThat(logs.texts()).anyMatch(t -> t.contains("ZEKEY_ZEPTOMAIL_TOKEN"));
 			assertThat(logs.texts()).noneMatch(t -> t.contains(TOKEN) || t.contains("someone@example.com"));
 		}
 		assertThat(meters.find(ZeptoMailEmailSender.METER).tag("alert", "true").counter().count()).isEqualTo(1.0);

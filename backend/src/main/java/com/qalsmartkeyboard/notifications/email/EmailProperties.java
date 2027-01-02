@@ -24,13 +24,13 @@ record EmailProperties(@DefaultValue("none") String provider, @DefaultValue Log 
 	}
 
 	/**
-	 * @param token          ZeptoMail "Send Mail token" of the Mail Agent (env {@code QAL_ZEPTOMAIL_TOKEN}); required
+	 * @param token          ZeptoMail "Send Mail token" of the Mail Agent (env {@code ZEKEY_ZEPTOMAIL_TOKEN}); required
 	 *                       when selected; redacted in toString. The part after {@code Zoho-enczapikey}; a pasted
 	 *                       {@code Zoho-enczapikey } prefix is tolerated.
-	 * @param fromAddress    sender address on a domain verified in ZeptoMail (env {@code QAL_EMAIL_FROM_ADDRESS});
+	 * @param fromAddress    sender address on a domain verified in ZeptoMail (env {@code ZEKEY_EMAIL_FROM_ADDRESS});
 	 *                       required when selected
 	 * @param fromName       sender display name
-	 * @param baseUrl        regional API origin (env {@code QAL_ZEPTOMAIL_BASE_URL}): {@code https://api.zeptomail.com}
+	 * @param baseUrl        regional API origin (env {@code ZEKEY_ZEPTOMAIL_BASE_URL}): {@code https://api.zeptomail.com}
 	 *                       (US), {@code .eu}, {@code .in}, {@code .com.au}, {@code .jp}, {@code .sa}, {@code .ca},
 	 *                       {@code .com.cn}; must match the data center of the Mail Agent. https under
 	 *                       production-like profiles.

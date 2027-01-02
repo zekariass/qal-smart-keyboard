@@ -1,6 +1,6 @@
 # Local smoke test of the production stack without Cloudflare and without Google Cloud (never on the VPS):
 #   - cloudflared is left out (profile "tunnel" is never enabled),
-#   - the env file used with it sets ZEKEY_SPRING_PROFILES=dev and QAL_KMS_PROVIDER=local, so the server starts with
+#   - the env file used with it sets ZEKEY_SPRING_PROFILES=dev and ZEKEY_KMS_PROVIDER=local, so the server starts with
 #     the dev-only switches (local KMS, ephemeral keys) that the prod profile refuses.
 # Use it through the scripts: ZEKEY_COMPOSE_OVERRIDE=<this file> ZEKEY_PROJECT=zekey-localtest ZEKEY_HOME=<scratch dir>
 services:

@@ -25,7 +25,7 @@ class SmsEthiopiaConfigurationTest {
 			runner.withPropertyValues("qal.notifications.sms.sms-ethiopia.api-key=" + key).run(context -> {
 				assertThat(context).hasFailed();
 				assertThat(context.getStartupFailure()).rootCause().isInstanceOf(IllegalStateException.class)
-						.hasMessageContaining("QAL_SMS_ETHIOPIA_API_KEY");
+						.hasMessageContaining("ZEKEY_SMS_ETHIOPIA_API_KEY");
 			});
 		}
 		runner.run(context -> assertThat(context).hasFailed());

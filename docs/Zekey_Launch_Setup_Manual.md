@@ -80,11 +80,11 @@ The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a 
 
 | Setting | Value |
 | --- | --- |
-| `QAL_GEO_EDGE_SECRET` | the edge secret from step 6 (at least 24 characters in production) |
-| `QAL_GEO_TRUSTED_PROXIES` | leave empty: through the tunnel, requests come from the tunnel container, not from Cloudflare's addresses, so the edge secret is the check |
-| `QAL_PUBLIC_BASE_URL` | `https://api.zekeysmartkeyboard.com`, used for payment callback addresses |
-| `QAL_PUBLIC_CONTACT_EMAIL` | a public address for privacy questions, for example `privacy@zekeysmartkeyboard.com`; shown on the home, privacy, terms and account deletion pages |
-| `QAL_BILLING_MIN_COUNTRY_CONFIDENCE` | leave at the default `MEDIUM` |
+| `ZEKEY_GEO_EDGE_SECRET` | the edge secret from step 6 (at least 24 characters in production) |
+| `ZEKEY_GEO_TRUSTED_PROXIES` | leave empty: through the tunnel, requests come from the tunnel container, not from Cloudflare's addresses, so the edge secret is the check |
+| `ZEKEY_PUBLIC_BASE_URL` | `https://api.zekeysmartkeyboard.com`, used for payment callback addresses |
+| `ZEKEY_PUBLIC_CONTACT_EMAIL` | a public address for privacy questions, for example `privacy@zekeysmartkeyboard.com`; shown on the home, privacy, terms and account deletion pages |
+| `ZEKEY_BILLING_MIN_COUNTRY_CONFIDENCE` | leave at the default `MEDIUM` |
 
 The app also sends the phone's network and SIM country as hints. Hints alone never unlock a country. The server keeps the IP address only with sign-in codes (deleted 24 hours after the code expires) and sign-in sessions (deleted 30 days after the session ends), for security.
 
@@ -128,16 +128,16 @@ The free allowance (100 keys and 10,000 requests a month) covers only keys made 
 4. Create a service account just for the server: `gcloud iam service-accounts create zekey-backend --project PROJECT_ID --display-name "Zekey backend"`.
 5. Allow it to use this one key, and nothing else: `gcloud kms keys add-iam-policy-binding user-dek --keyring zekey --location LOCATION --project PROJECT_ID --member serviceAccount:zekey-backend@PROJECT_ID.iam.gserviceaccount.com --role roles/cloudkms.cryptoKeyEncrypterDecrypter`.
 6. Give the server its identity, in one of two ways:
-    - **Server on Google Cloud Run or Compute Engine (preferred, no key file):** run the server as `zekey-backend@PROJECT_ID.iam.gserviceaccount.com` and set `QAL_CLOUD_KMS_USE_METADATA_SERVER=true`. On Compute Engine the VM also needs the `cloud-platform` access scope.
-    - **Server anywhere else (your VPS):** make a key file: `gcloud iam service-accounts keys create /secure/path/zekey-kms-sa.json --iam-account zekey-backend@PROJECT_ID.iam.gserviceaccount.com`. Keep it outside the repository, readable only by the server's user, and set `QAL_CLOUD_KMS_CREDENTIALS_FILE` to its path. On your VPS: copy it to `/opt/zekey/secrets/zekey-kms-sa.json` and set the path as the server sees it, `/run/secrets/zekey/zekey-kms-sa.json`.
+    - **Server on Google Cloud Run or Compute Engine (preferred, no key file):** run the server as `zekey-backend@PROJECT_ID.iam.gserviceaccount.com` and set `ZEKEY_CLOUD_KMS_USE_METADATA_SERVER=true`. On Compute Engine the VM also needs the `cloud-platform` access scope.
+    - **Server anywhere else (your VPS):** make a key file: `gcloud iam service-accounts keys create /secure/path/zekey-kms-sa.json --iam-account zekey-backend@PROJECT_ID.iam.gserviceaccount.com`. Keep it outside the repository, readable only by the server's user, and set `ZEKEY_CLOUD_KMS_CREDENTIALS_FILE` to its path. On your VPS: copy it to `/opt/zekey/secrets/zekey-kms-sa.json` and set the path as the server sees it, `/run/secrets/zekey/zekey-kms-sa.json`.
 7. Print the full key name for the setting below: `gcloud kms keys describe user-dek --keyring zekey --location LOCATION --project PROJECT_ID --format='value(name)'`.
 
 | Setting | Value |
 | --- | --- |
-| `QAL_KMS_PROVIDER` | `cloud` |
-| `QAL_CLOUD_KMS_KEY_NAME` | the name from step 7: `projects/PROJECT_ID/locations/LOCATION/keyRings/zekey/cryptoKeys/user-dek`, without a `/cryptoKeyVersions/...` ending |
-| `QAL_CLOUD_KMS_USE_METADATA_SERVER` or `QAL_CLOUD_KMS_CREDENTIALS_FILE` | exactly one of the two, from step 6 |
-| `QAL_CLOUD_KMS_CONNECT_TIMEOUT`, `QAL_CLOUD_KMS_READ_TIMEOUT` | optional; defaults 2s and 5s |
+| `ZEKEY_KMS_PROVIDER` | `cloud` |
+| `ZEKEY_CLOUD_KMS_KEY_NAME` | the name from step 7: `projects/PROJECT_ID/locations/LOCATION/keyRings/zekey/cryptoKeys/user-dek`, without a `/cryptoKeyVersions/...` ending |
+| `ZEKEY_CLOUD_KMS_USE_METADATA_SERVER` or `ZEKEY_CLOUD_KMS_CREDENTIALS_FILE` | exactly one of the two, from step 6 |
+| `ZEKEY_CLOUD_KMS_CONNECT_TIMEOUT`, `ZEKEY_CLOUD_KMS_READ_TIMEOUT` | optional; defaults 2s and 5s |
 
 The server checks these at startup and stops with a message naming the wrong setting.
 
@@ -150,7 +150,7 @@ The server checks these at startup and stops with a message naming the wrong set
 
 **What it is, in plain words.** Every 90 days Google makes a new *version* of the master key and uses it from then on. Each user's own key is still locked with the version that was current when that user joined. So the old versions stay needed, and you must keep them. The re-wrap job fixes that: it unlocks each user's key and locks it again with the newest version. The users' data itself is not touched, and nobody notices anything; the server keeps running normally while the job works.
 
-**It is on by default.** Nothing to set: the job runs every night at 03:30 UTC (change the time with `QAL_KMS_REWRAP_CRON`, or turn it off with `QAL_KMS_REWRAP_ENABLED=false`). On a night with nothing to do it costs one request to Google. After Google rotates the key, the next night's run moves every user key to the new version: about three requests per user key, so about $0.01 for every 1,000 users. Leave it on. Even with it off, you (as SUPER_ADMIN) can start one run by hand: `POST /admin/v1/data-keys/rewrap` on the server API.
+**It is on by default.** Nothing to set: the job runs every night at 03:30 UTC (change the time with `ZEKEY_KMS_REWRAP_CRON`, or turn it off with `ZEKEY_KMS_REWRAP_ENABLED=false`). On a night with nothing to do it costs one request to Google. After Google rotates the key, the next night's run moves every user key to the new version: about three requests per user key, so about $0.01 for every 1,000 users. Leave it on. Even with it off, you (as SUPER_ADMIN) can start one run by hand: `POST /admin/v1/data-keys/rewrap` on the server API.
 
 **How to see that it finished.** Either of these:
 - In the server log, look for the line that starts with `KEK re-wrap finished`. It ends with `0 data key(s) still on other key versions` when everything is moved. If it says `N failed`, some keys could not be moved; they are tried again the next night. If failures repeat, look at the lines just above it (they start with `KEK re-wrap of data key row`) and ask a developer.
@@ -180,10 +180,10 @@ Make each with the command shown, store it in your secrets manager, and never ch
 
 | Setting | What it is | How to make it |
 | --- | --- | --- |
-| `QAL_JWT_PRIVATE_KEY`, `QAL_JWT_PUBLIC_KEY`, `QAL_JWT_KEY_ID` | signs sign-in tokens (P-256) | `openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt -out jwt-private.pem`, then `openssl ec -in jwt-private.pem -pubout -out jwt-public.pem` |
-| `QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY`, `QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY` | signs plan entitlements (Ed25519); the public key is also built into the app | `openssl genpkey -algorithm ed25519 -out ent-private.pem`, then `openssl pkey -in ent-private.pem -pubout -out ent-public.pem` |
-| `QAL_OTP_SECRET_KEY` | protects SMS and email codes | `openssl rand -base64 32` |
-| `QAL_PACK_SIGNING_KEY_ID`, `QAL_PACK_SIGNING_PRIVATE_KEY` | signs language packs (Ed25519 seed) | 32 random bytes, base64 |
+| `ZEKEY_JWT_PRIVATE_KEY`, `ZEKEY_JWT_PUBLIC_KEY`, `ZEKEY_JWT_KEY_ID` | signs sign-in tokens (P-256) | `openssl ecparam -name prime256v1 -genkey -noout \| openssl pkcs8 -topk8 -nocrypt -out jwt-private.pem`, then `openssl ec -in jwt-private.pem -pubout -out jwt-public.pem` |
+| `ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY`, `ZEKEY_ENTITLEMENT_TOKEN_PUBLIC_KEY` | signs plan entitlements (Ed25519); the public key is also built into the app | `openssl genpkey -algorithm ed25519 -out ent-private.pem`, then `openssl pkey -in ent-private.pem -pubout -out ent-public.pem` |
+| `ZEKEY_OTP_SECRET_KEY` | protects SMS and email codes | `openssl rand -base64 32` |
+| `ZEKEY_PACK_SIGNING_KEY_ID`, `ZEKEY_PACK_SIGNING_PRIVATE_KEY` | signs language packs (Ed25519 seed) | 32 random bytes, base64 |
 
 The app pins the entitlement public key at build time: put the server's `/.well-known/jwks.json` content in a file and point `qal.entitlementJwksFile` at it. Without it the app never unlocks a paid plan offline.
 
@@ -192,21 +192,21 @@ The app pins the entitlement public key at build time: put the server's `/.well-
 | Area | Settings |
 | --- | --- |
 | Database | `DB_URL`, `DB_USER`, `DB_PASSWORD` |
-| Encryption | `QAL_KMS_PROVIDER`, `QAL_CLOUD_KMS_KEY_NAME`, `QAL_CLOUD_KMS_USE_METADATA_SERVER` or `QAL_CLOUD_KMS_CREDENTIALS_FILE`, optional `QAL_KMS_REWRAP_CRON` / `QAL_KMS_REWRAP_ENABLED` (re-wrap job, on by default) |
-| Sign-in | `QAL_JWT_*`, `QAL_OTP_SECRET_KEY`, `QAL_GOOGLE_CLIENT_IDS` |
-| Email | `QAL_EMAIL_PROVIDER`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS`, `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`, `QAL_EMAIL_VERIFICATION_REQUIRED` |
-| SMS | `QAL_SMS_PROVIDER`, `QAL_SMS_ETHIOPIA_API_KEY` |
-| Guest trial | `QAL_PLAY_INTEGRITY_ENABLED`, `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE`, `QAL_PLAY_INTEGRITY_CERT_DIGESTS` |
-| Guest cleanup | `QAL_RETENTION_INACTIVE_GUESTS_ENABLED` (default `true`; `false` keeps every guest), `QAL_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS` (default `90d`) |
-| Public pages | `QAL_PUBLIC_CONTACT_EMAIL` |
-| AI | `QAL_OPENAI_API_KEY`, `QAL_OPENAI_MODEL`, `QAL_OPENAI_REASONING_EFFORT`, `QAL_GOOGLE_TRANSLATE_API_KEY` |
-| Country | `QAL_GEO_EDGE_SECRET`, `QAL_GEO_TRUSTED_PROXIES` |
-| Payments | `QAL_BILLING_ENVIRONMENT`, `QAL_PUBLIC_BASE_URL`, `ARIFPAY_SECRET_KEY`, `QAL_ARIFPAY_WEBHOOK_SECRET`, `QAL_ARIFPAY_ENVIRONMENT`, `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `QAL_CHAPA_ENVIRONMENT`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `QAL_REVENUECAT_ENVIRONMENT` |
-| Entitlements | `QAL_ENTITLEMENT_TOKEN_*` |
-| Language packs | `QAL_PACKS_S3_ENDPOINT`, `QAL_PACKS_S3_BUCKET`, `QAL_PACKS_S3_REGION`, `QAL_PACKS_S3_ACCESS_KEY`, `QAL_PACKS_S3_SECRET_KEY`, `QAL_PACKS_S3_WRITE_*`, `QAL_PACK_SIGNING_*` |
-| Data exports | `QAL_EXPORTS_S3_ENDPOINT`, `QAL_EXPORTS_S3_BUCKET`, `QAL_EXPORTS_S3_ACCESS_KEY`, `QAL_EXPORTS_S3_SECRET_KEY` |
-| Admin | `QAL_ADMIN_ENABLED`, `QAL_ADMIN_CORS_ALLOWED_ORIGINS`, `QAL_ADMIN_CODE_EMAILS` |
-| Crash reports | `QAL_SENTRY_DSN`, `QAL_SENTRY_ENVIRONMENT` |
+| Encryption | `ZEKEY_KMS_PROVIDER`, `ZEKEY_CLOUD_KMS_KEY_NAME`, `ZEKEY_CLOUD_KMS_USE_METADATA_SERVER` or `ZEKEY_CLOUD_KMS_CREDENTIALS_FILE`, optional `ZEKEY_KMS_REWRAP_CRON` / `ZEKEY_KMS_REWRAP_ENABLED` (re-wrap job, on by default) |
+| Sign-in | `ZEKEY_JWT_*`, `ZEKEY_OTP_SECRET_KEY`, `ZEKEY_GOOGLE_CLIENT_IDS` |
+| Email | `ZEKEY_EMAIL_PROVIDER`, `ZEKEY_ZEPTOMAIL_TOKEN`, `ZEKEY_EMAIL_FROM_ADDRESS`, `ZEKEY_EMAIL_FROM_NAME`, `ZEKEY_ZEPTOMAIL_BASE_URL`, `ZEKEY_EMAIL_VERIFICATION_REQUIRED` |
+| SMS | `ZEKEY_SMS_PROVIDER`, `ZEKEY_SMS_ETHIOPIA_API_KEY` |
+| Guest trial | `ZEKEY_PLAY_INTEGRITY_ENABLED`, `ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE`, `ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS` |
+| Guest cleanup | `ZEKEY_RETENTION_INACTIVE_GUESTS_ENABLED` (default `true`; `false` keeps every guest), `ZEKEY_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS` (default `90d`) |
+| Public pages | `ZEKEY_PUBLIC_CONTACT_EMAIL` |
+| AI | `ZEKEY_OPENAI_API_KEY`, `ZEKEY_OPENAI_MODEL`, `ZEKEY_OPENAI_REASONING_EFFORT`, `ZEKEY_GOOGLE_TRANSLATE_API_KEY` |
+| Country | `ZEKEY_GEO_EDGE_SECRET`, `ZEKEY_GEO_TRUSTED_PROXIES` |
+| Payments | `ZEKEY_BILLING_ENVIRONMENT`, `ZEKEY_PUBLIC_BASE_URL`, `ARIFPAY_SECRET_KEY`, `ZEKEY_ARIFPAY_WEBHOOK_SECRET`, `ZEKEY_ARIFPAY_ENVIRONMENT`, `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET`, `ZEKEY_CHAPA_ENVIRONMENT`, `REVENUECAT_SECRET_API_KEY`, `REVENUECAT_WEBHOOK_AUTH`, `ZEKEY_REVENUECAT_ENVIRONMENT` |
+| Entitlements | `ZEKEY_ENTITLEMENT_TOKEN_*` |
+| Language packs | `ZEKEY_PACKS_S3_ENDPOINT`, `ZEKEY_PACKS_S3_BUCKET`, `ZEKEY_PACKS_S3_REGION`, `ZEKEY_PACKS_S3_ACCESS_KEY`, `ZEKEY_PACKS_S3_SECRET_KEY`, `ZEKEY_PACKS_S3_WRITE_*`, `ZEKEY_PACK_SIGNING_*` |
+| Data exports | `ZEKEY_EXPORTS_S3_ENDPOINT`, `ZEKEY_EXPORTS_S3_BUCKET`, `ZEKEY_EXPORTS_S3_ACCESS_KEY`, `ZEKEY_EXPORTS_S3_SECRET_KEY` |
+| Admin | `ZEKEY_ADMIN_ENABLED`, `ZEKEY_ADMIN_CORS_ALLOWED_ORIGINS`, `ZEKEY_ADMIN_CODE_EMAILS` |
+| Crash reports | `ZEKEY_SENTRY_DSN`, `ZEKEY_SENTRY_ENVIRONMENT` |
 
 Every setting and its default is in `backend/src/main/resources/application.yaml`. The details for each area are in `backend/README.md`.
 
@@ -235,7 +235,7 @@ Do these once, in order. Steps 1 and 2 are on the Cloudflare website, step 3 is 
 4. Save. Cloudflare adds the `api`, `admin` and bare-domain addresses to your DNS itself. If the bare domain already points somewhere else (for example a ZEY Drive site), the tunnel cannot take it: use `www.zekeysmartkeyboard.com` instead and read that address wherever this manual says `https://zekeysmartkeyboard.com/...`. The tunnel shows "Down" until step 10; that is expected.
 
 **2. Create the R2 buckets.** In Cloudflare, **R2 → Create bucket**, three times: `zekey-packs`, `zekey-exports` and `zekey-backups`. On `zekey-exports`, add a lifecycle rule that deletes objects after 7 days. Then **R2 → Manage API tokens → Create**, twice, each with **Object Read & Write**:
-- `zekey-server`, limited to `zekey-packs` and `zekey-exports`. Its keys go into all the `QAL_PACKS_S3_*` and `QAL_EXPORTS_S3_*` settings (the read and the write pack settings can use the same keys).
+- `zekey-server`, limited to `zekey-packs` and `zekey-exports`. Its keys go into all the `ZEKEY_PACKS_S3_*` and `ZEKEY_EXPORTS_S3_*` settings (the read and the write pack settings can use the same keys).
 - `zekey-backups`, limited to `zekey-backups`. Its keys go into `ZEKEY_BACKUP_S3_ACCESS_KEY` and `ZEKEY_BACKUP_S3_SECRET_KEY`.
 
 For each, note the access key and the secret key. The endpoint is the same for both: `https://<account id>.r2.cloudflarestorage.com`.
@@ -294,7 +294,7 @@ It runs the backup every night at 02:30, before the 03:30 UTC key job. The time 
 If the server refuses to start, the deploy stops, puts the previous version back if there was one, and says so. `sudo -u zekey docker compose -p zekey logs server --tail 80` shows why: look for the last line that starts with `Caused by: java.lang.IllegalStateException`. Under `prod` it names the exact setting that is missing or wrong, for example:
 
 ```
-Caused by: java.lang.IllegalStateException: The Cloud KMS service-account key file does not exist or is not readable (qal.crypto.cloud-kms.credentials-file, env QAL_CLOUD_KMS_CREDENTIALS_FILE)
+Caused by: java.lang.IllegalStateException: The Cloud KMS service-account key file does not exist or is not readable (qal.crypto.cloud-kms.credentials-file, env ZEKEY_CLOUD_KMS_CREDENTIALS_FILE)
 ```
 
 The server stops at the first wrong setting, so fix that one in `/opt/zekey/zekey.env`, deploy again, and repeat if another is named.
@@ -408,12 +408,12 @@ ZeptoMail (by Zoho) sends the 6-digit codes for email sign-up and password reset
 
 | Setting | Value |
 | --- | --- |
-| `QAL_EMAIL_PROVIDER` | `zeptomail` |
-| `QAL_ZEPTOMAIL_TOKEN` | the Send Mail token (secret) |
-| `QAL_EMAIL_FROM_ADDRESS` | the sender address on the verified domain |
-| `QAL_EMAIL_FROM_NAME` | leave blank for `Zekey` |
-| `QAL_ZEPTOMAIL_BASE_URL` | blank for the US center; `https://api.zeptomail.eu`, `.in` or `.com.au` for the others |
-| `QAL_EMAIL_VERIFICATION_REQUIRED` | `true` once the test email arrives |
+| `ZEKEY_EMAIL_PROVIDER` | `zeptomail` |
+| `ZEKEY_ZEPTOMAIL_TOKEN` | the Send Mail token (secret) |
+| `ZEKEY_EMAIL_FROM_ADDRESS` | the sender address on the verified domain |
+| `ZEKEY_EMAIL_FROM_NAME` | leave blank for `Zekey` |
+| `ZEKEY_ZEPTOMAIL_BASE_URL` | blank for the US center; `https://api.zeptomail.eu`, `.in` or `.com.au` for the others |
+| `ZEKEY_EMAIL_VERIFICATION_REQUIRED` | `true` once the test email arrives |
 
 Bounce and complaint webhooks are not connected yet, so check the ZeptoMail dashboard for bounces in the first weeks.
 
@@ -428,8 +428,8 @@ Phone sign-in codes go through SMS Ethiopia. It sends only to Ethio Telecom numb
 
 | Setting | Value |
 | --- | --- |
-| `QAL_SMS_PROVIDER` | `sms-ethiopia` |
-| `QAL_SMS_ETHIOPIA_API_KEY` | the API key (secret) |
+| `ZEKEY_SMS_PROVIDER` | `sms-ethiopia` |
+| `ZEKEY_SMS_ETHIOPIA_API_KEY` | the API key (secret) |
 
 Numbers on other networks, for example Safaricom Ethiopia, cannot receive codes yet. Those users sign in with email or Google.
 
@@ -445,7 +445,7 @@ Google sign-in needs OAuth client ids from Google Cloud. The app shows the butto
 | Where | Setting | Value |
 | --- | --- | --- |
 | App | `qal.googleWebClientId` in `android/local.properties` | the **web** client id |
-| Server | `QAL_GOOGLE_CLIENT_IDS` | the web and Android client ids, comma separated |
+| Server | `ZEKEY_GOOGLE_CLIENT_IDS` | the web and Android client ids, comma separated |
 
 These client ids are public, not secrets.
 
@@ -478,17 +478,17 @@ The code works for 10 minutes and allows 5 tries. "Send again" sends a new code 
 
 | Setting | Value |
 | --- | --- |
-| `QAL_ADMIN_ENABLED` | `true` |
-| `QAL_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.zekeysmartkeyboard.com` |
-| `QAL_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated. Restart the server after a change. |
-| `QAL_GOOGLE_CLIENT_IDS` | must include the web client id |
+| `ZEKEY_ADMIN_ENABLED` | `true` |
+| `ZEKEY_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.zekeysmartkeyboard.com` |
+| `ZEKEY_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated. Restart the server after a change. |
+| `ZEKEY_GOOGLE_CLIENT_IDS` | must include the web client id |
 | Email settings | ZeptoMail must work (Email codes section), because the code is e-mailed |
 
 4. **Console settings** (set when the console is built and hosted):
 
 | Setting | Value |
 | --- | --- |
-| `NEXT_PUBLIC_QAL_API_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
+| `NEXT_PUBLIC_ZEKEY_API_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the web client id |
 
 5. **Host the console** (`admin-web` folder) on its own subdomain, for example on Vercel or Cloudflare Pages, as `admin.zekeysmartkeyboard.com`.
@@ -496,8 +496,8 @@ The code works for 10 minutes and allows 5 tries. "Send again" sends a new code 
 ### If something goes wrong
 
 - **"does not have access":** that Google account has no admin role, or you never signed in with it in the app. Repeat step 2.
-- **"No code address is set up":** add your Google address to `QAL_ADMIN_CODE_EMAILS` and restart the server.
-- **Lost the second mailbox:** change `QAL_ADMIN_CODE_EMAILS` to a new address on the server and restart.
+- **"No code address is set up":** add your Google address to `ZEKEY_ADMIN_CODE_EMAILS` and restart the server.
+- **Lost the second mailbox:** change `ZEKEY_ADMIN_CODE_EMAILS` to a new address on the server and restart.
 - **Testing on your computer:** the local server does not send e-mail. Read the code with `curl 'http://localhost:8081/dev/email/last?to=<second address, @ written as %40>'`.
 
 ### Optional extra lock: Cloudflare Access
@@ -525,7 +525,7 @@ The Play Console is where the app is published. It also lets the server check th
 ### App signing and the release build
 
 1. Make an upload key once: `keytool -genkeypair -v -keystore zekey-upload.jks -alias zekey -keyalg RSA -keysize 2048 -validity 10000`. Keep the file and both passwords outside the repository and backed up.
-2. Set `qal.releaseStoreFile`, `qal.releaseStorePassword`, `qal.releaseKeyAlias` and `qal.releaseKeyPassword` in `android/local.properties`, or as `QAL_RELEASE_*` environment variables.
+2. Set `qal.releaseStoreFile`, `qal.releaseStorePassword`, `qal.releaseKeyAlias` and `qal.releaseKeyPassword` in `android/local.properties`, or as `ZEKEY_RELEASE_*` environment variables.
 3. Build the bundle: `cd android && ./gradlew.bat :app:bundlePlayRelease`. The build refuses to finish while any launch value is missing or still a placeholder.
 4. Upload it to **Testing → Internal testing** and accept Play App Signing. Add your own Google account as a tester.
 5. In **Setup → App integrity → App signing**, copy the **SHA-256** of the app-signing key. The server needs it below.
@@ -543,11 +543,11 @@ You can launch without this step. Until it is done, every guest is a **basic** g
 | Where | Setting | Value |
 | --- | --- | --- |
 | App | `qal.playIntegrityProjectNumber` | the Cloud project number |
-| Server | `QAL_PLAY_INTEGRITY_ENABLED` | `true` |
-| Server | `QAL_ATTESTATION_MOCK` | `false` (the two are never on together) |
-| Server | `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE` | the path of the JSON key file on the server |
-| Server | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | the app-signing SHA-256, as shown in Play Console |
-| Server | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | leave at `true` |
+| Server | `ZEKEY_PLAY_INTEGRITY_ENABLED` | `true` |
+| Server | `ZEKEY_ATTESTATION_MOCK` | `false` (the two are never on together) |
+| Server | `ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE` | the path of the JSON key file on the server |
+| Server | `ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS` | the app-signing SHA-256, as shown in Play Console |
+| Server | `ZEKEY_PLAY_INTEGRITY_REQUIRE_LICENSED` | leave at `true` |
 
 From then on a guest is a **verified** guest (5 free credits a day) when Play says the app is the real one, the phone passes device integrity, and the copy was installed from Play. Every other guest is still let in, as a basic guest. The server never turns a guest away because of Play Integrity.
 
@@ -604,7 +604,7 @@ Set the prices per country there. Play shows its own prices to users.
 | App | `qal.revenuecatAndroidKey` | the `goog_` key. A `sk_` key fails the build on purpose. |
 | Server | `REVENUECAT_SECRET_API_KEY` | the `sk_` key (secret) |
 | Server | `REVENUECAT_WEBHOOK_AUTH` | the webhook Authorization value (secret) |
-| Server | `QAL_REVENUECAT_ENVIRONMENT` | `PRODUCTION` (sandbox purchases then never grant anything) |
+| Server | `ZEKEY_REVENUECAT_ENVIRONMENT` | `PRODUCTION` (sandbox purchases then never grant anything) |
 
 ### ArifPay and Chapa (Ethiopia)
 
@@ -615,12 +615,12 @@ Set the prices per country there. Play shows its own prices to users.
 
 | Setting | Value |
 | --- | --- |
-| `QAL_BILLING_ENVIRONMENT` | `PRODUCTION` |
-| `ARIFPAY_SECRET_KEY`, `QAL_ARIFPAY_WEBHOOK_SECRET` | ArifPay key and the webhook secret (secrets) |
-| `QAL_ARIFPAY_ENVIRONMENT` | `PRODUCTION` |
+| `ZEKEY_BILLING_ENVIRONMENT` | `PRODUCTION` |
+| `ARIFPAY_SECRET_KEY`, `ZEKEY_ARIFPAY_WEBHOOK_SECRET` | ArifPay key and the webhook secret (secrets) |
+| `ZEKEY_ARIFPAY_ENVIRONMENT` | `PRODUCTION` |
 | `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | Chapa live key and secret hash (secrets) |
-| `QAL_CHAPA_ENVIRONMENT` | `PRODUCTION` |
-| `QAL_PUBLIC_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
+| `ZEKEY_CHAPA_ENVIRONMENT` | `PRODUCTION` |
+| `ZEKEY_PUBLIC_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
 
 ### Switch selling on
 
@@ -670,9 +670,9 @@ Sentry collects crash reports with no typed text in them. It is optional: blank 
 
 | Where | Setting | Value |
 | --- | --- | --- |
-| App | `qal.sentryDsn` in `android/local.properties`, or env `QAL_SENTRY_DSN_ANDROID` | the Android DSN |
-| Server | `QAL_SENTRY_DSN` | the Java DSN |
-| Server | `QAL_SENTRY_ENVIRONMENT` | `production` |
+| App | `qal.sentryDsn` in `android/local.properties`, or env `ZEKEY_SENTRY_DSN_ANDROID` | the Android DSN |
+| Server | `ZEKEY_SENTRY_DSN` | the Java DSN |
+| Server | `ZEKEY_SENTRY_ENVIRONMENT` | `production` |
 
 ### Readable crash reports from the release app
 
@@ -734,7 +734,7 @@ The local server uses a fake phone check for guests, fake AI unless an OpenAI ke
 
 - Set `DEV_MOCK_COUNTRY=ET` in `.dev-secrets.env` to see the Ethiopian payment options, or leave it blank for global. The real server refuses to start with it set.
 - After any database reset, run the operator SQL in `AGENTS.md` again. It switches on global Play billing and the test prices; resets turn them off.
-- ArifPay and Chapa: use the sandbox keys (`ARIFPAY_SECRET_KEY`, `CHAPA_SECRET_KEY` starting `CHASECK_TEST-`). Callbacks need a public https tunnel set as `QAL_PUBLIC_BASE_URL`.
+- ArifPay and Chapa: use the sandbox keys (`ARIFPAY_SECRET_KEY`, `CHAPA_SECRET_KEY` starting `CHASECK_TEST-`). Callbacks need a public https tunnel set as `ZEKEY_PUBLIC_BASE_URL`.
 - Google Play: add your Google account under Play Console → **Settings → License testing**. Purchases from the internal testing build then cost nothing and RevenueCat marks them sandbox.
 - Rewarded ads: turn on the seeded Google test ad profile in the admin console. Real ad-view checks only work against the real server.
 
@@ -883,7 +883,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Server**
 
-- [ ] Google Cloud KMS key created and `QAL_KMS_PROVIDER=cloud` set (the code is ready)
+- [ ] Google Cloud KMS key created and `ZEKEY_KMS_PROVIDER=cloud` set (the code is ready)
 - [ ] VPS set up as in "Deploying the server on your VPS"; `/opt/zekey/zekey.env` complete; key files in `/opt/zekey/secrets/` readable only by `zekey`
 - [ ] GitHub `production` environment: you as required reviewer, `main` only, the five `ZEKEY_SSH_*` secrets; the two repository variables; the `v*` tag ruleset
 - [ ] The three GitHub packages made public after the first release
@@ -891,15 +891,15 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] Nightly backup running, copied to R2, and one `restore.sh --test` passed; backup key stored offline too
 - [ ] Language-pack, export and backup buckets created, with the 7-day and 30-day lifecycle rules
 - [ ] Sign-in, entitlement, OTP and pack-signing keys generated and kept with your other secrets
-- [ ] `SPRING_PROFILES_ACTIVE=prod`; `QAL_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
-- [ ] `QAL_GEO_EDGE_SECRET` and `QAL_PUBLIC_BASE_URL` set
-- [ ] Admin console on its own subdomain, `QAL_ADMIN_ENABLED=true`, CORS limited to it
-- [ ] You are an admin, `QAL_ADMIN_CODE_EMAILS` set, and a Google sign-in plus code works
+- [ ] `SPRING_PROFILES_ACTIVE=prod`; `ZEKEY_ATTESTATION_MOCK`, `DEV_MOCK_COUNTRY` and all mock providers unset
+- [ ] `ZEKEY_GEO_EDGE_SECRET` and `ZEKEY_PUBLIC_BASE_URL` set
+- [ ] Admin console on its own subdomain, `ZEKEY_ADMIN_ENABLED=true`, CORS limited to it
+- [ ] You are an admin, `ZEKEY_ADMIN_CODE_EMAILS` set, and a Google sign-in plus code works
 
 **Sign-in and codes**
 
 - [ ] ZeptoMail domain verified (SPF, DKIM, DMARC); test code reaches Gmail inbox
-- [ ] `QAL_EMAIL_VERIFICATION_REQUIRED=true`
+- [ ] `ZEKEY_EMAIL_VERIFICATION_REQUIRED=true`
 - [ ] SMS Ethiopia key set; test code arrives
 - [ ] Google OAuth web and Android client ids in app and server
 
@@ -907,13 +907,13 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 - [ ] Guest trial works from the internal testing install (basic tier is enough to launch)
 - [ ] Guest trial numbers checked in admin console → Platform → Guest trial
-- [ ] Optional: Play Integrity linked; service-account key on the server; app-signing SHA-256 in `QAL_PLAY_INTEGRITY_CERT_DIGESTS`; `qal.playIntegrityProjectNumber` in the release build
+- [ ] Optional: Play Integrity linked; service-account key on the server; app-signing SHA-256 in `ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS`; `qal.playIntegrityProjectNumber` in the release build
 
 **Payments**
 
 - [ ] Play subscriptions and credit packs created with the exact ids
 - [ ] RevenueCat project, products, entitlements, offering; webhook test event received
-- [ ] ArifPay and Chapa live keys and webhooks; `QAL_BILLING_ENVIRONMENT=PRODUCTION`
+- [ ] ArifPay and Chapa live keys and webhooks; `ZEKEY_BILLING_ENVIRONMENT=PRODUCTION`
 - [ ] Final prices set, approved by a second account, products ACTIVE
 - [ ] Free password limit checked in admin console → Platform → Password vault (starts at 3)
 - [ ] ET and ZZ market policies approved; providers switched on
@@ -938,7 +938,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 
 **Google Play submission**
 
-- [ ] `[brackets]` in the privacy policy and terms filled in, `QAL_PUBLIC_CONTACT_EMAIL` set, and `https://zekeysmartkeyboard.com/`, `/privacy`, `/terms` and `/delete-account` open in a browser
+- [ ] `[brackets]` in the privacy policy and terms filled in, `ZEKEY_PUBLIC_CONTACT_EMAIL` set, and `https://zekeysmartkeyboard.com/`, `/privacy`, `/terms` and `/delete-account` open in a browser
 - [x] The two links in `strings.xml` point to `https://zekeysmartkeyboard.com/privacy` and `/terms`
 - [ ] Sentry set to not store IP addresses
 - [ ] Store listing complete: icon, feature graphic, screenshots, descriptions

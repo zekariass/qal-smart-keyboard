@@ -214,7 +214,7 @@ public final class GoogleCloudKmsClient implements CloudKmsClient {
 				}
 				if (answer.status() != 200) {
 					if (answer.status() == 401 || answer.status() == 403 || answer.status() == 404) {
-						log.error("Cloud KMS refused {} (HTTP {}, status {}): check QAL_CLOUD_KMS_KEY_NAME, that the key "
+						log.error("Cloud KMS refused {} (HTTP {}, status {}): check ZEKEY_CLOUD_KMS_KEY_NAME, that the key "
 								+ "is enabled, and that the service account has roles/cloudkms.cryptoKeyEncrypterDecrypter "
 								+ "on it", operation, answer.status(), answer.googleStatus());
 					}

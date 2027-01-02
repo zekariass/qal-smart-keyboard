@@ -53,8 +53,8 @@ class LanguagesConfiguration {
 		if (!artifacts.configured()) {
 			if (environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES))) {
 				throw new IllegalStateException("qal.languages.artifacts.endpoint, access-key and secret-key are required under"
-						+ " the prod/production/staging profiles (env QAL_PACKS_S3_ENDPOINT, QAL_PACKS_S3_ACCESS_KEY,"
-						+ " QAL_PACKS_S3_SECRET_KEY)");
+						+ " the prod/production/staging profiles (env ZEKEY_PACKS_S3_ENDPOINT, ZEKEY_PACKS_S3_ACCESS_KEY,"
+						+ " ZEKEY_PACKS_S3_SECRET_KEY)");
 			}
 			return new UnconfiguredArtifactUrlSigner();
 		}
@@ -92,7 +92,7 @@ class LanguagesConfiguration {
 		if (signing.privateKey() != null && !signing.privateKey().isBlank()) {
 			if (signing.keyId() == null || signing.keyId().isBlank()) {
 				throw new IllegalStateException("qal.languages.publishing.signing.key-id is required with a private key "
-						+ "(env QAL_PACK_SIGNING_KEY_ID)");
+						+ "(env ZEKEY_PACK_SIGNING_KEY_ID)");
 			}
 			return new LocalEd25519PackSigner(signing.keyId().strip(), seed(signing.privateKey()));
 		}
@@ -112,7 +112,7 @@ class LanguagesConfiguration {
 			return new LocalEd25519PackSigner(keyId, seed);
 		}
 		if (productionLike) {
-			log.warn("No pack signing key is configured (QAL_PACK_SIGNING_KEY_ID, QAL_PACK_SIGNING_PRIVATE_KEY): "
+			log.warn("No pack signing key is configured (ZEKEY_PACK_SIGNING_KEY_ID, ZEKEY_PACK_SIGNING_PRIVATE_KEY): "
 					+ "staging and publishing language packs will fail.");
 		}
 		return new UnconfiguredPackSigner();

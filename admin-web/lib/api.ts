@@ -1,4 +1,4 @@
-export const API_BASE = (process.env.NEXT_PUBLIC_QAL_API_BASE_URL ?? "http://localhost:8081").replace(/\/$/, "");
+export const API_BASE = (process.env.NEXT_PUBLIC_ZEKEY_API_BASE_URL ?? "http://localhost:8081").replace(/\/$/, "");
 
 export type JsonValue = string | number | boolean | null | undefined | JsonValue[] | { [key: string]: JsonValue };
 export type Row = Record<string, JsonValue>;

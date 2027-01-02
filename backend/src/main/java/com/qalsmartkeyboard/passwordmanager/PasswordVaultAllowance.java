@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import com.qalsmartkeyboard.entitlements.EntitlementResolver;
 
 /**
- * How many vault entries an account may hold ({@code password_vault_settings}, V45): no limit with
+ * How many vault entries an account may hold ({@code password_vault_settings}, V46): no limit with
  * {@code PASSWORD_VAULT_UNLIMITED} (Premium), else the owner's free limit. Read on every use, so a change in the admin
  * console ({@link PasswordVaultSettingsAdmin}) applies at once.
  */
@@ -19,7 +19,7 @@ class PasswordVaultAllowance {
 
 	static final String UNLIMITED_FEATURE = "PASSWORD_VAULT_UNLIMITED";
 
-	/** The V45 default, used only if the row is missing (it never is after the migration). */
+	/** The V46 default, used only if the row is missing (it never is after the migration). */
 	static final int DEFAULT_FREE_ENTRY_LIMIT = 3;
 
 	/** One snapshot of the row. */

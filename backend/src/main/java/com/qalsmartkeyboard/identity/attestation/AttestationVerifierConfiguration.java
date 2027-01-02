@@ -73,8 +73,8 @@ class AttestationVerifierConfiguration {
 		if (properties.mock().enabled() && properties.playIntegrity().enabled()) {
 			throw new IllegalStateException("qal.identity.attestation.mock.enabled and "
 					+ "qal.identity.attestation.play-integrity.enabled are both true: the mock and the real Play "
-					+ "Integrity verifier are never active together (set QAL_ATTESTATION_MOCK=false or "
-					+ "QAL_PLAY_INTEGRITY_ENABLED=false)");
+					+ "Integrity verifier are never active together (set ZEKEY_ATTESTATION_MOCK=false or "
+					+ "ZEKEY_PLAY_INTEGRITY_ENABLED=false)");
 		}
 	}
 
@@ -97,7 +97,7 @@ class AttestationVerifierConfiguration {
 					+ "daily free credits) and devices stay unattested there{}", pi == null && aa == null
 							? "Play Integrity or App Attest" : pi == null ? "Play Integrity" : "App Attest",
 					pi == null && aa == null ? "Android and iOS" : pi == null ? "Android" : "iOS",
-					pi == null ? "; set QAL_PLAY_INTEGRITY_ENABLED=true with its key file and certificate digest to give "
+					pi == null ? "; set ZEKEY_PLAY_INTEGRITY_ENABLED=true with its key file and certificate digest to give "
 							+ "genuine Play installs the VERIFIED tier" : "");
 		}
 		return new PlatformAttestationVerifier(pi, aa);

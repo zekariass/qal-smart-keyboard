@@ -3889,7 +3889,7 @@ paths:
         (audience: one of the server's Google client ids) with the nonce it passed to Google. The Google account must
         be linked to a registered Zekey account (signed in with Google in the app at least once) that holds an
         unexpired admin role; otherwise 403 `FORBIDDEN`. A 6-digit code is then e-mailed to the admin's code address
-        (server setting `QAL_ADMIN_CODE_EMAILS`, keyed by the Google account's verified e-mail); without one, 503
+        (server setting `ZEKEY_ADMIN_CODE_EMAILS`, keyed by the Google account's verified e-mail); without one, 503
         `EMAIL_NOT_CONFIGURED` says so. Within the resend cooldown (60 s) the code already sent is reused and nothing is
         sent; after it, a new code replaces the old one (call this again with the same ID token to resend). 401
         `UNAUTHENTICATED` for a token that is not accepted (signature, audience, expiry, nonce), 503

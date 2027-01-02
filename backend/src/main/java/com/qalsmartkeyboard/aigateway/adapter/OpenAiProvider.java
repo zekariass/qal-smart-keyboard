@@ -54,7 +54,7 @@ import com.qalsmartkeyboard.aigateway.spi.UserText;
  * developer message ({@link #CHAT_FRAME} + the rendered template), with the host field's text, when there is one, as
  * the first {@code user} message under a fixed server label. All of them are data: there is no system role from the
  * client, and the developer message says so. A reply that ends at the output limit ({@code finish_reason: length}) is
- * returned as truncated text, not as a failure; empty content still is one. The model name is configuration ({@code QAL_OPENAI_MODEL}); the call metadata carries
+ * returned as truncated text, not as a failure; empty content still is one. The model name is configuration ({@code ZEKEY_OPENAI_MODEL}); the call metadata carries
  * the registry's model code ({@link #MODEL_CODE}) so {@code ai_requests.model_id} resolves.
  */
 public final class OpenAiProvider implements AiProvider {
@@ -86,11 +86,11 @@ public final class OpenAiProvider implements AiProvider {
 			baseUrl = baseUrl == null ? DEFAULT_BASE_URL : baseUrl;
 			connectTimeout = connectTimeout == null ? Duration.ofSeconds(2) : connectTimeout;
 			if (apiKey == null || apiKey.isBlank()) {
-				throw new IllegalArgumentException("OpenAI API key (QAL_OPENAI_API_KEY) is blank");
+				throw new IllegalArgumentException("OpenAI API key (ZEKEY_OPENAI_API_KEY) is blank");
 			}
 			if (model == null || model.isBlank()) {
 				throw new IllegalArgumentException(
-						"QAL_OPENAI_MODEL (qal.ai.openai.model) must name the OpenAI model when QAL_OPENAI_API_KEY is set");
+						"ZEKEY_OPENAI_MODEL (qal.ai.openai.model) must name the OpenAI model when ZEKEY_OPENAI_API_KEY is set");
 			}
 			model = model.strip();
 		}

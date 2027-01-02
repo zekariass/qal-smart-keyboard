@@ -87,7 +87,7 @@ if [[ -n "$left" ]]; then
   echo
   die "settings incomplete: edit the file, then run install.sh again"
 fi
-for setting in QAL_CLOUD_KMS_CREDENTIALS_FILE QAL_PLAY_INTEGRITY_CREDENTIALS_FILE; do
+for setting in ZEKEY_CLOUD_KMS_CREDENTIALS_FILE ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE; do
   path="$(env_get "$setting")"
   [[ -n "$path" ]] || continue
   [[ "$path" == /run/secrets/zekey/* ]] || die "$setting must be a path under /run/secrets/zekey/ (the server's view of $ZEKEY_SECRETS_DIR)"

@@ -11,7 +11,7 @@ import com.qalsmartkeyboard.platform.ratelimit.RateLimitPolicy;
  * {@code qal.identity.otp.*} (SD 9.2; see backend/README.md "Identity"). Limit values are PROVISIONAL and
  * config-driven (plan 0.5).
  *
- * @param secretKey               base64 of at least 32 random bytes (env {@code QAL_OTP_SECRET_KEY}); keys the code
+ * @param secretKey               base64 of at least 32 random bytes (env {@code ZEKEY_OTP_SECRET_KEY}); keys the code
  *                                hash, the phone hash and the challenge's sealed number. No default: startup fails
  *                                without it unless {@code allowEphemeralSecretKey}
  * @param allowEphemeralSecretKey DEV/TEST ONLY: generate a random secret per JVM (codes issued before a restart, or by

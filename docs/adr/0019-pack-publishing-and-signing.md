@@ -21,7 +21,7 @@ SD §9.2/§18 require workforce OIDC with MFA and an IP allow-list for admins; n
   permission (or `*`). Guests are never admins. The V1 roles are used as seeded: `resources:upload` (datasets, upload),
   `resources:edit` (stage), `resources:publish` (publish, retire), `resources:approve` (STABLE approval),
   `languages:read` (read), and a new permission string `signing_keys:manage` that only SUPER_ADMIN's `*` grants.
-- The whole surface is **off** unless `qal.admin.enabled=true` (`QAL_ADMIN_ENABLED`); off, every admin operation is 404.
+- The whole surface is **off** unless `qal.admin.enabled=true` (`ZEKEY_ADMIN_ENABLED`); off, every admin operation is 404.
   This keeps "consumer credentials never grant admin roles" (SD §9.2) true by default; the switch is for development and
   internal environments until workforce OIDC lands (follow-up, then drop the switch).
 - **Audit:** every state-changing action writes one `audit_events` row (`actor_type ADMIN`, actor, action code, entity
@@ -92,8 +92,8 @@ spec 8.1). The upload signature only proves the pack came from a trusted builder
 ### D7. `PackSigner` port, local signer now, KMS seam
 `PackSigner { keyId(); publicKey(); sign(message) }` (raw pure Ed25519; callers only sign through `PackWriter`, context
 `QAL-PACK-MANIFEST-v1\0`, and `KeyEndorsement`, context `QAL-KEY-ENDORSEMENT-v1\0`).
-- `LocalEd25519PackSigner`: JDK Ed25519 from a configured 32-byte seed (`QAL_PACK_SIGNING_KEY_ID`,
-  `QAL_PACK_SIGNING_PRIVATE_KEY`, base64 or hex) with a sign/verify probe at startup; `allow-ephemeral` (dev profile and
+- `LocalEd25519PackSigner`: JDK Ed25519 from a configured 32-byte seed (`ZEKEY_PACK_SIGNING_KEY_ID`,
+  `ZEKEY_PACK_SIGNING_PRIVATE_KEY`, base64 or hex) with a sign/verify probe at startup; `allow-ephemeral` (dev profile and
   tests) generates one per JVM and is **refused under prod/production/staging**. With no key, an
   `UnconfiguredPackSigner` makes stage/publish fail (fail closed; a warning is logged in production-like profiles).
 - **KMS seam** (ADR 0013 D8 pattern, no SDK now): `provider=kms` builds `KmsPackSigner` over a `KmsSigningClient`
@@ -136,17 +136,17 @@ with MFA and an IP allow-list stays open (below), but is no longer needed before
 
 - **Step 1, `POST /admin/v1/auth/google` (`startAdminSignIn`).** The console gets a Google ID token from Google Identity
   Services with a random nonce. The server checks it with the app's own verifier (ADR 0009: RS256, issuer, audience in
-  `QAL_GOOGLE_CLIENT_IDS`, expiry, nonce; the e-mail only when `email_verified`). The account is found by the Google
+  `ZEKEY_GOOGLE_CLIENT_IDS`, expiry, nonce; the e-mail only when `email_verified`). The account is found by the Google
   identity the app already stores (`user_auth_identities`, provider `GOOGLE`, by subject; never by e-mail), so the admin
   must have signed in with Google in the app once. It must hold an unexpired admin role (`AdminAccess.isAdmin`).
   Otherwise the answer is one generic 403 "does not have access".
-- **The code address** comes from the server setting `QAL_ADMIN_CODE_EMAILS` (`google-address=code-address`, comma
+- **The code address** comes from the server setting `ZEKEY_ADMIN_CODE_EMAILS` (`google-address=code-address`, comma
   separated; keyed by the verified Google e-mail, case-insensitive). We chose an environment setting over a database
   column: there is no screen or SQL to remember, the setting sits next to the other admin settings, and a changed code
   address cannot be planted by someone who only has database access. A change needs a restart. With no entry for the
   admin the server answers 503 `EMAIL_NOT_CONFIGURED` with a message naming the setting.
 - **The code** is a `email_challenges` row of the new purpose `ADMIN_SIGN_IN` (V42): 6 digits, kept only as the keyed
-  HMAC of ADR 0033 (derived from `QAL_OTP_SECRET_KEY`), 10 minutes, 5 tries, then start again. Within the 60 s resend
+  HMAC of ADR 0033 (derived from `ZEKEY_OTP_SECRET_KEY`), 10 minutes, 5 tries, then start again. Within the 60 s resend
   cooldown a new Google sign-in gets the open code back and nothing is sent; after it a new code replaces the old one
   (that is "resend"). Limits: 30 starts and 30 verifies per IP per hour, 10 e-mails per code address per hour. The
   e-mail (`EmailCodeMessage.Kind.ADMIN_SIGN_IN`) is plain text and says Zekey, like the other code e-mails. The app's
@@ -165,6 +165,6 @@ with MFA and an IP allow-list stays open (below), but is no longer needed before
   token runs out, and "Sign out" revokes it on the server. The console sends a CSP (self, the API, Google's
   `accounts.google.com/gsi/`), `frame-ancestors 'none'`, `nosniff` and a referrer policy.
 
-Open (in addition to the list above): a lost second mailbox means editing `QAL_ADMIN_CODE_EMAILS`; refresh tokens in
+Open (in addition to the list above): a lost second mailbox means editing `ZEKEY_ADMIN_CODE_EMAILS`; refresh tokens in
 `sessionStorage` can be read by a script that runs in the console (the CSP limits where scripts come from); no "trusted
 browser" option, every sign-in needs a code.
