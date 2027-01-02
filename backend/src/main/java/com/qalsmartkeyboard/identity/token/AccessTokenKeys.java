@@ -98,8 +98,8 @@ public final class AccessTokenKeys {
 					+ "reject them. Never use this outside development and tests.", keyId);
 		}
 		else {
-			throw new IllegalStateException("qal.identity.tokens.signing-key is not configured (env QAL_JWT_PRIVATE_KEY, "
-					+ "QAL_JWT_PUBLIC_KEY, QAL_JWT_KEY_ID: a P-256 key pair as PEM); "
+			throw new IllegalStateException("qal.identity.tokens.signing-key is not configured (env ZEKEY_JWT_PRIVATE_KEY, "
+					+ "ZEKEY_JWT_PUBLIC_KEY, ZEKEY_JWT_KEY_ID: a P-256 key pair as PEM); "
 					+ "qal.identity.tokens.signing-key.allow-ephemeral=true is for development and tests only");
 		}
 

@@ -5,7 +5,7 @@
 #   SERVER_PORT=8082 infra/scripts/run-backend-dev.sh   # override the default dev port (8081)
 #
 # Dev-only switches in effect (all refused by the backend under prod/production/staging):
-#   local KMS with a KEK kept in infra/scripts/.dev-state/kek (or QAL_LOCAL_KMS_KEK from the environment),
+#   local KMS with a KEK kept in infra/scripts/.dev-state/kek (or ZEKEY_LOCAL_KMS_KEK from the environment),
 #   ephemeral JWT / entitlement-token keys and OTP secret (die with the JVM), mock attestation, AI mock,
 #   SMS "capture" provider + GET /dev/sms/last (loopback only, no auth).
 # Optional secrets: infra/scripts/.dev-secrets.env (git-ignored; copy .dev-secrets.env.example): KEY=VALUE lines, '#'
@@ -56,12 +56,12 @@ if [[ -f "$secrets_file" ]]; then
 fi
 
 # The dev e-mail capture endpoint only works with the capture provider: switch it off when a real provider is chosen.
-if [[ -n "${QAL_EMAIL_PROVIDER:-}" && "${QAL_EMAIL_PROVIDER,,}" != "capture" ]]; then
-  export QAL_EMAIL_CAPTURE_ENDPOINT="${QAL_EMAIL_CAPTURE_ENDPOINT:-false}"
+if [[ -n "${ZEKEY_EMAIL_PROVIDER:-}" && "${ZEKEY_EMAIL_PROVIDER,,}" != "capture" ]]; then
+  export ZEKEY_EMAIL_CAPTURE_ENDPOINT="${ZEKEY_EMAIL_CAPTURE_ENDPOINT:-false}"
 fi
 
 # --- KEK for the local KMS ---------------------------------------------------------------------------------------
-if [[ -z "${QAL_LOCAL_KMS_KEK:-}" ]]; then
+if [[ -z "${ZEKEY_LOCAL_KMS_KEK:-}" ]]; then
   mkdir -p "$state_dir"
   chmod 700 "$state_dir" 2>/dev/null || true
   if [[ ! -s "$state_dir/kek" ]]; then
@@ -73,9 +73,9 @@ if [[ -z "${QAL_LOCAL_KMS_KEK:-}" ]]; then
     chmod 600 "$state_dir/kek" 2>/dev/null || true
     echo "Generated a dev-only KEK in infra/scripts/.dev-state/kek (git-ignored)."
   fi
-  QAL_LOCAL_KMS_KEK="$(tr -d '\r\n' < "$state_dir/kek")"
+  ZEKEY_LOCAL_KMS_KEK="$(tr -d '\r\n' < "$state_dir/kek")"
 fi
-export QAL_LOCAL_KMS_KEK
+export ZEKEY_LOCAL_KMS_KEK
 
 # --- Postgres (compose, port 5434) -------------------------------------------------------------------------------
 if [[ -f "$root/infra/compose/.env" ]]; then
@@ -85,7 +85,7 @@ pg_port="${pg_port:-5434}"
 export DB_URL="${DB_URL:-jdbc:postgresql://localhost:${pg_port}/qal}"
 
 pg_up() { (exec 3<>"/dev/tcp/127.0.0.1/${pg_port}") 2>/dev/null; }
-if [[ -z "${QAL_DEV_SKIP_POSTGRES:-}" ]] && ! pg_up; then
+if [[ -z "${ZEKEY_DEV_SKIP_POSTGRES:-}" ]] && ! pg_up; then
   echo "Starting compose Postgres on :${pg_port} ..."
   docker compose -f "$compose_file" up -d --wait postgres
 fi

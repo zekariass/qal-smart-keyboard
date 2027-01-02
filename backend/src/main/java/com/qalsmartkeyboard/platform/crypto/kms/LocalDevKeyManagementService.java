@@ -13,7 +13,7 @@ import com.qalsmartkeyboard.platform.crypto.KeyManagementException;
 
 /**
  * Development/test KMS: wraps data keys with AES-256-GCM under a KEK held in memory. The KEK comes from
- * configuration ({@code qal.crypto.local-kms.kek}, env {@code QAL_LOCAL_KMS_KEK}) or, only when explicitly
+ * configuration ({@code qal.crypto.local-kms.kek}, env {@code ZEKEY_LOCAL_KMS_KEK}) or, only when explicitly
  * allowed, is generated at startup and lost on restart. It is never in source code. The Spring configuration
  * refuses to create this adapter under the {@code prod}, {@code production} or {@code staging} profiles.
  *

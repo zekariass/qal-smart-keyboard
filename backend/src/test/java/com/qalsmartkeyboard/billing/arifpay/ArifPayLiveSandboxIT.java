@@ -25,7 +25,7 @@ import com.qalsmartkeyboard.billing.spi.VerificationResult;
 
 /**
  * OPT-IN live smoke test against the real ArifPay sandbox (ADR 0045). Never runs in CI or a normal {@code verify}: it
- * needs both {@code ARIFPAY_SECRET_KEY} (a sandbox key) and {@code QAL_LIVE_SANDBOX=1}. It creates a real sandbox
+ * needs both {@code ARIFPAY_SECRET_KEY} (a sandbox key) and {@code ZEKEY_LIVE_SANDBOX=1}. It creates a real sandbox
  * checkout session through the adapter, verifies it (expects NOT_STARTED), pays it with the sandbox simulator
  * ({@code /api/sandbox/c2b/telebirr-ussd/transfer}, sim mode SUCCESS, the documented test phone) and verifies again
  * (expects SUCCEEDED with the order amount, our nonce and a transaction id). Asserts statuses and shapes only; never
@@ -33,12 +33,12 @@ import com.qalsmartkeyboard.billing.spi.VerificationResult;
  *
  * <pre>
  * set -a; . &lt;(tr -d '\r' &lt; ../infra/scripts/.dev-secrets.env | grep -E '^[A-Z_]+=.+'); set +a
- * QAL_LIVE_SANDBOX=1 ./mvnw -B -ntp -Djava.version=21 -Dit.test=ArifPayLiveSandboxIT -Dtest=NONE \
+ * ZEKEY_LIVE_SANDBOX=1 ./mvnw -B -ntp -Djava.version=21 -Dit.test=ArifPayLiveSandboxIT -Dtest=NONE \
  *     -Dsurefire.failIfNoSpecifiedTests=false verify
  * </pre>
  */
 @EnabledIfEnvironmentVariable(named = "ARIFPAY_SECRET_KEY", matches = ".+")
-@EnabledIfEnvironmentVariable(named = "QAL_LIVE_SANDBOX", matches = "1")
+@EnabledIfEnvironmentVariable(named = "ZEKEY_LIVE_SANDBOX", matches = "1")
 class ArifPayLiveSandboxIT {
 
 	@Test

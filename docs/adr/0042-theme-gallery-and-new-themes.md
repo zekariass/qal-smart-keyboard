@@ -33,7 +33,7 @@ Gboard-style theme gallery with about 20 more themes.
 
 ## Verification
 Catalogue, contrast, gallery and persistence tests; `ToolbarRenderTest` renders keys, tools and clipboard per new
-theme with `QAL_RENDER_DIR=<dir> QAL_RENDER_NEW=1`.
+theme with `ZEKEY_RENDER_DIR=<dir> ZEKEY_RENDER_NEW=1`.
 
 ## Amendment (2026-12-15): who pays for a theme change
 **Requested by:** product owner.

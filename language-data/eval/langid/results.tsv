@@ -1,5 +1,5 @@
 # C1.8 language-ID eval results (DRAFT seed model, SYNTHETIC eval set)
-# Regenerate: QAL_LANGID_WRITE_RESULTS=1 cargo test --test langid_eval
+# Regenerate: ZEKEY_LANGID_WRITE_RESULTS=1 cargo test --test langid_eval
 # Caveat: tiny, hand-written, not native-speaker reviewed. Regression tripwire only;
 # real accuracy needs the native-speaker corpus (human gate G0).
 # top1 = highest-ranked candidate is the gold label; in_cands = gold is among the

@@ -47,9 +47,9 @@ public record TokenProperties(@DefaultValue("qal-smart-keyboard") String issuer,
 	}
 
 	/**
-	 * @param keyId          {@code kid} header (env {@code QAL_JWT_KEY_ID})
-	 * @param privateKey     PKCS#8 PEM (or bare base64 DER) of a P-256 private key (env {@code QAL_JWT_PRIVATE_KEY})
-	 * @param publicKey      X.509 SubjectPublicKeyInfo PEM of the same key (env {@code QAL_JWT_PUBLIC_KEY})
+	 * @param keyId          {@code kid} header (env {@code ZEKEY_JWT_KEY_ID})
+	 * @param privateKey     PKCS#8 PEM (or bare base64 DER) of a P-256 private key (env {@code ZEKEY_JWT_PRIVATE_KEY})
+	 * @param publicKey      X.509 SubjectPublicKeyInfo PEM of the same key (env {@code ZEKEY_JWT_PUBLIC_KEY})
 	 * @param allowEphemeral DEV/TEST ONLY: without a configured key, generate one per JVM (tokens die with the JVM and
 	 *                       are not accepted by other instances); refused under prod/production/staging
 	 */

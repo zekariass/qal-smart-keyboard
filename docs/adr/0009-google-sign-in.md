@@ -31,7 +31,7 @@ sign-in (B2.6, not part of this step). `user_auth_identities` has `UNIQUE (ident
   throttled case answers 401, not 503), one retry, tolerance of a provider outage for `jwks-outage-tolerance` (6 h:
   cached keys keep verifying), 3 s timeouts, 256 KiB limit, no redirects. If the keys cannot be fetched and none are
   cached the answer is 503 `PROVIDER_UNAVAILABLE`.
-- **Fail closed:** `qal.identity.oauth.google.client-ids` (env `QAL_GOOGLE_CLIENT_IDS`, comma separated). Without ids
+- **Fail closed:** `qal.identity.oauth.google.client-ids` (env `ZEKEY_GOOGLE_CLIENT_IDS`, comma separated). Without ids
   Google sign-in is off (400 `PROVIDER_NOT_SUPPORTED`, a startup warning), and under `prod`/`production`/`staging`
   startup fails unless `qal.identity.oauth.google.enabled=false`. No token is ever accepted without an audience check.
 - Errors: every rejected token is the same 401 `UNAUTHENTICATED` with a generic detail. The reason is an enum name that

@@ -19,7 +19,7 @@ bound the cost of junk). Revisit for per-country diaspora rules.
 
 ### Codes, hashes and the sealed number
 - Code: 6 digits, uniform from `SecureRandom`.
-- One server secret `qal.identity.otp.secret-key` (env `QAL_OTP_SECRET_KEY`, base64 of >= 32 bytes). Three keys are
+- One server secret `qal.identity.otp.secret-key` (env `ZEKEY_OTP_SECRET_KEY`, base64 of >= 32 bytes). Three keys are
   derived from it with HMAC-SHA-256 under distinct labels.
   - `phone_hash` = hex HMAC(K_phone, E.164). It is keyed, so the column cannot be reversed by enumerating the small
     phone-number space. It is used for the cooldown, supersession, the per-number advisory lock and as the

@@ -27,7 +27,7 @@ public record CryptoProperties(
 	}
 
 	/**
-	 * @param kek               base64 of a 32-byte key-encryption key (env {@code QAL_LOCAL_KMS_KEK}); never commit one
+	 * @param kek               base64 of a 32-byte key-encryption key (env {@code ZEKEY_LOCAL_KMS_KEK}); never commit one
 	 * @param kekId             identifier stored as {@code local:<kekId>} in {@code kms_key_id}
 	 * @param allowEphemeralKek DEV/TEST ONLY: when no KEK is set, generate a random one at startup (data is
 	 *                          unreadable after a restart)
@@ -48,16 +48,16 @@ public record CryptoProperties(
 	 * {@code credentialsFile} or {@code useMetadataServer}.
 	 *
 	 * @param keyName           CryptoKey resource name used for new wraps, {@code projects/../cryptoKeys/..} (env
-	 *                          {@code QAL_CLOUD_KMS_KEY_NAME})
-	 * @param credentialsFile   path of a service-account JSON key file (env {@code QAL_CLOUD_KMS_CREDENTIALS_FILE});
+	 *                          {@code ZEKEY_CLOUD_KMS_KEY_NAME})
+	 * @param credentialsFile   path of a service-account JSON key file (env {@code ZEKEY_CLOUD_KMS_CREDENTIALS_FILE});
 	 *                          never in the repository
 	 * @param useMetadataServer take the token of the instance's service account from the Compute Engine / Cloud Run
-	 *                          metadata server (env {@code QAL_CLOUD_KMS_USE_METADATA_SERVER})
-	 * @param apiBaseUrl        Cloud KMS API origin (env {@code QAL_CLOUD_KMS_API_BASE_URL}); blank =
+	 *                          metadata server (env {@code ZEKEY_CLOUD_KMS_USE_METADATA_SERVER})
+	 * @param apiBaseUrl        Cloud KMS API origin (env {@code ZEKEY_CLOUD_KMS_API_BASE_URL}); blank =
 	 *                          {@code https://cloudkms.googleapis.com}
 	 * @param metadataServerUrl metadata server origin, for tests; blank = {@code http://metadata.google.internal}
-	 * @param connectTimeout    HTTP connect timeout (env {@code QAL_CLOUD_KMS_CONNECT_TIMEOUT}), at most 30s
-	 * @param readTimeout       HTTP read timeout (env {@code QAL_CLOUD_KMS_READ_TIMEOUT}), at most 30s
+	 * @param connectTimeout    HTTP connect timeout (env {@code ZEKEY_CLOUD_KMS_CONNECT_TIMEOUT}), at most 30s
+	 * @param readTimeout       HTTP read timeout (env {@code ZEKEY_CLOUD_KMS_READ_TIMEOUT}), at most 30s
 	 */
 	public record CloudKms(String keyName, String credentialsFile, @DefaultValue("false") boolean useMetadataServer,
 			String apiBaseUrl, String metadataServerUrl, @DefaultValue("2s") Duration connectTimeout,
@@ -84,11 +84,11 @@ public record CryptoProperties(
 	 * The KEK re-wrap job: wraps every data key again under the KMS key's current primary version, so old versions can
 	 * be disabled (ADR 0005 amendment 2026-12-30). An admin can start a run whatever {@code enabled} says.
 	 *
-	 * @param enabled    run it on a schedule (env {@code QAL_KMS_REWRAP_ENABLED}); {@code application.yaml} turns it on
-	 * @param cron       when the scheduled run starts (Spring cron, six fields, UTC; env {@code QAL_KMS_REWRAP_CRON})
-	 * @param batchSize  rows read per batch (env {@code QAL_KMS_REWRAP_BATCH_SIZE}); every row has its own transaction
+	 * @param enabled    run it on a schedule (env {@code ZEKEY_KMS_REWRAP_ENABLED}); {@code application.yaml} turns it on
+	 * @param cron       when the scheduled run starts (Spring cron, six fields, UTC; env {@code ZEKEY_KMS_REWRAP_CRON})
+	 * @param batchSize  rows read per batch (env {@code ZEKEY_KMS_REWRAP_BATCH_SIZE}); every row has its own transaction
 	 * @param batchPause wait between two batches, to spare the KMS and the database (env
-	 *                   {@code QAL_KMS_REWRAP_BATCH_PAUSE})
+	 *                   {@code ZEKEY_KMS_REWRAP_BATCH_PAUSE})
 	 */
 	public record Rewrap(@DefaultValue("false") boolean enabled, @DefaultValue("0 30 3 * * *") String cron,
 			@DefaultValue("100") int batchSize, @DefaultValue("100ms") Duration batchPause) {

@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param allowedPrefixes E.164 prefixes (with {@code +}) a number must start with to get a sign-in code; default
  *                        {@code +2519} (Ethio Telecom mobiles: the SMS provider accepts only 2519XXXXXXXX). Widening to
- *                        Safaricom Ethiopia is config only: {@code QAL_AUTH_PHONE_ALLOWED_PREFIXES=+2519,+2517}
+ *                        Safaricom Ethiopia is config only: {@code ZEKEY_AUTH_PHONE_ALLOWED_PREFIXES=+2519,+2517}
  */
 @ConfigurationProperties("qal.auth.phone")
 record PhoneAuthProperties(@DefaultValue("+2519") List<String> allowedPrefixes) {

@@ -35,7 +35,7 @@ class LanguagesConfigurationTest {
 		MockEnvironment env = new MockEnvironment();
 		env.setActiveProfiles(profile);
 		assertThatThrownBy(() -> config.artifactUrlSigner(props("", "", ""), env, clock))
-				.isInstanceOf(IllegalStateException.class).hasMessageContaining("QAL_PACKS_S3_ENDPOINT");
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("ZEKEY_PACKS_S3_ENDPOINT");
 		assertThatThrownBy(() -> config.artifactUrlSigner(props("http://x:9000", "ak", " "), env, clock))
 				.isInstanceOf(IllegalStateException.class);
 	}

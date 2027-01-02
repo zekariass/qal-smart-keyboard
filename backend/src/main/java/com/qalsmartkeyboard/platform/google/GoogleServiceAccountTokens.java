@@ -53,7 +53,7 @@ public final class GoogleServiceAccountTokens extends GoogleAccessTokens {
 	 *
 	 * @param purpose  for example "Play Integrity" or "Cloud KMS"
 	 * @param property the configuration property, for example {@code qal.crypto.cloud-kms.credentials-file}
-	 * @param env      the environment variable, for example {@code QAL_CLOUD_KMS_CREDENTIALS_FILE}
+	 * @param env      the environment variable, for example {@code ZEKEY_CLOUD_KMS_CREDENTIALS_FILE}
 	 */
 	public record KeyFileSetting(String purpose, String property, String env) {
 

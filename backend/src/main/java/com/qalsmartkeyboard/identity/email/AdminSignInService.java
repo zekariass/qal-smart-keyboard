@@ -42,9 +42,9 @@ import io.micrometer.core.instrument.MeterRegistry;
  * address, then a normal session.
  *
  * <p><b>Start</b> ({@code POST /admin/v1/auth/google}): admin surface on (else 404) → per-IP limit → the Google ID token
- * with the app's verifier (audience in {@code QAL_GOOGLE_CLIENT_IDS}, nonce, {@code email_verified}) → the Zekey account
+ * with the app's verifier (audience in {@code ZEKEY_GOOGLE_CLIENT_IDS}, nonce, {@code email_verified}) → the Zekey account
  * linked to that Google identity ({@code user_auth_identities}, provider {@code GOOGLE}, by subject: never by e-mail) →
- * an active admin role → the code address configured for the Google e-mail ({@code QAL_ADMIN_CODE_EMAILS}) →
+ * an active admin role → the code address configured for the Google e-mail ({@code ZEKEY_ADMIN_CODE_EMAILS}) →
  * [transaction: within the resend cooldown the open code is reused and nothing is sent; else older codes end, a new
  * {@code ADMIN_SIGN_IN} challenge is stored with the code as a keyed hash] → the e-mail. The answer carries the
  * challenge id and the masked code address.
@@ -136,7 +136,7 @@ class AdminSignInService {
 		switch (google.verify(idToken, nonce)) {
 			case GoogleIdTokens.Result.Off off -> throw refuse(Step.START, null, null, Outcome.FAILURE, "google_off",
 					new ApiException(ApiErrorCode.PROVIDER_UNAVAILABLE, HttpStatus.SERVICE_UNAVAILABLE,
-							"Google sign-in is not set up on this server (QAL_GOOGLE_CLIENT_IDS)."));
+							"Google sign-in is not set up on this server (ZEKEY_GOOGLE_CLIENT_IDS)."));
 			case GoogleIdTokens.Result.Unavailable u -> throw refuse(Step.START, null, null, Outcome.FAILURE,
 					"google_unavailable", new ApiException(ApiErrorCode.PROVIDER_UNAVAILABLE,
 							HttpStatus.SERVICE_UNAVAILABLE, "Google cannot be reached right now. Try again in a minute."));
@@ -156,12 +156,12 @@ class AdminSignInService {
 					throw refuse(Step.START, userId, null, Outcome.FAILURE, "no_code_address",
 							new ApiException(ApiErrorCode.EMAIL_NOT_CONFIGURED, HttpStatus.SERVICE_UNAVAILABLE,
 									"No code address is set up for this admin. Add 'your-google-address=code-address' "
-											+ "to QAL_ADMIN_CODE_EMAILS on the server and restart it."));
+											+ "to ZEKEY_ADMIN_CODE_EMAILS on the server and restart it."));
 				}
 				if (!sender.available()) {
 					throw refuse(Step.START, userId, null, Outcome.FAILURE, "email_not_configured",
 							new ApiException(ApiErrorCode.EMAIL_NOT_CONFIGURED, HttpStatus.SERVICE_UNAVAILABLE,
-									"The server cannot send e-mail (QAL_EMAIL_PROVIDER is not set up)."));
+									"The server cannot send e-mail (ZEKEY_EMAIL_PROVIDER is not set up)."));
 				}
 				return sendCode(userId, to, clientIp);
 			}

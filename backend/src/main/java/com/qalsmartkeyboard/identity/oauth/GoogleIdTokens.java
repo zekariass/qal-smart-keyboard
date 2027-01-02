@@ -2,7 +2,7 @@ package com.qalsmartkeyboard.identity.oauth;
 
 /**
  * Google ID-token verification for other parts of the identity module (the admin console sign-in): the same verifier,
- * client ids ({@code QAL_GOOGLE_CLIENT_IDS}), JWKS cache and checks as app sign-in ({@link JwksIdTokenVerifier}:
+ * client ids ({@code ZEKEY_GOOGLE_CLIENT_IDS}), JWKS cache and checks as app sign-in ({@link JwksIdTokenVerifier}:
  * signature, issuer, audience, expiry, nonce; the e-mail only when {@code email_verified}).
  */
 public final class GoogleIdTokens {

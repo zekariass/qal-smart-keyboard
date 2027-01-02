@@ -163,7 +163,7 @@ input language is known, else by script), and `check` gains a protected-input ar
   400 `INPUT_TOO_LONG` with the field. The capability `maxInputCharacters` the client sees is 5000 for SMART_REPLY and 8000
   for DRAFT_DOCUMENT.
 - Output tokens: `qal.ai.openai.max-output-tokens-by-feature` (built-in DRAFT_DOCUMENT 8192; others use the global
-  `QAL_OPENAI_MAX_OUTPUT_TOKENS`, 4096), since a reasoning model writing an e-mail needs more than a grammar fix.
+  `ZEKEY_OPENAI_MAX_OUTPUT_TOKENS`, 4096), since a reasoning model writing an e-mail needs more than a grammar fix.
 
 ### 6. Time budgets per feature
 The router's 4 s attempt / 8 s deadline (B5.2) is right for the keyboard and wrong for an LLM writing an e-mail.

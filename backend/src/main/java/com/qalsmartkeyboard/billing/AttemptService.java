@@ -104,7 +104,7 @@ final class AttemptService {
 				.orElseThrow(() -> BillingErrors.problem(ApiErrorCode.PAYMENT_METHOD_UNAVAILABLE,
 						"This payment method is not available for this order."));
 		if (properties.publicBaseUrl() == null) {
-			log.error("qal.billing.public-base-url (QAL_PUBLIC_BASE_URL) is not set: hosted checkout cannot start");
+			log.error("qal.billing.public-base-url (ZEKEY_PUBLIC_BASE_URL) is not set: hosted checkout cannot start");
 			throw BillingErrors.problem(ApiErrorCode.PAYMENT_METHOD_UNAVAILABLE,
 					"This payment method is not available right now.");
 		}

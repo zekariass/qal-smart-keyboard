@@ -57,7 +57,7 @@ class ChapaConfiguration {
 			if (test && properties.environment() == PaymentEnvironment.PRODUCTION
 					|| !test && properties.environment() == PaymentEnvironment.SANDBOX) {
 				throw new IllegalStateException("CHAPA_SECRET_KEY is a " + (test ? "test" : "live")
-						+ " key but QAL_CHAPA_ENVIRONMENT is " + properties.environment());
+						+ " key but ZEKEY_CHAPA_ENVIRONMENT is " + properties.environment());
 			}
 		}
 		if (properties.webhookSecret() == null) {

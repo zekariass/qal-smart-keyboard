@@ -48,7 +48,7 @@ public final class GoogleTranslateProvider implements AiProvider {
 			baseUrl = baseUrl == null ? DEFAULT_BASE_URL : baseUrl;
 			connectTimeout = connectTimeout == null ? Duration.ofSeconds(2) : connectTimeout;
 			if (apiKey == null || apiKey.isBlank()) {
-				throw new IllegalArgumentException("Google Translate API key (QAL_GOOGLE_TRANSLATE_API_KEY) is blank");
+				throw new IllegalArgumentException("Google Translate API key (ZEKEY_GOOGLE_TRANSLATE_API_KEY) is blank");
 			}
 		}
 

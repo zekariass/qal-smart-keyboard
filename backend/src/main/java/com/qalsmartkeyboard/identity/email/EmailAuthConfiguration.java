@@ -75,7 +75,7 @@ class EmailAuthConfiguration {
 
 	/**
 	 * Admin console sign-in (ADR 0019 amendment). Off (404) while {@code qal.admin.enabled} is false; with it on and no
-	 * {@code QAL_ADMIN_CODE_EMAILS}, nobody can finish a console sign-in (logged at startup).
+	 * {@code ZEKEY_ADMIN_CODE_EMAILS}, nobody can finish a console sign-in (logged at startup).
 	 */
 	@Bean
 	AdminSignInService adminSignInService(ObjectProvider<AdminConsoleAccess> access, GoogleIdTokens google,
@@ -88,7 +88,7 @@ class EmailAuthConfiguration {
 				jdbc, clock.getIfAvailable(Clock::systemUTC), random, meters.getIfAvailable());
 		if (service.enabled()) {
 			if (service.configuredAdmins() == 0) {
-				log.warn("Admin console sign-in: QAL_ADMIN_CODE_EMAILS is empty, so no admin can finish signing in "
+				log.warn("Admin console sign-in: ZEKEY_ADMIN_CODE_EMAILS is empty, so no admin can finish signing in "
 						+ "(set google-address=code-address pairs)");
 			}
 			else {
@@ -113,9 +113,9 @@ class EmailAuthConfiguration {
 		boolean productionLike = environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES));
 		if (properties.verificationRequired() && !deliveryAvailable) {
 			throw new IllegalStateException("qal.identity.email.verification-required=true needs an e-mail provider, "
-					+ "but qal.notifications.email.provider is 'none' (env QAL_EMAIL_PROVIDER). Configure a provider, or "
-					+ "set QAL_EMAIL_VERIFICATION_REQUIRED=false to allow unverified e-mail sign-up, or "
-					+ "QAL_EMAIL_ENABLED=false to turn e-mail sign-in off (ADR 0033)");
+					+ "but qal.notifications.email.provider is 'none' (env ZEKEY_EMAIL_PROVIDER). Configure a provider, or "
+					+ "set ZEKEY_EMAIL_VERIFICATION_REQUIRED=false to allow unverified e-mail sign-up, or "
+					+ "ZEKEY_EMAIL_ENABLED=false to turn e-mail sign-in off (ADR 0033)");
 		}
 		if (!properties.verificationRequired()) {
 			if (productionLike) {
@@ -173,7 +173,7 @@ class EmailAuthConfiguration {
 				Arrays.fill(secret, (byte) 0);
 			}
 		}
-		throw new IllegalStateException("qal.identity.otp.secret-key is not set (env QAL_OTP_SECRET_KEY); e-mail codes "
+		throw new IllegalStateException("qal.identity.otp.secret-key is not set (env ZEKEY_OTP_SECRET_KEY); e-mail codes "
 				+ "derive their keys from it");
 	}
 }

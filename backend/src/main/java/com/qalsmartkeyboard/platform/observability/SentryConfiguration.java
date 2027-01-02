@@ -13,11 +13,11 @@ import io.sentry.SentryOptions;
 
 /**
  * Crash reporting with Sentry (ADR 0007 D47, ADR 0024). The Spring Boot 4 starter initialises the SDK; with
- * {@code sentry.dsn} blank ({@code QAL_SENTRY_DSN} unset: local, CI, tests) the SDK is disabled and sends nothing.
+ * {@code sentry.dsn} blank ({@code ZEKEY_SENTRY_DSN} unset: local, CI, tests) the SDK is disabled and sends nothing.
  *
  * <p>This bean hardens the options whatever the properties say, so a stray {@code SENTRY_*} variable cannot turn
  * content on: no default PII, no request bodies, no tracing, no Sentry Logs, the {@link SentryScrubber} as
- * {@code beforeSend}, and every breadcrumb dropped. The environment is {@code QAL_SENTRY_ENVIRONMENT} when set, else the
+ * {@code beforeSend}, and every breadcrumb dropped. The environment is {@code ZEKEY_SENTRY_ENVIRONMENT} when set, else the
  * active Spring profiles ({@code default} without one).
  */
 @Configuration(proxyBeanMethods = false)

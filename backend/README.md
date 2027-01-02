@@ -36,20 +36,20 @@ String label = encryption.decryptString(userId, ctx, row.labelCiphertext());
   never gets a new key.
 - Failures are `CiphertextRejectedException` (tampered, moved, malformed) and `KeyManagementException`. Never put
   their messages in a client-visible Problem.
-- **KMS configuration (required, there is no default):** `qal.crypto.kms.provider` / env `QAL_KMS_PROVIDER`.
-  - Local development: `QAL_KMS_PROVIDER=local` and `QAL_LOCAL_KMS_KEK=$(openssl rand -base64 32)`. Keep the same
+- **KMS configuration (required, there is no default):** `qal.crypto.kms.provider` / env `ZEKEY_KMS_PROVIDER`.
+  - Local development: `ZEKEY_KMS_PROVIDER=local` and `ZEKEY_LOCAL_KMS_KEK=$(openssl rand -base64 32)`. Keep the same
     KEK across restarts, or the data you stored cannot be read. The local KMS refuses to start under the
     `prod`/`production`/`staging` profiles.
   - Tests: `src/test/resources/config/application.yaml` turns on the local KMS with an ephemeral per-JVM KEK
     (`qal.crypto.local-kms.allow-ephemeral-kek=true`, dev/test only) for every `@SpringBootTest`.
-  - Cloud (Google Cloud KMS, ADR 0005 amendment 2026-12-30): `QAL_KMS_PROVIDER=cloud` and
-    `QAL_CLOUD_KMS_KEY_NAME=projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>` (a CryptoKey,
-    never a version), plus exactly one credential source: `QAL_CLOUD_KMS_CREDENTIALS_FILE` (path of a service-account
-    JSON key file, outside the repository) or `QAL_CLOUD_KMS_USE_METADATA_SERVER=true` (on Cloud Run or Compute Engine;
+  - Cloud (Google Cloud KMS, ADR 0005 amendment 2026-12-30): `ZEKEY_KMS_PROVIDER=cloud` and
+    `ZEKEY_CLOUD_KMS_KEY_NAME=projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>` (a CryptoKey,
+    never a version), plus exactly one credential source: `ZEKEY_CLOUD_KMS_CREDENTIALS_FILE` (path of a service-account
+    JSON key file, outside the repository) or `ZEKEY_CLOUD_KMS_USE_METADATA_SERVER=true` (on Cloud Run or Compute Engine;
     on Compute Engine the VM needs the `cloud-platform` access scope). The service account needs
-    `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key. Optional: `QAL_CLOUD_KMS_API_BASE_URL` (default
+    `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key. Optional: `ZEKEY_CLOUD_KMS_API_BASE_URL` (default
     `https://cloudkms.googleapis.com`; https required under `prod`/`production`/`staging`, plain http elsewhere only to
-    a loopback host), `QAL_CLOUD_KMS_CONNECT_TIMEOUT` (2s) and `QAL_CLOUD_KMS_READ_TIMEOUT` (5s), each at most 30s.
+    a loopback host), `ZEKEY_CLOUD_KMS_CONNECT_TIMEOUT` (2s) and `ZEKEY_CLOUD_KMS_READ_TIMEOUT` (5s), each at most 30s.
     Incomplete or unsafe settings stop startup. Disable an old key version only after the re-wrap job (below) reports
     no data key left on it; never destroy one while database backups that predate the re-wrap may still be restored.
 - Cache of unwrapped keys: `qal.crypto.dek-cache.max-entries` (10000) and `qal.crypto.dek-cache.ttl` (5m).
@@ -60,11 +60,11 @@ String label = encryption.decryptString(userId, ctx, row.labelCiphertext());
   changes: the data key and every `*_ciphertext` stay as they are. One run at a time across all instances (a
   session-level advisory lock); a row changed meanwhile is skipped, a row the KMS cannot open is counted as failed and
   tried again next run. Never logs key material or user ids.
-  - `QAL_KMS_REWRAP_ENABLED` (`qal.crypto.rewrap.enabled`, `true` in `application.yaml`): run it on a schedule,
-    `QAL_KMS_REWRAP_CRON` (default `0 30 3 * * *`, UTC). When nothing is left to do a run costs one KMS call and one
+  - `ZEKEY_KMS_REWRAP_ENABLED` (`qal.crypto.rewrap.enabled`, `true` in `application.yaml`): run it on a schedule,
+    `ZEKEY_KMS_REWRAP_CRON` (default `0 30 3 * * *`, UTC). When nothing is left to do a run costs one KMS call and one
     query, so it can stay on.
-  - `QAL_KMS_REWRAP_BATCH_SIZE` (100, at most 10000) rows per batch, each row in its own short transaction;
-    `QAL_KMS_REWRAP_BATCH_PAUSE` (100ms, at most 1m) between batches. Each row costs three KMS calls (unwrap, wrap,
+  - `ZEKEY_KMS_REWRAP_BATCH_SIZE` (100, at most 10000) rows per batch, each row in its own short transaction;
+    `ZEKEY_KMS_REWRAP_BATCH_PAUSE` (100ms, at most 1m) between batches. Each row costs three KMS calls (unwrap, wrap,
     check).
   - Admin (permission `data_keys:manage`, SUPER_ADMIN): `GET /admin/v1/data-keys/wrapping` (rows per key version, the
     primary version, `rowsOnOtherVersions`, `running`) and `POST /admin/v1/data-keys/rewrap` (starts a run in the
@@ -202,7 +202,7 @@ source, stale }` for the keyboard's offline-capable currency converter.
 - **Source:** port `FxRateSource`; adapter `StaticFxRateSource` reads the newest `as_of` of base USD from
   `fx_rate_snapshots` (V30). V30 seeds ETB, EUR, GBP, AED, SAR, KES, CAD, AUD, CNY, INR, JPY with `source='seed'`
   at migration time: **dev/test values, not market data.** Nothing calls an external service.
-- **Staleness:** `stale` is true when `asOf` is older than `qal.tools.fx.stale-after` (env `QAL_TOOLS_FX_STALE_AFTER`,
+- **Staleness:** `stale` is true when `asOf` is older than `qal.tools.fx.stale-after` (env `ZEKEY_TOOLS_FX_STALE_AFTER`,
   default `48h`, must be positive).
 - **Open (SD 26.2, ADR 0048):** FX source and licence. A licensed provider is added by defining another `FxRateSource`
   bean (or a job that writes new snapshot rows); the API does not change. No admin/ops write path yet.
@@ -220,7 +220,7 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
   precedence, `1.10.0 > 1.9.0`); `platform` ANDROID sees SHARED and ANDROID packs, IOS sees SHARED and IOS, WEB sees SHARED.
 - **Release channels:** `channel` defaults to `STABLE`; a channel also sees every more stable one (BETA sees BETA and STABLE),
   because a client wants the newest valid pack per (language, type, platform) and picks it itself. `INTERNAL` needs a valid access
-  token (anonymous: 401) **and** `qal.languages.internal-channel-enabled=true` (env `QAL_PACKS_INTERNAL_CHANNEL`, default off; when
+  token (anonymous: 401) **and** `qal.languages.internal-channel-enabled=true` (env `ZEKEY_PACKS_INTERNAL_CHANNEL`, default off; when
   off, 400 on the channel parameter). An INTERNAL resource fetched by id is 404 unless both hold. There is no tester or staff role
   yet, so any authenticated caller counts once the switch is on (development and internal builds only).
 - **Staged rollout:** `rollout_percentage` 100 is visible to everyone. Below 100 only to authenticated callers whose bucket
@@ -234,7 +234,7 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
   documentation example) for `qal.languages.artifacts.*`: `endpoint` (client-reachable; `http://localhost:9000` for the MinIO in
   `infra/compose`), `bucket` (default `qal-language-packs`; any other bucket in a row is refused), `region`, `access-key`,
   `secret-key` (read-only credential, env only), `url-ttl` (default 15m, 1s-7d), `path-style` (MinIO true). Env:
-  `QAL_PACKS_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY`, `_URL_TTL`, `_PATH_STYLE`. Fail closed: under
+  `ZEKEY_PACKS_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY`, `_SECRET_KEY`, `_URL_TTL`, `_PATH_STYLE`. Fail closed: under
   `prod`/`production`/`staging` the application does not start without endpoint, access key and secret; elsewhere without them an
   `s3://` row cannot be served (500, logged) while `https://` rows still work. A row with an unusable location (other scheme or
   bucket) is skipped and logged so one bad row cannot break discovery. The URL only carries the transfer: the client trusts the pack
@@ -257,7 +257,7 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
 `/admin/v1` operations of the contract's `Admin` tag (`x-internal`), in module `languages` with `administration`
 (`AdminAccess`, `AuditTrail`):
 
-- **Access (interim):** off unless `qal.admin.enabled=true` (`QAL_ADMIN_ENABLED`; off = 404). A bearer access token of a
+- **Access (interim):** off unless `qal.admin.enabled=true` (`ZEKEY_ADMIN_ENABLED`; off = 404). A bearer access token of a
   registered ACTIVE user with an unexpired `user_admin_roles` row whose role grants the permission: `resources:upload`
   (datasets, upload), `resources:edit` (stage), `resources:publish` (publish, retire), `resources:approve` (STABLE approval),
   `languages:read` (read), `signing_keys:manage` (keys; SUPER_ADMIN only). Guests never. The admin console gets that token
@@ -275,23 +275,23 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
   manifest, key-id match, size, SHA-256; passes `core/tests/vectors/pack-v1/`) against `resource_signing_keys`, then the
   policy: no deltas, ACTIVE upload key, known language, licence on `language-data/licenses.json` (classpath copy
   `src/main/resources/languages/licenses.json`, kept identical by `PackPrimitivesTest`; or a file via
-  `QAL_LICENSE_ALLOW_LIST`), at least one commercial dataset, rules packs with a backend `profile_code` (D21; ACTIVE for
+  `ZEKEY_LICENSE_ALLOW_LIST`), at least one commercial dataset, rules packs with a backend `profile_code` (D21; ACTIVE for
   BETA/STABLE), newer than every released version of the (language, type, platform) slot. Refusal: `422 PACK_REJECTED`
   with `reason` (413 when too large).
 - **Signing:** stage and publish re-sign the pack with the server key (signed `releaseChannel`/`minAppVersion` = where it
-  is served; same id, version and artifact). `qal.languages.publishing.signing`: `QAL_PACK_SIGNING_KEY_ID` +
-  `QAL_PACK_SIGNING_PRIVATE_KEY` (32-byte Ed25519 seed, base64 or hex), or `allow-ephemeral` (dev profile, tests; refused
+  is served; same id, version and artifact). `qal.languages.publishing.signing`: `ZEKEY_PACK_SIGNING_KEY_ID` +
+  `ZEKEY_PACK_SIGNING_PRIVATE_KEY` (32-byte Ed25519 seed, base64 or hex), or `allow-ephemeral` (dev profile, tests; refused
   under prod/production/staging); `provider=kms` needs a `KmsSigningClient` adapter (none yet). Register the server key
   once: `GET /admin/v1/pack-signer`, then `POST /admin/v1/resource-signing-keys {keyId, publicKey}`. Other keys are
   registered endorsed by it (spec 7.4) or with `endorse:false` (upload-only keys such as the seed packs' dev key from
   `seed-packs.json`); `.../{keyId}/retire` and `.../revoke` move status forward only.
 - **Storage:** uploads at `uploads/<id>/<sha256>.pack`, served containers at
   `packs/<lang>/<type>/<platform>/<version>/<id>-<sha>.pack` in the B3.1 bucket, written with the separate write credential
-  `QAL_PACKS_S3_WRITE_ACCESS_KEY`/`_SECRET_KEY` (endpoint `QAL_PACKS_S3_WRITE_ENDPOINT`, default the artifacts endpoint).
+  `ZEKEY_PACKS_S3_WRITE_ACCESS_KEY`/`_SECRET_KEY` (endpoint `ZEKEY_PACKS_S3_WRITE_ENDPOINT`, default the artifacts endpoint).
   Without it uploads fail (500, logged). `artifact_uri` is `s3://bucket/key`; `container_size_bytes` is filled.
 - Publication changes emit the outbox event `language-resource.publication-changed` (discovery has no cache).
 - Migration `V15__language_resource_datasets.sql` links resources to their source datasets (V14 is reserved for B5.3).
-- Local try-out: `infra/compose` (MinIO), `QAL_ADMIN_ENABLED=true`, `QAL_PACKS_S3_ENDPOINT=http://localhost:9000`, read and
+- Local try-out: `infra/compose` (MinIO), `ZEKEY_ADMIN_ENABLED=true`, `ZEKEY_PACKS_S3_ENDPOINT=http://localhost:9000`, read and
   write keys `qal_minio`/`qal_minio_dev_only`, then give a user a role:
   `INSERT INTO user_admin_roles (user_id, admin_role_id) SELECT '<user>', id FROM admin_roles WHERE role_code = 'SUPER_ADMIN'`.
 
@@ -300,7 +300,7 @@ Module `languages`: the five read operations `GET /languages`, `GET /languages/{
 The console signs in with **Google, then a 6-digit code e-mailed to a second address**, and gets an ordinary session.
 
 - **`POST /admin/v1/auth/google`** (`startAdminSignIn`, anonymous) `{idToken, nonce}`: the Google ID token from Google
-  Identity Services, checked by the app's verifier (audience in `QAL_GOOGLE_CLIENT_IDS`, nonce, `email_verified`). The
+  Identity Services, checked by the app's verifier (audience in `ZEKEY_GOOGLE_CLIENT_IDS`, nonce, `email_verified`). The
   account is the one linked to that Google identity (`user_auth_identities`, `GOOGLE`, by subject: the admin must have
   signed in with Google in the app once); it needs an unexpired admin role. Answers 202 `{challengeId, maskedEmail
   (s*****@example.com), expiresAt, resendAvailableAt, codeLength}`. Refusals: not a Zekey user or no admin role 403
@@ -313,14 +313,14 @@ The console signs in with **Google, then a 6-digit code e-mailed to a second add
   `OTP_INVALID` (`attemptsRemaining` for a wrong code; without it for an unknown or used challenge), 401 `OTP_EXPIRED`,
   429 `OTP_TOO_MANY_ATTEMPTS`, 403 if the role ended meanwhile. Renew with `POST /api/v1/auth/refresh`, end with
   `POST /api/v1/auth/logout`; both are in the admin CORS set too.
-- **Code address setting:** `QAL_ADMIN_CODE_EMAILS` (`qal.identity.admin-sign-in.code-emails`), pairs
+- **Code address setting:** `ZEKEY_ADMIN_CODE_EMAILS` (`qal.identity.admin-sign-in.code-emails`), pairs
   `google-address=code-address`, comma separated, e.g. `owner@example.com=owner.codes@example.com`. The left side is the
   admin's Google e-mail (any case). A bad entry stops startup (the message gives its position, never the address). Change
   it and restart to move the codes to another mailbox.
-- **Codes:** `email_challenges` rows of purpose `ADMIN_SIGN_IN` (V42), keyed HMAC only (secret `QAL_OTP_SECRET_KEY`, as
+- **Codes:** `email_challenges` rows of purpose `ADMIN_SIGN_IN` (V42), keyed HMAC only (secret `ZEKEY_OTP_SECRET_KEY`, as
   ADR 0033). Settings under `qal.identity.admin-sign-in`: `code-ttl` (10m), `resend-cooldown` (60s), `max-attempts` (5),
   `limits.start-per-ip` (30/1h), `limits.verify-per-ip` (30/1h), `limits.send-per-address` (10/1h). Needs an e-mail
-  provider (`QAL_EMAIL_PROVIDER`).
+  provider (`ZEKEY_EMAIL_PROVIDER`).
 - **Audit:** `audit_events` with `action_code` `ADMIN_SIGN_IN_START` / `ADMIN_SIGN_IN_VERIFY`, `entity_type`
   `admin_sign_in`, outcome, `metadata.reason` (`code_sent`, `code_already_sent`, `signed_in`, `unknown_account`,
   `not_admin`, `google_bad_nonce`, `no_code_address`, `wrong_code`, `expired`, `too_many_attempts`, ...). Kept 2 years.
@@ -460,7 +460,7 @@ guests included. Code in `com.qalsmartkeyboard.privacy`.
 (request service, executor) and `identity` (`AccountDeletion` for the `users` row and sessions, the
 `UserDeletionParticipant` port).
 
-- **Grace period** `qal.privacy.deletion.grace-period` (default 14 days, SD 19.4; `QAL_DELETION_GRACE_PERIOD`). The
+- **Grace period** `qal.privacy.deletion.grace-period` (default 14 days, SD 19.4; `ZEKEY_DELETION_GRACE_PERIOD`). The
   account becomes `DELETION_PENDING`: AI stops (no plan, ADR 0007 D22), typing and the other features keep working, the
   requesting session stays, every other session is revoked (`ACCOUNT_DELETED`), sign-in still works (to cancel). A
   second request is 409 `DELETION_PENDING`; a suspended account 403 `ACCOUNT_SUSPENDED`. `reason` is not stored.
@@ -499,7 +499,7 @@ guests included; every response `no-store`. Code in `com.qalsmartkeyboard.privac
   archive. App rules are exported as hashes (the server never sees package names, ADR 0012). A module that adds a per-user
   table must add it to its participant; `DataExportIT` fails on any per-user table that is neither exported nor excluded.
 - **At rest:** the document is AES-256-GCM sealed with the user's data key (`data_export_requests / archive / <export id>`) and
-  stored as `exports/<256 random bits hex>` in the private bucket (`qal.privacy.export.storage.*`, env `QAL_EXPORTS_S3_*`, bucket
+  stored as `exports/<256 random bits hex>` in the private bucket (`qal.privacy.export.storage.*`, env `ZEKEY_EXPORTS_S3_*`, bucket
   `qal-exports`; **give the bucket a 7-day lifecycle rule**). The bucket is never exposed: `downloadUrl` is the API's archive
   endpoint, which needs the owner's token and decrypts for the response. Crypto-shred or account deletion makes it unreadable.
 - **Expiry:** `link-ttl` 7 days from completion; after that the status reads `EXPIRED` at once, the download is 404 and the
@@ -518,7 +518,7 @@ off in tests) purges every data class past its period. Registry and job are in `
 module-less tables are held by `UnownedTablesRetention`). The class, period, action and source of every rule, including the
 ones the SD leaves undefined and the ones that are kept (financial), are the table in ADR 0020.
 
-- **Configuration:** `qal.retention.periods.<rule-code>` overrides a default (`QAL_RETENTION_PERIODS_OTP_CHALLENGES=48h`);
+- **Configuration:** `qal.retention.periods.<rule-code>` overrides a default (`ZEKEY_RETENTION_PERIODS_OTP_CHALLENGES=48h`);
   `batch-size` (1000) and `max-batches-per-rule` (1000) bound a run. An unknown code or an override of a kept (financial) or
   owner-deleted class stops the application at start.
 - **Batches and locking:** one transaction per batch, `DELETE ... WHERE key IN (SELECT ... LIMIT n FOR UPDATE SKIP LOCKED)`,
@@ -549,7 +549,7 @@ Module `identity`: `POST /api/v1/auth/otp/start` (202 `OtpChallenge`) and `POST 
   indistinguishable used/superseded/unknown cases); an expired one `OTP_EXPIRED`. New accounts need `ageConfirmed: true` (400 otherwise; the code stays usable).
 - **Resend cooldown:** `qal.identity.otp.resend-cooldown` (60s) per number, enforced in PostgreSQL: 429 `RATE_LIMITED`
   with `Retry-After`.
-- **Secret (required):** `qal.identity.otp.secret-key` / env `QAL_OTP_SECRET_KEY` = base64 of at least 32 random bytes
+- **Secret (required):** `qal.identity.otp.secret-key` / env `ZEKEY_OTP_SECRET_KEY` = base64 of at least 32 random bytes
   (`openssl rand -base64 32`). Without it startup fails. Tests use `qal.identity.otp.allow-ephemeral-secret-key=true`
   (dev/test only, refused under `prod`/`production`/`staging`).
 - **Rate limits** (`qal.identity.otp.limits.<name>.capacity|period`, PROVISIONAL): `start-per-ip` 30/1h,
@@ -570,7 +570,7 @@ Module `identity`: `POST /api/v1/auth/otp/start` (202 `OtpChallenge`) and `POST 
   15m). Claims: `iss` (`qal-smart-keyboard`), `aud` (`qal-api`), `sub` (user id), `sid` (session = refresh-token
   family), `did` (device, once B2.5 registers devices), `accountType` (`REGISTERED`/`GUEST`), `iat`, `exp`, `jti`. No
   personal data. Verification is stateless, so a revoked session's access token works until it expires (at most 15 min).
-- **Signing key (required):** `QAL_JWT_PRIVATE_KEY` (PKCS#8 PEM), `QAL_JWT_PUBLIC_KEY` (SPKI PEM), `QAL_JWT_KEY_ID`.
+- **Signing key (required):** `ZEKEY_JWT_PRIVATE_KEY` (PKCS#8 PEM), `ZEKEY_JWT_PUBLIC_KEY` (SPKI PEM), `ZEKEY_JWT_KEY_ID`.
   The pair must be P-256 and must match, otherwise startup fails:
   ```sh
   openssl ecparam -name prime256v1 -genkey -noout | openssl pkcs8 -topk8 -nocrypt -out jwt-private.pem
@@ -655,7 +655,7 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
   VALID (genuine, and it covers the expected nonce), REJECTED or UNAVAILABLE and never throws for a bad token; an adapter
   that throws counts as UNAVAILABLE. A real adapter is any bean of the port type. Android has the real
   `GooglePlayIntegrityVerifier` (below); iOS has no real adapter yet.
-- **Mock adapters** (development and tests only): `QAL_ATTESTATION_MOCK=true` /
+- **Mock adapters** (development and tests only): `ZEKEY_ATTESTATION_MOCK=true` /
   `qal.identity.attestation.mock.enabled=true`; refused at startup under `prod`/`production`/`staging`. Token format
   (`MockAttestationTokens`): `mock-play-integrity.v1.<nonce>.valid` (provider `PLAY_INTEGRITY`) and
   `mock-app-attest.v1.<nonce>.valid` (provider `APP_ATTEST`, `keyId` required). The nonce in the token and the evidence's
@@ -678,20 +678,20 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
 
   | Env | Property (`qal.identity.attestation.play-integrity.`) | Default | |
   |---|---|---|---|
-  | `QAL_PLAY_INTEGRITY_ENABLED` | `enabled` | `false` | on: startup fails on incomplete settings; refused together with `QAL_ATTESTATION_MOCK=true` |
-  | `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE` | `credentials-file` | unset | path of the service-account JSON key (`client_email`, `private_key`, `private_key_id`, `token_uri`); required; never in the repository, never logged |
-  | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | `allowed-certificate-digests` | unset | SHA-256 of the Play app-signing certificate (Play Console, App integrity), hex with or without colons, or base64url; comma separated; at least one |
-  | `QAL_PLAY_INTEGRITY_PACKAGE_NAME` | `package-name` | `com.zekeysmartkeyboard.app` | |
-  | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | `require-licensed` | `true` | |
-  | `QAL_PLAY_INTEGRITY_API_BASE_URL` | `api-base-url` | `https://playintegrity.googleapis.com` | https required under prod/production/staging |
-  | `QAL_PLAY_INTEGRITY_TOKEN_URI` | `token-uri` | blank (the key file's `token_uri`, else `https://oauth2.googleapis.com/token`) | https required under prod/production/staging |
-  | `QAL_PLAY_INTEGRITY_CONNECT_TIMEOUT`, `QAL_PLAY_INTEGRITY_READ_TIMEOUT` | `connect-timeout`, `read-timeout` | `2s`, `5s` | |
-  | `QAL_PLAY_INTEGRITY_CLOCK_SKEW` | `clock-skew` | `30s` | at most `5m` |
+  | `ZEKEY_PLAY_INTEGRITY_ENABLED` | `enabled` | `false` | on: startup fails on incomplete settings; refused together with `ZEKEY_ATTESTATION_MOCK=true` |
+  | `ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE` | `credentials-file` | unset | path of the service-account JSON key (`client_email`, `private_key`, `private_key_id`, `token_uri`); required; never in the repository, never logged |
+  | `ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS` | `allowed-certificate-digests` | unset | SHA-256 of the Play app-signing certificate (Play Console, App integrity), hex with or without colons, or base64url; comma separated; at least one |
+  | `ZEKEY_PLAY_INTEGRITY_PACKAGE_NAME` | `package-name` | `com.zekeysmartkeyboard.app` | |
+  | `ZEKEY_PLAY_INTEGRITY_REQUIRE_LICENSED` | `require-licensed` | `true` | |
+  | `ZEKEY_PLAY_INTEGRITY_API_BASE_URL` | `api-base-url` | `https://playintegrity.googleapis.com` | https required under prod/production/staging |
+  | `ZEKEY_PLAY_INTEGRITY_TOKEN_URI` | `token-uri` | blank (the key file's `token_uri`, else `https://oauth2.googleapis.com/token`) | https required under prod/production/staging |
+  | `ZEKEY_PLAY_INTEGRITY_CONNECT_TIMEOUT`, `ZEKEY_PLAY_INTEGRITY_READ_TIMEOUT` | `connect-timeout`, `read-timeout` | `2s`, `5s` | |
+  | `ZEKEY_PLAY_INTEGRITY_CLOCK_SKEW` | `clock-skew` | `30s` | at most `5m` |
 
   Setup: link a Google Cloud project to the app in the Play Console, enable the Play Integrity API there, and create a
   service account with a JSON key. The real check works only for a build installed from Play (for example the internal
   testing track); a sideloaded APK is `UNRECOGNIZED_VERSION` and therefore a BASIC guest. The `dev` profile keeps the mock; to
-  try the real verifier locally, set `QAL_ATTESTATION_MOCK=false` and `QAL_PLAY_INTEGRITY_ENABLED=true` with the two
+  try the real verifier locally, set `ZEKEY_ATTESTATION_MOCK=false` and `ZEKEY_PLAY_INTEGRITY_ENABLED=true` with the two
   settings above in `infra/scripts/.dev-secrets.env`.
 - **Without a verifier** for a platform (the default; production until Play Integrity is set up, and always for iOS)
   every verdict is UNAVAILABLE: nonces are still issued, `POST /devices/{id}/attestations` answers `UNSUPPORTED` and
@@ -720,7 +720,7 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
 
   - **Per connection:** the client IP is the trusted edge's `CF-Connecting-IP` (same trust as `CF-IPCountry`), else
     the peer. It is never stored or logged: `guest_connection_daily_counts` holds only hex HMAC-SHA-256 of the UTC day
-    and the IP under a key derived from `QAL_OTP_SECRET_KEY` (own label; a random per-JVM key when there is none in
+    and the IP under a key derived from `ZEKEY_OTP_SECRET_KEY` (own label; a random per-JVM key when there is none in
     development), and rows older than yesterday are deleted on the next creation. VERIFIED guests are exempt.
   - **Pool:** `guest_trial_pool_days` per market day (`qal.usage.default-time-zone`, the day the grant lots use). One
     conditional `UPDATE` per grant, in the grant's transaction: never above the pool under concurrency; a replayed
@@ -741,7 +741,7 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
 `ageConfirmed`, `device`) returns the same `AuthSession` as OTP verify. `APPLE` and any other provider: 400
 `VALIDATION_FAILED` on `provider` (`PROVIDER_NOT_SUPPORTED`).
 
-- **Configuration:** `QAL_GOOGLE_CLIENT_IDS` (`qal.identity.oauth.google.client-ids`), comma separated Android, iOS and
+- **Configuration:** `ZEKEY_GOOGLE_CLIENT_IDS` (`qal.identity.oauth.google.client-ids`), comma separated Android, iOS and
   web OAuth client ids; a token is accepted only if its `aud` is one of them. With none, Google sign-in is off, and
   under `prod`/`production`/`staging` startup fails (set `qal.identity.oauth.google.enabled=false` to run without it).
   Other settings: `jwks-uri` (default Google's certs URL; https, or http to loopback), `clock-skew` (60s),
@@ -822,14 +822,14 @@ organisations have no Java API yet).
   CANCELLED (cancel-at-period-end stays ACTIVE), EXPIRED, REVOKED and UPGRADED grant nothing; a STORE subscription whose
   purchase is REFUNDED/REVOKED grants nothing. `plan_status` is not consulted (sold BUSINESS is still DRAFT in the seed).
 - **Renewal lag (ADR 0007 D22):** an ACTIVE subscription or organisation subscription just past `current_period_end`
-  keeps granting for `qal.entitlements.renewal-lag` (default `24h`, `0s` = off; env `QAL_ENTITLEMENTS_RENEWAL_LAG`), so a
+  keeps granting for `qal.entitlements.renewal-lag` (default `24h`, `0s` = off; env `ZEKEY_ENTITLEMENTS_RENEWAL_LAG`), so a
   late store/gateway renewal notification does not cut off a paying user. `effectiveUntil` keeps reporting the period
   end (in the past during the lag: renewal pending). GRACE_PERIOD ends are not lagged; other statuses never grant.
 - **Precedence:** highest `plan_rank` among valid sources and the default plan (FREE, or `qal.entitlements.guest-plan-code`
   = GUEST for guests; a guest has no subscription row). Allowances are never summed. Ties: ACTIVE before GRACE_PERIOD,
   later `effectiveUntil` (open-ended last), then SUBSCRIPTION, STORE_PURCHASE, ORGANIZATION_SEAT, PARTNER, then source id.
 - **Allowances** come from `plan_entitlements` rows whose `configuration->>'quotaPolicyVersion'` equals
-  `qal.entitlements.quota-policy-version` (default `PROVISIONAL_V2`; env `QAL_ENTITLEMENTS_QUOTA_POLICY_VERSION`). No row
+  `qal.entitlements.quota-policy-version` (default `PROVISIONAL_V2`; env `ZEKEY_ENTITLEMENTS_QUOTA_POLICY_VERSION`). No row
   for a gated feature = disabled (fail closed), so a new policy version needs its rows seeded first.
 - **Overrides:** `user_feature_overrides` rows count when unexpired and their flag has a `feature_code` (flags without
   one are UI flags). Override beats plan: disable = no access and allowance 0; enable = access with the plan row's
@@ -863,8 +863,8 @@ models); every server feature is re-checked on each call.
   `RATE_LIMITED` with `Retry-After`/`RateLimit-*`.
 - **Refused:** SUSPENDED 403 `ACCOUNT_SUSPENDED`, DELETION_PENDING/DELETED 403 `DELETION_PENDING`, MERGED 401
   `GUEST_SESSION_INVALID`, PENDING/unknown 401 `UNAUTHENTICATED`.
-- **Signing key (required):** `QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY` (PKCS#8 PEM, or an OKP JWK with `d` and `x`),
-  `QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY` (SPKI PEM; optional with a JWK), `QAL_ENTITLEMENT_TOKEN_KEY_ID` (default `ent-1`).
+- **Signing key (required):** `ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY` (PKCS#8 PEM, or an OKP JWK with `d` and `x`),
+  `ZEKEY_ENTITLEMENT_TOKEN_PUBLIC_KEY` (SPKI PEM; optional with a JWK), `ZEKEY_ENTITLEMENT_TOKEN_KEY_ID` (default `ent-1`).
   Must be Ed25519 and match, otherwise startup fails:
   ```sh
   openssl genpkey -algorithm ed25519 -out ent-private.pem
@@ -1034,7 +1034,7 @@ response headers (`new ApiException(code, status, detail, errors, extensions, he
 ## Notifications: SMS (B2.1)
 
 `notifications.OtpSender` delivers OTP messages through an `SmsProvider`. **Required:** `qal.notifications.sms.provider`
-/ env `QAL_SMS_PROVIDER`, no default:
+/ env `ZEKEY_SMS_PROVIDER`, no default:
 
 | Provider | Use | Notes |
 |---|---|---|
@@ -1050,10 +1050,10 @@ locally. Settings (`qal.notifications.sms.sms-ethiopia.*`):
 
 | Env | Property | Default | |
 |---|---|---|---|
-| `QAL_SMS_ETHIOPIA_API_KEY` | `api-key` | none | **required**: startup fails if blank; never logged (redacted in `toString`) |
-| `QAL_SMS_ETHIOPIA_BASE_URL` | `base-url` | `https://smsethiopia.com/` | must be `https` under production-like profiles; `http://localhost:8089/` for the compose WireMock |
-| `QAL_SMS_ETHIOPIA_CONNECT_TIMEOUT` | `connect-timeout` | `2s` | |
-| `QAL_SMS_ETHIOPIA_READ_TIMEOUT` | `read-timeout` | `5s` | |
+| `ZEKEY_SMS_ETHIOPIA_API_KEY` | `api-key` | none | **required**: startup fails if blank; never logged (redacted in `toString`) |
+| `ZEKEY_SMS_ETHIOPIA_BASE_URL` | `base-url` | `https://smsethiopia.com/` | must be `https` under production-like profiles; `http://localhost:8089/` for the compose WireMock |
+| `ZEKEY_SMS_ETHIOPIA_CONNECT_TIMEOUT` | `connect-timeout` | `2s` | |
+| `ZEKEY_SMS_ETHIOPIA_READ_TIMEOUT` | `read-timeout` | `5s` | |
 
 No retries (the user can ask for a new code after the cooldown). After a 429 with `Retry-After` (seconds) the adapter
 refuses sends locally until it elapses (capped at 5 minutes). Logs carry the outcome, the vendor error code, the HTTP
@@ -1066,12 +1066,12 @@ alert on `alert="true"`: `insufficient_balance` (vendor 10005, top up; also an E
 *Testing with a real account.* A new SMS Ethiopia account has a free **Default** test campaign (100 SMS, shared sender
 `8726`, test footer) that only delivers to numbers verified (whitelisted) in the SMS Ethiopia dashboard; any other number
 fails with vendor error 10007 (`recipient_not_whitelisted`, not alertable). Create an API key in that campaign, then
-`QAL_SMS_PROVIDER=sms-ethiopia QAL_SMS_ETHIOPIA_API_KEY=...` and sign in with a whitelisted number. **Production** needs a
+`ZEKEY_SMS_PROVIDER=sms-ethiopia ZEKEY_SMS_ETHIOPIA_API_KEY=...` and sign in with a whitelisted number. **Production** needs a
 paid campaign (prepaid SMS package) with a custom sender ID approved by Ethio Telecom (sends fail with 10006 while it is
 pending) and an API key created in that campaign. Keys expire: track the expiry date.
 
-*Locally without an account:* start the compose WireMock and run with `QAL_SMS_PROVIDER=sms-ethiopia
-QAL_SMS_ETHIOPIA_API_KEY=dev QAL_SMS_ETHIOPIA_BASE_URL=http://localhost:8089/`. The stubs
+*Locally without an account:* start the compose WireMock and run with `ZEKEY_SMS_PROVIDER=sms-ethiopia
+ZEKEY_SMS_ETHIOPIA_API_KEY=dev ZEKEY_SMS_ETHIOPIA_BASE_URL=http://localhost:8089/`. The stubs
 (`infra/compose/wiremock/mappings/sms-ethiopia-*.json`) accept any `2519XXXXXXXX` and have magic numbers for errors
 (`+251900010005` → 10005, `+251900010007` → 10007, `+251900000429` → 429, `+251900000500` → 500). The code is not
 visible this way; use `provider=capture` to sign in locally. `SmsEthiopiaProviderTest` covers every outcome against an
@@ -1099,24 +1099,24 @@ or `INVALID_EMAIL`.
 
 | Env | Property | Default (base / `dev`) | |
 |---|---|---|---|
-| `QAL_EMAIL_ENABLED` | `qal.identity.email.enabled` | `true` / `true` | off: every e-mail endpoint answers 503 `EMAIL_NOT_CONFIGURED` |
-| `QAL_EMAIL_VERIFICATION_REQUIRED` | `qal.identity.email.verification-required` | `true` / `false` | on: no account until the e-mailed code is verified; off: sign-up signs in with an unverified address (loud WARN under prod/production/staging) |
-| `QAL_EMAIL_PROVIDER` | `qal.notifications.email.provider` | `none` / `capture` | `none`, `zeptomail` (real e-mail), `log`, `capture` (the mocks are refused under prod/production/staging) |
-| `QAL_ZEPTOMAIL_TOKEN` | `qal.notifications.email.zeptomail.token` | unset | ZeptoMail Send Mail token; required (startup fails without it) when the provider is `zeptomail`; never logged |
-| `QAL_EMAIL_FROM_ADDRESS` | `...zeptomail.from-address` | unset | sender on a domain verified in ZeptoMail; required with `zeptomail` |
-| `QAL_EMAIL_FROM_NAME` | `...zeptomail.from-name` | `Zekey` | sender display name |
-| `QAL_ZEPTOMAIL_BASE_URL` | `...zeptomail.base-url` | `https://api.zeptomail.com` | regional origin of the Mail Agent's data center (`api.zeptomail.eu`, `.in`, `.com.au`, ...); https required under prod/production/staging |
-| `QAL_ZEPTOMAIL_CONNECT_TIMEOUT`, `QAL_ZEPTOMAIL_READ_TIMEOUT` | `...zeptomail.connect-timeout`, `.read-timeout` | `2s`, `10s` | |
+| `ZEKEY_EMAIL_ENABLED` | `qal.identity.email.enabled` | `true` / `true` | off: every e-mail endpoint answers 503 `EMAIL_NOT_CONFIGURED` |
+| `ZEKEY_EMAIL_VERIFICATION_REQUIRED` | `qal.identity.email.verification-required` | `true` / `false` | on: no account until the e-mailed code is verified; off: sign-up signs in with an unverified address (loud WARN under prod/production/staging) |
+| `ZEKEY_EMAIL_PROVIDER` | `qal.notifications.email.provider` | `none` / `capture` | `none`, `zeptomail` (real e-mail), `log`, `capture` (the mocks are refused under prod/production/staging) |
+| `ZEKEY_ZEPTOMAIL_TOKEN` | `qal.notifications.email.zeptomail.token` | unset | ZeptoMail Send Mail token; required (startup fails without it) when the provider is `zeptomail`; never logged |
+| `ZEKEY_EMAIL_FROM_ADDRESS` | `...zeptomail.from-address` | unset | sender on a domain verified in ZeptoMail; required with `zeptomail` |
+| `ZEKEY_EMAIL_FROM_NAME` | `...zeptomail.from-name` | `Zekey` | sender display name |
+| `ZEKEY_ZEPTOMAIL_BASE_URL` | `...zeptomail.base-url` | `https://api.zeptomail.com` | regional origin of the Mail Agent's data center (`api.zeptomail.eu`, `.in`, `.com.au`, ...); https required under prod/production/staging |
+| `ZEKEY_ZEPTOMAIL_CONNECT_TIMEOUT`, `ZEKEY_ZEPTOMAIL_READ_TIMEOUT` | `...zeptomail.connect-timeout`, `.read-timeout` | `2s`, `10s` | |
 | | `qal.identity.email.code-ttl`, `resend-cooldown`, `max-attempts`, `max-sends`, `challenge-max-age` | `15m`, `60s`, `5`, `5`, `24h` | |
 | | `qal.identity.email.lockout.max-failures`, `.duration` | `10`, `15m` | wrong passwords in a row, lock length |
 | | `qal.identity.email.argon2.memory-kib`, `iterations`, `parallelism`, `max-concurrent`, `max-wait` | `19456`, `2`, `1`, `0` (= 2 x CPUs), `5s` | OWASP baseline; WARN below it |
 | | `qal.identity.email.limits.<name>.capacity` / `.period` | register-per-ip 10/h, login-per-ip 60/h, login-per-device 30/h, verify-per-ip 60/h, resend-per-ip 20/h, forgot-per-ip 20/h, reset-per-ip 30/h, send-per-address 5/h, send-per-address-daily 10/day | in memory, per instance |
 
 **Startup:** enabled + verification required + provider `none` stops the application (nobody could finish a sign-up).
-Production sets `QAL_EMAIL_PROVIDER=zeptomail` with `QAL_ZEPTOMAIL_TOKEN` and `QAL_EMAIL_FROM_ADDRESS`; without a provider
-it must set `QAL_EMAIL_VERIFICATION_REQUIRED=false` (password reset and resend then
-answer 503 `EMAIL_NOT_CONFIGURED`, logged as a WARN at startup) or `QAL_EMAIL_ENABLED=false`. The code keys derive from
-`QAL_OTP_SECRET_KEY` (no new secret). Passwords: Argon2id (Spring Security `Argon2PasswordEncoder`, Bouncy Castle), PHC
+Production sets `ZEKEY_EMAIL_PROVIDER=zeptomail` with `ZEKEY_ZEPTOMAIL_TOKEN` and `ZEKEY_EMAIL_FROM_ADDRESS`; without a provider
+it must set `ZEKEY_EMAIL_VERIFICATION_REQUIRED=false` (password reset and resend then
+answer 503 `EMAIL_NOT_CONFIGURED`, logged as a WARN at startup) or `ZEKEY_EMAIL_ENABLED=false`. The code keys derive from
+`ZEKEY_OTP_SECRET_KEY` (no new secret). Passwords: Argon2id (Spring Security `Argon2PasswordEncoder`, Bouncy Castle), PHC
 string in `user_password_credentials.password_hash`; e-mail codes in `email_challenges` (V22) as keyed HMACs only.
 
 **ZeptoMail (ADR 0033, chosen 2026-12-24).** `ZeptoMailEmailSender` calls `POST {base-url}/v1.1/email` with
@@ -1128,7 +1128,7 @@ token, and use the base URL of the Mail Agent's data center (a token from anothe
 `qal.notifications.email.sent{provider=zeptomail,kind,outcome}` per message and
 `qal.notifications.email.provider.responses{provider,outcome,code,alert}` with the vendor `error.code`; `alert=true`
 (bad token, wrong region, wrong path) also logs at ERROR. Neither the token, the full address, the subject nor the body is
-ever logged. Dev: put `QAL_EMAIL_PROVIDER=zeptomail`, `QAL_ZEPTOMAIL_TOKEN`, `QAL_EMAIL_FROM_ADDRESS` in the git-ignored
+ever logged. Dev: put `ZEKEY_EMAIL_PROVIDER=zeptomail`, `ZEKEY_ZEPTOMAIL_TOKEN`, `ZEKEY_EMAIL_FROM_ADDRESS` in the git-ignored
 `infra/scripts/.dev-secrets.env`; `run-backend-dev.sh` then switches the capture endpoint off.
 
 **Dev e-mail capture (DEV ONLY, same rules as `/dev/sms/last`).** `provider=capture` keeps the last e-mail per address in
@@ -1136,12 +1136,12 @@ memory; with `qal.notifications.email.capture.endpoint-enabled=true` (default of
 `GET /dev/email/last?to=user%40example.com` (`{to, subject, body, code, receivedAt}`, 404 when nothing was captured,
 address matched case-insensitively) to loopback callers only. Both refuse to start under `prod`/`production`/`staging`, and
 the endpoint needs the `capture` provider. With `provider=log`, `qal.notifications.email.log.include-message=true` (DEV
-ONLY) logs the body with the code. Try the verification flow locally with `QAL_EMAIL_VERIFICATION_REQUIRED=true`.
+ONLY) logs the body with the code. Try the verification flow locally with `ZEKEY_EMAIL_VERIFICATION_REQUIRED=true`.
 
 ## Local development launcher
 
 `infra/scripts/run-backend-dev.sh` starts the backend with the `dev` profile (`src/main/resources/application-dev.yaml`, dev-safe
-switches only, no secrets): local KMS (KEK from `QAL_LOCAL_KMS_KEK`, else generated once into the git-ignored
+switches only, no secrets): local KMS (KEK from `ZEKEY_LOCAL_KMS_KEK`, else generated once into the git-ignored
 `infra/scripts/.dev-state/kek` so stored data stays readable), ephemeral OTP secret, access-token and entitlement-token keys,
 mock attestation, AI mock, SMS `capture` + `/dev/sms/last`, e-mail `capture` + `/dev/email/last` with e-mail verification off, and the compose Postgres at `localhost:5434` (started if it is not
 up; `DB_URL`/`DB_USER`/`DB_PASSWORD` override). It refuses to run when `SPRING_PROFILES_ACTIVE` or `SPRING_PROFILES_INCLUDE`
@@ -1149,8 +1149,8 @@ contains `prod`, `production` or `staging` (exit 2), and each switch is refused 
 anyway. Never deploy the `dev` profile. Ctrl-C stops the backend; `docker compose -f infra/compose/docker-compose.yml down` stops Postgres.
 
 **Dev secrets.** To try the real providers locally, copy `infra/scripts/.dev-secrets.env.example` to the git-ignored
-`infra/scripts/.dev-secrets.env` and fill in `QAL_OPENAI_API_KEY`, `QAL_OPENAI_MODEL`, `QAL_OPENAI_REASONING_EFFORT`,
-`QAL_GOOGLE_TRANSLATE_API_KEY`, `QAL_SENTRY_DSN`. The launcher reads `KEY=VALUE` lines (comments, blank lines and CR ignored),
+`infra/scripts/.dev-secrets.env` and fill in `ZEKEY_OPENAI_API_KEY`, `ZEKEY_OPENAI_MODEL`, `ZEKEY_OPENAI_REASONING_EFFORT`,
+`ZEKEY_GOOGLE_TRANSLATE_API_KEY`, `ZEKEY_SENTRY_DSN`. The launcher reads `KEY=VALUE` lines (comments, blank lines and CR ignored),
 exports each non-blank one that is not already set in the environment (the environment wins) and prints only the variable
 names it loaded, never values. It runs after the production-like-profile check, so it is never loaded for prod/staging.
 
@@ -1181,9 +1181,9 @@ feature, language pair, minimum tier (default BETA) and input size. Descriptors 
 (30 s). Routing order, failover, circuit breaker, kill switch and cost caps are `AiRouter` (below).
 
 Real vendors (OpenAI, Google Cloud Translation) are below. Development adapters, off by default and
-refused under `prod`/`production`/`staging`: `qal.ai.mock.enabled` / `QAL_AI_MOCK` (`MockAiProvider`: deterministic,
-configurable latency and failure) and `qal.ai.http.enabled` / `QAL_AI_HTTP` (`HttpJsonAiProvider` against the compose
-WireMock stubs, `QAL_AI_HTTP_BASE_URL` default `http://localhost:8089`, key `QAL_AI_HTTP_API_KEY`, never logged). V10 seeds
+refused under `prod`/`production`/`staging`: `qal.ai.mock.enabled` / `ZEKEY_AI_MOCK` (`MockAiProvider`: deterministic,
+configurable latency and failure) and `qal.ai.http.enabled` / `ZEKEY_AI_HTTP` (`HttpJsonAiProvider` against the compose
+WireMock stubs, `ZEKEY_AI_HTTP_BASE_URL` default `http://localhost:8089`, key `ZEKEY_AI_HTTP_API_KEY`, never logged). V10 seeds
 the two matching provider rows `DISABLED`; enable one locally with
 `UPDATE ai_providers SET provider_status='ACTIVE', dpa_signed_at=NOW() WHERE provider_code='mock'`. Tests use WireMock
 in-process (`wiremock-standalone`, serving `infra/compose/wiremock`).
@@ -1198,13 +1198,13 @@ its key is non-blank.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `QAL_OPENAI_API_KEY` | empty | OpenAI secret key; blank = no OpenAI adapter |
-| `QAL_OPENAI_MODEL` | empty | OpenAI model id; **required** when the key is set (startup fails otherwise) |
-| `QAL_OPENAI_MAX_OUTPUT_TOKENS` | `4096` | `max_completion_tokens` (includes reasoning tokens); `0` = not sent |
-| `QAL_OPENAI_REASONING_EFFORT` | empty | `reasoning_effort` for reasoning models (e.g. `low`); empty = model default |
-| `QAL_OPENAI_BASE_URL` | `https://api.openai.com/v1` | tests only |
-| `QAL_GOOGLE_TRANSLATE_API_KEY` | empty | API key restricted to the Cloud Translation API; blank = no Google adapter |
-| `QAL_GOOGLE_TRANSLATE_BASE_URL` | `https://translation.googleapis.com` | tests only |
+| `ZEKEY_OPENAI_API_KEY` | empty | OpenAI secret key; blank = no OpenAI adapter |
+| `ZEKEY_OPENAI_MODEL` | empty | OpenAI model id; **required** when the key is set (startup fails otherwise) |
+| `ZEKEY_OPENAI_MAX_OUTPUT_TOKENS` | `4096` | `max_completion_tokens` (includes reasoning tokens); `0` = not sent |
+| `ZEKEY_OPENAI_REASONING_EFFORT` | empty | `reasoning_effort` for reasoning models (e.g. `low`); empty = model default |
+| `ZEKEY_OPENAI_BASE_URL` | `https://api.openai.com/v1` | tests only |
+| `ZEKEY_GOOGLE_TRANSLATE_API_KEY` | empty | API key restricted to the Cloud Translation API; blank = no Google adapter |
+| `ZEKEY_GOOGLE_TRANSLATE_BASE_URL` | `https://translation.googleapis.com` | tests only |
 
 V19 seeds both providers `DISABLED` (OpenAI ZDR FALSE until granted, Google ZDR TRUE; no training; regions `{us}` /
 `{global}`), models `openai-llm` (the configured model), `google-nmt`, `google-lid`, BETA capabilities (TRANSLATE en↔am/ti/om
@@ -1239,7 +1239,7 @@ an ordered provider list and returns a `RouteResult<T>`: `outcome` (`SUCCEEDED`,
   which must succeed. Quota-exhausted and credentials-refused trip it at once (Retry-After honoured). State is per JVM.
 - **Kill switch, no deploy:** BACKEND `app_configurations` row `ai.kill_switch` =
   `{"providers": ["code"], "features": ["TRANSLATE"]}`, re-read every `kill-switch-cache-ttl` (5 s); restart-time
-  `qal.ai.routing.killed-providers` / `killed-features` (`QAL_AI_KILLED_PROVIDERS`, `QAL_AI_KILLED_FEATURES`). Killing a
+  `qal.ai.routing.killed-providers` / `killed-features` (`ZEKEY_AI_KILLED_PROVIDERS`, `ZEKEY_AI_KILLED_FEATURES`). Killing a
   feature answers `PROVIDER_UNAVAILABLE` without calling anyone.
 - **Cost cap (V12):** `ai_provider_prices` (micro-USD per unit; feature-specific row overrides the NULL-feature row),
   `ai_provider_budgets` (daily soft and hard limit; NULL = none), `ai_provider_daily_spend` (UTC day, successful calls
@@ -1331,7 +1331,7 @@ At-most-once charging per `Idempotency-Key` is metering's (`usage_reservations` 
 - Failures never change a charge: a failed fingerprint or cache write is logged (`qal.ai.idempotency.hook-failures`)
   and the request goes on; a KMS failure while reading a fingerprint fails that replay (500, nothing charged).
 
-Settings `qal.ai.idempotency.*`: `cache-ttl` (10m, `QAL_AI_REPLAY_CACHE_TTL`), `fingerprint-retention` (24h),
+Settings `qal.ai.idempotency.*`: `cache-ttl` (10m, `ZEKEY_AI_REPLAY_CACHE_TTL`), `fingerprint-retention` (24h),
 `sweep-interval` (1m), `sweep-batch-size` (1000), `sweeper-enabled` (true). Metrics:
 `qal.ai.idempotency.replay-cache{outcome=hit|miss|stored|in_progress|released|key_reused|key_expired|unreadable|fingerprint_unreadable}`,
 `qal.ai.idempotency.swept{table}`. Schema: `V14__ai_replay_cache.sql`. Proof: `AiReplayCacheIT` (PG18, mock provider,
@@ -1412,14 +1412,14 @@ contract and ADR 0027.
   SMART_REPLY, SUMMARIZE or DRAFT_DOCUMENT (403 `FEATURE_NOT_ENTITLED`).
 - **V20 capabilities** (BETA, am/ti/om/en, auto-detect) for SMART_REPLY, SUMMARIZE, EXPLAIN_TEXT, DRAFT_DOCUMENT on
   `openai`, `mock` and `wiremock-http`; openai routing policies seeded disabled (enable with the V19 ones).
-- **Mock outputs** (`QAL_AI_MOCK=true`): fixed phrases in the output language (`Summary:`/`ማጠቃለያ፦`, `count` replies
+- **Mock outputs** (`ZEKEY_AI_MOCK=true`): fixed phrases in the output language (`Summary:`/`ማጠቃለያ፦`, `count` replies
   separated by `---`, an e-mail with `Subject:`, names or `[recipient name]`/`[your name]`, a `[date]` line), so a client
   can develop against them.
 
 | Property | Default | Meaning |
 |---|---|---|
 | `qal.ai.pipeline.feature-timeouts.<FEATURE>.attempt-timeout` / `.deadline` | TRANSLATE 8s / 12s; GRAMMAR_CORRECTION, REWRITE, TONE_ADJUST 6s / 10s; SUMMARIZE, EXPLAIN_TEXT, SMART_REPLY 12s / 20s; DRAFT_DOCUMENT 20s / 30s | per-feature provider attempt and total budget; every other feature keeps `routing.attempt-timeout` (4s) and `pipeline.deadline` (8s) |
-| `qal.ai.openai.max-output-tokens-by-feature.<FEATURE>` | DRAFT_DOCUMENT 8192 | `max_completion_tokens` for one feature (0 = not sent); others use `QAL_OPENAI_MAX_OUTPUT_TOKENS` |
+| `qal.ai.openai.max-output-tokens-by-feature.<FEATURE>` | DRAFT_DOCUMENT 8192 | `max_completion_tokens` for one feature (0 = not sent); others use `ZEKEY_OPENAI_MAX_OUTPUT_TOKENS` |
 
 Feature keys may be written `DRAFT_DOCUMENT`, `draft_document` or `draft-document`; an unknown one fails startup. A
 long-form call's latency is scaled down for the circuit breaker (configured attempt / requested attempt), so slow e-mails
@@ -1490,18 +1490,18 @@ Opt-in encrypted cloud backup of on-device creative assets (Draw & Sketch drawin
   account deletion deletes the rows after the crypto-shred; the data export has a `creativeBackup` section with metadata and
   `contentBase64`. Guests cannot back up, so guest merge moves nothing; it deletes the account's items when the merged
   `CREATIVE_BACKUP` decision (a guest's later withdrawal) is not a grant.
-- **Configuration** `qal.creative-backup.*`: `enabled` (`QAL_CREATIVE_BACKUP_ENABLED`, true), `max-item-bytes` (2 MiB, 413
+- **Configuration** `qal.creative-backup.*`: `enabled` (`ZEKEY_CREATIVE_BACKUP_ENABLED`, true), `max-item-bytes` (2 MiB, 413
   `BACKUP_ITEM_TOO_LARGE` with `maxItemBytes`; at most 8 MiB), `max-items-per-kind` (100) and `max-total-bytes` (32 MiB, so a
   full backup fits the 64 MiB export archive as base64), both 409 `BACKUP_QUOTA_EXCEEDED` with `quota`
   (`ITEMS_PER_KIND` | `TOTAL_BYTES`) and `limit`; `rate-limit` (600) per `rate-limit-period` (1h). Env names
-  `QAL_CREATIVE_BACKUP_*`.
+  `ZEKEY_CREATIVE_BACKUP_*`.
 - Proof: `CreativeBackupIT` (PG18, contract-validated: consent off by default, guests, byte-exact round trip, CAS, idempotent
   PUT, caps, validation, withdrawal, crypto-shred and purge, DB scan and TRACE log scrub, rate limit, DB guards),
   `CreativeBackupDisabledIT`, `CreativeBackupPropertiesTest`, and the new rows in `DataExportIT` and `DeletionIT`.
 
 ## Crash reporting: Sentry (ADR 0024, ADR 0007 D47)
 
-Off unless `QAL_SENTRY_DSN` is set (`sentry.dsn`, blank by default: local, CI and tests send nothing). SDK
+Off unless `ZEKEY_SENTRY_DSN` is set (`sentry.dsn`, blank by default: local, CI and tests send nothing). SDK
 `sentry-spring-boot-4-starter` + `sentry-logback` 8.62.0 (`sentry-bom`). Content-free by construction:
 
 - `platform.observability.SentryConfiguration` forces, whatever the `sentry.*` properties say: `sendDefaultPii=false`, no
@@ -1513,7 +1513,7 @@ Off unless `QAL_SENTRY_DSN` is set (`sentry.dsn`, blank by default: local, CI an
   MDC `correlationId`.
 - Events come from uncaught exceptions and ERROR log lines (`ProblemExceptionHandler` logs every 5xx at ERROR); 4xx are not
   reported. Log lines never become breadcrumbs.
-- Environment: `QAL_SENTRY_ENVIRONMENT`, else the active profiles (`default`). Release: `SENTRY_RELEASE` (optional).
+- Environment: `ZEKEY_SENTRY_ENVIRONMENT`, else the active profiles (`default`). Release: `SENTRY_RELEASE` (optional).
 - In the Sentry project turn on *Prevent Storing of IP Addresses* and the server-side scrubbers (ADR 0024 item 5).
 - Tests: `SentryScrubberTest` (unit), `SentryContextIT` (blank DSN: disabled), `SentryEnabledContextIT` (fake DSN on a
   local socket: enabled, hardened, no connection at startup).
@@ -1537,19 +1537,19 @@ nor a webhook body grants anything; the reconciliation task re-verifies open att
 
 | Env | Meaning |
 |---|---|
-| `QAL_GEO_TRUSTED_PROXIES` / `QAL_GEO_EDGE_SECRET` | When `CF-IPCountry` is trusted (edge CIDRs and/or `X-Qal-Edge-Secret`). Unset = never. |
+| `ZEKEY_GEO_TRUSTED_PROXIES` / `ZEKEY_GEO_EDGE_SECRET` | When `CF-IPCountry` is trusted (edge CIDRs and/or `X-Qal-Edge-Secret`). Unset = never. |
 | `DEV_MOCK_COUNTRY` | Development billing country (e.g. `ET`); the prod/production/staging profiles refuse to start with it. |
-| `QAL_BILLING_ENVIRONMENT` | `SANDBOX` (default) or `PRODUCTION`: which merchant accounts checkout uses. |
-| `QAL_PUBLIC_BASE_URL` | Public API origin used in the notify/return URLs given to providers (required for checkout). |
-| `QAL_BILLING_MIN_COUNTRY_CONFIDENCE` | `MEDIUM` (default: a trusted IP country unlocks a country's routes; hints alone never do). |
+| `ZEKEY_BILLING_ENVIRONMENT` | `SANDBOX` (default) or `PRODUCTION`: which merchant accounts checkout uses. |
+| `ZEKEY_PUBLIC_BASE_URL` | Public API origin used in the notify/return URLs given to providers (required for checkout). |
+| `ZEKEY_BILLING_MIN_COUNTRY_CONFIDENCE` | `MEDIUM` (default: a trusted IP country unlocks a country's routes; hints alone never do). |
 | `ARIFPAY_SECRET_KEY` | ArifPay API key (`x-arifpay-key`); the adapter exists only when set. |
-| `QAL_ARIFPAY_ENVIRONMENT`, `QAL_ARIFPAY_BASE_URL` | `SANDBOX` (default, `https://gateway.arifpay.org`, `/api/sandbox/...` routes) or `PRODUCTION` (`https://gateway.arifpay.net`). |
-| `QAL_ARIFPAY_WEBHOOK_SECRET` | Key of the per-attempt notify token; required (>= 32 chars) under prod-like profiles, random per JVM otherwise. |
-| `CHAPA_SECRET_KEY` | Chapa secret key (`Authorization: Bearer`); the adapter exists only when set. A `CHASECK_TEST-` key needs `QAL_CHAPA_ENVIRONMENT=SANDBOX` (default), a live key `PRODUCTION` (A2). |
-| `CHAPA_WEBHOOK_SECRET` | Chapa dashboard webhook secret hash; required under prod-like profiles, otherwise webhooks are refused. `QAL_CHAPA_BASE_URL`, `QAL_CHAPA_ACCEPT_SECRET_HASH_SIGNATURE` (default true). |
+| `ZEKEY_ARIFPAY_ENVIRONMENT`, `ZEKEY_ARIFPAY_BASE_URL` | `SANDBOX` (default, `https://gateway.arifpay.org`, `/api/sandbox/...` routes) or `PRODUCTION` (`https://gateway.arifpay.net`). |
+| `ZEKEY_ARIFPAY_WEBHOOK_SECRET` | Key of the per-attempt notify token; required (>= 32 chars) under prod-like profiles, random per JVM otherwise. |
+| `CHAPA_SECRET_KEY` | Chapa secret key (`Authorization: Bearer`); the adapter exists only when set. A `CHASECK_TEST-` key needs `ZEKEY_CHAPA_ENVIRONMENT=SANDBOX` (default), a live key `PRODUCTION` (A2). |
+| `CHAPA_WEBHOOK_SECRET` | Chapa dashboard webhook secret hash; required under prod-like profiles, otherwise webhooks are refused. `ZEKEY_CHAPA_BASE_URL`, `ZEKEY_CHAPA_ACCEPT_SECRET_HASH_SIGNATURE` (default true). |
 | `REVENUECAT_SECRET_API_KEY` | RevenueCat v1 secret key for `GET /v1/subscribers/{userId}`; the adapter exists only when set (ADR 0046). |
 | `REVENUECAT_WEBHOOK_AUTH`, `REVENUECAT_WEBHOOK_SIGNING_SECRET` | Exact webhook `Authorization` value (>= 32 chars under prod-like profiles); optional signing secret. |
-| `QAL_REVENUECAT_ENVIRONMENT` | `SANDBOX` (default: test purchases grant) or `PRODUCTION`; the other kind never grants. `QAL_BILLING_STORE_RENEWAL_PENDING` (6h). |
+| `ZEKEY_REVENUECAT_ENVIRONMENT` | `SANDBOX` (default: test purchases grant) or `PRODUCTION`; the other kind never grants. `ZEKEY_BILLING_STORE_RENEWAL_PENDING` (6h). |
 
 Nothing is purchasable until an operator activates provider, merchant account, methods, products and the market/channel
 policy (named reviewer) — the SQL is in ADR 0045 "Go-live switches". The default provider per country and channel is
@@ -1559,11 +1559,11 @@ the SQL in ADR 0045 "Switching providers".
 **Local testing.** Start the compose stack (WireMock on 8089 serves `infra/compose/wiremock/mappings/arifpay-*.json`,
 shapes from the live sandbox: a created session `ARP-<nonce>` always reads as paid 299.00 ETB, i.e. Premium 30 days;
 any other amount is a verification MISMATCH by design). Run the backend with `DEV_MOCK_COUNTRY=ET`,
-`ARIFPAY_SECRET_KEY=any-local-value`, `QAL_ARIFPAY_BASE_URL=http://localhost:8089/arifpay`,
-`QAL_PUBLIC_BASE_URL=http://localhost:<port>`, then apply the go-live SQL to the sandbox account
+`ARIFPAY_SECRET_KEY=any-local-value`, `ZEKEY_ARIFPAY_BASE_URL=http://localhost:8089/arifpay`,
+`ZEKEY_PUBLIC_BASE_URL=http://localhost:<port>`, then apply the go-live SQL to the sandbox account
 `arifpay-et-sandbox` and the `ET/ANDROID/DIRECT_DOWNLOAD` policy. Create an order and an attempt, open
 `GET /api/v1/billing/return/{attemptId}` (it queues the verification) and poll the order. Against the real ArifPay
-sandbox use the real sandbox key and no base-URL override; ArifPay must reach `QAL_PUBLIC_BASE_URL` for notifications
+sandbox use the real sandbox key and no base-URL override; ArifPay must reach `ZEKEY_PUBLIC_BASE_URL` for notifications
 (otherwise the return URL and the reconciliation task still settle the payment).
 
 **Chapa and RevenueCat (step A2, ADR 0045 / ADR 0046).** Chapa is a second hosted-checkout gateway (`CHAPA_CHECKOUT`,
@@ -1572,14 +1572,14 @@ compose stubs `chapa-*.json` follow developer.chapa.co). RevenueCat is the globa
 SDK with App User ID = `userId`, buys `qal_premium:monthly` etc., then calls `POST /api/v1/billing/store-purchases`
 `{"provider":"REVENUECAT","productId":...}`; RevenueCat webhooks go to `/api/v1/billing/store-notifications/REVENUECAT`.
 Both are verified server to server before anything is granted. Tests: `ChapaProviderTest`, `RevenueCatProviderTest`,
-`StorePurchaseStatesTest`, `BillingChapaRevenueCatIT`; opt-in `ChapaLiveSandboxIT` (`QAL_LIVE_SANDBOX=1` + a test
+`StorePurchaseStatesTest`, `BillingChapaRevenueCatIT`; opt-in `ChapaLiveSandboxIT` (`ZEKEY_LIVE_SANDBOX=1` + a test
 `CHAPA_SECRET_KEY`). Duplicate-capture refunds and the provider-vs-ledger report are deferred.
 
 **Tests.** Unit: `CountryResolverTest`, `ProviderRoutingTest`, `BillingMathAndStatesTest`, `ArifPayProviderTest`
 (compose stubs + forced failures). Integration: `BillingPaymentsIT` (Testcontainers + WireMock: options, order, attempt,
 return URL, valid/forged/duplicate/out-of-order webhooks, failed and mismatching verification, reconciliation,
 idempotency, admin switch). Opt-in live sandbox smoke test (never in CI): with `ARIFPAY_SECRET_KEY` loaded from the
-git-ignored dev secrets file and `QAL_LIVE_SANDBOX=1`,
+git-ignored dev secrets file and `ZEKEY_LIVE_SANDBOX=1`,
 `./mvnw -B -ntp -Dit.test=ArifPayLiveSandboxIT -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false verify` (JDK 25).
 
 ## Billing: prepaid credit packs and market offerings (T8.10, SD 15.6, ADR 0048 §4)
@@ -1775,9 +1775,9 @@ Android and iOS client generation are added with their own steps (A2.1, I-steps)
 `DB_URL` (default `localhost:5434`); `*IT` classes use Testcontainers and need Docker. For local development use
 `infra/scripts/run-backend-dev.sh` (above). Running the application by hand
 (`./mvnw spring-boot:run`) also needs the KMS, OTP secret, SMS provider and access-token key settings above, e.g.
-`QAL_KMS_PROVIDER=local QAL_LOCAL_KMS_KEK=$(openssl rand -base64 32) QAL_OTP_SECRET_KEY=$(openssl rand -base64 32) QAL_SMS_PROVIDER=log`
-(plus `QAL_ATTESTATION_MOCK=true` for `POST /auth/guest` to work locally)
-plus `QAL_JWT_PRIVATE_KEY`/`QAL_JWT_PUBLIC_KEY` from the openssl commands in "Identity: sessions and tokens".
+`ZEKEY_KMS_PROVIDER=local ZEKEY_LOCAL_KMS_KEK=$(openssl rand -base64 32) ZEKEY_OTP_SECRET_KEY=$(openssl rand -base64 32) ZEKEY_SMS_PROVIDER=log`
+(plus `ZEKEY_ATTESTATION_MOCK=true` for `POST /auth/guest` to work locally)
+plus `ZEKEY_JWT_PRIVATE_KEY`/`ZEKEY_JWT_PUBLIC_KEY` from the openssl commands in "Identity: sessions and tokens".
 
 ## Rewarded ads and backend-managed themes
 

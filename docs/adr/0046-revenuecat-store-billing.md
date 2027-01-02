@@ -31,7 +31,7 @@ https://www.revenuecat.com/docs/api-v1 (customers), https://www.revenuecat.com/d
    its subscription, 422 `STORE_PURCHASE_INVALID` when RevenueCat does not list that product for the caller (or it is of
    the other environment), 503 when RevenueCat is down. The A1 Play shape `{"provider":"GOOGLE_PLAY","productId":…,
    "purchaseToken":…,"packageName":…}` (what the Android step sends) is accepted unchanged and verified the same way
-   through `qal.billing.store-verification-provider` (`QAL_BILLING_STORE_VERIFICATION_PROVIDER`, default REVENUECAT)
+   through `qal.billing.store-verification-provider` (`ZEKEY_BILLING_STORE_VERIFICATION_PROVIDER`, default REVENUECAT)
    while no direct Play adapter exists; the token is never trusted, stored or logged.
 2. RevenueCat webhooks: `POST /api/v1/billing/store-notifications/REVENUECAT`. `Authorization` must equal
    `REVENUECAT_WEBHOOK_AUTH` (constant time); with `REVENUECAT_WEBHOOK_SIGNING_SECRET` set, `X-RevenueCat-Webhook-Signature`
@@ -43,13 +43,13 @@ https://www.revenuecat.com/docs/api-v1 (customers), https://www.revenuecat.com/d
 3. Sync (`StorePurchases`, provider-agnostic): one `store_purchases` row per user and store product; status from the
    v1 subscription: refunded → REFUNDED; period running → ACTIVE (also when cancelled, until the end); billing grace →
    IN_GRACE_PERIOD; `auto_resume_date` → PAUSED; still renewing and < 6 h past the end → ACTIVE (Play renewal gap,
-   `QAL_BILLING_STORE_RENEWAL_PENDING`); billing issue < 60 days → ON_HOLD; else EXPIRED; a purchase RevenueCat no
+   `ZEKEY_BILLING_STORE_RENEWAL_PENDING`); billing issue < 60 days → ON_HOLD; else EXPIRED; a purchase RevenueCat no
    longer lists for the user (TRANSFER) → REVOKED. The `user_subscriptions` row (source STORE, STORE_MANAGED,
    `auto_renew_enabled` from the store) maps ACTIVE→ACTIVE, IN_GRACE_PERIOD→GRACE_PERIOD, ON_HOLD→PAST_DUE,
    PAUSED→PAUSED, REFUNDED/REVOKED→REVOKED, EXPIRED→EXPIRED; every change writes `subscription_events` and the outbox
    `billing.subscription.changed` (entitlements cache dropped). Only ACTIVE / GRACE_PERIOD grant; the entitlement never
    depends on the user's current country. `/me/subscriptions` shows `manageUrl` (store management URL).
-4. Environment: `QAL_REVENUECAT_ENVIRONMENT` (SANDBOX default) decides which purchases grant; `is_sandbox` purchases
+4. Environment: `ZEKEY_REVENUECAT_ENVIRONMENT` (SANDBOX default) decides which purchases grant; `is_sandbox` purchases
    never grant on a PRODUCTION server and vice versa (license testers on production need a decision, OI-PAY-13).
 
 REST API v1 is used because the webhook docs recommend `GET /subscribers` after every event; v2
@@ -57,9 +57,9 @@ REST API v1 is used because the webhook docs recommend `GET /subscribers` after 
 
 ## Config / env
 `REVENUECAT_SECRET_API_KEY` (adapter on when set), `REVENUECAT_WEBHOOK_AUTH` (≥ 32 chars under prod-like profiles),
-`REVENUECAT_WEBHOOK_SIGNING_SECRET` (optional), `QAL_REVENUECAT_ENVIRONMENT`, `QAL_REVENUECAT_BASE_URL`,
-`QAL_REVENUECAT_CONNECT_TIMEOUT` / `_READ_TIMEOUT`, `QAL_BILLING_STORE_RENEWAL_PENDING`,
-`QAL_BILLING_STORE_VERIFICATION_PROVIDER`.
+`REVENUECAT_WEBHOOK_SIGNING_SECRET` (optional), `ZEKEY_REVENUECAT_ENVIRONMENT`, `ZEKEY_REVENUECAT_BASE_URL`,
+`ZEKEY_REVENUECAT_CONNECT_TIMEOUT` / `_READ_TIMEOUT`, `ZEKEY_BILLING_STORE_RENEWAL_PENDING`,
+`ZEKEY_BILLING_STORE_VERIFICATION_PROVIDER`.
 
 ## Go-live checklist
 1. Publisher merchant profile in a merchant-supported country (OI-PAY-7).
@@ -67,7 +67,7 @@ REST API v1 is used because the webhook docs recommend `GET /subscribers` after 
    Play real-time developer notifications to RevenueCat.
 3. RevenueCat webhook to `https://<api>/api/v1/billing/store-notifications/REVENUECAT` with a ≥ 32-character
    Authorization value (optionally a signing secret); send a TEST event (stored and ignored).
-4. Env vars above, `QAL_REVENUECAT_ENVIRONMENT=PRODUCTION`.
+4. Env vars above, `ZEKEY_REVENUECAT_ENVIRONMENT=PRODUCTION`.
 5. Data:
    ```sql
    UPDATE payment_providers SET provider_status = 'ACTIVE', is_active = TRUE WHERE provider_code = 'REVENUECAT';

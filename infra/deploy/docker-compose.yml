@@ -68,10 +68,10 @@ services:
       # cloudflared container's address and the per-address limits (guest trial, sign-in) would lump them together.
       SERVER_FORWARD_HEADERS_STRATEGY: native
       SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER: CF-Connecting-IP
-      # The country header CF-IPCountry is trusted through the edge secret alone (QAL_GEO_EDGE_SECRET, added by a
+      # The country header CF-IPCountry is trusted through the edge secret alone (ZEKEY_GEO_EDGE_SECRET, added by a
       # Cloudflare Transform Rule). The peer-address check must stay off here: after the valve above the "peer" is
       # the client's own address, so a list of Cloudflare ranges would never match.
-      QAL_GEO_TRUSTED_PROXIES: ""
+      ZEKEY_GEO_TRUSTED_PROXIES: ""
       JAVA_OPTS: ${ZEKEY_SERVER_JAVA_OPTS:--XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError}
     volumes:
       # Service-account key files (Cloud KMS, Play Integrity). Host folder root:10001 0750, files 0640 (install.sh);
@@ -99,7 +99,7 @@ services:
     build:
       context: ../../admin-web
       args:
-        NEXT_PUBLIC_QAL_API_BASE_URL: ${ZEKEY_ADMIN_API_BASE_URL:-}
+        NEXT_PUBLIC_ZEKEY_API_BASE_URL: ${ZEKEY_ADMIN_API_BASE_URL:-}
         NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${ZEKEY_ADMIN_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     networks: [edge]

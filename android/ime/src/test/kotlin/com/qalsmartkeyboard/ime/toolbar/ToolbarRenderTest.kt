@@ -71,7 +71,7 @@ import java.util.Locale
 /**
  * A developer aid, not a check (ADR 0052: every AI surface is drawn in the key area, at the keys' height): renders the bar in its states (the "AI" mark idle, active and locked, ADR 0041), the tools,
  * AI tools and clipboard panels, the translate panel and its language list (ADR 0037), the text field's action row at
- * 360 dp in Oromo, and the keys to PNG files for a visual review (ADR 0035). Runs only when `QAL_RENDER_DIR` names an
+ * 360 dp in Oromo, and the keys to PNG files for a visual review (ADR 0035). Runs only when `ZEKEY_RENDER_DIR` names an
  * output directory.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -409,16 +409,16 @@ class ToolbarRenderTest {
     }
 
     @Test fun render() {
-        val dir = System.getenv("QAL_RENDER_DIR")
-        assumeTrue("set QAL_RENDER_DIR to render", !dir.isNullOrEmpty())
+        val dir = System.getenv("ZEKEY_RENDER_DIR")
+        assumeTrue("set ZEKEY_RENDER_DIR to render", !dir.isNullOrEmpty())
         val out = File(dir!!).also { it.mkdirs() }
-        // QAL_RENDER_ONLY=r3 renders only the ADR 0044 set (light and dark).
-        if (System.getenv("QAL_RENDER_ONLY") == "r3") {
+        // ZEKEY_RENDER_ONLY=r3 renders only the ADR 0044 set (light and dark).
+        if (System.getenv("ZEKEY_RENDER_ONLY") == "r3") {
             for (theme in listOf(ThemeCatalog.classicLight, ThemeCatalog.classicDark)) renderR3(theme, out)
             return
         }
-        // QAL_RENDER_NEW=1 renders the 20 gallery themes (ADR 0042) as well: keys, tools and clipboard (no translate set).
-        val gallery = if (System.getenv("QAL_RENDER_NEW") == "1") ThemeCatalog.all.drop(20) else emptyList()
+        // ZEKEY_RENDER_NEW=1 renders the 20 gallery themes (ADR 0042) as well: keys, tools and clipboard (no translate set).
+        val gallery = if (System.getenv("ZEKEY_RENDER_NEW") == "1") ThemeCatalog.all.drop(20) else emptyList()
         val base = listOf(ThemeCatalog.classicLight, ThemeCatalog.classicDark) + ThemeCatalog.all.take(20).filter { it.isGradient || it.hasBorder }.take(3)
         for (theme in base + gallery) {
             val controller = KeyboardController(Sink()) {}

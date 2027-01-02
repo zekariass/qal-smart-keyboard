@@ -36,7 +36,7 @@ class EntitlementTokenKeysTest {
 	@Test
 	void noConfiguredKeyFailsClosed() {
 		assertThatThrownBy(() -> load(props(new SigningKey("ent-1", null, null, false), List.of())))
-				.isInstanceOf(IllegalStateException.class).hasMessageContaining("QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY");
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY");
 		assertThatThrownBy(() -> load(props(new SigningKey("ent-1", "  ", "", false), List.of())))
 				.isInstanceOf(IllegalStateException.class);
 	}

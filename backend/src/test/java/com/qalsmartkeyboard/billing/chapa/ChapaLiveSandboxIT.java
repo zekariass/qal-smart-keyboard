@@ -22,7 +22,7 @@ import com.qalsmartkeyboard.billing.spi.VerificationResult;
 
 /**
  * OPT-IN live smoke test against Chapa's test mode (ADR 0045 step A2). Never runs in CI or a normal {@code verify}: it
- * needs {@code CHAPA_SECRET_KEY} (a TEST key, {@code CHASECK_TEST-...}) and {@code QAL_LIVE_SANDBOX=1}. It initializes a
+ * needs {@code CHAPA_SECRET_KEY} (a TEST key, {@code CHASECK_TEST-...}) and {@code ZEKEY_LIVE_SANDBOX=1}. It initializes a
  * real test transaction through the adapter (expects an https checkout URL), verifies it (expects an unpaid state:
  * NOT_STARTED or PENDING) and checks that a second initialize with the same {@code tx_ref} is refused. Paying needs the
  * hosted page (documented test cards / phones), which this test does not drive. Asserts statuses and shapes
@@ -30,12 +30,12 @@ import com.qalsmartkeyboard.billing.spi.VerificationResult;
  *
  * <pre>
  * set -a; . &lt;(tr -d '\r' &lt; ../infra/scripts/.dev-secrets.env | grep -E '^[A-Z_]+=.+'); set +a
- * QAL_LIVE_SANDBOX=1 ./mvnw -B -ntp -Djava.version=21 -Dit.test=ChapaLiveSandboxIT -Dtest=NONE \
+ * ZEKEY_LIVE_SANDBOX=1 ./mvnw -B -ntp -Djava.version=21 -Dit.test=ChapaLiveSandboxIT -Dtest=NONE \
  *     -Dsurefire.failIfNoSpecifiedTests=false verify
  * </pre>
  */
 @EnabledIfEnvironmentVariable(named = "CHAPA_SECRET_KEY", matches = ".+")
-@EnabledIfEnvironmentVariable(named = "QAL_LIVE_SANDBOX", matches = "1")
+@EnabledIfEnvironmentVariable(named = "ZEKEY_LIVE_SANDBOX", matches = "1")
 class ChapaLiveSandboxIT {
 
 	@Test

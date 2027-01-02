@@ -10,9 +10,9 @@ code or the API key, must fail closed at startup, and must tell operators apart 
 are out of credit".
 
 ## Decision
-- **Selection:** `qal.notifications.sms.provider=sms-ethiopia` (env `QAL_SMS_PROVIDER`). Allowed under
-  `prod`/`production`/`staging`. Settings `qal.notifications.sms.sms-ethiopia.*`: `api-key` (env `QAL_SMS_ETHIOPIA_API_KEY`,
-  **required**, startup fails if blank; redacted in every `toString`), `base-url` (env `QAL_SMS_ETHIOPIA_BASE_URL`, default
+- **Selection:** `qal.notifications.sms.provider=sms-ethiopia` (env `ZEKEY_SMS_PROVIDER`). Allowed under
+  `prod`/`production`/`staging`. Settings `qal.notifications.sms.sms-ethiopia.*`: `api-key` (env `ZEKEY_SMS_ETHIOPIA_API_KEY`,
+  **required**, startup fails if blank; redacted in every `toString`), `base-url` (env `ZEKEY_SMS_ETHIOPIA_BASE_URL`, default
   `https://smsethiopia.com/`, must be `https` under production-like profiles), `connect-timeout` 2 s, `read-timeout` 5 s.
 - **Wire:** v2 only, `POST /api/v2/sms/send`, header `KEY` (no `Authorization`), body `{"msisdn","text"}` with the `+`
   stripped. RestClient on a JDK HttpClient, HTTP/1.1, redirects never followed. Only `+2519\d{8}` is sent; anything else
@@ -51,7 +51,7 @@ are out of credit".
 
 ## Consequences
 - Production needs a paid campaign with an Ethio Telecom-approved sender ID and an API key from that campaign in
-  `QAL_SMS_ETHIOPIA_API_KEY`. The free Default campaign only reaches dashboard-whitelisted numbers (10007 otherwise).
+  `ZEKEY_SMS_ETHIOPIA_API_KEY`. The free Default campaign only reaches dashboard-whitelisted numbers (10007 otherwise).
 - Keys expire and campaigns run out of credit: both surface as alertable outcomes, not as user errors.
 - Delivery reports (`GET /api/v2/sms/{id}`, webhook add-on) are not used; 200 means accepted and queued only.
 - ADR 0006 still mentions the `/sms/v1/messages` placeholder stub; this ADR supersedes that sentence.

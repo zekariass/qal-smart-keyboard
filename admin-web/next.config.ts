@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const dev = process.env.NODE_ENV === "development";
-const api = (process.env.NEXT_PUBLIC_QAL_API_BASE_URL ?? "http://localhost:8081").replace(/\/$/, "");
+const api = (process.env.NEXT_PUBLIC_ZEKEY_API_BASE_URL ?? "http://localhost:8081").replace(/\/$/, "");
 const google = "https://accounts.google.com/gsi/";
 
 // Security headers on every page. The CSP allows this origin, the backend API and Google Identity Services (the

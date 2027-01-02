@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /**
  * Ed25519 signing with a key held in process memory (JDK {@code Signature "Ed25519"}): the 32-byte RFC 8032 seed comes
- * from configuration ({@code QAL_PACK_SIGNING_PRIVATE_KEY}), or is random per JVM for development and tests. Production
+ * from configuration ({@code ZEKEY_PACK_SIGNING_PRIVATE_KEY}), or is random per JVM for development and tests. Production
  * keys belong in a KMS ({@link KmsPackSigner}, ADR 0007 D10, ADR 0019); a configured seed is the interim. A probe signs and
  * strictly verifies a message at construction, so a broken key never reaches a pack.
  */

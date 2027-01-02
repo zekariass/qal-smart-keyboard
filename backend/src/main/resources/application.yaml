@@ -13,242 +13,242 @@ spring:
     enabled: true
 
 # Per-user envelope encryption (B1.5, ADR 0005). Startup fails if no KMS provider is configured.
-# Local development: QAL_KMS_PROVIDER=local and QAL_LOCAL_KMS_KEK=<base64 of 32 random bytes>.
+# Local development: ZEKEY_KMS_PROVIDER=local and ZEKEY_LOCAL_KMS_KEK=<base64 of 32 random bytes>.
 # The local KMS is refused under the prod/production/staging profiles.
 qal:
   crypto:
     kms:
-      provider: ${QAL_KMS_PROVIDER:}
+      provider: ${ZEKEY_KMS_PROVIDER:}
     local-kms:
-      kek: ${QAL_LOCAL_KMS_KEK:}
+      kek: ${ZEKEY_LOCAL_KMS_KEK:}
     # Google Cloud KMS (provider=cloud, ADR 0005 amendment 2026-12-30). key-name is a CryptoKey:
     # projects/<project>/locations/<location>/keyRings/<ring>/cryptoKeys/<key>. Exactly one credential source: a
     # service-account JSON key file (path only, never in the repository) or the Cloud Run / Compute Engine metadata server.
     cloud-kms:
-      key-name: ${QAL_CLOUD_KMS_KEY_NAME:}
-      credentials-file: ${QAL_CLOUD_KMS_CREDENTIALS_FILE:}
-      use-metadata-server: ${QAL_CLOUD_KMS_USE_METADATA_SERVER:false}
-      api-base-url: ${QAL_CLOUD_KMS_API_BASE_URL:}
-      connect-timeout: ${QAL_CLOUD_KMS_CONNECT_TIMEOUT:2s}
-      read-timeout: ${QAL_CLOUD_KMS_READ_TIMEOUT:5s}
+      key-name: ${ZEKEY_CLOUD_KMS_KEY_NAME:}
+      credentials-file: ${ZEKEY_CLOUD_KMS_CREDENTIALS_FILE:}
+      use-metadata-server: ${ZEKEY_CLOUD_KMS_USE_METADATA_SERVER:false}
+      api-base-url: ${ZEKEY_CLOUD_KMS_API_BASE_URL:}
+      connect-timeout: ${ZEKEY_CLOUD_KMS_CONNECT_TIMEOUT:2s}
+      read-timeout: ${ZEKEY_CLOUD_KMS_READ_TIMEOUT:5s}
     # KEK re-wrap job (ADR 0005 amendment 2026-12-30): wraps every user data key again under the KMS key's current
     # primary version, so an old key version can be disabled once GET /admin/v1/data-keys/wrapping reports
     # rowsOnOtherVersions 0. The nightly schedule is on by default (a night with nothing to do costs one KMS call); an
     # admin can also start a run (POST /admin/v1/data-keys/rewrap). cron is UTC; every row costs three KMS calls and its own short transaction.
     rewrap:
-      enabled: ${QAL_KMS_REWRAP_ENABLED:true}
-      cron: ${QAL_KMS_REWRAP_CRON:0 30 3 * * *}
-      batch-size: ${QAL_KMS_REWRAP_BATCH_SIZE:100}
-      batch-pause: ${QAL_KMS_REWRAP_BATCH_PAUSE:100ms}
+      enabled: ${ZEKEY_KMS_REWRAP_ENABLED:true}
+      cron: ${ZEKEY_KMS_REWRAP_CRON:0 30 3 * * *}
+      batch-size: ${ZEKEY_KMS_REWRAP_BATCH_SIZE:100}
+      batch-pause: ${ZEKEY_KMS_REWRAP_BATCH_PAUSE:100ms}
   # Phone OTP (B2.1, ADR 0006). Startup fails without a secret (base64 of >= 32 random bytes).
   identity:
     # Browser access to /admin/v1 from the admin console (audit A5-03): exact origins, comma separated, no wildcard.
     # Empty (the default) sends no CORS headers, so no browser on another origin can call the API.
     admin-cors:
-      allowed-origins: ${QAL_ADMIN_CORS_ALLOWED_ORIGINS:}
+      allowed-origins: ${ZEKEY_ADMIN_CORS_ALLOWED_ORIGINS:}
     # Admin console sign-in (ADR 0019 amendment 2026-12-30): Google, then a 6-digit code e-mailed to a second address.
     # Pairs google-address=code-address, comma separated, e.g. owner@example.com=owner.codes@example.com. An admin
     # without a pair cannot sign in to the console. Codes: 10 min, 5 attempts, 60 s between two e-mails.
     admin-sign-in:
-      code-emails: ${QAL_ADMIN_CODE_EMAILS:}
+      code-emails: ${ZEKEY_ADMIN_CODE_EMAILS:}
     otp:
-      secret-key: ${QAL_OTP_SECRET_KEY:}
+      secret-key: ${ZEKEY_OTP_SECRET_KEY:}
     # Access tokens (B2.4, ADR 0006): ES256 key pair as PEM. Startup fails without it.
     tokens:
       signing-key:
-        key-id: ${QAL_JWT_KEY_ID:qal-1}
-        private-key: ${QAL_JWT_PRIVATE_KEY:}
-        public-key: ${QAL_JWT_PUBLIC_KEY:}
+        key-id: ${ZEKEY_JWT_KEY_ID:qal-1}
+        private-key: ${ZEKEY_JWT_PRIVATE_KEY:}
+        public-key: ${ZEKEY_JWT_PUBLIC_KEY:}
     # E-mail + password sign-in (ADR 0033). verification-required=true needs an e-mail provider (startup fails without
-    # one). No real e-mail vendor adapter exists yet, so production runs either with QAL_EMAIL_VERIFICATION_REQUIRED=false
-    # (unverified sign-up; loud WARN, password reset answers 503) or with QAL_EMAIL_ENABLED=false.
+    # one). No real e-mail vendor adapter exists yet, so production runs either with ZEKEY_EMAIL_VERIFICATION_REQUIRED=false
+    # (unverified sign-up; loud WARN, password reset answers 503) or with ZEKEY_EMAIL_ENABLED=false.
     email:
-      enabled: ${QAL_EMAIL_ENABLED:true}
-      verification-required: ${QAL_EMAIL_VERIFICATION_REQUIRED:true}
+      enabled: ${ZEKEY_EMAIL_ENABLED:true}
+      verification-required: ${ZEKEY_EMAIL_VERIFICATION_REQUIRED:true}
     # Attestation (B2.3, ADR 0008 + amendments 2026-12-24 and 2026-12-30). Without a verifier for a platform every guest
     # there is created with the BASIC trial tier (smaller daily free credits); nothing is refused. The guest trial numbers
-    # are edited in the admin console (guest_trial_settings), not here. QAL_ATTESTATION_MOCK=true is for development only
+    # are edited in the admin console (guest_trial_settings), not here. ZEKEY_ATTESTATION_MOCK=true is for development only
     # (refused under prod/production/staging).
-    # QAL_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (VERIFIED Android guests); startup then needs
+    # ZEKEY_PLAY_INTEGRITY_ENABLED=true turns on the real Google Play Integrity verifier (VERIFIED Android guests); startup then needs
     # the service-account key file (path only, never in the repository) and the SHA-256 of the Play app-signing
     # certificate (hex as the Play Console shows it, or base64url; comma separated). Never both switches at once.
     # No real App Attest (iOS) adapter exists yet.
     attestation:
       mock:
-        enabled: ${QAL_ATTESTATION_MOCK:false}
+        enabled: ${ZEKEY_ATTESTATION_MOCK:false}
       play-integrity:
-        enabled: ${QAL_PLAY_INTEGRITY_ENABLED:false}
-        package-name: ${QAL_PLAY_INTEGRITY_PACKAGE_NAME:com.zekeysmartkeyboard.app}
-        credentials-file: ${QAL_PLAY_INTEGRITY_CREDENTIALS_FILE:}
-        allowed-certificate-digests: ${QAL_PLAY_INTEGRITY_CERT_DIGESTS:}
-        require-licensed: ${QAL_PLAY_INTEGRITY_REQUIRE_LICENSED:true}
-        api-base-url: ${QAL_PLAY_INTEGRITY_API_BASE_URL:https://playintegrity.googleapis.com}
+        enabled: ${ZEKEY_PLAY_INTEGRITY_ENABLED:false}
+        package-name: ${ZEKEY_PLAY_INTEGRITY_PACKAGE_NAME:com.zekeysmartkeyboard.app}
+        credentials-file: ${ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE:}
+        allowed-certificate-digests: ${ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS:}
+        require-licensed: ${ZEKEY_PLAY_INTEGRITY_REQUIRE_LICENSED:true}
+        api-base-url: ${ZEKEY_PLAY_INTEGRITY_API_BASE_URL:https://playintegrity.googleapis.com}
         # Blank: the key file's token_uri (Google's https://oauth2.googleapis.com/token).
-        token-uri: ${QAL_PLAY_INTEGRITY_TOKEN_URI:}
-        connect-timeout: ${QAL_PLAY_INTEGRITY_CONNECT_TIMEOUT:2s}
-        read-timeout: ${QAL_PLAY_INTEGRITY_READ_TIMEOUT:5s}
-        clock-skew: ${QAL_PLAY_INTEGRITY_CLOCK_SKEW:30s}
+        token-uri: ${ZEKEY_PLAY_INTEGRITY_TOKEN_URI:}
+        connect-timeout: ${ZEKEY_PLAY_INTEGRITY_CONNECT_TIMEOUT:2s}
+        read-timeout: ${ZEKEY_PLAY_INTEGRITY_READ_TIMEOUT:5s}
+        clock-skew: ${ZEKEY_PLAY_INTEGRITY_CLOCK_SKEW:30s}
     # Google sign-in (B2.2, ADR 0009): accepted OAuth client ids (the ID token's aud), comma separated: the web client id
     # the Android app passes as serverClientId, plus the Android/iOS ids. Empty = Google sign-in off (startup WARN).
     oauth:
       google:
-        client-ids: ${QAL_GOOGLE_CLIENT_IDS:}
+        client-ids: ${ZEKEY_GOOGLE_CLIENT_IDS:}
   # Entitlement tokens (B4.4, ADR 0013): Ed25519 key pair as PEM (or the private key as an OKP JWK). Startup fails without it.
   entitlements:
     token:
       signing-key:
-        key-id: ${QAL_ENTITLEMENT_TOKEN_KEY_ID:ent-1}
-        private-key: ${QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY:}
-        public-key: ${QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY:}
+        key-id: ${ZEKEY_ENTITLEMENT_TOKEN_KEY_ID:ent-1}
+        private-key: ${ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY:}
+        public-key: ${ZEKEY_ENTITLEMENT_TOKEN_PUBLIC_KEY:}
   # SMS provider (B2.1, ADR 0025). No default: 'sms-ethiopia' (production, needs the API key), or 'log' / 'capture'
   # (development only, refused under prod/production/staging).
   notifications:
     sms:
-      provider: ${QAL_SMS_PROVIDER:}
+      provider: ${ZEKEY_SMS_PROVIDER:}
       sms-ethiopia:
-        api-key: ${QAL_SMS_ETHIOPIA_API_KEY:}
-        base-url: ${QAL_SMS_ETHIOPIA_BASE_URL:https://smsethiopia.com/}
-        connect-timeout: ${QAL_SMS_ETHIOPIA_CONNECT_TIMEOUT:2s}
-        read-timeout: ${QAL_SMS_ETHIOPIA_READ_TIMEOUT:5s}
+        api-key: ${ZEKEY_SMS_ETHIOPIA_API_KEY:}
+        base-url: ${ZEKEY_SMS_ETHIOPIA_BASE_URL:https://smsethiopia.com/}
+        connect-timeout: ${ZEKEY_SMS_ETHIOPIA_CONNECT_TIMEOUT:2s}
+        read-timeout: ${ZEKEY_SMS_ETHIOPIA_READ_TIMEOUT:5s}
     # E-mail provider (ADR 0033): 'none' (default: nothing can be sent), 'zeptomail' (the real vendor: needs the Send
     # Mail token and a sender address on a domain verified in ZeptoMail; startup fails without them), or 'log' / 'capture'
     # (development only, refused under prod/production/staging).
     email:
-      provider: ${QAL_EMAIL_PROVIDER:none}
+      provider: ${ZEKEY_EMAIL_PROVIDER:none}
       zeptomail:
-        token: ${QAL_ZEPTOMAIL_TOKEN:}
-        from-address: ${QAL_EMAIL_FROM_ADDRESS:}
-        from-name: ${QAL_EMAIL_FROM_NAME:Zekey}
+        token: ${ZEKEY_ZEPTOMAIL_TOKEN:}
+        from-address: ${ZEKEY_EMAIL_FROM_ADDRESS:}
+        from-name: ${ZEKEY_EMAIL_FROM_NAME:Zekey}
         # Regional API origin; must match the data center of the Mail Agent (api.zeptomail.eu, .in, .com.au, ...).
-        base-url: ${QAL_ZEPTOMAIL_BASE_URL:https://api.zeptomail.com}
-        connect-timeout: ${QAL_ZEPTOMAIL_CONNECT_TIMEOUT:2s}
-        read-timeout: ${QAL_ZEPTOMAIL_READ_TIMEOUT:10s}
+        base-url: ${ZEKEY_ZEPTOMAIL_BASE_URL:https://api.zeptomail.com}
+        connect-timeout: ${ZEKEY_ZEPTOMAIL_CONNECT_TIMEOUT:2s}
+        read-timeout: ${ZEKEY_ZEPTOMAIL_READ_TIMEOUT:10s}
   # Language packs (B3.1). Download URLs are pre-signed S3 (MinIO locally, infra/compose: bucket qal-language-packs).
   # Without credentials stored s3:// locations cannot be served (500); the prod/production/staging profiles refuse to start.
   languages:
-    internal-channel-enabled: ${QAL_PACKS_INTERNAL_CHANNEL:false}
+    internal-channel-enabled: ${ZEKEY_PACKS_INTERNAL_CHANNEL:false}
     artifacts:
-      endpoint: ${QAL_PACKS_S3_ENDPOINT:}
-      bucket: ${QAL_PACKS_S3_BUCKET:qal-language-packs}
-      region: ${QAL_PACKS_S3_REGION:us-east-1}
-      access-key: ${QAL_PACKS_S3_ACCESS_KEY:}
-      secret-key: ${QAL_PACKS_S3_SECRET_KEY:}
-      url-ttl: ${QAL_PACKS_S3_URL_TTL:15m}
-      path-style: ${QAL_PACKS_S3_PATH_STYLE:true}
+      endpoint: ${ZEKEY_PACKS_S3_ENDPOINT:}
+      bucket: ${ZEKEY_PACKS_S3_BUCKET:qal-language-packs}
+      region: ${ZEKEY_PACKS_S3_REGION:us-east-1}
+      access-key: ${ZEKEY_PACKS_S3_ACCESS_KEY:}
+      secret-key: ${ZEKEY_PACKS_S3_SECRET_KEY:}
+      url-ttl: ${ZEKEY_PACKS_S3_URL_TTL:15m}
+      path-style: ${ZEKEY_PACKS_S3_PATH_STYLE:true}
     # Admin pack publishing (B3.2, ADR 0019). The server re-signs staged/published packs with this Ed25519 key (32-byte
     # seed, base64 or hex; a KMS signer replaces it later). Without it staging and publishing fail; an ephemeral key is
     # refused under prod/production/staging. Uploads and re-signed packs are written with the separate write credential.
     publishing:
-      max-container-bytes: ${QAL_PACKS_MAX_UPLOAD_BYTES:33685504}
-      license-allow-list: ${QAL_LICENSE_ALLOW_LIST:}
+      max-container-bytes: ${ZEKEY_PACKS_MAX_UPLOAD_BYTES:33685504}
+      license-allow-list: ${ZEKEY_LICENSE_ALLOW_LIST:}
       signing:
-        provider: ${QAL_PACK_SIGNING_PROVIDER:local}
-        key-id: ${QAL_PACK_SIGNING_KEY_ID:}
-        private-key: ${QAL_PACK_SIGNING_PRIVATE_KEY:}
-        kms-key-name: ${QAL_PACK_SIGNING_KMS_KEY_NAME:}
+        provider: ${ZEKEY_PACK_SIGNING_PROVIDER:local}
+        key-id: ${ZEKEY_PACK_SIGNING_KEY_ID:}
+        private-key: ${ZEKEY_PACK_SIGNING_PRIVATE_KEY:}
+        kms-key-name: ${ZEKEY_PACK_SIGNING_KMS_KEY_NAME:}
       storage:
-        endpoint: ${QAL_PACKS_S3_WRITE_ENDPOINT:}
-        access-key: ${QAL_PACKS_S3_WRITE_ACCESS_KEY:}
-        secret-key: ${QAL_PACKS_S3_WRITE_SECRET_KEY:}
+        endpoint: ${ZEKEY_PACKS_S3_WRITE_ENDPOINT:}
+        access-key: ${ZEKEY_PACKS_S3_WRITE_ACCESS_KEY:}
+        secret-key: ${ZEKEY_PACKS_S3_WRITE_SECRET_KEY:}
   # Admin API /admin/v1 (B3.2, ADR 0019): interim, app access tokens + admin_roles until workforce OIDC with MFA exists.
   # Off by default (every admin operation answers 404).
   admin:
-    enabled: ${QAL_ADMIN_ENABLED:false}
+    enabled: ${ZEKEY_ADMIN_ENABLED:false}
   # Creative-asset cloud backup (T8.15, ADR 0050): opt-in (CREATIVE_BACKUP consent), encrypted with the user's data key,
   # free for signed-in users. enabled=false answers 404 on every /me/creative-backup operation (stored items are kept;
   # consent withdrawal and account deletion still delete them). Caps in bytes of item content before encryption.
   creative-backup:
-    enabled: ${QAL_CREATIVE_BACKUP_ENABLED:true}
-    max-item-bytes: ${QAL_CREATIVE_BACKUP_MAX_ITEM_BYTES:2097152}
-    max-items-per-kind: ${QAL_CREATIVE_BACKUP_MAX_ITEMS_PER_KIND:100}
-    max-total-bytes: ${QAL_CREATIVE_BACKUP_MAX_TOTAL_BYTES:33554432}
-    rate-limit: ${QAL_CREATIVE_BACKUP_RATE_LIMIT:600}
-    rate-limit-period: ${QAL_CREATIVE_BACKUP_RATE_LIMIT_PERIOD:1h}
+    enabled: ${ZEKEY_CREATIVE_BACKUP_ENABLED:true}
+    max-item-bytes: ${ZEKEY_CREATIVE_BACKUP_MAX_ITEM_BYTES:2097152}
+    max-items-per-kind: ${ZEKEY_CREATIVE_BACKUP_MAX_ITEMS_PER_KIND:100}
+    max-total-bytes: ${ZEKEY_CREATIVE_BACKUP_MAX_TOTAL_BYTES:33554432}
+    rate-limit: ${ZEKEY_CREATIVE_BACKUP_RATE_LIMIT:600}
+    rate-limit-period: ${ZEKEY_CREATIVE_BACKUP_RATE_LIMIT_PERIOD:1h}
   # Public web pages /privacy, /terms and /delete-account (privacy.PublicPagesController; text in
   # src/main/resources/public-pages/). The contact address the pages show; blank = they point to the store listing.
   public-pages:
-    contact-email: ${QAL_PUBLIC_CONTACT_EMAIL:}
+    contact-email: ${ZEKEY_PUBLIC_CONTACT_EMAIL:}
   # Account deletion (B6.2, ADR 0015): cancellable grace period (SD 19.4: 14 days) and the executor's db-scheduler task.
   privacy:
     deletion:
-      grace-period: ${QAL_DELETION_GRACE_PERIOD:14d}
-      executor-interval: ${QAL_DELETION_EXECUTOR_INTERVAL:5m}
+      grace-period: ${ZEKEY_DELETION_GRACE_PERIOD:14d}
+      executor-interval: ${ZEKEY_DELETION_EXECUTOR_INTERVAL:5m}
     # Data export (B6.1, ADR 0022): asynchronous archive, sealed with the user's data key, kept in a private bucket
     # (infra/compose: qal-exports, give it a 7-day lifecycle rule) and downloaded through the API for 7 days. Without
     # credentials the job fails its exports (FAILED); the prod/production/staging profiles refuse to start.
     export:
-      link-ttl: ${QAL_EXPORT_LINK_TTL:7d}
-      max-per-window: ${QAL_EXPORT_MAX_PER_WINDOW:3}
-      window: ${QAL_EXPORT_WINDOW:24h}
-      max-archive-bytes: ${QAL_EXPORT_MAX_ARCHIVE_BYTES:67108864}
-      job-enabled: ${QAL_EXPORT_JOB_ENABLED:true}
-      poll-interval: ${QAL_EXPORT_POLL_INTERVAL:10s}
-      public-base-url: ${QAL_PUBLIC_BASE_URL:}
+      link-ttl: ${ZEKEY_EXPORT_LINK_TTL:7d}
+      max-per-window: ${ZEKEY_EXPORT_MAX_PER_WINDOW:3}
+      window: ${ZEKEY_EXPORT_WINDOW:24h}
+      max-archive-bytes: ${ZEKEY_EXPORT_MAX_ARCHIVE_BYTES:67108864}
+      job-enabled: ${ZEKEY_EXPORT_JOB_ENABLED:true}
+      poll-interval: ${ZEKEY_EXPORT_POLL_INTERVAL:10s}
+      public-base-url: ${ZEKEY_PUBLIC_BASE_URL:}
       storage:
-        endpoint: ${QAL_EXPORTS_S3_ENDPOINT:}
-        bucket: ${QAL_EXPORTS_S3_BUCKET:qal-exports}
-        region: ${QAL_EXPORTS_S3_REGION:us-east-1}
-        access-key: ${QAL_EXPORTS_S3_ACCESS_KEY:}
-        secret-key: ${QAL_EXPORTS_S3_SECRET_KEY:}
-        path-style: ${QAL_EXPORTS_S3_PATH_STYLE:true}
+        endpoint: ${ZEKEY_EXPORTS_S3_ENDPOINT:}
+        bucket: ${ZEKEY_EXPORTS_S3_BUCKET:qal-exports}
+        region: ${ZEKEY_EXPORTS_S3_REGION:us-east-1}
+        access-key: ${ZEKEY_EXPORTS_S3_ACCESS_KEY:}
+        secret-key: ${ZEKEY_EXPORTS_S3_SECRET_KEY:}
+        path-style: ${ZEKEY_EXPORTS_S3_PATH_STYLE:true}
   # Retention (B6.3, ADR 0020): a daily db-scheduler task (cron, UTC) purges every data class past its period. Defaults
   # come from SD 19.2 and are listed in ADR 0020; override one with qal.retention.periods.<rule-code>, for example
-  # QAL_RETENTION_PERIODS_OTP_CHALLENGES=48h. An unknown or kept (financial) rule code stops the application at start.
+  # ZEKEY_RETENTION_PERIODS_OTP_CHALLENGES=48h. An unknown or kept (financial) rule code stops the application at start.
   retention:
-    enabled: ${QAL_RETENTION_ENABLED:true}
-    cron: ${QAL_RETENTION_CRON:0 0 3 * * *}
-    batch-size: ${QAL_RETENTION_BATCH_SIZE:1000}
+    enabled: ${ZEKEY_RETENTION_ENABLED:true}
+    cron: ${ZEKEY_RETENTION_CRON:0 0 3 * * *}
+    batch-size: ${ZEKEY_RETENTION_BATCH_SIZE:1000}
     # Unused guest accounts (ADR 0020): a guest never merged into an account and without any session activity for the
     # period is deleted through the normal account deletion (ADR 0015: data keys shredded, every module's rows purged,
     # financial records kept pseudonymised). Guests with a payment, store purchase, subscription or paid credits are
     # never deleted. enabled=false keeps every guest.
     inactive-guests:
-      enabled: ${QAL_RETENTION_INACTIVE_GUESTS_ENABLED:true}
+      enabled: ${ZEKEY_RETENTION_INACTIVE_GUESTS_ENABLED:true}
     periods:
-      inactive-guest-accounts: ${QAL_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS:90d}
+      inactive-guest-accounts: ${ZEKEY_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS:90d}
   # AI provider SPI (B5.1, ADR 0014). The mock and the WireMock-shaped HTTP adapter are for development only (refused
   # under prod/production/staging). Real vendors (ADR 0007 D46, ADR 0023): OpenAI and Google Cloud Translation; each
   # adapter exists only when its key is set, and keys come from the environment only. Their ai_providers rows (V19) stay
   # DISABLED until an operator records the DPA and enables them.
   ai:
     openai:
-      api-key: ${QAL_OPENAI_API_KEY:}
+      api-key: ${ZEKEY_OPENAI_API_KEY:}
       # Required when the key is set (startup fails otherwise): the OpenAI model id. No default on purpose.
-      model: ${QAL_OPENAI_MODEL:}
-      base-url: ${QAL_OPENAI_BASE_URL:https://api.openai.com/v1}
-      max-output-tokens: ${QAL_OPENAI_MAX_OUTPUT_TOKENS:4096}
-      reasoning-effort: ${QAL_OPENAI_REASONING_EFFORT:}
+      model: ${ZEKEY_OPENAI_MODEL:}
+      base-url: ${ZEKEY_OPENAI_BASE_URL:https://api.openai.com/v1}
+      max-output-tokens: ${ZEKEY_OPENAI_MAX_OUTPUT_TOKENS:4096}
+      reasoning-effort: ${ZEKEY_OPENAI_REASONING_EFFORT:}
       # Per-feature max_completion_tokens (ADR 0027), on top of the built-in DRAFT_DOCUMENT, AI_CHAT, SUMMARIZE,
       # EXPLAIN_TEXT and SMART_REPLY: 8192 (long-form answers need more room than a grammar fix, reasoning tokens
       # included; an answer cut at the cap is useless to every task but chat); 0 = not sent for that feature. Example:
       # max-output-tokens-by-feature:
       #   DRAFT_DOCUMENT: 8192
     google-translate:
-      api-key: ${QAL_GOOGLE_TRANSLATE_API_KEY:}
-      base-url: ${QAL_GOOGLE_TRANSLATE_BASE_URL:https://translation.googleapis.com}
-    registry-cache-ttl: ${QAL_AI_REGISTRY_CACHE_TTL:30s}
+      api-key: ${ZEKEY_GOOGLE_TRANSLATE_API_KEY:}
+      base-url: ${ZEKEY_GOOGLE_TRANSLATE_BASE_URL:https://translation.googleapis.com}
+    registry-cache-ttl: ${ZEKEY_AI_REGISTRY_CACHE_TTL:30s}
     # Routing (B5.2, ADR 0014): ordering from ai_routing_policies, failover limits, circuit breaker, kill switch, cost cap.
     # Kill switch without a deploy: app_configurations row ai.kill_switch (BACKEND scope); the sets below are the
     # restart-time emergency switch.
     routing:
-      max-attempts: ${QAL_AI_ROUTING_MAX_ATTEMPTS:3}
-      attempt-timeout: ${QAL_AI_ROUTING_ATTEMPT_TIMEOUT:4s}
-      deadline: ${QAL_AI_ROUTING_DEADLINE:8s}
+      max-attempts: ${ZEKEY_AI_ROUTING_MAX_ATTEMPTS:3}
+      attempt-timeout: ${ZEKEY_AI_ROUTING_ATTEMPT_TIMEOUT:4s}
+      deadline: ${ZEKEY_AI_ROUTING_DEADLINE:8s}
       policy-cache-ttl: 30s
       kill-switch-cache-ttl: 5s
       cost-cache-ttl: 10s
-      killed-providers: ${QAL_AI_KILLED_PROVIDERS:}
-      killed-features: ${QAL_AI_KILLED_FEATURES:}
+      killed-providers: ${ZEKEY_AI_KILLED_PROVIDERS:}
+      killed-features: ${ZEKEY_AI_KILLED_FEATURES:}
       # Provider cost of a call that was sent but ended without a usage report (cancelled, timed out): measured input
       # plus this share (0..1) of the feature's output-token cap is booked against the provider's daily spend cap
       # (ai_provider_budgets). A truncated or refused answer books the usage the vendor reported. Internal budget only:
       # the user is never charged for a failed or cancelled request. Default 0.5 (ADR 0014 amendment 2026-12).
-      aborted-call-output-share: ${QAL_AI_ABORTED_CALL_OUTPUT_SHARE:0.5}
+      aborted-call-output-share: ${ZEKEY_AI_ABORTED_CALL_OUTPUT_SHARE:0.5}
     # Request pipeline (B5.3, ADR 0017): one time budget for route + guardrail retry + fallback; AI_PROCESSING consent
     # is not required for explicit actions unless switched on.
     pipeline:
-      deadline: ${QAL_AI_PIPELINE_DEADLINE:8s}
-      require-ai-processing-consent: ${QAL_AI_REQUIRE_PROCESSING_CONSENT:false}
+      deadline: ${ZEKEY_AI_PIPELINE_DEADLINE:8s}
+      require-ai-processing-consent: ${ZEKEY_AI_REQUIRE_PROCESSING_CONSENT:false}
       catalog-cache-ttl: 30s
       min-script-ratio: 0.9
       # Per-feature time budgets (ADR 0027), on top of the built-in defaults: SUMMARIZE, EXPLAIN_TEXT and SMART_REPLY
@@ -258,84 +258,84 @@ qal:
       #   DRAFT_DOCUMENT: { attempt-timeout: 20s, deadline: 30s }
     # Idempotency (B5.4, ADR 0017): encrypted replay cache (0s..10m, 0s = off) and request fingerprints (>= 24h).
     idempotency:
-      cache-ttl: ${QAL_AI_REPLAY_CACHE_TTL:10m}
+      cache-ttl: ${ZEKEY_AI_REPLAY_CACHE_TTL:10m}
       fingerprint-retention: 24h
       sweep-interval: 1m
     mock:
-      enabled: ${QAL_AI_MOCK:false}
+      enabled: ${ZEKEY_AI_MOCK:false}
     http:
-      enabled: ${QAL_AI_HTTP:false}
-      base-url: ${QAL_AI_HTTP_BASE_URL:http://localhost:8089}
-      api-key: ${QAL_AI_HTTP_API_KEY:}
+      enabled: ${ZEKEY_AI_HTTP:false}
+      base-url: ${ZEKEY_AI_HTTP_BASE_URL:http://localhost:8089}
+      api-key: ${ZEKEY_AI_HTTP_API_KEY:}
   # Billing-country detection (ADR 0045). CF-IPCountry is trusted only from the configured edge: the direct peer inside
-  # QAL_GEO_TRUSTED_PROXIES (comma-separated CIDRs) and/or the shared secret header X-Qal-Edge-Secret = QAL_GEO_EDGE_SECRET
+  # ZEKEY_GEO_TRUSTED_PROXIES (comma-separated CIDRs) and/or the shared secret header X-Qal-Edge-Secret = ZEKEY_GEO_EDGE_SECRET
   # (every configured check must pass; none configured = never trusted). DEV_MOCK_COUNTRY (e.g. ET) replaces the IP
   # country in development; the prod/production/staging profiles refuse to start with it.
   geo:
-    trusted-proxies: ${QAL_GEO_TRUSTED_PROXIES:}
-    edge-secret: ${QAL_GEO_EDGE_SECRET:}
+    trusted-proxies: ${ZEKEY_GEO_TRUSTED_PROXIES:}
+    edge-secret: ${ZEKEY_GEO_EDGE_SECRET:}
     dev-mock-country: ${DEV_MOCK_COUNTRY:}
   # Billing core (ADR 0045): provider routing per country and channel (billing_provider_routes), orders, hosted checkout,
-  # verify-then-grant. QAL_PUBLIC_BASE_URL is the API origin providers call back (notify and return URLs).
+  # verify-then-grant. ZEKEY_PUBLIC_BASE_URL is the API origin providers call back (notify and return URLs).
   billing:
-    environment: ${QAL_BILLING_ENVIRONMENT:SANDBOX}
-    public-base-url: ${QAL_PUBLIC_BASE_URL:}
-    app-return-uri: ${QAL_BILLING_APP_RETURN_URI:qalkeyboard://billing/return}
-    order-ttl: ${QAL_BILLING_ORDER_TTL:30m}
-    attempt-ttl: ${QAL_BILLING_ATTEMPT_TTL:30m}
-    min-country-confidence: ${QAL_BILLING_MIN_COUNTRY_CONFIDENCE:MEDIUM}
+    environment: ${ZEKEY_BILLING_ENVIRONMENT:SANDBOX}
+    public-base-url: ${ZEKEY_PUBLIC_BASE_URL:}
+    app-return-uri: ${ZEKEY_BILLING_APP_RETURN_URI:qalkeyboard://billing/return}
+    order-ttl: ${ZEKEY_BILLING_ORDER_TTL:30m}
+    attempt-ttl: ${ZEKEY_BILLING_ATTEMPT_TTL:30m}
+    min-country-confidence: ${ZEKEY_BILLING_MIN_COUNTRY_CONFIDENCE:MEDIUM}
     reconciliation:
-      enabled: ${QAL_BILLING_RECONCILIATION_ENABLED:true}
-      interval: ${QAL_BILLING_RECONCILIATION_INTERVAL:2m}
-      stuck-after: ${QAL_BILLING_RECONCILIATION_STUCK_AFTER:10m}
-      recheck-every: ${QAL_BILLING_RECONCILIATION_RECHECK_EVERY:5m}
-      give-up-after: ${QAL_BILLING_RECONCILIATION_GIVE_UP_AFTER:48h}
+      enabled: ${ZEKEY_BILLING_RECONCILIATION_ENABLED:true}
+      interval: ${ZEKEY_BILLING_RECONCILIATION_INTERVAL:2m}
+      stuck-after: ${ZEKEY_BILLING_RECONCILIATION_STUCK_AFTER:10m}
+      recheck-every: ${ZEKEY_BILLING_RECONCILIATION_RECHECK_EVERY:5m}
+      give-up-after: ${ZEKEY_BILLING_RECONCILIATION_GIVE_UP_AFTER:48h}
     # ArifPay (Ethiopian default provider). The adapter exists only when ARIFPAY_SECRET_KEY is set; a sandbox key needs
-    # QAL_ARIFPAY_ENVIRONMENT=SANDBOX (the default; routes /api/sandbox/...). Production also needs
-    # QAL_ARIFPAY_WEBHOOK_SECRET (>= 32 characters) for the notify-URL token.
+    # ZEKEY_ARIFPAY_ENVIRONMENT=SANDBOX (the default; routes /api/sandbox/...). Production also needs
+    # ZEKEY_ARIFPAY_WEBHOOK_SECRET (>= 32 characters) for the notify-URL token.
     arifpay:
       api-key: ${ARIFPAY_SECRET_KEY:}
-      environment: ${QAL_ARIFPAY_ENVIRONMENT:SANDBOX}
-      base-url: ${QAL_ARIFPAY_BASE_URL:}
-      webhook-secret: ${QAL_ARIFPAY_WEBHOOK_SECRET:}
-      connect-timeout: ${QAL_ARIFPAY_CONNECT_TIMEOUT:3s}
-      read-timeout: ${QAL_ARIFPAY_READ_TIMEOUT:10s}
+      environment: ${ZEKEY_ARIFPAY_ENVIRONMENT:SANDBOX}
+      base-url: ${ZEKEY_ARIFPAY_BASE_URL:}
+      webhook-secret: ${ZEKEY_ARIFPAY_WEBHOOK_SECRET:}
+      connect-timeout: ${ZEKEY_ARIFPAY_CONNECT_TIMEOUT:3s}
+      read-timeout: ${ZEKEY_ARIFPAY_READ_TIMEOUT:10s}
     # Chapa (Ethiopian alternative, ADR 0045 step A2). The adapter exists only when CHAPA_SECRET_KEY is set; a test key
-    # (CHASECK_TEST-...) needs QAL_CHAPA_ENVIRONMENT=SANDBOX (the default), a live key PRODUCTION. CHAPA_WEBHOOK_SECRET is
+    # (CHASECK_TEST-...) needs ZEKEY_CHAPA_ENVIRONMENT=SANDBOX (the default), a live key PRODUCTION. CHAPA_WEBHOOK_SECRET is
     # the dashboard webhook "secret hash" (required in prod/production/staging; without it webhooks are refused).
     chapa:
       secret-key: ${CHAPA_SECRET_KEY:}
       webhook-secret: ${CHAPA_WEBHOOK_SECRET:}
-      environment: ${QAL_CHAPA_ENVIRONMENT:SANDBOX}
-      base-url: ${QAL_CHAPA_BASE_URL:}
-      connect-timeout: ${QAL_CHAPA_CONNECT_TIMEOUT:3s}
-      read-timeout: ${QAL_CHAPA_READ_TIMEOUT:10s}
-      accept-secret-hash-signature: ${QAL_CHAPA_ACCEPT_SECRET_HASH_SIGNATURE:true}
+      environment: ${ZEKEY_CHAPA_ENVIRONMENT:SANDBOX}
+      base-url: ${ZEKEY_CHAPA_BASE_URL:}
+      connect-timeout: ${ZEKEY_CHAPA_CONNECT_TIMEOUT:3s}
+      read-timeout: ${ZEKEY_CHAPA_READ_TIMEOUT:10s}
+      accept-secret-hash-signature: ${ZEKEY_CHAPA_ACCEPT_SECRET_HASH_SIGNATURE:true}
     # RevenueCat (global store billing, ADR 0046). The adapter exists only when REVENUECAT_SECRET_API_KEY (v1 secret key)
     # is set. REVENUECAT_WEBHOOK_AUTH = the exact Authorization header value configured for the webhook in the
     # RevenueCat dashboard (>= 32 characters in prod/production/staging); optional REVENUECAT_WEBHOOK_SIGNING_SECRET.
-    # QAL_REVENUECAT_ENVIRONMENT: which purchases grant (SANDBOX test purchases or PRODUCTION).
+    # ZEKEY_REVENUECAT_ENVIRONMENT: which purchases grant (SANDBOX test purchases or PRODUCTION).
     revenuecat:
       secret-api-key: ${REVENUECAT_SECRET_API_KEY:}
       webhook-auth: ${REVENUECAT_WEBHOOK_AUTH:}
       webhook-signing-secret: ${REVENUECAT_WEBHOOK_SIGNING_SECRET:}
-      environment: ${QAL_REVENUECAT_ENVIRONMENT:SANDBOX}
-      base-url: ${QAL_REVENUECAT_BASE_URL:}
-      connect-timeout: ${QAL_REVENUECAT_CONNECT_TIMEOUT:3s}
-      read-timeout: ${QAL_REVENUECAT_READ_TIMEOUT:10s}
-    store-renewal-pending: ${QAL_BILLING_STORE_RENEWAL_PENDING:6h}
+      environment: ${ZEKEY_REVENUECAT_ENVIRONMENT:SANDBOX}
+      base-url: ${ZEKEY_REVENUECAT_BASE_URL:}
+      connect-timeout: ${ZEKEY_REVENUECAT_CONNECT_TIMEOUT:3s}
+      read-timeout: ${ZEKEY_REVENUECAT_READ_TIMEOUT:10s}
+    store-renewal-pending: ${ZEKEY_BILLING_STORE_RENEWAL_PENDING:6h}
     # Store adapter that verifies GOOGLE_PLAY / APPLE_APP_STORE purchase reports while no direct store adapter exists.
-    store-verification-provider: ${QAL_BILLING_STORE_VERIFICATION_PROVIDER:REVENUECAT}
+    store-verification-provider: ${ZEKEY_BILLING_STORE_VERIFICATION_PROVIDER:REVENUECAT}
   # Crash reporting (ADR 0024, ADR 0007 D47): the environment tag; blank = the active Spring profiles ("default").
   observability:
     sentry:
-      environment: ${QAL_SENTRY_ENVIRONMENT:}
+      environment: ${ZEKEY_SENTRY_ENVIRONMENT:}
 
-# Crash reporting (ADR 0024). Off unless QAL_SENTRY_DSN is set (blank DSN = SDK disabled, nothing sent). Content-free:
+# Crash reporting (ADR 0024). Off unless ZEKEY_SENTRY_DSN is set (blank DSN = SDK disabled, nothing sent). Content-free:
 # platform.observability.SentryConfiguration forces no default PII, no request bodies, no tracing, no breadcrumbs, and
 # scrubs every event (exception messages, user, cookies, query strings, headers outside an allow-list).
 sentry:
-  dsn: ${QAL_SENTRY_DSN:}
+  dsn: ${ZEKEY_SENTRY_DSN:}
   send-default-pii: false
   max-request-body-size: none
   logging:

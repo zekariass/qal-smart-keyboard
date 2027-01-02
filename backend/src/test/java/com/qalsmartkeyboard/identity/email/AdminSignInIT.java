@@ -316,7 +316,7 @@ class AdminSignInIT {
 		UUID userId = register(unmapped, "SUPER_ADMIN");
 		start(unmapped).andExpect(status().isServiceUnavailable())
 				.andExpect(jsonPath("$.code").value("EMAIL_NOT_CONFIGURED"))
-				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("QAL_ADMIN_CODE_EMAILS")));
+				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("ZEKEY_ADMIN_CODE_EMAILS")));
 		String unverified = FakeGoogle.sign(KEY, FakeGoogle.claims(admin.subject(), "n")
 				.claim("email", admin.googleEmail()).claim("email_verified", false).build());
 		start(admin, unverified, "n").andExpect(status().isServiceUnavailable());

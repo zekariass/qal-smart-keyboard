@@ -79,7 +79,7 @@ class EmailConfiguration {
 				: baseUrl.getScheme().toLowerCase(Locale.ROOT);
 		if (baseUrl == null || baseUrl.getHost() == null || !(scheme.equals("https") || scheme.equals("http"))) {
 			throw new IllegalStateException("qal.notifications.email.zeptomail.base-url must be an absolute http(s) "
-					+ "URL (env QAL_ZEPTOMAIL_BASE_URL)");
+					+ "URL (env ZEKEY_ZEPTOMAIL_BASE_URL)");
 		}
 		if (!scheme.equals("https") && productionLike) {
 			throw new IllegalStateException("qal.notifications.email.zeptomail.base-url must use https under the "

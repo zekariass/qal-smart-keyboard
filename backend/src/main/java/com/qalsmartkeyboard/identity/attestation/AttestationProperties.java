@@ -39,13 +39,13 @@ public record AttestationProperties(@DefaultValue("5m") Duration nonceTtl, @Defa
 	 * {@code qal.identity.attestation.play-integrity.*}: the real verifier ({@link GooglePlayIntegrityVerifier}, ADR 0008
 	 * amendment 2026-12-24). Validated at startup when enabled (see {@link GooglePlayIntegrityVerifier.Config}).
 	 *
-	 * @param enabled                   register the real verifier (env {@code QAL_PLAY_INTEGRITY_ENABLED}); off by
+	 * @param enabled                   register the real verifier (env {@code ZEKEY_PLAY_INTEGRITY_ENABLED}); off by
 	 *                                  default, and refused together with the mock switch
 	 * @param packageName               the Android application id the verdict must name
 	 * @param credentialsFile           path of the Google service-account JSON key (env
-	 *                                  {@code QAL_PLAY_INTEGRITY_CREDENTIALS_FILE}); never in the repository
+	 *                                  {@code ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE}); never in the repository
 	 * @param allowedCertificateDigests SHA-256 digests of the app-signing certificate(s), hex (colons allowed, as the Play
-	 *                                  Console shows them) or base64url (env {@code QAL_PLAY_INTEGRITY_CERT_DIGESTS},
+	 *                                  Console shows them) or base64url (env {@code ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS},
 	 *                                  comma separated); at least one
 	 * @param requireLicensed           require {@code accountDetails.appLicensingVerdict == LICENSED}
 	 * @param apiBaseUrl                origin of the Play Integrity API (a test stub may replace it)

@@ -53,11 +53,11 @@ public record EntitlementTokenProperties(@DefaultValue("qal-smart-keyboard") Str
 	}
 
 	/**
-	 * @param keyId          {@code kid} header (env {@code QAL_ENTITLEMENT_TOKEN_KEY_ID})
+	 * @param keyId          {@code kid} header (env {@code ZEKEY_ENTITLEMENT_TOKEN_KEY_ID})
 	 * @param privateKey     the Ed25519 private key: PKCS#8 PEM (or bare base64 DER), or an OKP JWK with {@code d} and
-	 *                       {@code x} (env {@code QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY})
+	 *                       {@code x} (env {@code ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY})
 	 * @param publicKey      X.509 SubjectPublicKeyInfo PEM (or a public OKP JWK) of the same key (env
-	 *                       {@code QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY}); optional when the private key is a JWK
+	 *                       {@code ZEKEY_ENTITLEMENT_TOKEN_PUBLIC_KEY}); optional when the private key is a JWK
 	 * @param allowEphemeral DEV/TEST ONLY: without a configured key, generate one per JVM (its tokens verify only against
 	 *                       this JVM's key set, so no client pins it); refused under prod/production/staging
 	 */
