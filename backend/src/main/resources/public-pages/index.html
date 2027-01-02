@@ -1,31 +1,396 @@
 <!DOCTYPE html>
 <!--
-  Zekey home page, served at https://<your domain>/ (the store listing's "Website" and the OAuth consent screen's
-  home page). Same editing rules as privacy.html: plain HTML, no <script>/<style>/style="...", placeholders
-  {{contact}} and {{deletionWindow}} only. The change goes live with the next server release.
+  The product page, served at https://<your domain>/. This is the "Website" of the store listing and the home page of the
+  Google sign-in consent screen. Same rules as privacy.html: no <script>, no <style>, no style="..." (the drawings are
+  inline SVG, coloured by classes in site.css). Say nothing here that the app does not do, keep the privacy summary true
+  to privacy.html, and give no prices: prices are set per country on the server.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Zekey Smart Keyboard</title>
+<title>Zekey Smart Keyboard - Amharic, Tigrinya, Afaan Oromoo and English keyboard</title>
+<meta name="description" content="An Android keyboard for Amharic, Tigrinya, Afaan Oromoo, English and Arabic, with phonetic typing, AI writing tools and an encrypted password vault.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-<header class="site"><div>Zekey</div></header>
-<main>
+{{header}}
+<main id="main" class="home">
+
+<section class="hero">
+<div class="wrap split">
+<div>
 <h1>Zekey Smart Keyboard</h1>
-<p>A keyboard for Amharic, Tigrinya, Afaan Oromoo, English and more, with AI writing and translation tools. What you type stays on your phone; text is sent only when you tap an AI tool.</p>
-<p>Get Zekey on Google Play.</p>
-<ul>
-<li><a href="/privacy">Privacy policy</a></li>
-<li><a href="/terms">Terms of use</a></li>
-<li><a href="/delete-account">Delete your Zekey account</a></li>
+<p class="tagline">Type in your language, faster.</p>
+<p class="lead">An Android keyboard for <span lang="am">አማርኛ</span>, <span lang="ti">ትግርኛ</span>, Afaan Oromoo,
+English and Arabic. Phonetic typing, suggestions on your phone, and AI help when you ask for it.</p>
+<p class="cta"><a href="https://play.google.com/store/apps/details?id=com.zekeysmartkeyboard.app">Get it on Google Play</a></p>
+<p class="cta-note"><a href="/support#getting-started">How to set it up</a></p>
+<ul class="pills">
+<li>Typing works offline</li>
+<li>What you type stays on your phone</li>
+<li>No account needed</li>
 </ul>
-<p>Contact: {{contact}}.</p>
-<footer>
-<a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/delete-account">Delete your account</a>
-</footer>
+</div>
+<svg class="art art-phone" viewBox="0 0 320 600" role="img" aria-label="A phone showing the Zekey keyboard. The word selam typed in Amharic as ሰላም, with suggestions, a row of vowel forms and a grid of Fidel keys.">
+<rect class="p-body" x="1" y="1" width="318" height="598" rx="38"/>
+<rect class="p-screen" x="9" y="9" width="302" height="582" rx="31"/>
+<rect class="p-body" x="122" y="18" width="76" height="16" rx="8"/>
+<rect class="bubble-in" x="24" y="62" width="196" height="44" rx="16"/>
+<text class="t-chat" x="40" y="90">እንደምን አለህ?</text>
+<rect class="bubble-out" x="100" y="118" width="196" height="44" rx="16"/>
+<text class="t-chat-out" x="116" y="146">ደህና ነኝ፣ አመሰግናለሁ።</text>
+<rect class="field" x="20" y="208" width="238" height="40" rx="20"/>
+<text class="t-field" x="38" y="234">ሰላም</text>
+<path class="caret" d="M83 217v22"/>
+<circle class="send" cx="282" cy="228" r="20"/>
+<path class="send-icon" d="M273 219l20 9-20 9 4-9z"/>
+<path class="kb" d="M9 262h302v298a31 31 0 0 1-31 31H40a31 31 0 0 1-31-31z"/>
+<rect class="chip-ai" x="17" y="270" width="30" height="30" rx="9"/>
+<path class="spark" d="M32 276l2.6 6.4 6.4 2.6-6.4 2.6L32 294l-2.6-6.4-6.4-2.6 6.4-2.6z"/>
+<text class="t-sugg-main" x="90" y="290" text-anchor="middle">ሰላም</text>
+<text class="t-sugg" x="172" y="290" text-anchor="middle">ሰላምታ</text>
+<text class="t-sugg" x="260" y="290" text-anchor="middle">selam</text>
+<path class="divider" d="M131 276v18M215 276v18"/>
+<rect class="key-vowel" x="15" y="308" width="38" height="34" rx="7"/>
+<text class="t-key" x="34" y="332" text-anchor="middle">ሰ</text>
+<rect class="key-vowel" x="57" y="308" width="38" height="34" rx="7"/>
+<text class="t-key" x="76" y="332" text-anchor="middle">ሱ</text>
+<rect class="key-vowel" x="99" y="308" width="38" height="34" rx="7"/>
+<text class="t-key" x="118" y="332" text-anchor="middle">ሲ</text>
+<rect class="key-vowel" x="141" y="308" width="38" height="34" rx="7"/>
+<text class="t-key" x="160" y="332" text-anchor="middle">ሳ</text>
+<rect class="key-vowel" x="183" y="308" width="38" height="34" rx="7"/>
+<text class="t-key" x="202" y="332" text-anchor="middle">ሴ</text>
+<rect class="key-accent" x="225" y="308" width="38" height="34" rx="7"/>
+<text class="t-key-accent" x="244" y="332" text-anchor="middle">ስ</text>
+<rect class="key-vowel" x="267" y="308" width="38" height="34" rx="7"/>
+<text class="t-key" x="286" y="332" text-anchor="middle">ሶ</text>
+<rect class="key" x="15" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="34" y="373" text-anchor="middle">ሀ</text>
+<rect class="key" x="57" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="76" y="373" text-anchor="middle">ለ</text>
+<rect class="key" x="99" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="118" y="373" text-anchor="middle">ሐ</text>
+<rect class="key" x="141" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="160" y="373" text-anchor="middle">መ</text>
+<rect class="key" x="183" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="202" y="373" text-anchor="middle">ሠ</text>
+<rect class="key" x="225" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="244" y="373" text-anchor="middle">ረ</text>
+<rect class="key-on" x="267" y="348" width="38" height="36" rx="7"/>
+<text class="t-key" x="286" y="373" text-anchor="middle">ሰ</text>
+<rect class="key" x="15" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="34" y="413" text-anchor="middle">ሸ</text>
+<rect class="key" x="57" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="76" y="413" text-anchor="middle">ቀ</text>
+<rect class="key" x="99" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="118" y="413" text-anchor="middle">በ</text>
+<rect class="key" x="141" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="160" y="413" text-anchor="middle">ተ</text>
+<rect class="key" x="183" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="202" y="413" text-anchor="middle">ቸ</text>
+<rect class="key" x="225" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="244" y="413" text-anchor="middle">ኀ</text>
+<rect class="key" x="267" y="388" width="38" height="36" rx="7"/>
+<text class="t-key" x="286" y="413" text-anchor="middle">ነ</text>
+<rect class="key" x="15" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="34" y="453" text-anchor="middle">ኘ</text>
+<rect class="key" x="57" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="76" y="453" text-anchor="middle">አ</text>
+<rect class="key" x="99" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="118" y="453" text-anchor="middle">ከ</text>
+<rect class="key" x="141" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="160" y="453" text-anchor="middle">ኸ</text>
+<rect class="key" x="183" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="202" y="453" text-anchor="middle">ወ</text>
+<rect class="key" x="225" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="244" y="453" text-anchor="middle">ዐ</text>
+<rect class="key" x="267" y="428" width="38" height="36" rx="7"/>
+<text class="t-key" x="286" y="453" text-anchor="middle">ዘ</text>
+<rect class="key" x="15" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="34" y="493" text-anchor="middle">ዠ</text>
+<rect class="key" x="57" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="76" y="493" text-anchor="middle">የ</text>
+<rect class="key" x="99" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="118" y="493" text-anchor="middle">ደ</text>
+<rect class="key" x="141" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="160" y="493" text-anchor="middle">ጀ</text>
+<rect class="key" x="183" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="202" y="493" text-anchor="middle">ገ</text>
+<rect class="key" x="225" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="244" y="493" text-anchor="middle">ጠ</text>
+<rect class="key" x="267" y="468" width="38" height="36" rx="7"/>
+<text class="t-key" x="286" y="493" text-anchor="middle">ጨ</text>
+<rect class="key" x="15" y="508" width="38" height="36" rx="7"/>
+<text class="t-key" x="34" y="533" text-anchor="middle">ጰ</text>
+<rect class="key" x="57" y="508" width="38" height="36" rx="7"/>
+<text class="t-key" x="76" y="533" text-anchor="middle">ጸ</text>
+<rect class="key" x="99" y="508" width="38" height="36" rx="7"/>
+<text class="t-key" x="118" y="533" text-anchor="middle">ፀ</text>
+<rect class="key" x="141" y="508" width="38" height="36" rx="7"/>
+<text class="t-key" x="160" y="533" text-anchor="middle">ፈ</text>
+<rect class="key" x="183" y="508" width="38" height="36" rx="7"/>
+<text class="t-key" x="202" y="533" text-anchor="middle">ፐ</text>
+<rect class="key" x="225" y="508" width="38" height="36" rx="7"/>
+<text class="t-key" x="244" y="533" text-anchor="middle">ቨ</text>
+<rect class="key-special" x="267" y="508" width="38" height="36" rx="7"/>
+<path class="icon-line" d="M280 526l6-7h10v14H286z M288 523l5 6 M293 523l-5 6"/>
+<rect class="key-special" x="15" y="552" width="40" height="30" rx="8"/>
+<text class="t-small" x="35" y="572" text-anchor="middle">?123</text>
+<rect class="key-special" x="59" y="552" width="34" height="30" rx="8"/>
+<path class="icon-line" d="M76 558a9 9 0 1 0 .1 0M67 567h18M76 558c-6 5-6 13 0 18c6-5 6-13 0-18"/>
+<rect class="key" x="97" y="552" width="130" height="30" rx="8"/>
+<text class="t-small" x="162" y="572" text-anchor="middle">አማርኛ</text>
+<rect class="key-special" x="231" y="552" width="34" height="30" rx="8"/>
+<text class="t-key" x="248" y="572" text-anchor="middle">።</text>
+<rect class="key-accent" x="269" y="552" width="36" height="30" rx="8"/>
+<path class="icon-on" d="M295 561v7h-16m5-5l-5 5 5 5"/>
+</svg>
+</div>
+</section>
+
+<section class="band" id="features" aria-labelledby="typing-title">
+<div class="wrap">
+<h2 id="typing-title">Your languages, typed your way</h2>
+<p class="sub">Pick the languages you write in. The first one is your default.</p>
+<ul class="tiles three">
+<li class="tile"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c-6 6-6 12 0 18M12 3c6 6 6 12 0 18"/></svg><h3>Five keyboard languages</h3><p>Amharic (<span lang="am">አማርኛ</span>), Tigrinya (<span lang="ti">ትግርኛ</span>), Afaan Oromoo, English and Arabic (<span lang="ar" dir="rtl">العربية</span>). Tap the globe key to switch.</p></li>
+<li class="tile"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg><h3>Phonetic typing</h3><p>Type the sound in Latin letters. <kbd>selam</kbd> becomes <span lang="am">ሰላም</span>. No new layout to learn.</p></li>
+<li class="tile"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><h3>Fidel grid</h3><p>Prefer Ge'ez keys? Tap a consonant, then its vowel form. Or hold a key to see all its forms.</p></li>
+<li class="tile"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c.700.700 1 1.500 1 2.500h6c0-1 .300-1.800 1-2.500A6 6 0 0 0 12 3z"/></svg><h3>Suggestions on your phone</h3><p>Word suggestions and learning happen on your device. It never learns from password or incognito fields.</p></li>
+<li class="tile"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg><h3>Voice typing</h3><p>Speak instead of typing, using your phone's speech service. Which languages work depends on that service.</p></li>
+<li class="tile"><svg class="tile-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg><h3>Handy tools</h3><p>Emoji, clipboard history, a calculator, unit and currency converters, Ethiopian and Gregorian dates, and QR codes.</p></li>
+</ul>
+<p class="fine">Latin layouts: QWERTY, AZERTY, QWERTZ, Dvorak and Colemak. Ge'ez numerals and punctuation are built in.
+The app itself is available in English, Amharic, Tigrinya, Afaan Oromoo and Arabic.</p>
+</div>
+</section>
+
+<section aria-labelledby="ai-title">
+<div class="wrap split">
+<div>
+<h2 id="ai-title">AI tools, right on the keyboard</h2>
+<p class="sub">Select some text, tap a tool, and check the result before you use it.</p>
+<ul class="checks">
+<li><strong>Translate</strong> between many languages.</li>
+<li><strong>Fix grammar</strong>, rewrite, simplify or make it professional.</li>
+<li><strong>Change the tone</strong>: friendly, polite, apologetic and more.</li>
+<li><strong>Understand and reply</strong>: explain, summarise and suggest replies.</li>
+<li><strong>Write email</strong>: a new one, a reply, or a better version of your draft.</li>
+<li><strong>Format</strong> into bullet points or meeting notes, or <strong>Ask AI</strong> in a chat.</li>
+</ul>
+<p class="fine">AI tools need the internet. Text is sent only when you tap one, and only that text. AI can be wrong, so
+read the result before you send it. Quality differs between languages.</p>
+</div>
+<svg class="art" viewBox="0 0 360 330" role="img" aria-label="The AI panel. Fix grammar is chosen. The original text, i am not able to came tomorrow, becomes I am not able to come tomorrow, with Replace and Copy buttons.">
+<rect class="panel" x="1" y="1" width="358" height="328" rx="22"/>
+<path class="spark-ink" d="M30 20l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/>
+<text class="t-h" x="50" y="37">AI tools</text>
+<rect class="key-special" x="20" y="58" width="84" height="32" rx="16"/>
+<text class="t-chip" x="62" y="79" text-anchor="middle">Translate</text>
+<rect class="key-accent" x="110" y="58" width="100" height="32" rx="16"/>
+<text class="t-chip-on" x="160" y="79" text-anchor="middle">Fix grammar</text>
+<rect class="key-special" x="216" y="58" width="66" height="32" rx="16"/>
+<text class="t-chip" x="249" y="79" text-anchor="middle">Rewrite</text>
+<rect class="key-special" x="288" y="58" width="52" height="32" rx="16"/>
+<text class="t-chip" x="314" y="79" text-anchor="middle">Reply</text>
+<text class="t-label" x="22" y="116">Original</text>
+<rect class="field" x="20" y="124" width="320" height="46" rx="12"/>
+<text class="t-body" x="34" y="152">i am not able to came tomorrow</text>
+<text class="t-label" x="22" y="196">Result</text>
+<rect class="result" x="20" y="204" width="320" height="58" rx="12"/>
+<text class="t-body-strong" x="34" y="238">I am not able to come tomorrow.</text>
+<rect class="key-accent" x="20" y="278" width="110" height="34" rx="17"/>
+<text class="t-chip-on" x="75" y="300" text-anchor="middle">Replace</text>
+<rect class="key-special" x="140" y="278" width="90" height="34" rx="17"/>
+<text class="t-chip" x="185" y="300" text-anchor="middle">Copy</text>
+</svg>
+</div>
+</section>
+
+<section class="band" aria-labelledby="vault-title">
+<div class="wrap split flip">
+<svg class="art" viewBox="0 0 360 330" role="img" aria-label="The password vault: a lock, three saved logins with hidden passwords, and an end-to-end encrypted label.">
+<rect class="panel" x="1" y="1" width="358" height="328" rx="22"/>
+<circle class="lock-bg" cx="180" cy="66" r="44"/>
+<path class="lock-shackle" d="M165 62v-9a15 15 0 0 1 30 0v9"/>
+<rect class="lock-body" x="157" y="61" width="46" height="34" rx="8"/>
+<path class="lock-hole" d="M180 72a4.5 4.5 0 0 0-2 8.5V87h4v-6.500a4.500 4.500 0 0 0-2-8.500z"/>
+<rect class="field" x="20" y="126" width="320" height="44" rx="12"/>
+<circle class="avatar" cx="44" cy="148" r="13"/>
+<text class="t-chip-on" x="44" y="153" text-anchor="middle">E</text>
+<text class="t-body-strong" x="66" y="145">Email</text>
+<text class="t-label" x="66" y="161">you@example.com</text>
+<circle class="dot" cx="262" cy="148" r="3"/>
+<circle class="dot" cx="274" cy="148" r="3"/>
+<circle class="dot" cx="286" cy="148" r="3"/>
+<circle class="dot" cx="298" cy="148" r="3"/>
+<circle class="dot" cx="310" cy="148" r="3"/>
+<circle class="dot" cx="322" cy="148" r="3"/>
+<rect class="field" x="20" y="178" width="320" height="44" rx="12"/>
+<circle class="avatar" cx="44" cy="200" r="13"/>
+<text class="t-chip-on" x="44" y="205" text-anchor="middle">S</text>
+<text class="t-body-strong" x="66" y="197">School portal</text>
+<text class="t-label" x="66" y="213">student</text>
+<circle class="dot" cx="262" cy="200" r="3"/>
+<circle class="dot" cx="274" cy="200" r="3"/>
+<circle class="dot" cx="286" cy="200" r="3"/>
+<circle class="dot" cx="298" cy="200" r="3"/>
+<circle class="dot" cx="310" cy="200" r="3"/>
+<circle class="dot" cx="322" cy="200" r="3"/>
+<rect class="field" x="20" y="230" width="320" height="44" rx="12"/>
+<circle class="avatar" cx="44" cy="252" r="13"/>
+<text class="t-chip-on" x="44" y="257" text-anchor="middle">B</text>
+<text class="t-body-strong" x="66" y="249">Bank</text>
+<text class="t-label" x="66" y="265">me</text>
+<circle class="dot" cx="262" cy="252" r="3"/>
+<circle class="dot" cx="274" cy="252" r="3"/>
+<circle class="dot" cx="286" cy="252" r="3"/>
+<circle class="dot" cx="298" cy="252" r="3"/>
+<circle class="dot" cx="310" cy="252" r="3"/>
+<circle class="dot" cx="322" cy="252" r="3"/>
+<rect class="badge" x="92" y="288" width="176" height="28" rx="14"/>
+<text class="t-badge" x="180" y="307" text-anchor="middle">End-to-end encrypted</text>
+</svg>
+<div>
+<h2 id="vault-title">A password vault that only you can open</h2>
+<p class="sub">Save logins and secure notes, and fill them where you need them.</p>
+<ul class="checks">
+<li><strong>End-to-end encrypted.</strong> Your vault is encrypted on your phone. We store it but cannot read it.</li>
+<li><strong>Autofill</strong> in apps and browsers, or fill straight from the keyboard.</li>
+<li><strong>Strong passwords</strong> from the built-in generator.</li>
+<li><strong>Fingerprint unlock</strong>, and sync to your other phones.</li>
+<li><strong>Bring your passwords</strong> from your browser or another manager, and export a backup.</li>
+</ul>
+<p class="fine">The vault needs a free account. Zekey never receives your master password and cannot reset it. If you lose
+both your master password and your recovery key, the vault cannot be recovered.</p>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="create-title">
+<div class="wrap">
+<h2 id="create-title">Make it yours, and make something to send</h2>
+<ul class="tiles">
+<li class="tile"><h3>Word Art</h3><p>Turn a name or message into styled text you can paste anywhere, including holiday
+greetings.</p></li>
+<li class="tile"><h3>Cards</h3><p>Birthday, thank-you and quote cards with your own words and photo.</p></li>
+<li class="tile"><h3>Draw and annotate</h3><p>Sketch from the keyboard. Mark up screenshots and cover private details.</p></li>
+<li class="tile"><h3>Stickers</h3><p>Make your own stickers on your phone, even offline.</p></li>
+</ul>
+<h3 class="themes-title">Over 40 keyboard themes</h3>
+<p>System, Classic Light and Classic Dark are free. Every other theme takes one short ad each time you switch to it, or
+none with Premium. You can also make your own from a photo or your colours.</p>
+<ul class="swatches">
+<li><svg viewBox="0 0 150 96" aria-hidden="true" focusable="false"><rect width="150" height="96" rx="14" fill="#eef0f5"/><rect x="8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="13" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="27.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="32.6" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="47.2" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="52.2" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="66.8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="71.8" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="86.4" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="91.4" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="106" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="111" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="125.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="130.6" y="20" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="17" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="22" y="44" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="36.6" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="41.6" y="44" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="56.2" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="61.2" y="44" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="75.8" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="80.8" y="44" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="95.4" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="100.4" y="44" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="115" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="120" y="44" width="6" height="3" rx="1.500" fill="#1a1a20"/><rect x="8" y="62" width="24" height="22" rx="5" fill="#ffffff"/><rect x="36" y="62" width="74" height="22" rx="5" fill="#ffffff"/><rect x="114" y="62" width="28" height="22" rx="5" fill="#6b3fe6"/></svg><span>Classic Light</span></li>
+<li><svg viewBox="0 0 150 96" aria-hidden="true" focusable="false"><rect width="150" height="96" rx="14" fill="#241a4a"/><rect x="8" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="13" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="27.6" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="32.6" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="47.2" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="52.2" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="66.8" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="71.8" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="86.4" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="91.4" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="106" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="111" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="125.6" y="12" width="16" height="20" rx="4" fill="#2e2656"/><rect x="130.6" y="20" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="17" y="36" width="16" height="20" rx="4" fill="#2e2656"/><rect x="22" y="44" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="36.6" y="36" width="16" height="20" rx="4" fill="#2e2656"/><rect x="41.6" y="44" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="56.2" y="36" width="16" height="20" rx="4" fill="#2e2656"/><rect x="61.2" y="44" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="75.8" y="36" width="16" height="20" rx="4" fill="#2e2656"/><rect x="80.8" y="44" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="95.4" y="36" width="16" height="20" rx="4" fill="#2e2656"/><rect x="100.4" y="44" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="115" y="36" width="16" height="20" rx="4" fill="#2e2656"/><rect x="120" y="44" width="6" height="3" rx="1.500" fill="#edeaff"/><rect x="8" y="62" width="24" height="22" rx="5" fill="#2e2656"/><rect x="36" y="62" width="74" height="22" rx="5" fill="#2e2656"/><rect x="114" y="62" width="28" height="22" rx="5" fill="#a78bfa"/></svg><span>Twilight</span></li>
+<li><svg viewBox="0 0 150 96" aria-hidden="true" focusable="false"><rect width="150" height="96" rx="14" fill="#ffe9cc"/><rect x="8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="13" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="27.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="32.6" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="47.2" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="52.2" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="66.8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="71.8" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="86.4" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="91.4" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="106" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="111" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="125.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="130.6" y="20" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="17" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="22" y="44" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="36.6" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="41.6" y="44" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="56.2" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="61.2" y="44" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="75.8" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="80.8" y="44" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="95.4" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="100.4" y="44" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="115" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="120" y="44" width="6" height="3" rx="1.500" fill="#40220a"/><rect x="8" y="62" width="24" height="22" rx="5" fill="#ffffff"/><rect x="36" y="62" width="74" height="22" rx="5" fill="#ffffff"/><rect x="114" y="62" width="28" height="22" rx="5" fill="#b2500a"/></svg><span>Golden Hour</span></li>
+<li><svg viewBox="0 0 150 96" aria-hidden="true" focusable="false"><rect width="150" height="96" rx="14" fill="#e9f4de"/><rect x="8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="13" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="27.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="32.6" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="47.2" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="52.2" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="66.8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="71.8" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="86.4" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="91.4" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="106" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="111" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="125.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="130.6" y="20" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="17" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="22" y="44" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="36.6" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="41.6" y="44" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="56.2" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="61.2" y="44" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="75.8" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="80.8" y="44" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="95.4" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="100.4" y="44" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="115" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="120" y="44" width="6" height="3" rx="1.500" fill="#1e300e"/><rect x="8" y="62" width="24" height="22" rx="5" fill="#ffffff"/><rect x="36" y="62" width="74" height="22" rx="5" fill="#ffffff"/><rect x="114" y="62" width="28" height="22" rx="5" fill="#3e6b1e"/></svg><span>Meadow</span></li>
+<li><svg viewBox="0 0 150 96" aria-hidden="true" focusable="false"><rect width="150" height="96" rx="14" fill="#36101b"/><rect x="8" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="13" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="27.6" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="32.6" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="47.2" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="52.2" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="66.8" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="71.8" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="86.4" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="91.4" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="106" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="111" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="125.6" y="12" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="130.6" y="20" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="17" y="36" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="22" y="44" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="36.6" y="36" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="41.6" y="44" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="56.2" y="36" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="61.2" y="44" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="75.8" y="36" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="80.8" y="44" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="95.4" y="36" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="100.4" y="44" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="115" y="36" width="16" height="20" rx="4" fill="#4a1e2a"/><rect x="120" y="44" width="6" height="3" rx="1.500" fill="#fcebe9"/><rect x="8" y="62" width="24" height="22" rx="5" fill="#4a1e2a"/><rect x="36" y="62" width="74" height="22" rx="5" fill="#4a1e2a"/><rect x="114" y="62" width="28" height="22" rx="5" fill="#ff6b5e"/></svg><span>Crimson Night</span></li>
+<li><svg viewBox="0 0 150 96" aria-hidden="true" focusable="false"><rect width="150" height="96" rx="14" fill="#e2f2fa"/><rect x="8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="13" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="27.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="32.6" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="47.2" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="52.2" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="66.8" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="71.8" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="86.4" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="91.4" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="106" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="111" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="125.6" y="12" width="16" height="20" rx="4" fill="#ffffff"/><rect x="130.6" y="20" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="17" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="22" y="44" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="36.6" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="41.6" y="44" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="56.2" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="61.2" y="44" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="75.8" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="80.8" y="44" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="95.4" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="100.4" y="44" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="115" y="36" width="16" height="20" rx="4" fill="#ffffff"/><rect x="120" y="44" width="6" height="3" rx="1.500" fill="#0e2c3a"/><rect x="8" y="62" width="24" height="22" rx="5" fill="#ffffff"/><rect x="36" y="62" width="74" height="22" rx="5" fill="#ffffff"/><rect x="114" y="62" width="28" height="22" rx="5" fill="#0a6c8c"/></svg><span>Arctic</span></li>
+</ul>
+</div>
+</section>
+
+<section class="band" aria-labelledby="layout-title">
+<div class="wrap">
+<h2 id="layout-title">A layout that fits your hands</h2>
+<p class="sub">Free for everyone. Change the key height and add a number row too.</p>
+<ul class="layouts">
+<li><svg class="art art-layout" viewBox="0 0 220 180" role="img" aria-label="One-handed keyboard, pushed to the right side of a phone.">
+<rect class="p-body" x="55" y="2" width="110" height="176" rx="18"/>
+<rect class="p-screen" x="60" y="7" width="100" height="166" rx="14"/>
+<rect class="kb" x="60" y="100" width="100" height="73" rx="0"/>
+<rect class="key" x="82" y="106" width="9.8" height="12.8" rx="3"/><rect class="key" x="94.8" y="106" width="9.8" height="12.8" rx="3"/><rect class="key" x="107.7" y="106" width="9.8" height="12.8" rx="3"/><rect class="key" x="120.5" y="106" width="9.8" height="12.8" rx="3"/><rect class="key" x="133.3" y="106" width="9.8" height="12.8" rx="3"/><rect class="key" x="146.2" y="106" width="9.8" height="12.8" rx="3"/><rect class="key" x="82" y="121.8" width="9.8" height="12.8" rx="3"/><rect class="key" x="94.8" y="121.8" width="9.8" height="12.8" rx="3"/><rect class="key" x="107.7" y="121.8" width="9.8" height="12.8" rx="3"/><rect class="key" x="120.5" y="121.8" width="9.8" height="12.8" rx="3"/><rect class="key" x="133.3" y="121.8" width="9.8" height="12.8" rx="3"/><rect class="key" x="146.2" y="121.8" width="9.8" height="12.8" rx="3"/><rect class="key" x="82" y="137.5" width="9.8" height="12.8" rx="3"/><rect class="key" x="94.8" y="137.5" width="9.8" height="12.8" rx="3"/><rect class="key" x="107.7" y="137.5" width="9.8" height="12.8" rx="3"/><rect class="key" x="120.5" y="137.5" width="9.8" height="12.8" rx="3"/><rect class="key" x="133.3" y="137.5" width="9.8" height="12.8" rx="3"/><rect class="key" x="146.2" y="137.5" width="9.8" height="12.8" rx="3"/><rect class="key" x="82" y="153.2" width="9.8" height="12.8" rx="3"/><rect class="key" x="94.8" y="153.2" width="9.8" height="12.8" rx="3"/><rect class="key" x="107.7" y="153.2" width="9.8" height="12.8" rx="3"/><rect class="key" x="120.5" y="153.2" width="9.8" height="12.8" rx="3"/><rect class="key" x="133.3" y="153.2" width="9.8" height="12.8" rx="3"/><rect class="key" x="146.2" y="153.2" width="9.8" height="12.8" rx="3"/>
+<path class="icon-line" d="M73 122l-5 6 5 6M73 144v10"/>
+</svg><h3>One-handed</h3><p>Move the keys to the side of your thumb.</p></li>
+<li><svg class="art art-layout" viewBox="0 0 220 180" role="img" aria-label="Floating keyboard, a small keyboard that can sit anywhere on the screen.">
+<rect class="p-body" x="55" y="2" width="110" height="176" rx="18"/>
+<rect class="p-screen" x="60" y="7" width="100" height="166" rx="14"/>
+<rect class="bubble-in" x="72" y="24" width="60" height="8" rx="4"/>
+<rect class="bubble-in" x="72" y="38" width="44" height="8" rx="4"/>
+<rect class="float-kb" x="68" y="66" width="84" height="68" rx="10"/>
+<rect class="key" x="73" y="71" width="9.8" height="9.8" rx="3"/><rect class="key" x="85.8" y="71" width="9.8" height="9.8" rx="3"/><rect class="key" x="98.7" y="71" width="9.8" height="9.8" rx="3"/><rect class="key" x="111.5" y="71" width="9.8" height="9.8" rx="3"/><rect class="key" x="124.3" y="71" width="9.8" height="9.8" rx="3"/><rect class="key" x="137.2" y="71" width="9.8" height="9.8" rx="3"/><rect class="key" x="73" y="83.8" width="9.8" height="9.8" rx="3"/><rect class="key" x="85.8" y="83.8" width="9.8" height="9.8" rx="3"/><rect class="key" x="98.7" y="83.8" width="9.8" height="9.8" rx="3"/><rect class="key" x="111.5" y="83.8" width="9.8" height="9.8" rx="3"/><rect class="key" x="124.3" y="83.8" width="9.8" height="9.8" rx="3"/><rect class="key" x="137.2" y="83.8" width="9.8" height="9.8" rx="3"/><rect class="key" x="73" y="96.5" width="9.8" height="9.8" rx="3"/><rect class="key" x="85.8" y="96.5" width="9.8" height="9.8" rx="3"/><rect class="key" x="98.7" y="96.5" width="9.8" height="9.8" rx="3"/><rect class="key" x="111.5" y="96.5" width="9.8" height="9.8" rx="3"/><rect class="key" x="124.3" y="96.5" width="9.8" height="9.8" rx="3"/><rect class="key" x="137.2" y="96.5" width="9.8" height="9.8" rx="3"/><rect class="key" x="73" y="109.2" width="9.8" height="9.8" rx="3"/><rect class="key" x="85.8" y="109.2" width="9.8" height="9.8" rx="3"/><rect class="key" x="98.7" y="109.2" width="9.8" height="9.8" rx="3"/><rect class="key" x="111.5" y="109.2" width="9.8" height="9.8" rx="3"/><rect class="key" x="124.3" y="109.2" width="9.8" height="9.8" rx="3"/><rect class="key" x="137.2" y="109.2" width="9.8" height="9.8" rx="3"/>
+<rect class="dot" x="96" y="124" width="28" height="4" rx="2"/>
+</svg><h3>Floating</h3><p>A smaller keyboard you can drag where you like.</p></li>
+<li><svg class="art art-layout" viewBox="0 0 220 180" role="img" aria-label="Split keyboard in two halves on a tablet held sideways.">
+<rect class="p-body" x="4" y="28" width="212" height="128" rx="14"/>
+<rect class="p-screen" x="10" y="34" width="200" height="116" rx="9"/>
+<rect class="kb" x="16" y="94" width="72" height="50" rx="6"/>
+<rect class="key" x="20" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="33.4" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="46.8" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="60.2" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="73.6" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="20" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="33.4" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="46.8" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="60.2" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="73.6" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="20" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="33.4" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="46.8" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="60.2" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="73.6" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="20" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="33.4" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="46.8" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="60.2" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="73.6" y="131.8" width="10.4" height="8.2" rx="3"/>
+<rect class="kb" x="132" y="94" width="72" height="50" rx="6"/>
+<rect class="key" x="136" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="149.4" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="162.8" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="176.2" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="189.6" y="98" width="10.4" height="8.2" rx="3"/><rect class="key" x="136" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="149.4" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="162.8" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="176.2" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="189.6" y="109.2" width="10.4" height="8.2" rx="3"/><rect class="key" x="136" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="149.4" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="162.8" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="176.2" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="189.6" y="120.5" width="10.4" height="8.2" rx="3"/><rect class="key" x="136" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="149.4" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="162.8" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="176.2" y="131.8" width="10.4" height="8.2" rx="3"/><rect class="key" x="189.6" y="131.8" width="10.4" height="8.2" rx="3"/>
+</svg><h3>Split</h3><p>Two halves on tablets held sideways.</p></li>
+</ul>
+</div>
+</section>
+
+<section aria-labelledby="privacy-title">
+<div class="wrap narrow">
+<h2 id="privacy-title">Privacy in plain words</h2>
+<ul class="checks">
+<li><strong>What you type stays on your phone.</strong> The keyboard never sends your typing anywhere.</li>
+<li>Text leaves your phone only when <strong>you</strong> tap an AI tool, and then only that text.</li>
+<li>Voice typing uses your phone's own speech service. Zekey never receives or stores the audio.</li>
+<li>You can use Zekey without an account. If you make one, you can export or delete it at any time.</li>
+<li>With an account or a guest session, some things sync, such as your settings. Your personal words sync only if you
+turn that on.</li>
+<li>Some ads are optional, for themes or credits. When you watch one, Google collects data such as your advertising ID
+and approximate location.</li>
+<li>Crash reports never include what you typed, and you can turn them off.</li>
+<li>We do not sell your data.</li>
+</ul>
+<p><a href="/privacy">Read the full privacy policy</a></p>
+</div>
+</section>
+
+<section class="band" aria-labelledby="plans-title">
+<div class="wrap">
+<h2 id="plans-title">Free and Premium</h2>
+<p class="sub">The keyboard is free. Premium adds more AI and more extras.</p>
+<div class="plans">
+<div class="plan">
+<h3>Free</h3>
+<ul class="checks">
+<li>All keyboard languages, layouts and offline typing</li>
+<li>One-handed, floating and split</li>
+<li>System, Classic Light and Classic Dark themes</li>
+<li>Other themes by watching one short ad per change</li>
+<li>With an account, a daily AI allowance for some tools, such as Translate and Fix grammar</li>
+<li>Other AI use with credits, which you can buy, or earn with ads where offered</li>
+<li>Password vault and autofill (free account)</li>
+<li>Word Art, basic cards and annotation, your own stickers</li>
+</ul>
+</div>
+<div class="plan premium">
+<h3>Premium</h3>
+<ul class="checks">
+<li>Everything in Free</li>
+<li>A generous monthly allowance across the AI tools; credits cover extra use</li>
+<li>Every theme, with no ads</li>
+<li>Premium card templates, gradients and frames</li>
+<li>Blur, pixelate, numbered steps and spotlight in Annotate</li>
+<li>The built-in sticker packs</li>
+<li>Choose 1 month, 6 months or 12 months</li>
+</ul>
+</div>
+</div>
+<p class="fine">Guests can try AI with a few free credits, without an account. The app shows your price and what is
+included before you pay.</p>
+</div>
+</section>
+
+<section class="final" aria-labelledby="get-title">
+<div class="wrap narrow">
+<h2 id="get-title">Write the way you speak</h2>
+<p>Install Zekey, turn it on, and type your first <span lang="am">ሰላም</span>.</p>
+<p class="cta"><a href="https://play.google.com/store/apps/details?id=com.zekeysmartkeyboard.app">Get it on Google Play</a></p>
+<p class="cta-note">For Android 7.0 and newer. Need help? <a href="/support">Visit Support</a>.</p>
+</div>
+</section>
 </main>
+{{footer}}
 </body>
 </html>

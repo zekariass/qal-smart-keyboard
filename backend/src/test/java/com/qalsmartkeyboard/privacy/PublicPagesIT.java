@@ -81,7 +81,8 @@ class PublicPagesIT {
 	// ---------------------------------------------------------------- pages
 
 	@ParameterizedTest
-	@CsvSource({ "/, Zekey Smart Keyboard", "/privacy, Privacy policy", "/terms, Terms of use", "/delete-account, Delete your Zekey account" })
+	@CsvSource({ "/, Zekey Smart Keyboard", "/support, Help and support", "/privacy, Privacy policy", "/terms, Terms of use",
+			"/delete-account, Delete your Zekey account" })
 	void pagesAreHtmlWithStrictSecurityHeaders(String path, String heading) throws Exception {
 		String body = page(get(path)).andExpect(content().contentType("text/html;charset=UTF-8"))
 				.andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
@@ -95,6 +96,45 @@ class PublicPagesIT {
 				.doesNotContain("http://");
 		assertThat(loaded).doesNotContain("https://");
 		assertThat(body.replace("<script src=\"/assets/delete-account.js\" defer></script>", "")).doesNotContain("<script");
+		// the shared chrome: one h1, the skip link's target, the footer links, never the admin console
+		assertThat(body).containsOnlyOnce("<h1>").containsOnlyOnce("<header class=\"site\">")
+				.containsOnlyOnce("<footer class=\"site\">").contains("<a class=\"skip\" href=\"#main\">")
+				.contains("<main id=\"main\"").contains("<summary>Menu</summary>").contains("href=\"/support\"")
+				.contains("href=\"/privacy\"").contains("href=\"/terms\"").contains("href=\"/delete-account\"")
+				.contains("<link rel=\"icon\" href=\"/assets/favicon.svg\" type=\"image/svg+xml\">")
+				.doesNotContainIgnoringCase("admin.").doesNotContain("href=\"/admin").doesNotContain("Beta");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "/support", "/privacy", "/terms" })
+	void theNavigationMarksTheCurrentPage(String path) throws Exception {
+		String body = page(get(path)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+		assertThat(body).contains("<a href=\"" + path + "\" aria-current=\"page\">");
+		for (String other : new String[] { "/support", "/privacy", "/terms" }) {
+			if (!other.equals(path)) {
+				assertThat(body).doesNotContain("href=\"" + other + "\" aria-current");
+			}
+		}
+	}
+
+	@Test
+	void theProductPageLinksToTheStoreListingAndGivesNoPrices() throws Exception {
+		String body = page(get("/")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)
+				.replaceAll("\\s+", " ");
+		assertThat(body)
+				.contains("<a href=\"https://play.google.com/store/apps/details?id=com.zekeysmartkeyboard.app\">")
+				.contains("id=\"features\"").contains("What you type stays on your phone.")
+				.contains("<a href=\"/privacy\">Read the full privacy policy</a>")
+				.doesNotContain("ETB").doesNotContain("USD").doesNotContain("$");
+	}
+
+	@Test
+	void theSupportPageAnswersAndGivesTheContactAndTheDeletionPage() throws Exception {
+		String body = page(get("/support")).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8)
+				.replaceAll("\\s+", " ");
+		assertThat(body).contains("id=\"getting-started\"").contains("Which languages can I type in?")
+				.contains("<a href=\"/delete-account\">our account deletion page</a>").contains("14 days after you ask")
+				.contains("Write to <a href=\"mailto:privacy@example.com\">");
 	}
 
 	@Test
@@ -123,7 +163,8 @@ class PublicPagesIT {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "/assets/site.css, text/css;charset=UTF-8", "/assets/delete-account.js, text/javascript;charset=UTF-8" })
+	@CsvSource({ "/assets/site.css, text/css;charset=UTF-8", "/assets/delete-account.js, text/javascript;charset=UTF-8",
+			"/assets/favicon.svg, image/svg+xml;charset=UTF-8" })
 	void assetsHaveTheirTypeAndTheSameHeaders(String path, String type) throws Exception {
 		String body = page(get(path)).andExpect(content().contentType(type)).andReturn().getResponse()
 				.getContentAsString(StandardCharsets.UTF_8);
@@ -153,7 +194,8 @@ class PublicPagesIT {
 	@ValueSource(strings = { "/index.html", "/privacy.html", "/privacy/", "/privacy/x", "/terms.html",
 			"/delete-account/", "/delete-account.html", "/delete-account.js", "/site.css", "/assets", "/assets/",
 			"/assets/other.css", "/assets/site.css.map", "/public-pages/privacy.html", "/public-pages/delete-account.js",
-			"/static/privacy.html", "/api/v1/me", "/api/v1/me/deletion-request", "/admin/v1/guest-trial/settings",
+			"/static/privacy.html", "/support/", "/support.html", "/site-header.html", "/assets/favicon.ico",
+			"/assets/x.svg", "/favicon.svg", "/public-pages/favicon.svg", "/api/v1/me", "/api/v1/me/deletion-request", "/admin/v1/guest-trial/settings",
 			"/actuator/env", "/actuator/info", "/favicon.ico" })
 	void otherPathsStillNeedAToken(String path) throws Exception {
 		mvc.perform(get(path)).andExpect(status().isUnauthorized())
@@ -162,7 +204,7 @@ class PublicPagesIT {
 
 	@ParameterizedTest
 	@CsvSource({ "POST, /privacy", "PUT, /terms", "DELETE, /delete-account", "PATCH, /assets/site.css",
-			"POST, /assets/delete-account.js" })
+			"POST, /assets/delete-account.js", "POST, /support", "PUT, /", "DELETE, /assets/favicon.svg" })
 	void otherMethodsOnThePagesStillNeedAToken(String method, String path) throws Exception {
 		mvc.perform(request(HttpMethod.valueOf(method), path).contentType(MediaType.APPLICATION_JSON).content("{}"))
 				.andExpect(status().isUnauthorized());

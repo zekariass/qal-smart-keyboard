@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<!--
+  Help page, served at https://<your domain>/support. Same rules as privacy.html: no <script>, no <style>, no style="...".
+  {{header}} and {{footer}} are the site-wide header and footer; {{contact}} and {{deletionWindow}} are filled in by the
+  server. Keep the answers true to the app.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Help and support - Zekey</title>
+<meta name="description" content="Set up Zekey Smart Keyboard and find answers about languages, privacy, AI credits, themes, passwords and your account.">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+{{header}}
+<main id="main" class="doc">
+<h1>Help and support</h1>
+<p>Set up the keyboard, find quick answers, or write to us.</p>
+
+<h2 id="getting-started">Getting started</h2>
+<p>Zekey works on Android 7.0 and newer. Install it from Google Play and open the app. It walks you through these steps.</p>
+<ol class="steps">
+<li><strong>Turn on the keyboard.</strong> Tap <em>Open keyboard settings</em> and switch on Zekey Smart Keyboard.
+Android shows the same warning for every keyboard.</li>
+<li><strong>Pick it.</strong> Tap <em>Choose keyboard</em> and select Zekey.</li>
+<li><strong>Choose your languages.</strong> The first one is your default. For Amharic and Tigrinya, choose phonetic typing
+or the Fidel grid.</li>
+<li><strong>Try it.</strong> With Amharic phonetic typing, type <kbd>selam</kbd> and you get <span lang="am">ሰላም</span>.</li>
+</ol>
+<p>While typing, tap the globe key to switch language. Hold it to change languages and typing modes, or hold the space bar
+to pick a language from a list. You can change languages and their order in Settings.</p>
+
+<h2 id="faq">Common questions</h2>
+
+<details>
+<summary>Which languages can I type in?</summary>
+<p>Amharic, Tigrinya, Afaan Oromoo, English and Arabic. The app itself is available in the same five languages.
+Translate covers many more languages.</p>
+</details>
+
+<details>
+<summary>Is my typing sent anywhere?</summary>
+<p>No. What you type stays on your phone, and the keyboard never sends your typing anywhere. Text leaves your phone only
+when you tap an AI tool, and then only that text. Voice typing uses your phone's own speech service, which may use the
+internet. Read our <a href="/privacy">privacy policy</a> for the details.</p>
+</details>
+
+<details>
+<summary>Do I need an account? What can a guest do?</summary>
+<p>You do not need an account to type. As a guest you can try AI tools with a few free credits. Sign in to keep your
+plan and credits across phones, get a daily AI allowance for some tools, sync your settings and use the password
+vault.</p>
+<p>You can sign in with email, with Google, or with a phone number (Ethio telecom numbers only). If you sign in after
+using AI as a guest, your guest data is kept.</p>
+</details>
+
+<details>
+<summary>How do AI credits work?</summary>
+<p>Your plan includes some AI use. Beyond that, AI tools use credits. The app shows what you have left, and
+<em>Credit history</em> shows what you bought, earned and used. You can buy credit packs where they are sold, or watch
+an ad for free credits where that is offered. Free or trial credits may expire.</p>
+</details>
+
+<details>
+<summary>Why is a theme locked?</summary>
+<p>System, Classic Light and Classic Dark are free. Every other theme takes one short ad each time you switch to it.
+With Premium there are no ads. If no ad is available, your theme stays as it was; try again later.</p>
+</details>
+
+<details>
+<summary>Is the password vault safe?</summary>
+<p>Your vault is encrypted on your phone with a key only you hold (end-to-end encryption). We store it but cannot read
+it. Choose a strong master password and keep your recovery key somewhere safe. No system is perfectly secure.</p>
+</details>
+
+<details>
+<summary>What if I forget my master password?</summary>
+<p>Use your recovery key. Zekey never receives your master password and cannot reset it. If you lose both the master
+password and the recovery key, the vault cannot be recovered.</p>
+</details>
+
+<details>
+<summary>How do I cancel a subscription?</summary>
+<p>For a Google Play subscription, open Google Play and go to <strong>Payments &amp; subscriptions → Subscriptions</strong>.
+Deleting your account or the app does not cancel it. Payments in Ethiopia through Chapa or ArifPay do not renew by
+themselves. For a refund, write to us.</p>
+</details>
+
+<details>
+<summary>How do I delete my account?</summary>
+<p>In the app, open <strong>Settings → Privacy &amp; data → Delete my account</strong>, or use
+<a href="/delete-account">our account deletion page</a>. Your account is deleted {{deletionWindow}} after you ask, so you
+can change your mind until then.</p>
+</details>
+
+<details>
+<summary>Voice typing does not work in my language. Why?</summary>
+<p>Zekey uses the speech service on your phone, and it does not support every language on every phone. Try another
+language, or install or update Google's speech services. Typing by hand always works.</p>
+</details>
+
+<h2 id="contact">Contact us</h2>
+<p>Write to {{contact}}. Tell us your phone model, your Android version and what happened. Never send us a password, a
+recovery key or a sign-in code.</p>
+<p>To report an AI answer that is offensive or harmful, use the <strong>Report</strong> button on the result.</p>
+</main>
+{{footer}}
+</body>
+</html>
