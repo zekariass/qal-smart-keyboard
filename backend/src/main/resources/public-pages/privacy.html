@@ -3,13 +3,14 @@
   Zekey privacy policy, served at https://<your domain>/privacy.
 
   HOW TO EDIT
-  - Replace the text from <h1> down to (not including) <footer> with the real policy. Plain HTML: <h2> for headings,
+  - Replace the text from <h1> down to (not including) </main> with the real policy. Plain HTML: <h2> for headings,
     <p> for paragraphs, <ul><li> for lists, <a href="..."> for links.
   - Write & as &amp; and < as &lt;. Save the file as UTF-8 (Amharic, Tigrinya and Arabic text is fine; for a whole
     page in Arabic put dir="rtl" on <html> and change lang).
   - No <script>, no <style> and no style="..." attributes: the page's security policy blocks them. The look comes
     from site.css in this folder.
-  - Two placeholders are filled in by the server: {{contact}} (a link to the contact e-mail, set by
+  - {{header}} and {{footer}} are the site-wide header and footer (site-header.html, site-footer.html): keep them.
+    Two other placeholders are filled in by the server: {{contact}} (a link to the contact e-mail, set by
     QAL_PUBLIC_CONTACT_EMAIL) and {{deletionWindow}} (the deletion waiting time, "14 days"). Any other word in double
     braces stops the server at start-up, so a typo never reaches users. Comments like this one are removed before
     the page is sent.
@@ -20,11 +21,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy policy - Zekey</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-<header class="site"><div>Zekey</div></header>
-<main>
+{{header}}
+<main id="main" class="doc">
 <h1>Privacy policy</h1>
 <p>Last updated: [date you publish it]</p>
 <p>Zekey Smart Keyboard ("Zekey") is a keyboard and companion app for Android, provided by [your name or business name], [city, country] ("we"). Contact: {{contact}}.</p>
@@ -52,7 +54,7 @@
 <p><strong>Password manager.</strong> Your vault is encrypted on your phone with a key only you hold (end-to-end encryption). We store it but cannot read it. We also store each phone's model name, so you can tell your devices apart.</p>
 <p><strong>Drawing backup</strong> (if you turn it on). Your drawings are stored encrypted on our server, with a key we manage.</p>
 <p><strong>Purchases.</strong> Subscriptions and credit packs are bought through Google Play (handled with RevenueCat) or, in Ethiopia, through Chapa or ArifPay. We receive the purchase record, never your card or bank details. We keep purchase records for 10 years, as accounting and tax law requires. After an account is deleted, they are kept without your name, phone or email.</p>
-<p><strong>Ads.</strong> Some themes are unlocked by watching a rewarded ad, shown by Google AdMob. When you watch one, Google collects your advertising ID, your approximate location from your IP address, and information about the ad and your device. It uses them for advertising and analytics, under <a href="https://policies.google.com/privacy">Google's privacy policy</a>. Where the law requires it, you are asked for consent first. You can reset or delete your advertising ID in your phone's settings.</p>
+<p><strong>Ads.</strong> Some themes, and extra AI credits, can be unlocked by watching a rewarded ad, shown by Google AdMob. Ads are only shown when you choose to watch one. When you watch one, Google collects your advertising ID, your approximate location from your IP address, and information about the ad and your device. It uses them for advertising and analytics, under <a href="https://policies.google.com/privacy">Google's privacy policy</a>. Where the law requires it, you are asked for consent first. You can reset or delete your advertising ID in your phone's settings.</p>
 <p><strong>Crash reports.</strong> If the app crashes, a report goes to Sentry, our error-tracking service. It holds the error, the app version and the phone model, and never what you typed. You can turn crash reports off in <strong>Settings</strong>.</p>
 <p><strong>Country and security.</strong> Our network provider (Cloudflare) tells our server which country you are connecting from. We use it to show the right prices and payment methods. Your app may also tell us your phone network's and SIM card's country. For security, we record the IP address used for sign-in codes (deleted 24 hours after the code expires) and for each sign-in session (deleted 30 days after the session ends).</p>
 <h2>Who processes your data for us</h2>
@@ -99,9 +101,7 @@
 <p>If we change this policy, we will update the date above, and tell you in the app for important changes.</p>
 <h2>Contact</h2>
 <p>[Your name or business name], [postal address], {{contact}}.</p>
-<footer>
-<a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/delete-account">Delete your account</a>
-</footer>
 </main>
+{{footer}}
 </body>
 </html>

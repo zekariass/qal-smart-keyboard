@@ -49,8 +49,9 @@ final class ApiPaths {
 
 	static final RequestMatcher PARTNER = PATHS.matcher("/partner/v1/**");
 
-	static final RequestMatcher PUBLIC_PAGES = new OrRequestMatcher(List.of(get("/"), get("/privacy"), get("/terms"),
-			get("/delete-account"), get("/assets/site.css"), get("/assets/delete-account.js")));
+	static final RequestMatcher PUBLIC_PAGES = new OrRequestMatcher(List.of(get("/"), get("/support"), get("/privacy"),
+			get("/terms"), get("/delete-account"), get("/assets/site.css"), get("/assets/favicon.svg"),
+			get("/assets/delete-account.js")));
 
 	private ApiPaths() {
 	}

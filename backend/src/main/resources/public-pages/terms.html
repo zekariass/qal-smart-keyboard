@@ -3,13 +3,14 @@
   Zekey terms of use, served at https://<your domain>/terms.
 
   HOW TO EDIT
-  - Replace the text from <h1> down to (not including) <footer> with the real terms. Plain HTML: <h2> for headings,
+  - Replace the text from <h1> down to (not including) </main> with the real terms. Plain HTML: <h2> for headings,
     <p> for paragraphs, <ul><li> for lists, <a href="..."> for links.
   - Write & as &amp; and < as &lt;. Save the file as UTF-8 (Amharic, Tigrinya and Arabic text is fine; for a whole
     page in Arabic put dir="rtl" on <html> and change lang).
   - No <script>, no <style> and no style="..." attributes: the page's security policy blocks them. The look comes
     from site.css in this folder.
-  - Two placeholders are filled in by the server: {{contact}} (a link to the contact e-mail, set by
+  - {{header}} and {{footer}} are the site-wide header and footer (site-header.html, site-footer.html): keep them.
+    Two other placeholders are filled in by the server: {{contact}} (a link to the contact e-mail, set by
     QAL_PUBLIC_CONTACT_EMAIL) and {{deletionWindow}} (the deletion waiting time, "14 days"). Any other word in double
     braces stops the server at start-up, so a typo never reaches users. Comments like this one are removed before
     the page is sent.
@@ -20,18 +21,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Terms of use - Zekey</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
-<header class="site"><div>Zekey</div></header>
-<main>
+{{header}}
+<main id="main" class="doc">
 <h1>Terms of use</h1>
 <p>Last updated: [date you publish it]</p>
 <p>These terms are an agreement between you and [your name or business name], [city, country] ("we"), the provider of Zekey Smart Keyboard ("Zekey"). By using Zekey you accept them. If you do not accept them, please don't use Zekey.</p>
 <h2>1. Who can use Zekey</h2>
 <p>You must be at least 13 years old, or the age of digital consent where you live if that is higher. If you make an account, keep your sign-in details safe: you are responsible for what is done with your account.</p>
 <h2>2. What Zekey offers</h2>
-<p>Zekey is a keyboard for Amharic, Tigrinya, Afaan Oromoo, English and other languages, with a companion app. Some features are free. Others need AI credits, a subscription, or watching a rewarded ad (for some themes). What each plan includes is shown in the app before you pay. We may add, change or remove features. If we remove a paid feature you have already paid for, we will offer a fair remedy, such as a partial refund or credits.</p>
+<p>Zekey is a keyboard for Amharic, Tigrinya, Afaan Oromoo, English and other languages, with a companion app. Some features are free. Others need AI credits, a subscription, or watching a rewarded ad (for some themes and for extra AI credits, where offered). What each plan includes is shown in the app before you pay. We may add, change or remove features. If we remove a paid feature you have already paid for, we will offer a fair remedy, such as a partial refund or credits.</p>
 <h2>3. AI features</h2>
 <ul>
 <li>AI tools produce text automatically. It may be wrong, incomplete or unsuitable. <strong>Check it before you send or rely on it</strong>, especially for legal, medical, financial or other important matters.</li>
@@ -69,9 +71,7 @@
 <p>These terms are governed by the laws of [country], and disputes go to the courts of [city, country]. This does not take away the protection of the law of the country where you live, if that law gives you more rights.</p>
 <h2>12. Contact</h2>
 <p>[Your name or business name], [postal address], {{contact}}.</p>
-<footer>
-<a href="/privacy">Privacy policy</a><a href="/terms">Terms of use</a><a href="/delete-account">Delete your account</a>
-</footer>
 </main>
+{{footer}}
 </body>
 </html>
