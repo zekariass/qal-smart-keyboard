@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The free limit on saved passwords (the server sets the number). -->
+    <string name="pm_limit_used">ጥቅም ላይ የዋሉ ነጻ የይለፍ ቃሎች፦ %1$d ከ%2$d</string>
+    <string name="pm_limit_unlimited">ላልተገደቡ የይለፍ ቃሎች ፕሪሚየም ያግኙ</string>
+    <string name="pm_limit_title">ተጨማሪ ለማስቀመጥ ፕሪሚየም ያግኙ</string>
+    <string name="pm_limit_body">የነጻ ገደብ፦ %1$d። መግቢያዎችም የተጠበቁ ማስታወሻዎችም ይቆጠራሉ። ያስቀመጡት ሁሉ እዚሁ ይቆያል፤ አሁንም ሊጠቀሙበት፣ ሊያስተካክሉት ወይም ሊሰርዙት ይችላሉ።</string>
+    <string name="pm_limit_action">ፕሪሚየምን ይመልከቱ</string>
+    <string name="pm_err_limit">ነጻ የይለፍ ቃሎችዎ አልቀዋል። ተጨማሪ ለማስቀመጥ በZekey መተግበሪያ ውስጥ ፕሪሚየም ያግኙ።</string>
+    <string name="pm_limit_room">በነጻ እቅዱ የቀረው ቦታ፦ %1$d። የተቀሩት አይገቡም።</string>
+    <string name="pm_limit_left_out">የነጻ ገደቡ ስለሞላ ያልገቡ፦ %1$d</string>
+    <string name="pm_sync_reason_limit">ከነጻ ገደቡ በላይ ነው። ፕሪሚየም እስኪያገኙ ወይም ሌላ ግቤት እስኪሰርዙ ድረስ በዚህ ስልክ ላይ ብቻ ይቆያል።</string>
+    <string name="pw_benefit_unlimited_passwords_title">ያልተገደበ የተቀመጡ የይለፍ ቃሎች</string>
+</resources>

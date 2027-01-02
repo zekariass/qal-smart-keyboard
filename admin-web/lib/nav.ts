@@ -1,4 +1,4 @@
-import { Gift, LayoutDashboard, Megaphone, Package, Palette, ScrollText, Sparkles, Users, CreditCard, UserRoundPlus, type LucideIcon } from "lucide-react";
+import { Gift, LayoutDashboard, Megaphone, Package, Palette, ScrollText, Sparkles, Users, CreditCard, UserRoundPlus, KeyRound, type LucideIcon } from "lucide-react";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; planned?: string };
 export type NavGroup = { title: string; items: NavItem[] };
@@ -19,6 +19,8 @@ export const navigation: NavGroup[] = [
       { href: "/packs", label: "Language packs", icon: Package },
       { href: "/billing", label: "Billing catalogue", icon: CreditCard },
       { href: "/guest-trial", label: "Guest trial", icon: UserRoundPlus },
+      { href: "/password-vault", label: "Password vault", icon: KeyRound },
+      { href: "/users", label: "Users", icon: Users },
     ],
   },
   { title: "Governance", items: [{ href: "/audit", label: "Audit log", icon: ScrollText }] },
@@ -26,7 +28,6 @@ export const navigation: NavGroup[] = [
     title: "Planned",
     items: [
       { href: "/ai", label: "AI operations", icon: Sparkles, planned: "Coming later: switch AI providers off in an emergency, change routing and budgets. The backend endpoints for this do not exist yet (plan step H3.6e)." },
-      { href: "/users", label: "User lookup", icon: Users, planned: "Coming later: look up a user account for support — without ever seeing their typed content. The backend endpoints for this do not exist yet (plan step H3.6f)." },
     ],
   },
 ];

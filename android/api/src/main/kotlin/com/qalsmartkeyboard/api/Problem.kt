@@ -104,4 +104,7 @@ object ProblemCodes {
 
     /** 503: the password-manager product switch is off (never a 404: a missing vault must stay distinguishable). */
     const val PASSWORD_MANAGER_DISABLED = "PASSWORD_MANAGER_DISABLED"
+
+    /** 403: the vault holds as many entries as the plan allows; only adding is refused. */
+    const val PASSWORD_LIMIT_REACHED = "PASSWORD_LIMIT_REACHED"
 }

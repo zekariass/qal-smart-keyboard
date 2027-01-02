@@ -4490,6 +4490,145 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  # ---------------------------------------------------------------- Password vault limit (admin)
+  /admin/v1/password-manager/settings:
+    get:
+      tags: [Admin]
+      operationId: getPasswordVaultSettings
+      summary: The free limit on saved passwords (admin)
+      description: |
+        How many password vault entries (logins and secure notes alike) an account without Premium
+        may hold. Permission `billing:read`.
+      x-internal: true
+      responses:
+        '200':
+          description: The password vault settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasswordVaultSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Admin]
+      operationId: replacePasswordVaultSettings
+      summary: Change the free limit on saved passwords (admin)
+      description: |
+        `expectedRevision` is the revision last read; a stale one is 409 `REVISION_CONFLICT` with
+        `currentRevision`. Applies to the next entry added: entries over a lowered limit stay
+        readable, editable and deletable. Permission `prices:edit`; audited as
+        `PASSWORD_VAULT_SETTINGS_UPDATE` with the limit before and after.
+      x-internal: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PasswordVaultSettingsUpdate' }
+      responses:
+        '200':
+          description: The password vault settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PasswordVaultSettings' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Users (admin)
+  /admin/v1/users/search:
+    post:
+      tags: [Admin]
+      operationId: searchAdminUsers
+      summary: Find accounts by email, phone number or id (admin)
+      description: |
+        Registered accounts whose email address or phone number starts with `query` (an Ethiopian
+        number may be typed as 09... or 07...), or the one account with that id; the newest 20.
+        Account data only, never anything a user typed or saved. A POST, so that the query never
+        appears in a URL. Permission `users:read_limited`.
+      x-internal: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminUserSearch' }
+      responses:
+        '200':
+          description: The matching accounts.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/v1/users/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [Admin]
+      operationId: getAdminUser
+      summary: One account with its plan and subscriptions (admin)
+      description: Permission `users:read_limited`.
+      x-internal: true
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/v1/users/{userId}/premium:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Admin]
+      operationId: grantAdminPremium
+      summary: Give an account Premium until a date (admin)
+      description: |
+        Creates the account's admin grant or moves the end of the one it has. Paid and store
+        subscriptions are not changed. Active registered accounts only. Permission
+        `subscriptions:grant`; audited as `USER_PREMIUM_GRANT`.
+      x-internal: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminPremiumGrant' }
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Admin]
+      operationId: revokeAdminPremium
+      summary: Remove Premium given by an admin (admin)
+      description: |
+        Ends the account's admin grant at once; does nothing when it has none. Paid and store
+        subscriptions are not changed. Permission `subscriptions:grant`; audited as
+        `USER_PREMIUM_REVOKE`.
+      x-internal: true
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ---------------------------------------------------------------- Data key re-wrap (admin)
   /admin/v1/data-keys/wrapping:
     get:
@@ -4907,6 +5046,10 @@ paths:
         - "PasswordVault"
       operationId: "mutatePasswordVaultEntries"
       summary: "Atomically upsert/tombstone encrypted entries"
+      description: |
+        A batch that leaves the vault with more entries than before and over the account's `entryLimit` is refused
+        as a whole with 403 `PASSWORD_LIMIT_REACHED` (extensions `entryLimit` and `entryCount`, the count before
+        the batch). Edits and deletions are never refused for that reason.
       responses:
         '200':
           description: "Atomically upsert/tombstone encrypted entries"
@@ -6238,6 +6381,16 @@ components:
           description: |
             Counter of key-material replacements; send it back as expectedCryptoRevision. This server always returns
             it; it is optional so that clients also accept metadata without it.
+        entryCount:
+          type: "integer"
+          minimum: 0
+          description: "Entries of the vault that are not deleted"
+        entryLimit:
+          type: "integer"
+          minimum: 0
+          description: |
+            The most entries this account may hold (logins and secure notes alike); absent for no limit (Premium).
+            An account over its limit keeps every entry and may read, edit and delete them, but not add more.
         createdAt:
           type: "string"
           format: "date-time"
@@ -6751,6 +6904,7 @@ components:
         - CUSTOM_GLOSSARY
         - ON_DEVICE_AI_MODELS
         - PREMIUM_THEMES
+        - PASSWORD_VAULT_UNLIMITED
         - FORMAT_TEXT
         - AI_CHAT
         - SOCIAL_POST
@@ -6911,7 +7065,7 @@ components:
             STORE_PURCHASE_INVALID, STORE_PURCHASE_ALREADY_LINKED, SUBSCRIPTION_NOT_RENEWABLE,
             SEAT_UNAVAILABLE, API_KEY_INVALID, API_SCOPE_MISSING, WEBHOOK_SIGNATURE_INVALID,
             APP_VERSION_UNSUPPORTED, PACK_REJECTED, PUBLICATION_CONFLICT, SYNC_CURSOR_EXPIRED, APPROVAL_REQUIRED, ADVERTISING_DISABLED, REWARD_LIMIT_REACHED, REWARD_SESSION_INVALID,
-            THEME_UNAVAILABLE, BACKUP_ITEM_TOO_LARGE, BACKUP_QUOTA_EXCEEDED, PASSWORD_MANAGER_DISABLED,
+            THEME_UNAVAILABLE, BACKUP_ITEM_TOO_LARGE, BACKUP_QUOTA_EXCEEDED, PASSWORD_LIMIT_REACHED, PASSWORD_MANAGER_DISABLED,
             INTERNAL_ERROR.
           pattern: '^[A-Z][A-Z0-9_]*$'
         correlationId: { type: string, maxLength: 100 }
@@ -8885,7 +9039,7 @@ components:
           type: array
           items:
             type: string
-            enum: [MONTHLY_AI_ALLOWANCES, ALL_AI_FEATURES, PREMIUM_THEMES, VOICE_AND_REALTIME_ALLOWANCES, AD_FREE, EARLY_ACCESS]
+            enum: [MONTHLY_AI_ALLOWANCES, ALL_AI_FEATURES, PREMIUM_THEMES, UNLIMITED_PASSWORDS, VOICE_AND_REALTIME_ALLOWANCES, AD_FREE, EARLY_ACCESS]
     PromotionValidateRequest:
       type: object
       required: [code, productCode, billingPeriod, marketCountry, salesChannel]
@@ -9354,6 +9508,81 @@ components:
         basicDailyCredits: { type: number, minimum: 0, maximum: 1000 }
         basicGuestsPerConnectionPerDay: { type: integer, minimum: 1, maximum: 100000 }
         dailyPoolCredits: { type: number, minimum: 0, maximum: 10000000 }
+
+    # ------------------------------------------------------------ password vault limit and users (admin)
+    PasswordVaultSettings:
+      type: object
+      required: [freeEntryLimit, revision]
+      properties:
+        freeEntryLimit:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: Password vault entries an account without Premium may hold; 0 means none.
+        revision: { type: integer, minimum: 1 }
+        updatedAt: { type: string, format: date-time }
+    PasswordVaultSettingsUpdate:
+      type: object
+      required: [expectedRevision, freeEntryLimit]
+      properties:
+        expectedRevision: { type: integer, minimum: 0 }
+        freeEntryLimit: { type: integer, minimum: 0, maximum: 100000 }
+    AdminUserSearch:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, minLength: 3, maxLength: 320, description: 'Start of an email address or phone number, or a whole user id.' }
+    AdminUserList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/AdminUser' }
+    AdminUser:
+      type: object
+      required: [userId, accountType, accountStatus, createdAt]
+      properties:
+        userId: { type: string, format: uuid }
+        accountType: { type: string, enum: [REGISTERED, GUEST] }
+        accountStatus: { type: string, enum: [PENDING, ACTIVE, SUSPENDED, DELETION_PENDING, DELETED, MERGED] }
+        email: { type: string, maxLength: 320 }
+        phone: { type: string, maxLength: 16 }
+        displayName: { type: string, maxLength: 120 }
+        createdAt: { type: string, format: date-time }
+        lastLoginAt: { type: string, format: date-time }
+        planCode: { type: string, description: The plan in force; absent for an account that may not use any (suspended, being deleted). }
+        planSource: { type: string, description: 'Where the plan comes from, e.g. SUBSCRIPTION, STORE_PURCHASE or DEFAULT.' }
+        planUntil: { type: string, format: date-time, description: End of the plan in force; absent when it has none. }
+    AdminUserDetail:
+      type: object
+      required: [user, subscriptions]
+      properties:
+        user: { $ref: '#/components/schemas/AdminUser' }
+        grantedPremiumUntil: { type: string, format: date-time, description: End of the Premium an admin gave; absent without one. }
+        subscriptions:
+          type: array
+          maxItems: 50
+          description: Newest first, ended ones included.
+          items: { $ref: '#/components/schemas/AdminUserSubscription' }
+    AdminUserSubscription:
+      type: object
+      required: [subscriptionId, planCode, source, status, createdAt]
+      properties:
+        subscriptionId: { type: string, format: uuid }
+        planCode: { type: string }
+        source: { type: string, enum: [PAYMENT, STORE, ADMIN_GRANT, PROMOTION, PARTNER] }
+        status: { type: string }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+    AdminPremiumGrant:
+      type: object
+      required: [until, reason]
+      properties:
+        until: { type: string, format: date-time, description: 'In the future, at most 10 years ahead.' }
+        reason: { type: string, enum: [STORE_REVIEW, TESTER, SUPPORT, GIFT, OTHER] }
 
     # ------------------------------------------------------------ data key re-wrap (admin)
     DataKeyWrapping:

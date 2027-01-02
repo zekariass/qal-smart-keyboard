@@ -26,10 +26,21 @@ final class PasswordManagerDtos {
 			Long expectedRevision, Long expectedCryptoRevision) {
 	}
 
+	/**
+	 * {@code entryCount}: entries that are not deleted. {@code entryLimit}: the most the account may hold, absent for no
+	 * limit (Premium).
+	 */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
 	public record PasswordVaultMetadata(UUID vaultId, String status, String kdfAlgorithm, Integer kdfVersion, String kdfSalt,
 			KdfParameters kdfParameters, String wrappedDekNonce, String wrappedDekCiphertext,
 			String recoveryWrappedDekNonce, String recoveryWrappedDekCiphertext, Integer cryptoVersion, Long revision,
-			Instant createdAt, Instant updatedAt, Long cryptoRevision) {
+			Instant createdAt, Instant updatedAt, Long cryptoRevision, Integer entryCount, Integer entryLimit) {
+
+		PasswordVaultMetadata withEntries(int count, Integer limit) {
+			return new PasswordVaultMetadata(vaultId, status, kdfAlgorithm, kdfVersion, kdfSalt, kdfParameters,
+					wrappedDekNonce, wrappedDekCiphertext, recoveryWrappedDekNonce, recoveryWrappedDekCiphertext,
+					cryptoVersion, revision, createdAt, updatedAt, cryptoRevision, count, limit);
+		}
 	}
 
 	@JsonInclude(JsonInclude.Include.NON_NULL)

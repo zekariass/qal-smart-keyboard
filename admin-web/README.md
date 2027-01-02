@@ -78,9 +78,12 @@ Tokens are signed with an ephemeral key in dev, so restarting the backend ends e
 | `/themes` | Catalogue, manifest editor with live preview, rewarded access | `/admin/v1/themes*` |
 | `/packs` | Upload, stage, approve, publish and retire packs; datasets; signing keys | `/admin/v1/language-*`, `/pack-signer`, `/resource-signing-keys` |
 | `/billing` | Products and prices, market offerings, provider routes | `/admin/v1/billing/*` |
+| `/guest-trial` | Free AI credits for guests and their daily pool | `/admin/v1/guest-trial/settings` |
+| `/password-vault` | How many passwords an account without Premium can save | `/admin/v1/password-manager/settings` |
+| `/users` | Find an account, see its plan, give or remove Premium by hand | `/admin/v1/users/*` |
 | `/audit` | Monetisation audit events | `/admin/v1/monetization/audit-events` |
 
-Not built yet (they need backend endpoints first, see the plan): AI operations and kill switches (H3.6e), user lookup (H3.6f), a cross-domain audit viewer (H3.6g).
+Not built yet (they need backend endpoints first, see the plan): AI operations and kill switches (H3.6e), a cross-domain audit viewer (H3.6g).
 
 The backend has no list endpoint for language resources, so `/packs` opens a resource by id and remembers the ones you touched in this tab.
 

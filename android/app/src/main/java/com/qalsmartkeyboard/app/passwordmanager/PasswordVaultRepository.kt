@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import com.qalsmartkeyboard.api.ApiError
+import com.qalsmartkeyboard.api.ProblemCodes
 import com.qalsmartkeyboard.api.ProblemDetails
 import com.qalsmartkeyboard.api.SignedOutReason
 import com.qalsmartkeyboard.api.apiCall
@@ -1190,8 +1191,9 @@ class PasswordVaultRepository(
             val result = unlockWithMetadata(metadata, masterPassword, owner)
             if (result == UnlockResult.Success && carried.isNotEmpty()) {
                 syncOnce(rethrow = false) // pull the account vault first, so identical entries are recognised
-                importInternal(carried, skipIdentical = true)
-                old?.let { o -> withContext(Dispatchers.IO) { store.clearSetAside(o.vaultId.toString()) } }
+                val imported = importInternal(carried, skipIdentical = true)
+                // What did not fit in the free plan stays in the kept copy, for [importOrphanedVault] later.
+                if (imported.overLimitCount == 0) old?.let { o -> withContext(Dispatchers.IO) { store.clearSetAside(o.vaultId.toString()) } }
             }
             result
         }
@@ -1210,7 +1212,8 @@ class PasswordVaultRepository(
 
     /**
      * Imports the entries of every preserved snapshot ([hasOrphanedVault]) that [oldMasterPassword] opens into the open
-     * vault, skipping identical ones, then removes those snapshots; others (another password) stay for a later import.
+     * vault, skipping identical ones, then removes those snapshots; others (another password) stay for a later import,
+     * and so do all of them when the free limit left entries out ([ImportResult.overLimitCount]).
      * Zeroes [oldMasterPassword].
      * @throws AEADBadTagException the password opens none of them
      */
@@ -1232,7 +1235,7 @@ class PasswordVaultRepository(
             }
             if (opened.isEmpty()) throw AEADBadTagException("the password opens no preserved vault")
             val result = importInternal(payloads, skipIdentical = true)
-            withContext(Dispatchers.IO) { opened.forEach(store::clearSetAside) }
+            if (result.overLimitCount == 0) withContext(Dispatchers.IO) { opened.forEach(store::clearSetAside) }
             result
         }
     } finally {
@@ -1360,14 +1363,62 @@ class PasswordVaultRepository(
      *
      * @throws VaultEntryTooLargeException the payload exceeds [VaultLimits.MAX_PLAINTEXT_BYTES] (nothing stored)
      * @throws VaultReadOnlyException the server does not hold this vault ([VaultSyncState.readOnly])
+     * @throws VaultLimitReachedException a new entry, and the account may hold no more (changing an entry always works)
      */
     suspend fun saveEntry(payload: VaultEntryPayload, existingId: UUID? = null): UUID {
         val active = activeSession()
         requireWritable()
+        if (existingId == null) requireRoom(active)
         val id = existingId ?: UUID.randomUUID()
         mutex.withLock { saveLocked(active, payload, id) }
         requestSync()
         return id
+    }
+
+    /** Whether one more entry may be added. Asks the server when this device believes the vault is full (Premium may be new). */
+    suspend fun hasRoom(): Boolean = roomFor(activeSession(), 1) > 0
+
+    private suspend fun requireRoom(active: VaultSession) {
+        if (roomFor(active, 1) < 1) throw VaultLimitReachedException(readLocalIo()?.entryLimit ?: 0)
+    }
+
+    /**
+     * How many entries may still be added, for someone who wants to add [wanted]. Uses the limit the last sync saw and asks
+     * the server again only when that is not enough (or not known yet, for more than one entry). Without an answer the known
+     * limit counts; a limit never heard of does not stop anyone, because the server has the last word at the upload.
+     */
+    private suspend fun roomFor(active: VaultSession, wanted: Int): Int {
+        fun room(local: LocalVaultFile?): Int? {
+            val limit = local?.takeIf { it.vaultId == active.vaultId.toString() }?.entryLimit ?: return null
+            return if (limit == LocalVaultFile.UNLIMITED_ENTRIES) limit else (limit - local.entries.count { !it.deleted }).coerceAtLeast(0)
+        }
+        val known = room(readLocalIo())
+        if (known != null && known >= wanted || known == null && wanted <= 1) return known ?: LocalVaultFile.UNLIMITED_ENTRIES
+        try {
+            val metadata = apiCall { vaultApi.getPasswordVault() }
+            if (metadata.vaultId == active.vaultId) storeEntryLimit(active.vaultId.toString(), metadata)
+        } catch (_: ApiError) {
+            // Offline or a server in trouble: what this device knows decides.
+        }
+        return room(readLocalIo()) ?: LocalVaultFile.UNLIMITED_ENTRIES
+    }
+
+    /** Keeps the limit from [metadata]; when it leaves room, entries refused only for the limit go back into the queue. */
+    private suspend fun storeEntryLimit(vaultId: String, metadata: PasswordVaultMetadata) {
+        val limit = metadata.entryLimit ?: LocalVaultFile.UNLIMITED_ENTRIES
+        val room = if (limit == LocalVaultFile.UNLIMITED_ENTRIES) limit else (limit - (metadata.entryCount ?: 0)).coerceAtLeast(0)
+        mutex.withLock {
+            withContext(Dispatchers.IO) {
+                val local = readLocal()?.takeIf { it.vaultId == vaultId } ?: return@withContext
+                val back = local.rejectedUploads.filter { it.reason == ProblemCodes.PASSWORD_LIMIT_REACHED }.take(room)
+                if (local.entryLimit == limit && back.isEmpty()) return@withContext
+                writeLocal(local.copy(
+                    entryLimit = limit,
+                    pendingUploads = local.pendingUploads + back.map { it.entry },
+                    rejectedUploads = local.rejectedUploads - back.toSet(),
+                ))
+            }
+        }
     }
 
     private suspend fun saveLocked(active: VaultSession, payload: VaultEntryPayload, id: UUID) = withContext(Dispatchers.Default) {
@@ -1445,10 +1496,12 @@ class PasswordVaultRepository(
     /**
      * Restores a recently deleted entry under its own id (or as a copy with a new id when a live entry with that id
      * exists again) and queues the upload. Returns the id it was restored under.
+     * @throws VaultLimitReachedException the account may hold no more entries; it stays in "Recently deleted"
      */
     suspend fun restoreDeleted(id: UUID): UUID {
         val active = activeSession()
         requireWritable()
+        requireRoom(active)
         val restored = mutex.withLock {
             val local = requireLocal(active)
             val deleted = local.recentlyDeleted.firstOrNull { it.entryId == id.toString() } ?: throw NoSuchElementException("not recently deleted")
@@ -1469,7 +1522,8 @@ class PasswordVaultRepository(
 
     /**
      * Encrypts many entries with new ids in one snapshot write (R3 import) and queues them; the background sync uploads
-     * them in chunks. Oversized payloads are skipped and reported by position. [keepTimestamps] keeps each entry's own
+     * them in chunks. Oversized payloads are skipped and reported by position; when the account may not hold them all
+     * ([VaultSyncState.entryLimit]), the first ones that fit are stored and the rest are counted. [keepTimestamps] keeps each entry's own
      * `updatedAt` (restoring a Zekey export); otherwise it is the time of the import. `createdAt` is kept when set.
      */
     suspend fun importEntries(payloads: List<VaultEntryPayload>, keepTimestamps: Boolean = false): ImportResult {
@@ -1481,7 +1535,9 @@ class PasswordVaultRepository(
     private suspend fun importInternal(payloads: List<VaultEntryPayload>, skipIdentical: Boolean, keepTimestamps: Boolean = false): ImportResult {
         val active = activeSession()
         val existing = if (skipIdentical) entries().map { identityOf(it.payload) }.toHashSet() else HashSet()
+        val room = roomFor(active, payloads.size)
         val tooLarge = ArrayList<Int>()
+        var overLimit = 0
         val ids = ArrayList<UUID>()
         val rows = withContext(Dispatchers.Default) {
             val now = clock()
@@ -1493,6 +1549,10 @@ class PasswordVaultRepository(
                 )
                 if (VaultSession.encodedPayloadBytes(final) > VaultLimits.MAX_PLAINTEXT_BYTES) {
                     tooLarge += index
+                    return@mapIndexedNotNull null
+                }
+                if (ids.size >= room) {
+                    overLimit++
                     return@mapIndexedNotNull null
                 }
                 val id = UUID.randomUUID()
@@ -1510,7 +1570,7 @@ class PasswordVaultRepository(
             }
             requestSync()
         }
-        return ImportResult(ids, tooLarge)
+        return ImportResult(ids, tooLarge, overLimit)
     }
 
     /**
@@ -1676,6 +1736,7 @@ class PasswordVaultRepository(
         }
         syncStateFlow.update { it.copy(serverVault = ServerVaultStatus.OK) }
         markServerVaultLost(vaultId, false)
+        storeEntryLimit(vaultId, first)
         var deferred: Exception? = null
         // A recovery wrap confirmed here goes up first (or is dropped for a newer one); then the key material is compared.
         val metadata = try {
@@ -1739,7 +1800,8 @@ class PasswordVaultRepository(
      * kept as a separate copy (a stale local delete yields to the newer edit), and the queue is uploaded again. While
      * locked, conflicting rows wait for the next unlocked sync and the others go up; a conflicting row is never sent. A
      * batch refused as invalid (400) is re-sent row by row and every row the server refuses is set aside
-     * ([LocalVaultFile.rejectedUploads]).
+     * ([LocalVaultFile.rejectedUploads]). So is a batch over the free limit: what fits goes up, the rest is set aside until
+     * there is room ([storeEntryLimit]). Deletions go first, because they make room.
      */
     private suspend fun uploadAll(active: VaultSession?, vaultId: String) {
         if (active != null) resolveConflicts(active, vaultId)
@@ -1747,7 +1809,7 @@ class PasswordVaultRepository(
         while (true) {
             val local = readLocalIo()?.takeIf { it.vaultId == vaultId } ?: return
             val blocked = conflictingIds(local)
-            val rows = local.pendingUploads.filter { it.entryId !in blocked }.take(UPLOAD_BATCH)
+            val rows = local.pendingUploads.filter { it.entryId !in blocked }.sortedByDescending { it.deleted }.take(UPLOAD_BATCH)
             if (rows.isEmpty()) return
             val result = try {
                 sendBatch(rows)
@@ -1767,6 +1829,10 @@ class PasswordVaultRepository(
                     }
                     400 -> {
                         if (!sendOneByOne(rows, vaultId)) throw e
+                        continue
+                    }
+                    403 -> {
+                        if (e.code != ProblemCodes.PASSWORD_LIMIT_REACHED || !sendOneByOne(rows, vaultId)) throw e
                         continue
                     }
                     else -> throw e
@@ -1793,6 +1859,11 @@ class PasswordVaultRepository(
                     when (e.status) {
                         400 -> {
                             reject(vaultId, current, reasonOf(e))
+                            progress = true
+                        }
+                        403 -> {
+                            if (e.code != ProblemCodes.PASSWORD_LIMIT_REACHED) throw e
+                            reject(vaultId, current, e.code)
                             progress = true
                         }
                         409 -> if (attempt == 0 && current.revision > 0 && currentRevisionOf(e) == 0L) {
@@ -2209,6 +2280,7 @@ class PasswordVaultRepository(
             it.copy(
                 pendingCount = local?.pendingUploads?.size ?: 0,
                 pendingIds = local?.pendingUploads.orEmpty().mapNotNull { r -> runCatching { UUID.fromString(r.entryId) }.getOrNull() }.toSet(),
+                entryLimit = local?.entryLimit?.takeIf { l -> l != LocalVaultFile.UNLIMITED_ENTRIES },
                 rejected = local?.rejectedUploads.orEmpty().map { r -> RejectedEntry(UUID.fromString(r.entry.entryId), r.reason, r.rejectedAt) },
             )
         }

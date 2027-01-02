@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The free limit on saved passwords (the server sets the number). -->
+    <string name="pm_limit_used">Free passwords used: %1$d of %2$d</string>
+    <string name="pm_limit_unlimited">Get Premium for unlimited passwords</string>
+    <string name="pm_limit_title">Get Premium to save more</string>
+    <string name="pm_limit_body">Free limit: %1$d. Logins and secure notes both count. Everything you already saved stays here, and you can still use, edit or delete it.</string>
+    <string name="pm_limit_action">See Premium</string>
+    <string name="pm_err_limit">Your free passwords are used up. Get Premium in the Zekey app to save more.</string>
+    <string name="pm_limit_room">Room left in the free plan: %1$d. The rest will be left out.</string>
+    <string name="pm_limit_left_out">Left out because the free limit is reached: %1$d</string>
+    <string name="pm_sync_reason_limit">Over the free limit. It stays on this phone only, until you get Premium or delete another entry.</string>
+    <string name="pw_benefit_unlimited_passwords_title">Unlimited saved passwords</string>
+</resources>

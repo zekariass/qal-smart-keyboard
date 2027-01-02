@@ -46,6 +46,7 @@ internal object VaultMessages {
         e is CryptoRevisionConflictException -> R.string.pm_err_crypto_conflict
         e is RecoveryKeyMismatchException -> R.string.pm_err_recovery_mismatch
         e is VaultReadOnlyException -> R.string.pm_ro_save_blocked
+        e is VaultLimitReachedException -> R.string.pm_err_limit
         e is VaultEntryTooLargeException -> R.string.pm_err_entry_too_large
         e is ImportException -> forImport(e.reason)
         e is PasswordVaultRepository.UnsupportedVaultParametersException -> R.string.pm_err_unsupported_params
@@ -92,6 +93,7 @@ internal object VaultMessages {
     /** Why the server refused an entry; [reason] is the repository's `field:CODE` or problem code. */
     @StringRes
     fun forRejection(reason: String): Int = when {
+        reason == ProblemCodes.PASSWORD_LIMIT_REACHED -> R.string.pm_sync_reason_limit
         reason.startsWith("ciphertext") || reason.contains("TOO_LARGE", ignoreCase = true) -> R.string.pm_sync_reason_too_large
         else -> R.string.pm_sync_reason_refused
     }

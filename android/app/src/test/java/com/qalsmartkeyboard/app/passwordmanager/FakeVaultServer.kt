@@ -35,6 +35,8 @@ import java.util.UUID
  * - soft delete (404 afterwards); creating the same id again reactivates it with the entry rows it held, the revision
  *   continuing, a new `createdAt` and the device rows kept (a revocation stays final); [purge] removes it for good;
  * - device registration that refuses revoked devices (403);
+ * - [entryLimit]: a batch that ends with more live entries than before and over the limit is refused as a whole (403
+ *   PASSWORD_LIMIT_REACHED); the metadata carries `entryCount` and, when there is a limit, `entryLimit`;
  * - [offline] makes every call fail at the transport level; [failure] makes every vault call answer like an unwell or
  *   switched-off server.
  */
@@ -70,6 +72,8 @@ class FakeVaultServer {
     @Volatile var offline = false
     @Volatile var failure: Failure? = null
     @Volatile var maxEntryBytes = 65536
+    /** The free limit on saved entries; null for Premium. */
+    @Volatile var entryLimit: Int? = null
     /** Plays a server from before the crypto revision: metadata has no `cryptoRevision`, so clients cannot send one. */
     @Volatile var omitCryptoRevision = false
     /** Entry ids of every mutation the server accepted, per user. */
@@ -219,6 +223,14 @@ class FakeVaultServer {
                 (delete && existing.deleted)
             if (!unchanged && base != existing.revision) return conflict(existing.revision)
         }
+        entryLimit?.let { limit ->
+            val before = vault.entries.values.filter { !it.deleted }.map { it.id }.toSet()
+            val after = before.toMutableSet()
+            for (m in mutations) if (m["deleted"]?.jsonPrimitive?.booleanOrNull == true) after -= m.str("entryId")!! else after += m.str("entryId")!!
+            if (after.size > before.size && after.size > limit) {
+                return problem(403, "PASSWORD_LIMIT_REACHED", ""","entryLimit":$limit,"entryCount":${before.size}""")
+            }
+        }
         val results = ArrayList<String>()
         for (m in mutations) {
             val id = m.str("entryId")!!
@@ -281,7 +293,9 @@ class FakeVaultServer {
     fun metadata(v: Vault): String {
         val c = v.crypto
         val cryptoRevisionField = if (omitCryptoRevision) "" else "\"cryptoRevision\":${v.cryptoRevision},"
+        val limitField = entryLimit?.let { "\"entryLimit\":$it," }.orEmpty()
         return """{"vaultId":"${v.id}","status":"ACTIVE","revision":${v.revision},$cryptoRevisionField""" +
+            """"entryCount":${v.entries.values.count { !it.deleted }},$limitField""" +
             """"createdAt":"${v.createdAt}","updatedAt":"$ts",""" +
             """"kdfAlgorithm":"ARGON2ID","kdfVersion":1,"kdfSalt":"${c.str("kdfSalt")}","kdfParameters":${c["kdfParameters"]},""" +
             """"wrappedDekNonce":"${c.str("wrappedDekNonce")}","wrappedDekCiphertext":"${c.str("wrappedDekCiphertext")}",""" +

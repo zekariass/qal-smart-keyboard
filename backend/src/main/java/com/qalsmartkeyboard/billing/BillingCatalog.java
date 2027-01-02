@@ -226,6 +226,7 @@ final class BillingCatalog {
 			if (monthlyAllowances) benefits.add("MONTHLY_AI_ALLOWANCES");
 			if (allFeatures) benefits.add("ALL_AI_FEATURES");
 			if (premiumThemes) benefits.add("PREMIUM_THEMES");
+			if (has(rows, "PASSWORD_VAULT_UNLIMITED")) benefits.add("UNLIMITED_PASSWORDS");
 			if (voice) benefits.add("VOICE_AND_REALTIME_ALLOWANCES");
 			if (has(rows, "AD_FREE")) benefits.add("AD_FREE");
 			if (has(rows, "EARLY_ACCESS")) benefits.add("EARLY_ACCESS");

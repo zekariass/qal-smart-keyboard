@@ -73,5 +73,7 @@ class VaultMessagesTest {
         assertEquals(all.size, all.toSet().size)
         assertEquals(R.string.pm_sync_reason_too_large, VaultMessages.forRejection("ciphertext:INVALID"))
         assertEquals(R.string.pm_sync_reason_refused, VaultMessages.forRejection("VALIDATION_FAILED"))
+        assertEquals(R.string.pm_sync_reason_limit, VaultMessages.forRejection("PASSWORD_LIMIT_REACHED"))
+        assertEquals(R.string.pm_err_limit, VaultMessages.forException(VaultLimitReachedException(3)))
     }
 }

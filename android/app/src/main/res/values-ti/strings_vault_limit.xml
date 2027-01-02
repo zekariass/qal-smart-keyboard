@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The free limit on saved passwords (the server sets the number). -->
+    <string name="pm_limit_used">ዝተጠቐምኩምሎም ነጻ መሕለፊ ቃላት፦ %1$d ካብ %2$d</string>
+    <string name="pm_limit_unlimited">ንዘይተገደበ መሕለፊ ቃላት ፕሪሚየም ርኸቡ</string>
+    <string name="pm_limit_title">ተወሳኺ ንምዕቃብ ፕሪሚየም ርኸቡ</string>
+    <string name="pm_limit_body">ነጻ ገደብ፦ %1$d። መእተዊታትን ዝሕለሉ ማስታወሻታትን ይቑጸሩ። ዝዓቀብኩምዎ ኩሉ ኣብዚ ይጸንሕ፤ ሕጂ\'ውን ክትጥቀሙሉ፣ ከተመሓይሽዎ ወይ ክትድምስስዎ ትኽእሉ።</string>
+    <string name="pm_limit_action">ፕሪሚየም ርኣዩ</string>
+    <string name="pm_err_limit">ነጻ መሕለፊ ቃላትኩም ተወዲኦም። ተወሳኺ ንምዕቃብ ኣብ መተግበሪ Zekey ፕሪሚየም ርኸቡ።</string>
+    <string name="pm_limit_room">ኣብ ነጻ መደብ ዝተረፈ ቦታ፦ %1$d። እቶም ዝተረፉ ኣይኣትዉን።</string>
+    <string name="pm_limit_left_out">ነጻ ገደብ ስለዝመልአ ዘይኣተዉ፦ %1$d</string>
+    <string name="pm_sync_reason_limit">ልዕሊ ነጻ ገደብ እዩ። ፕሪሚየም ክሳብ እትረኽቡ ወይ ካልእ ምእታው ክሳብ እትድምስሱ ኣብዚ ስልኪ ጥራይ ይጸንሕ።</string>
+    <string name="pw_benefit_unlimited_passwords_title">ዘይተገደበ ዝተዓቀቡ መሕለፊ ቃላት</string>
+</resources>

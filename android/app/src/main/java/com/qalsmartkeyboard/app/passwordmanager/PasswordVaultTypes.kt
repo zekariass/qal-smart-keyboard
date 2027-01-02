@@ -106,6 +106,8 @@ data class VaultSyncState(
      * newer key is the one that works (V1 H2). Shown until [PasswordVaultRepository.acknowledgeRecoveryKeyReplaced].
      */
     val recoveryKeyReplaced: Boolean = false,
+    /** The most entries this account may hold without Premium; null for no limit, or when the server has not said yet. */
+    val entryLimit: Int? = null,
 ) {
     /** Saving, deleting, importing and linking are refused while the server does not hold this vault. */
     val readOnly: Boolean get() = serverVault == ServerVaultStatus.MISSING || serverVault == ServerVaultStatus.OTHER_VAULT
@@ -123,8 +125,11 @@ sealed interface LinkTarget {
 /** An entry deleted here or by another device that can still be restored on this device. */
 data class DeletedEntryView(val id: UUID, val payload: VaultEntryPayload, val deletedAt: Long)
 
-/** Result of [PasswordVaultRepository.importEntries]: new entry ids, and the input positions refused as too large. */
-data class ImportResult(val importedIds: List<UUID>, val tooLargeIndexes: List<Int>)
+/**
+ * Result of [PasswordVaultRepository.importEntries]: new entry ids, the input positions refused as too large, and how many
+ * were left out because the account's [VaultSyncState.entryLimit] was reached.
+ */
+data class ImportResult(val importedIds: List<UUID>, val tooLargeIndexes: List<Int>, val overLimitCount: Int = 0)
 
 /** An editor draft opened with the vault key ([PasswordVaultRepository.openDraft]). */
 data class VaultDraft(val text: String, val savedAt: Long)
@@ -134,6 +139,12 @@ class VaultEntryTooLargeException(val bytes: Int) : IllegalArgumentException("va
 
 /** The server does not hold this vault ([VaultSyncState.readOnly]); nothing was changed. */
 class VaultReadOnlyException : IllegalStateException("the vault is read-only until it is restored to the account")
+
+/**
+ * The account holds as many entries as it may without Premium ([VaultSyncState.entryLimit]); nothing was added. Entries
+ * already in the vault can still be read, changed and deleted.
+ */
+class VaultLimitReachedException(val limit: Int) : IllegalStateException("the free limit on saved passwords is reached")
 
 /** Creating a vault would discard a local snapshot that still holds entries; pass `discardLocalEntries = true`. */
 class LocalVaultNotEmptyException : IllegalStateException("this device still holds entries of a vault")

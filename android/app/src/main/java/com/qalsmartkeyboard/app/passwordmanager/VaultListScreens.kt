@@ -80,6 +80,9 @@ import com.qalsmartkeyboard.ime.R as ImeR
 internal object VaultTestTags {
     /** The security card under the search field: it opens the Security screen. */
     const val SECURITY_CARD = "vault-security-card"
+
+    /** How many of the free passwords are used; it opens the plans. Not there for an account without a limit. */
+    const val LIMIT_CARD = "vault-limit-card"
 }
 
 // -----------------------------------------------------------------------------------------------
@@ -111,6 +114,8 @@ internal fun VaultDashboard(
     onLock: () -> Unit,
     onOpenSecurity: () -> Unit,
     onImport: (() -> Unit)? = null,
+    entryLimit: Int? = null,
+    onUpgrade: () -> Unit = {},
 ) {
     val resources = LocalResources.current
     val categoryName = { c: VaultEntryPayload.Category -> resources.getString(categoryLabel(c)) }
@@ -168,6 +173,9 @@ internal fun VaultDashboard(
                         )
                     }
                     item(key = "health") { SecurityCard(health, onOpenSecurity, Modifier.padding(top = 12.dp)) }
+                    if (entryLimit != null) {
+                        item(key = "limit") { LimitCard(entries.size, entryLimit, onUpgrade, Modifier.padding(top = 8.dp)) }
+                    }
                     item(key = "chips") { FilterChips(entries, state, Modifier.padding(top = 4.dp, bottom = 8.dp)) }
                     if (shown.isEmpty()) {
                         item(key = "none") {
@@ -215,6 +223,30 @@ private fun SecurityCard(health: VaultHealth, onClick: () -> Unit, modifier: Mod
                 Text(title, style = MaterialTheme.typography.titleSmall, color = VaultColors.TextPrimary)
                 // On the dark tints the grey second line would be just under 4.5:1 (VaultContrastTest), so it is the plain text colour.
                 Text(body, style = MaterialTheme.typography.bodyMedium, color = if (LocalVaultPalette.current.isDark) VaultColors.TextPrimary else VaultColors.TextSecondary)
+            }
+            Icon(ZekeyIcons.Chevron.painter(), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** "Free passwords used: 2 of 3", and the way to Premium. An account over a lowered limit sees its real count. */
+@Composable
+private fun LimitCard(used: Int, limit: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val full = used >= limit
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = VaultColors.Surface,
+        border = BorderStroke(1.dp, VaultColors.Border),
+        modifier = modifier.fillMaxWidth().testTag(VaultTestTags.LIMIT_CARD),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.pm_limit_used, used, limit), style = MaterialTheme.typography.titleSmall, color = VaultColors.TextPrimary)
+                Text(
+                    stringResource(if (full) R.string.pm_limit_title else R.string.pm_limit_unlimited),
+                    style = MaterialTheme.typography.bodyMedium, color = VaultColors.TextSecondary,
+                )
             }
             Icon(ZekeyIcons.Chevron.painter(), null, tint = VaultColors.TextSecondary, modifier = Modifier.size(20.dp))
         }

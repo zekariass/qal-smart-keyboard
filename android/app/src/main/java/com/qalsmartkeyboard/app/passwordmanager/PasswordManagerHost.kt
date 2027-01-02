@@ -117,6 +117,7 @@ private fun initialScreen(repository: PasswordVaultRepository): String = when {
  *
  * @param revealPrompt asks for the fingerprint or screen lock before a stored secret is shown once the vault has been open
  *   for more than five minutes (U5.2); null uses the system BiometricPrompt. Tests pass a fake.
+ * @param onUpgrade opens the plans screen, for someone who reached the free limit on saved passwords.
  */
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -126,6 +127,7 @@ fun PasswordManagerHost(
     onSignIn: () -> Unit,
     onBack: () -> Unit,
     revealPrompt: RevealPrompt? = null,
+    onUpgrade: () -> Unit = {},
 ) {
     val vm = activityViewModel { VaultViewModel() }
     val scope = vm.viewModelScope
@@ -152,6 +154,7 @@ fun PasswordManagerHost(
     var discardPrompt by remember { mutableStateOf<String?>(null) }
     var switchDialog by remember { mutableStateOf(false) }
     var reuploadDialog by remember { mutableStateOf(false) }
+    var limitDialog by remember { mutableStateOf(false) }
     var orphanAvailable by remember { mutableStateOf(false) }
     var startStatus by remember { mutableStateOf(StartStatus.CHECKING) }
     var startTick by remember { mutableIntStateOf(0) }
@@ -221,6 +224,8 @@ fun PasswordManagerHost(
                 action()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: VaultLimitReachedException) {
+                limitDialog = true
             } catch (e: Exception) {
                 if (VaultMessages.needsSignIn(e)) vm.needsSignIn = true else vm.error = VaultMessages.forException(e, creating)
             } finally {
@@ -358,6 +363,11 @@ fun PasswordManagerHost(
         vm.editingId = existing?.id
         vm.editor = EditorDraftState(existing)
         vm.go("add")
+    }
+
+    /** Opens an empty form, or the way to Premium when the free plan has no room: nobody types a password in vain. */
+    fun startAdding() {
+        if (!vm.busy) run { if (repository.hasRoom()) startEditor(null) else limitDialog = true }
     }
 
     /** Closes the form for good (saved or discarded): the sealed copy goes too. Editing returns to the entry, adding to the list. */
@@ -544,7 +554,7 @@ fun PasswordManagerHost(
         val result = repository.importEntries(plan.payloads(session.policy), keepTimestamps = format == ImportFormat.ZEKEY)
         plan.wipe()
         session.plan = null
-        session.done = ImportDone(result.importedIds.size, plan.preview.tooLargeCount + result.tooLargeIndexes.size, format)
+        session.done = ImportDone(result.importedIds.size, plan.preview.tooLargeCount + result.tooLargeIndexes.size, format, result.overLimitCount)
         session.stage = ImportSession.Stage.DONE
         reloadEntries()
     }
@@ -795,7 +805,7 @@ fun PasswordManagerHost(
             // A pill with the plus and "Add password". A plain FloatingActionButton with a Row (not the extended variant) so the text is
             // part of the button's own merged semantics and a screen reader announces it.
             if (screen == "dashboard" && !vm.needsSignIn && entries.isNotEmpty()) FloatingActionButton(
-                onClick = { startEditor(null) },
+                onClick = ::startAdding,
                 shape = CircleShape,
                 containerColor = VaultColors.Primary,
                 contentColor = Color.White,
@@ -1027,9 +1037,10 @@ fun PasswordManagerHost(
                                 onPolicy = { session.policy = it },
                                 onImport = { if (!vm.busy) run { finishImport(session) } },
                                 onBack = ::goBack,
+                                room = syncState.entryLimit?.let { (it - entries.size).coerceAtLeast(0) },
                             )
                         }
-                        ImportSession.Stage.DONE -> session.done?.let { done -> ImportDoneScreen(done, onDone = { closeImport() }) }
+                        ImportSession.Stage.DONE -> session.done?.let { done -> ImportDoneScreen(done, onDone = { closeImport() }, onUpgrade = onUpgrade) }
                     }
                 }
                 screen == "export" -> ExportScreen(
@@ -1115,10 +1126,12 @@ fun PasswordManagerHost(
                         run {
                             val result = repository.importOrphanedVault(password.toCharArray())
                             reloadEntries()
-                            orphanAvailable = false
+                            // What the free plan had no room for stays on this phone and is offered again.
+                            orphanAvailable = result.overLimitCount > 0
                             vm.go("dashboard")
                             notice(
                                 when {
+                                    result.overLimitCount > 0 -> resources.getString(R.string.pm_limit_left_out, result.overLimitCount)
                                     result.importedIds.isNotEmpty() -> resources.getQuantityString(R.plurals.pm_orphan_imported, result.importedIds.size, result.importedIds.size)
                                     result.tooLargeIndexes.isNotEmpty() -> resources.getQuantityString(R.plurals.pm_orphan_too_large, result.tooLargeIndexes.size, result.tooLargeIndexes.size)
                                     else -> resources.getString(R.string.pm_orphan_nothing_new)
@@ -1189,7 +1202,9 @@ fun PasswordManagerHost(
                         }
                     },
                     onOpen = { vm.editingId = it.id; vm.go("detail") },
-                    onAdd = { startEditor(null) },
+                    onAdd = ::startAdding,
+                    entryLimit = syncState.entryLimit,
+                    onUpgrade = onUpgrade,
                     onImport = { openImport("dashboard") },
                     onBack = ::goBack,
                     onLock = { vm.lockedByUser = true; repository.lock(); vm.go("unlock") },
@@ -1258,6 +1273,15 @@ fun PasswordManagerHost(
                 )
             }
             MasterPasswordRevealDialog(passwordReveal, onSubmit = { uiScope.launch { passwordReveal.submit() } })
+            if (limitDialog) {
+                VaultConfirmDialog(
+                    title = stringResource(R.string.pm_limit_title),
+                    body = stringResource(R.string.pm_limit_body, syncState.entryLimit ?: 0),
+                    confirmLabel = stringResource(R.string.pm_limit_action),
+                    onConfirm = { limitDialog = false; onUpgrade() },
+                    onDismiss = { limitDialog = false },
+                )
+            }
             if (reuploadDialog) {
                 VaultConfirmDialog(
                     title = stringResource(R.string.pm_key_changed_title),

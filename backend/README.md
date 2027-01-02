@@ -706,6 +706,18 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
   unknown/expired/replayed/foreign nonce or the wrong provider is `BASIC` (the device keeps `FAILED`, `UNSUPPORTED` or
   `NOT_CHECKED`). The only 403 `GUEST_NOT_ALLOWED` left is an installation that already has a guest (one guest per
   installation, no resume).
+- **Free limit on saved passwords** (table `password_vault_settings`, seeded with 3; admin console "Password vault",
+  `GET`/`PUT /admin/v1/password-manager/settings`, `billing:read` / `prices:edit`, audited
+  `PASSWORD_VAULT_SETTINGS_UPDATE`, 409 `REVISION_CONFLICT` on a stale `expectedRevision`). An account whose plan has the
+  feature `PASSWORD_VAULT_UNLIMITED` (Premium) has no limit. The server sees ciphertext only, so logins and secure notes
+  count alike. An upload batch that ends with more entries than before and over the limit is refused as a whole with 403
+  `PASSWORD_LIMIT_REACHED` (`entryLimit`, `entryCount`); editing, deleting and reading always work, so lowering the limit
+  or the end of Premium never locks or removes an entry. The vault metadata carries `entryCount` and `entryLimit` (absent
+  without a limit).
+- **Users and Premium by hand** (admin console "Users"): `POST /admin/v1/users/search`, `GET /admin/v1/users/{userId}`
+  (`users:read_limited`: SUPPORT, SUPER_ADMIN) and `PUT`/`DELETE /admin/v1/users/{userId}/premium`
+  (`subscriptions:grant`: SUPER_ADMIN), audited `USER_PREMIUM_GRANT` / `USER_PREMIUM_REVOKE`. A grant is a
+  `user_subscriptions` row with source `ADMIN_GRANT`; paid and store subscriptions are never changed.
 - **Guest trial numbers** (table `guest_trial_settings`, V43; admin console "Guest trial",
   `GET`/`PUT /admin/v1/guest-trial/settings`, `billing:read` / `prices:edit`, audited `GUEST_TRIAL_SETTINGS_UPDATE`,
   409 `REVISION_CONFLICT` on a stale `expectedRevision`). No environment variables: the owner changes them while the

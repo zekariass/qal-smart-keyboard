@@ -573,7 +573,7 @@ A rough guide: most AI actions (a rewrite, a translation) cost one credit; AI ch
 
 ## Payments
 
-Zekey sells two plans (Premium and Premium Plus, monthly or yearly) and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Everything is seeded **off**. Nothing is sold until you switch it on, as below.
+Zekey sells one plan (Premium, monthly or yearly) and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Everything is seeded **off**. Nothing is sold until you switch it on, as below.
 
 | Market | How users pay | Accounts needed |
 | --- | --- | --- |
@@ -587,7 +587,6 @@ In Play Console → **Monetize**, create these with exactly these ids:
 | Type | Product id | Base plans |
 | --- | --- | --- |
 | Subscription | `qal_premium` | `monthly`, `annual` |
-| Subscription | `qal_premium_plus` | `monthly`, `annual` |
 | In-app product (consumable) | `credits_100`, `credits_500`, `credits_1500` | — |
 
 Set the prices per country there. Play shows its own prices to users.
@@ -596,7 +595,7 @@ Set the prices per country there. Play shows its own prices to users.
 
 1. Create a project at revenuecat.com and add a Google Play app with package `com.zekeysmartkeyboard.app`.
 2. Upload a Google service-account key with Play financial access, as RevenueCat's setup guide shows. Turn on Play real-time developer notifications to RevenueCat.
-3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add entitlements `premium` and `premium_plus` and one offering.
+3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add the entitlement `premium` and one offering.
 4. Copy two keys: the **public** Android SDK key (starts with `goog_`) for the app, and a **secret** v1 API key (starts with `sk_`) for the server.
 5. Add a webhook to `https://api.zekeysmartkeyboard.com/api/v1/billing/store-notifications/REVENUECAT`. Set its Authorization value to a random string of at least 32 characters. Send a test event.
 
@@ -632,6 +631,22 @@ Selling needs two people by design: one edits prices, a second approves them. Us
 3. Turn on the providers and approve each market's policy (ET for ArifPay and Chapa, ZZ for Google Play). Until the admin console has a policy screen, this is done with the SQL in `docs/adr/0045-payments-country-resolution-arifpay.md` ("Go-live switches") and `docs/adr/0046-revenuecat-store-billing.md` ("Go-live checklist"). Each approval records the reviewer and time.
 
 When Google opens Play billing in Ethiopia, Ethiopian Play users must move to RevenueCat. That is one data change, also in ADR 0045.
+
+### Free passwords in the vault
+
+The password vault is a Premium feature with a small free allowance: an account without Premium can save **3** passwords, and Premium has no limit. Secure notes count too.
+
+Change the number at any time, with no new release, in **admin console → Platform → Password vault**. 0 means saving any password needs Premium. If you lower the number, or someone's Premium ends, nobody loses a password: what is saved can still be used, edited and deleted. Only adding new ones needs Premium.
+
+### Give someone Premium by hand
+
+For app store reviewers, testers, or to make up for a problem:
+
+1. The person signs up in the app first (guests cannot get Premium).
+2. In **admin console → Platform → Users**, type the start of their email address or phone number and open the account.
+3. Under **Give Premium**, choose the last day and a reason, and press **Give Premium**. It stops by itself after that day. **Remove** ends it earlier.
+
+You need the SUPER_ADMIN role for this. It never changes a subscription the person paid for.
 
 ## Rewarded ads for themes
 
@@ -793,7 +808,7 @@ In Play Console, **Policy and programs → App content**. Fill in every item; Pl
 
 - **Privacy policy:** the URL above.
 - **Ads:** Yes, the app contains ads (rewarded ads for themes).
-- **App access:** "All or some functionality is restricted". Give the reviewers a test account: an email address and password on the real server, with a plan, so they can reach AI, the vault and paid themes. Ask me before you submit and I will set one up.
+- **App access:** "All or some functionality is restricted". Give the reviewers a test account so they can reach AI, the vault and paid themes: sign up in the release app with an email address and password made only for this, then give that account Premium for a year in **admin console → Platform → Users** (reason **App store reviewer**). Enter the email address and password in Play Console, never in the project files. Before you submit, sign in with it once on a phone that has never used it, to check that it does not ask for a code only you can read.
 - **Content rating:** answer the questionnaire honestly. Choose the **Utility, Productivity, Communication or other** category. Answer **yes** where it asks whether the app has AI-generated content or lets users create content, and **no** to violence, sexual content, gambling and drugs.
 - **Target audience:** 13 and over (13–15, 16–17, 18 and over). Not under 13: Zekey is not made for children, and choosing an under-13 age group brings the Families rules.
 - **Advertising ID:** if you keep it (see the blockers), **Yes**, for **Advertising or marketing** and **Analytics**.
@@ -900,6 +915,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] RevenueCat project, products, entitlements, offering; webhook test event received
 - [ ] ArifPay and Chapa live keys and webhooks; `QAL_BILLING_ENVIRONMENT=PRODUCTION`
 - [ ] Final prices set, approved by a second account, products ACTIVE
+- [ ] Free password limit checked in admin console → Platform → Password vault (starts at 3)
 - [ ] ET and ZZ market policies approved; providers switched on
 - [ ] One real purchase in each market, then refunded
 

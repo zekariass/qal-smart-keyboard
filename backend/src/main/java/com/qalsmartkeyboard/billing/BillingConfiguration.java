@@ -20,6 +20,7 @@ import com.github.kagkarlsson.scheduler.task.helper.Tasks;
 import com.github.kagkarlsson.scheduler.task.schedule.FixedDelay;
 import com.qalsmartkeyboard.administration.AdminAccess;
 import com.qalsmartkeyboard.administration.AuditTrail;
+import com.qalsmartkeyboard.entitlements.EntitlementResolver;
 import com.qalsmartkeyboard.billing.spi.PaymentEnvironment;
 import com.qalsmartkeyboard.billing.spi.PaymentProvider;
 import com.qalsmartkeyboard.billing.spi.StoreBillingProvider;
@@ -94,6 +95,13 @@ class BillingConfiguration {
 	MarketOfferingAdmin billingMarketOfferingAdmin(JdbcTemplate jdbc, TransactionTemplate transactions,
 			AdminAccess admin, AuditTrail audit, ObjectProvider<Clock> clock) {
 		return new MarketOfferingAdmin(jdbc, transactions, admin, audit, clock(clock));
+	}
+
+	@Bean
+	UserPlanAdmin billingUserPlanAdmin(JdbcTemplate jdbc, TransactionTemplate transactions,
+			EntitlementResolver entitlements, AdminAccess admin, AuditTrail audit, JsonMapper json,
+			ObjectProvider<Clock> clock) {
+		return new UserPlanAdmin(jdbc, transactions, entitlements, admin, audit, json, clock(clock));
 	}
 
 	@Bean
