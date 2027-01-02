@@ -18,7 +18,7 @@ Set things up in this order. Later steps need values from earlier ones.
 
 What you need before you start:
 
-- A domain name you own, for example `zekey.app`.
+- The domain `zekeysmartkeyboard.com` (bought).
 - Your OVHcloud VPS with Docker, about 2.5 GB of free memory and 10 GB of free disk. Zekey runs next to your other app without touching it.
 - A GitHub account (you have one): GitHub builds each new version and deploys it when you press a button.
 - Cloudflare R2 (or other S3-compatible storage) for language packs, data exports and database backups.
@@ -39,7 +39,7 @@ A short map of the pieces, so the rest of this manual makes sense.
 Phone: Zekey keyboard + Zekey app
    │  HTTPS
    ▼
-Cloudflare: api.<your domain>, admin.<your domain>
+Cloudflare: api.zekeysmartkeyboard.com, admin.zekeysmartkeyboard.com
    │  tunnel
    ▼
 Your VPS, Docker project "zekey":
@@ -53,8 +53,8 @@ The server also calls: Google Cloud KMS (the master key), ZeptoMail (email codes
 - **The app** (the companion app) holds settings, the account, themes, the password vault and the AI tools. It talks to the server for sign-in, AI, sync, payments and downloads.
 - **The server** is one Java program. It holds accounts, plans and credits, runs the AI requests, checks purchases and keeps each user's synced data locked with their own key. That key is locked by the master key in Google Cloud KMS.
 - **The database** (PostgreSQL) holds everything the server stores. The server creates and updates its tables itself when it starts.
-- **The admin console** is a website for you only, at `admin.<your domain>`: prices, themes, ads, language packs, guest trial numbers.
-- **Cloudflare** is the front door. Phones reach `api.<your domain>`, Cloudflare passes the request through the tunnel to the server, and adds the country the phone is in (that picks the payment method).
+- **The admin console** is a website for you only, at `admin.zekeysmartkeyboard.com`: prices, themes, ads, language packs, guest trial numbers.
+- **Cloudflare** is the front door. Phones reach `api.zekeysmartkeyboard.com`, Cloudflare passes the request through the tunnel to the server, and adds the country the phone is in (that picks the payment method).
 - **GitHub** holds the code, tests every change, builds each release into ready-to-run images, and deploys them to the VPS when you press Deploy.
 
 The design in full detail is in `docs/Ethiopian_AI_Keyboard_System_Design_v2_0.md`; you do not need it to run Zekey.
@@ -73,7 +73,7 @@ The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a 
 4. In **SSL/TLS → Overview**, choose **Full (strict)**.
 5. In **Network**, turn **IP Geolocation** on. This adds `CF-IPCountry` to every request.
 6. Make the edge secret: a random string of at least 24 characters, for example from `openssl rand -base64 32`. Keep it with your other secrets.
-7. In **Rules → Transform Rules → Modify Request Header**, create a rule for all requests to `api.<your domain>`: **Set static** header `X-Qal-Edge-Secret` to the edge secret.
+7. In **Rules → Transform Rules → Modify Request Header**, create a rule for all requests to `api.zekeysmartkeyboard.com`: **Set static** header `X-Qal-Edge-Secret` to the edge secret.
 8. Nothing to open on the VPS firewall. The tunnel connects out to Cloudflare, so Zekey needs no open port, and nobody can reach it except through Cloudflare.
 
 ### Server settings
@@ -82,8 +82,8 @@ The request path is: phone → Cloudflare (adds the `CF-IPCountry` header and a 
 | --- | --- |
 | `QAL_GEO_EDGE_SECRET` | the edge secret from step 6 (at least 24 characters in production) |
 | `QAL_GEO_TRUSTED_PROXIES` | leave empty: through the tunnel, requests come from the tunnel container, not from Cloudflare's addresses, so the edge secret is the check |
-| `QAL_PUBLIC_BASE_URL` | `https://api.<your domain>`, used for payment callback addresses |
-| `QAL_PUBLIC_CONTACT_EMAIL` | a public address for privacy questions, for example `privacy@<your domain>`; shown on the home, privacy, terms and account deletion pages |
+| `QAL_PUBLIC_BASE_URL` | `https://api.zekeysmartkeyboard.com`, used for payment callback addresses |
+| `QAL_PUBLIC_CONTACT_EMAIL` | a public address for privacy questions, for example `privacy@zekeysmartkeyboard.com`; shown on the home, privacy, terms and account deletion pages |
 | `QAL_BILLING_MIN_COUNTRY_CONFIDENCE` | leave at the default `MEDIUM` |
 
 The app also sends the phone's network and SIM country as hints. Hints alone never unlock a country. The server keeps the IP address only with sign-in codes (deleted 24 hours after the code expires) and sign-in sessions (deleted 30 days after the session ends), for security.
@@ -169,7 +169,7 @@ Everything runs on your VPS in Docker, as one project named `zekey`, separate fr
 
 - **server**: the Java server.
 - **postgres**: its own PostgreSQL 18 database, with its data in a Docker volume. Not shared with your other app, and not open to the internet.
-- **admin**: the admin console, at `admin.<your domain>`.
+- **admin**: the admin console, at `admin.zekeysmartkeyboard.com`.
 - **cloudflared**: the Cloudflare Tunnel that brings requests in.
 
 Each has a memory limit, so Zekey can never take memory your other app needs. File storage stays outside the VPS: two Cloudflare R2 buckets (language packs, data exports) and a third for database backups.
@@ -229,10 +229,10 @@ Do these once, in order. Steps 1 and 2 are on the Cloudflare website, step 3 is 
 1. In Cloudflare, open **Zero Trust → Networks → Tunnels → Create a tunnel**, choose **Cloudflared**, name it `zekey`.
 2. On the install page, do not run the command it shows. Copy only the **token** (the long text after `--token`). It is a secret.
 3. Add three **public hostnames**:
-    - `api.<your domain>` → type **HTTP**, URL `server:8080`
-    - `admin.<your domain>` → type **HTTP**, URL `admin:3000`
-    - `<your domain>` (leave the subdomain empty) → type **HTTP**, URL `server:8080`. This serves the home page, `/privacy`, `/terms` and `/delete-account`.
-4. Save. Cloudflare adds the `api`, `admin` and bare-domain addresses to your DNS itself. If the bare domain already points somewhere else (for example a ZEY Drive site), the tunnel cannot take it: use `www.<your domain>` instead and read that address wherever this manual says `https://<your domain>/...`. The tunnel shows "Down" until step 10; that is expected.
+    - `api.zekeysmartkeyboard.com` → type **HTTP**, URL `server:8080`
+    - `admin.zekeysmartkeyboard.com` → type **HTTP**, URL `admin:3000`
+    - `zekeysmartkeyboard.com` (leave the subdomain empty) → type **HTTP**, URL `server:8080`. This serves the home page, `/privacy`, `/terms` and `/delete-account`.
+4. Save. Cloudflare adds the `api`, `admin` and bare-domain addresses to your DNS itself. If the bare domain already points somewhere else (for example a ZEY Drive site), the tunnel cannot take it: use `www.zekeysmartkeyboard.com` instead and read that address wherever this manual says `https://zekeysmartkeyboard.com/...`. The tunnel shows "Down" until step 10; that is expected.
 
 **2. Create the R2 buckets.** In Cloudflare, **R2 → Create bucket**, three times: `zekey-packs`, `zekey-exports` and `zekey-backups`. On `zekey-exports`, add a lifecycle rule that deletes objects after 7 days. Then **R2 → Manage API tokens → Create**, twice, each with **Object Read & Write**:
 - `zekey-server`, limited to `zekey-packs` and `zekey-exports`. Its keys go into all the `QAL_PACKS_S3_*` and `QAL_EXPORTS_S3_*` settings (the read and the write pack settings can use the same keys).
@@ -284,12 +284,12 @@ It runs the backup every night at 02:30, before the 03:30 UTC key job. The time 
 **9. Set up GitHub.** In the repository → **Settings**:
 1. **Environments → New environment**, name it `production`. Tick **Required reviewers** and add yourself: every deploy and rollback then waits until you click **Approve**. Under **Deployment branches and tags**, choose **Selected** and allow `main` only.
 2. Still in the `production` environment, **Add environment secret**, five times: `ZEKEY_SSH_KEY` (the whole `zekey-deploy` file from step 8), `ZEKEY_SSH_HOST` (the VPS address), `ZEKEY_SSH_PORT` (usually `22`), `ZEKEY_SSH_USER` (`zekey`) and `ZEKEY_SSH_KNOWN_HOSTS` (the `ssh-keyscan` output). Then delete `zekey-deploy` from your computer, or keep it with your other secrets.
-3. **Secrets and variables → Actions → Variables → New repository variable**, twice: `ZEKEY_API_BASE_URL` = `https://api.<your domain>` and `ZEKEY_GOOGLE_WEB_CLIENT_ID` = the Google web client id (from "Google sign-in"). They are built into the admin console; they are public, not secrets. A new domain later means a new release.
+3. **Secrets and variables → Actions → Variables → New repository variable**, twice: `ZEKEY_API_BASE_URL` = `https://api.zekeysmartkeyboard.com` and `ZEKEY_GOOGLE_WEB_CLIENT_ID` = the Google web client id (from "Google sign-in"). They are built into the admin console; they are public, not secrets. A new domain later means a new release.
 4. **Rules → Rulesets → New tag ruleset**: target tags matching `v*`, restrict creation, update and deletion to you. A version tag decides what code runs on your VPS, so only you may make one.
 
 **10. The first deploy.** Follow "Shipping a server update" below with the version `v1.0.0`, with one extra step after the Release workflow turns green (first release only): GitHub makes the three new packages private. Open your GitHub profile → **Packages**, and for each of `qal-smart-keyboard-server`, `-admin` and `-tools`: **Package settings → Change visibility → Public**. They hold no secrets. Then run Deploy. The first start takes a minute or two longer, because the server creates all its tables. When it finishes, the tunnel in Cloudflare shows "Healthy".
 
-**11. Check it.** Open `https://api.<your domain>/actuator/health` in a browser: it should say `UP`. Open `https://admin.<your domain>` and sign in. On the VPS, `sudo -u zekey /opt/zekey/app/infra/deploy/status.sh` shows each part, its memory, free disk and the age of the last backup. Then sign up one test account from the release app and check its email code arrives.
+**11. Check it.** Open `https://api.zekeysmartkeyboard.com/actuator/health` in a browser: it should say `UP`. Open `https://admin.zekeysmartkeyboard.com` and sign in. On the VPS, `sudo -u zekey /opt/zekey/app/infra/deploy/status.sh` shows each part, its memory, free disk and the age of the last backup. Then sign up one test account from the release app and check its email code arrives.
 
 If the server refuses to start, the deploy stops, puts the previous version back if there was one, and says so. `sudo -u zekey docker compose -p zekey logs server --tail 80` shows why: look for the last line that starts with `Caused by: java.lang.IllegalStateException`. Under `prod` it names the exact setting that is missing or wrong, for example:
 
@@ -398,10 +398,10 @@ ZeptoMail (by Zoho) sends the 6-digit codes for email sign-up and password reset
 
 1. Sign up at zeptomail.zoho.com. Note which data center your account is in (US, EU, India, Australia): it sets the API address below.
 2. Create a **Mail Agent**, for example "Zekey codes".
-3. Add your sending domain, for example `mail.<your domain>`, and add the SPF and DKIM records ZeptoMail shows to Cloudflare DNS. Set those records to **DNS only** (grey cloud). Wait until both show as verified.
+3. Add your sending domain, for example `mail.zekeysmartkeyboard.com`, and add the SPF and DKIM records ZeptoMail shows to Cloudflare DNS. Set those records to **DNS only** (grey cloud). Wait until both show as verified.
 4. Add a DMARC record too, for example `_dmarc` TXT `v=DMARC1; p=none`. Gmail rejects mail more often without one.
 5. In the Mail Agent, open **SMTP/API → API** and copy the **Send Mail token**: the part after `Zoho-enczapikey`.
-6. Pick the sender address, for example `noreply@mail.<your domain>`.
+6. Pick the sender address, for example `noreply@mail.zekeysmartkeyboard.com`.
 7. Send yourself a test sign-up code to a Gmail address and an Ethiopian provider's address. Check that it lands in the inbox, not spam.
 
 ### Server settings
@@ -455,7 +455,7 @@ The admin console is your private website for prices, ads, themes, language pack
 
 ### How a sign-in goes
 
-1. Open `https://admin.<your domain>` and press **Sign in with Google**.
+1. Open `https://admin.zekeysmartkeyboard.com` and press **Sign in with Google**.
 2. The server checks that this Google account belongs to a Zekey user with an admin role.
 3. A code arrives at your second address within a minute. The console shows where it went, for example `s*****@gmail.com`.
 4. Type the code. You stay signed in while the browser tab is open; **Sign out** ends it.
@@ -464,7 +464,7 @@ The code works for 10 minutes and allows 5 tries. "Send again" sends a new code 
 
 ### One-time setup
 
-1. **Google Cloud:** in **APIs & Services → Credentials**, open the **web** OAuth client from the Google sign-in section. Under **Authorized JavaScript origins**, add `https://admin.<your domain>` (and `http://localhost:3000` for testing on your computer).
+1. **Google Cloud:** in **APIs & Services → Credentials**, open the **web** OAuth client from the Google sign-in section. Under **Authorized JavaScript origins**, add `https://admin.zekeysmartkeyboard.com` (and `http://localhost:3000` for testing on your computer).
 2. **Make yourself an admin:** sign in once in the Zekey app with your Google account. Then run this once on the database, with your Google address:
 
     ```sql
@@ -479,7 +479,7 @@ The code works for 10 minutes and allows 5 tries. "Send again" sends a new code 
 | Setting | Value |
 | --- | --- |
 | `QAL_ADMIN_ENABLED` | `true` |
-| `QAL_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.<your domain>` |
+| `QAL_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.zekeysmartkeyboard.com` |
 | `QAL_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated. Restart the server after a change. |
 | `QAL_GOOGLE_CLIENT_IDS` | must include the web client id |
 | Email settings | ZeptoMail must work (Email codes section), because the code is e-mailed |
@@ -488,10 +488,10 @@ The code works for 10 minutes and allows 5 tries. "Send again" sends a new code 
 
 | Setting | Value |
 | --- | --- |
-| `NEXT_PUBLIC_QAL_API_BASE_URL` | `https://api.<your domain>` |
+| `NEXT_PUBLIC_QAL_API_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
 | `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the web client id |
 
-5. **Host the console** (`admin-web` folder) on its own subdomain, for example on Vercel or Cloudflare Pages, as `admin.<your domain>`.
+5. **Host the console** (`admin-web` folder) on its own subdomain, for example on Vercel or Cloudflare Pages, as `admin.zekeysmartkeyboard.com`.
 
 ### If something goes wrong
 
@@ -506,7 +506,7 @@ For one more layer, Cloudflare can hide the whole admin site from everyone but y
 
 1. In Cloudflare, open **Zero Trust** and choose a team name.
 2. **Settings → Authentication:** add **Google** as a login method (Cloudflare shows the steps), or use the built-in **One-time PIN**.
-3. **Access → Applications → Add → Self-hosted:** domain `admin.<your domain>`, session 24 hours.
+3. **Access → Applications → Add → Self-hosted:** domain `admin.zekeysmartkeyboard.com`, session 24 hours.
 4. Add a policy: **Allow**, include **Emails** = your Google address.
 
 Strangers then see a Cloudflare login page instead of the console. Do not put the `api` subdomain behind Access: the app needs it.
@@ -598,7 +598,7 @@ Set the prices per country there. Play shows its own prices to users.
 2. Upload a Google service-account key with Play financial access, as RevenueCat's setup guide shows. Turn on Play real-time developer notifications to RevenueCat.
 3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add entitlements `premium` and `premium_plus` and one offering.
 4. Copy two keys: the **public** Android SDK key (starts with `goog_`) for the app, and a **secret** v1 API key (starts with `sk_`) for the server.
-5. Add a webhook to `https://api.<your domain>/api/v1/billing/store-notifications/REVENUECAT`. Set its Authorization value to a random string of at least 32 characters. Send a test event.
+5. Add a webhook to `https://api.zekeysmartkeyboard.com/api/v1/billing/store-notifications/REVENUECAT`. Set its Authorization value to a random string of at least 32 characters. Send a test event.
 
 | Where | Setting | Value |
 | --- | --- | --- |
@@ -612,7 +612,7 @@ Set the prices per country there. Play shows its own prices to users.
 1. Finish merchant onboarding with ArifPay. Copy the production API key.
 2. Make a webhook secret of at least 32 characters for ArifPay. The server adds it to each payment's callback address itself; nothing to paste in the ArifPay dashboard.
 3. Finish merchant onboarding with Chapa. Copy the live secret key.
-4. In the Chapa dashboard, set the webhook to `https://api.<your domain>/api/v1/billing/webhooks/CHAPA/chapa-et-production` and copy its secret hash.
+4. In the Chapa dashboard, set the webhook to `https://api.zekeysmartkeyboard.com/api/v1/billing/webhooks/CHAPA/chapa-et-production` and copy its secret hash.
 
 | Setting | Value |
 | --- | --- |
@@ -621,7 +621,7 @@ Set the prices per country there. Play shows its own prices to users.
 | `QAL_ARIFPAY_ENVIRONMENT` | `PRODUCTION` |
 | `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | Chapa live key and secret hash (secrets) |
 | `QAL_CHAPA_ENVIRONMENT` | `PRODUCTION` |
-| `QAL_PUBLIC_BASE_URL` | `https://api.<your domain>` |
+| `QAL_PUBLIC_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
 
 ### Switch selling on
 
@@ -639,7 +639,7 @@ Rewarded ads unlock the paid themes (one verified ad per theme change) and can g
 
 1. Create an AdMob account at admob.google.com and add the Android app (link it to the Play listing).
 2. Create the rewarded ad units: one for themes and one for credits. Set each unit's reward item and amount; they must match what you enter in the admin console.
-3. Turn on **server-side verification** for every rewarded unit, with callback `https://api.<your domain>/api/v1/integrations/admob/ssv`.
+3. Turn on **server-side verification** for every rewarded unit, with callback `https://api.zekeysmartkeyboard.com/api/v1/integrations/admob/ssv`.
 4. Set up the consent message (**Privacy & messaging**) for users in Europe and elsewhere that need it.
 5. Put the AdMob app id (`ca-app-pub-...~...`) in `qal.admobApplicationId`. Without it, debug builds use Google's test id, and release builds refuse to finish.
 6. In the admin console → **Advertising**, create ad-unit profiles for `PRODUCTION` with the unit ids and reward item and amount. Then switch on, in order: ads overall, rewarded ads, theme rewards and credit rewards, the placements, and the reward rules per country (**Rewards**).
@@ -747,8 +747,8 @@ A check of the code against Google's rules (31 December 2026) found these. Each 
 
 | Problem | Why Play cares | Who |
 | --- | --- | --- |
-| The privacy policy and terms links in the app still point to `zekeysmartkeyboard.example` | Play needs a real privacy policy URL; the release build also refuses to finish | **Pages done** (PR #32): the server serves `https://<your domain>/privacy` and `/terms` with draft text. You fill in the `[brackets]` (your name, address, contact, law) in `backend/src/main/resources/public-pages/privacy.html` and `terms.html`, ideally with a lawyer's read, and ship a release. Then tell me your domain and I change the two links in `strings.xml` |
-| No web page to ask for account deletion | Apps with accounts must offer deletion in the app (Zekey has it) **and** on the web | **Done** (PR #32): `https://<your domain>/delete-account`. People sign in with their phone code or email and password, then ask for deletion or cancel it. Google accounts and guests are told to use the app |
+| The privacy policy and terms links in the app still point to `zekeysmartkeyboard.example` | Play needs a real privacy policy URL; the release build also refuses to finish | **Pages done** (PR #32): the server serves `https://zekeysmartkeyboard.com/privacy` and `/terms` with draft text. You fill in the `[brackets]` (your name, address, contact, law) in `backend/src/main/resources/public-pages/privacy.html` and `terms.html`, ideally with a lawyer's read, and ship a release. **Links done**: the two links in `strings.xml` point to the domain |
+| No web page to ask for account deletion | Apps with accounts must offer deletion in the app (Zekey has it) **and** on the web | **Done** (PR #32): `https://zekeysmartkeyboard.com/delete-account`. People sign in with their phone code or email and password, then ask for deletion or cancel it. Google accounts and guests are told to use the app |
 | The advertising ID is sent, although the code said it was removed (the ads library adds it back) | The Advertising ID declaration and Data safety must say so | **Decided: keep and declare it** (PR #29). Answer **Yes** in App content → Advertising ID |
 | No way to report an offensive AI answer inside the app | Play's AI-Generated Content policy requires in-app reporting | **Done** (PR #30): every AI answer has a Report button (a flag in chat and Translate) |
 | Opening the AI tools quietly creates a guest account, yet the Privacy screen said "nothing is stored about you"; unused guest accounts were never deleted | Data safety and the privacy policy must match what happens | **Done** (PR #31): the wording now explains guest accounts, and guests unused for 90 days are deleted |
@@ -770,8 +770,8 @@ In Play Console, **Grow users → Store presence → Store listings → Default 
 | Tablet screenshots | The 3 in `docs/store/screenshots-2026-12/tablet/` |
 | Category | **Tools** |
 | Contact email | A public address for support (not your private Gmail) |
-| Website | `https://<your domain>` (a small home page with links to the three pages below) |
-| Privacy policy | `https://<your domain>/privacy` |
+| Website | `https://zekeysmartkeyboard.com` (the product website, with links to the three pages below) |
+| Privacy policy | `https://zekeysmartkeyboard.com/privacy` |
 
 **Full description, draft** (edit freely; keep the privacy paragraph true):
 
@@ -783,7 +783,7 @@ In Play Console, **Grow users → Store presence → Store listings → Default 
 >
 > Also: themes, a floating and one-handed keyboard, a split keyboard on tablets, voice typing, a clipboard, and a password manager protected by end-to-end encryption.
 >
-> Your typing stays on your phone. The keyboard never sends what you type. Only text you choose to send to an AI tool leaves the phone, to Zekey's server and its AI provider. You can delete your account and data at any time in the app or at <your domain>/delete-account.
+> Your typing stays on your phone. The keyboard never sends what you type. Only text you choose to send to an AI tool leaves the phone, to Zekey's server and its AI provider. You can delete your account and data at any time in the app or at zekeysmartkeyboard.com/delete-account.
 
 Google shows a warning when anyone turns on a new keyboard ("this keyboard may be able to collect all the text you type"). That is normal for every keyboard; the privacy paragraph above is there to answer it.
 
@@ -799,7 +799,7 @@ In Play Console, **Policy and programs → App content**. Fill in every item; Pl
 - **Advertising ID:** if you keep it (see the blockers), **Yes**, for **Advertising or marketing** and **Analytics**.
 - **Data safety:** the next section.
 - **Government app, financial features, health, news:** No, none.
-- **Account deletion:** in the Data safety form, the web link `https://<your domain>/delete-account`.
+- **Account deletion:** in the Data safety form, the web link `https://zekeysmartkeyboard.com/delete-account`.
 
 ### 3. Data safety answers
 
@@ -872,7 +872,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] VPS set up as in "Deploying the server on your VPS"; `/opt/zekey/zekey.env` complete; key files in `/opt/zekey/secrets/` readable only by `zekey`
 - [ ] GitHub `production` environment: you as required reviewer, `main` only, the five `ZEKEY_SSH_*` secrets; the two repository variables; the `v*` tag ruleset
 - [ ] The three GitHub packages made public after the first release
-- [ ] First deploy green; `https://api.<your domain>/actuator/health` says `UP`
+- [ ] First deploy green; `https://api.zekeysmartkeyboard.com/actuator/health` says `UP`
 - [ ] Nightly backup running, copied to R2, and one `restore.sh --test` passed; backup key stored offline too
 - [ ] Language-pack, export and backup buckets created, with the 7-day and 30-day lifecycle rules
 - [ ] Sign-in, entitlement, OTP and pack-signing keys generated and kept with your other secrets
@@ -915,15 +915,15 @@ Tick each item before the first real user. The server refuses to start under `pr
 **Release build**
 
 - [ ] Upload key backed up outside the repository
-- [ ] `qal.apiBaseUrl` points to `https://api.<your domain>`; entitlement JWKS file pinned
+- [ ] `qal.apiBaseUrl` points to `https://api.zekeysmartkeyboard.com`; entitlement JWKS file pinned
 - [ ] `bundlePlayRelease` builds without a placeholder warning
 - [ ] `versionCode` raised; R8 mapping uploaded to Sentry and a copy kept
 - [ ] Internal testing run of every flow in the previous section, then closed testing, then production
 
 **Google Play submission**
 
-- [ ] `[brackets]` in the privacy policy and terms filled in, `QAL_PUBLIC_CONTACT_EMAIL` set, and `https://<your domain>/`, `/privacy`, `/terms` and `/delete-account` open in a browser
-- [ ] The two links in `strings.xml` point to your domain (tell me the domain)
+- [ ] `[brackets]` in the privacy policy and terms filled in, `QAL_PUBLIC_CONTACT_EMAIL` set, and `https://zekeysmartkeyboard.com/`, `/privacy`, `/terms` and `/delete-account` open in a browser
+- [x] The two links in `strings.xml` point to `https://zekeysmartkeyboard.com/privacy` and `/terms`
 - [ ] Sentry set to not store IP addresses
 - [ ] Store listing complete: icon, feature graphic, screenshots, descriptions
 - [ ] Every App content item ticked, Data safety as in the table

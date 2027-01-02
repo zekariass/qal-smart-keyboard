@@ -6,7 +6,7 @@
 #
 # The images are public like the repository and contain no secrets. The admin console's two public build settings
 # come from repository VARIABLES (Settings -> Secrets and variables -> Actions -> Variables):
-#   ZEKEY_API_BASE_URL           https://api.<your domain>
+#   ZEKEY_API_BASE_URL           https://api.zekeysmartkeyboard.com
 #   ZEKEY_GOOGLE_WEB_CLIENT_ID   the web OAuth client id (<...>.apps.googleusercontent.com)
 # First release only: GitHub creates the three packages as private. Make each one public (package page -> Package
 # settings -> Change visibility), or the VPS cannot pull without a login.
@@ -53,7 +53,7 @@ jobs:
           API: ${{ vars.ZEKEY_API_BASE_URL }}
           CLIENT: ${{ vars.ZEKEY_GOOGLE_WEB_CLIENT_ID }}
         run: |
-          [[ "$API" == https://* ]] || { echo "::error::Repository variable ZEKEY_API_BASE_URL must be set to https://api.<your domain>"; exit 1; }
+          [[ "$API" == https://* ]] || { echo "::error::Repository variable ZEKEY_API_BASE_URL must be set to https://api.zekeysmartkeyboard.com"; exit 1; }
           [[ -n "$CLIENT" ]] || { echo "::error::Repository variable ZEKEY_GOOGLE_WEB_CLIENT_ID must be set"; exit 1; }
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

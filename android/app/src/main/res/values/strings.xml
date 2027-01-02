@@ -2,7 +2,7 @@
     <string name="app_name">Zekey Smart Keyboard</string>
 
     <!-- Onboarding (A1.7). English now; keep every user-visible string here so am/ti/om can be added as values-xx. -->
-    <string name="privacy_notice_url" translatable="false">https://zekeysmartkeyboard.example/privacy</string>
+    <string name="privacy_notice_url" translatable="false">https://zekeysmartkeyboard.com/privacy</string>
 
     <string name="onb_skip_short">Skip</string>
     <string name="onb_get_started">Get started</string>
@@ -243,7 +243,7 @@
     <string name="plans_title">Plans</string>
 
     <!-- Privacy dashboard, consents, AI history, data export, account deletion (A2.6). -->
-    <string name="terms_url" translatable="false">https://zekeysmartkeyboard.example/terms</string>
+    <string name="terms_url" translatable="false">https://zekeysmartkeyboard.com/terms</string>
     <string name="pv_entry_title">Privacy</string>
     <string name="pv_title">Privacy</string>
     <string name="pv_loading">Please wait…</string>
