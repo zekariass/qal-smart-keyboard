@@ -1,6 +1,6 @@
 # Zekey launch setup manual
 
-As of 2026-12-31.
+As of 2027-01-02.
 
 ## How to use this manual
 
@@ -12,9 +12,11 @@ Set things up in this order. Later steps need values from earlier ones.
 2. The server on your VPS ("Deploying the server on your VPS").
 3. Email codes (ZeptoMail) and SMS codes.
 4. Google sign-in and the Google Play Console.
-5. Payments: RevenueCat and Play billing for most countries, ArifPay and Chapa for Ethiopia.
+5. AI (OpenAI and Google Translate), then payments: RevenueCat and Play billing for most countries, ArifPay and Chapa for Ethiopia.
 6. Rewarded ads (AdMob) and crash reports (Sentry).
 7. A full test on your phone, then the launch checklist.
+
+Once Zekey is running, the chapter you will use most is **"Admin guide: every task, step by step"**: it shows how to do everything an admin can do.
 
 What you need before you start:
 
@@ -53,7 +55,7 @@ The server also calls: Google Cloud KMS (the master key), ZeptoMail (email codes
 - **The app** (the companion app) holds settings, the account, themes, the password vault and the AI tools. It talks to the server for sign-in, AI, sync, payments and downloads.
 - **The server** is one Java program. It holds accounts, plans and credits, runs the AI requests, checks purchases and keeps each user's synced data locked with their own key. That key is locked by the master key in Google Cloud KMS.
 - **The database** (PostgreSQL) holds everything the server stores. The server creates and updates its tables itself when it starts.
-- **The admin console** is a website for you only, at `admin.zekeysmartkeyboard.com`: prices, themes, ads, language packs, guest trial numbers.
+- **The admin console** is a separate website for you only, at `admin.zekeysmartkeyboard.com`: prices, themes, ads, language packs, guest trial numbers, free passwords, and giving someone Premium. What you can do there is in "Admin guide".
 - **Cloudflare** is the front door. Phones reach `api.zekeysmartkeyboard.com`, Cloudflare passes the request through the tunnel to the server, and adds the country the phone is in (that picks the payment method).
 - **GitHub** holds the code, tests every change, builds each release into ready-to-run images, and deploys them to the VPS when you press Deploy.
 
@@ -353,7 +355,9 @@ The keyboard's word lists are built into the app, so new word lists go out as an
 
 ### Changes that need no deploy
 
-These are made in the admin console and take effect at once, without a new version: prices and plans, themes and which are free, ads and reward rules, guest trial limits, payment providers per country, and language packs (upload, approve by a second admin, publish).
+These are made in the admin console and take effect at once, without a new version: prices and products, what is sold in each country, payment providers per country, themes, ads and reward rules, guest trial limits, the number of free passwords, Premium given by hand, and language packs. Each one is explained in "Admin guide". AI limits, credits and refunds for single users need no new version either; they are done in the database.
+
+Which themes are free (System, Classic Light, Classic Dark) is fixed inside the app, so changing that needs an app update.
 
 ## Day-to-day running
 
@@ -383,7 +387,7 @@ It restores into a throw-away database next to the real one, checks the tables a
 | The server's log | `sudo -u zekey docker compose -p zekey logs server --since 1h` |
 | App crashes | Sentry (app project) and Play Console → Quality |
 | The tunnel | Cloudflare Zero Trust → Networks → Tunnels (should be "Healthy") |
-| AI spend | OpenAI dashboard (set a monthly limit there) and admin console |
+| AI spend | OpenAI dashboard (set a monthly limit there), and the daily estimate in "AI: switch on, limit, stop" |
 | The key job after a rotation | "After a key rotation: the re-wrap job" above |
 
 **Disk.** Logs are capped by Docker, and only 7 local backups are kept, so Zekey's disk use grows only with the database. Keep at least 5 GB free on the VPS for both apps; `status.sh` warns below that.
@@ -451,7 +455,9 @@ These client ids are public, not secrets.
 
 ## Admin console sign-in
 
-The admin console is your private website for prices, ads, themes, language packs and reports. You sign in with **your Google account**, then type a **6-digit code** that the server e-mails to a **second address**, for example a second Gmail. Someone who steals your Google password still cannot get in without that second mailbox.
+The admin console is your private website for prices, ads, themes, language packs and guest limits. You sign in with **your Google account**, then type a **6-digit code** that the server e-mails to a **second address**, for example a second Gmail. Someone who steals your Google password still cannot get in without that second mailbox.
+
+It is a separate website from the public one. `zekeysmartkeyboard.com` is for everyone; `admin.zekeysmartkeyboard.com` is for you, and nothing on the public site links to it. What to do inside the console is in the next chapter, "Admin guide".
 
 ### How a sign-in goes
 
@@ -460,56 +466,619 @@ The admin console is your private website for prices, ads, themes, language pack
 3. A code arrives at your second address within a minute. The console shows where it went, for example `s*****@gmail.com`.
 4. Type the code. You stay signed in while the browser tab is open; **Sign out** ends it.
 
-The code works for 10 minutes and allows 5 tries. "Send again" sends a new code after 60 seconds.
+The code works for 10 minutes and allows 5 tries. **Send a new code** works after 60 seconds.
 
 ### One-time setup
 
-1. **Google Cloud:** in **APIs & Services → Credentials**, open the **web** OAuth client from the Google sign-in section. Under **Authorized JavaScript origins**, add `https://admin.zekeysmartkeyboard.com` (and `http://localhost:3000` for testing on your computer).
-2. **Make yourself an admin:** sign in once in the Zekey app with your Google account. Then run this once on the database, with your Google address:
+The console itself is already on your VPS: it is deployed together with the server ("Deploying the server on your VPS"). Four things make the sign-in work.
 
-    ```sql
-    INSERT INTO user_admin_roles (user_id, admin_role_id)
-    SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
-    WHERE i.identity_provider='GOOGLE' AND lower(i.provider_email)=lower('you@example.com') AND r.role_code='SUPER_ADMIN'
-    ON CONFLICT DO NOTHING;
-    ```
+**1. Google Cloud.** In **APIs & Services → Credentials**, open the **web** OAuth client from the Google sign-in section. Under **Authorized JavaScript origins**, add `https://admin.zekeysmartkeyboard.com` (and `http://localhost:3000` for testing on your computer).
 
-3. **Server settings:**
+**2. GitHub.** The two repository variables `ZEKEY_API_BASE_URL` and `ZEKEY_GOOGLE_WEB_CLIENT_ID` must be set before you make the release (step 9 of the one-time setup). They are built into the console, so changing one needs a new release.
+
+**3. Server settings**, in `/opt/zekey/zekey.env`:
 
 | Setting | Value |
 | --- | --- |
 | `ZEKEY_ADMIN_ENABLED` | `true` |
 | `ZEKEY_ADMIN_CORS_ALLOWED_ORIGINS` | `https://admin.zekeysmartkeyboard.com` |
-| `ZEKEY_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated. Restart the server after a change. |
+| `ZEKEY_ADMIN_CODE_EMAILS` | `your-google-address=your-second-address`. More admins: comma separated |
 | `ZEKEY_GOOGLE_CLIENT_IDS` | must include the web client id |
-| Email settings | ZeptoMail must work (Email codes section), because the code is e-mailed |
+| Email settings | ZeptoMail must work ("Email codes with ZeptoMail"), because the code is e-mailed |
 
-4. **Console settings** (set when the console is built and hosted):
+After any change in this file, run **Actions → Deploy** again with the version that is already running. A plain `docker restart` does not read the file again.
 
-| Setting | Value |
+**4. Make yourself an admin.** Sign in once in the Zekey app with your Google account. Then open the database ("Working in the database" in the Admin guide) and run this with your Google address:
+
+```sql
+INSERT INTO user_admin_roles (user_id, admin_role_id)
+SELECT i.user_id, r.id FROM user_auth_identities i, admin_roles r
+WHERE i.identity_provider = 'GOOGLE' AND lower(i.provider_email) = lower('you@example.com')
+  AND r.role_code = 'SUPER_ADMIN'
+ON CONFLICT DO NOTHING;
+```
+
+It must answer `INSERT 0 1`. `INSERT 0 0` means that Google address never signed in to the app, or is already an admin.
+
+### The extra lock: Cloudflare Access
+
+Cloudflare can hide the whole admin site from everyone but you. A stranger who finds the address then sees a Cloudflare login page and never reaches the console. It takes ten minutes, is free for a small team, and is better than a secret web address, because an address can leak but this cannot be passed without your mailbox.
+
+**Set it up**
+
+1. In Cloudflare, open **Zero Trust**. The first time, it asks for a **team name** (for example `zekey`) and a plan: choose **Free**. It may ask for a card even for the free plan.
+2. **Zero Trust → Integrations → Identity providers → Add new identity provider → One-time PIN.** Cloudflare then e-mails a code to sign in. There is nothing else to set up.
+3. **Zero Trust → Access controls → Policies → Add a policy.** Name `Zekey admins`, action **Allow**, session duration **24 hours**. Add one rule: **Include → Emails →** your e-mail address. Add each other admin's address to the same rule. Save.
+4. **Zero Trust → Access controls → Applications → Create new application → Self-hosted and private → Add public hostname.** Subdomain `admin`, domain `zekeysmartkeyboard.com`, path empty.
+5. Under **Access policies**, add the existing policy `Zekey admins`. Under **Authentication**, keep only **One-time PIN** and turn on **Apply instant authentication**, which skips a page with one button.
+6. Set the application's **Session Duration** to **24 hours**, or **1 week** if a code every day annoys you. Press **Create**.
+
+Cloudflare renames its menus now and then. If a name differs, look for "Access" and "Applications" inside Zero Trust.
+
+**Check it**
+
+1. Open `https://admin.zekeysmartkeyboard.com` in a private browser window. You should see the Cloudflare page, not the console.
+2. Type your address. The code comes from `noreply@notify.cloudflare.com` and works for 10 minutes. After it, the normal console sign-in appears.
+3. Try once with an address that is not on the list. Cloudflare shows the same page but sends no code.
+4. Open `https://api.zekeysmartkeyboard.com/actuator/health` and `https://zekeysmartkeyboard.com/privacy`. Both must open **without** a Cloudflare login.
+
+> ⚠️ Only the `admin` address goes behind Access. Never add `api.zekeysmartkeyboard.com`, the bare domain, or `*.zekeysmartkeyboard.com`: the app, the payment callbacks and the pages Google checks would all stop working.
+
+**Later**
+
+- **A new admin:** edit the policy `Zekey admins` and add their address. Take it out when they leave.
+- **The console stops loading after a day:** the Cloudflare session ended. Reload the page and type a new code.
+- **Locked out:** you control Cloudflare, so sign in at cloudflare.com and correct the policy. To remove the lock, delete the application; the console's own sign-in still protects it.
+
+### Adding and removing admins
+
+Each admin needs four things. Do them in this order:
+
+1. They sign in once in the Zekey app with their Google account.
+2. You give them a role with the SQL above: their address, and the role from the table below in place of `SUPER_ADMIN`.
+3. You add `their-google-address=their-second-address` to `ZEKEY_ADMIN_CODE_EMAILS` and deploy the running version again.
+4. You add their address to the Cloudflare Access policy.
+
+| Role | What they can do in the console |
 | --- | --- |
-| `NEXT_PUBLIC_ZEKEY_API_BASE_URL` | `https://api.zekeysmartkeyboard.com` |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | the web client id |
+| `SUPER_ADMIN` | everything. Only for you, and one person you fully trust |
+| `FINANCE` | prices, products, market offerings, provider routes, guest trial, free password limit; also ads, reward rules and themes |
+| `AI_OPERATOR` | ads, reward rules and themes |
+| `LANGUAGE_EDITOR` | upload language packs and register datasets |
+| `LANGUAGE_REVIEWER` | approve, publish and retire language packs |
+| `AUDITOR` | look at everything except Users, including the audit log; change nothing |
+| `SUPPORT` | find a user and see their plan; cannot give Premium |
+| `PASSWORD_CATALOG_MANAGER`, `POLICY_REVIEWER` | exist, but have no screen in the console yet |
 
-5. **Host the console** (`admin-web` folder) on its own subdomain, for example on Vercel or Cloudflare Pages, as `admin.zekeysmartkeyboard.com`.
+Only `SUPER_ADMIN` and `AUDITOR` can read the audit log, so the "Recent activity" box on the Overview is refused for the others. That is normal. A person may hold several roles: run the SQL once per role.
+
+**A second admin is needed for one thing only:** publishing a language pack to everyone (STABLE) must be approved by a different admin than the one who publishes. Everything else you can do alone.
+
+**Who is an admin now:**
+
+```sql
+SELECT i.provider_email, r.role_code, ur.assigned_at, ur.expires_at
+FROM user_admin_roles ur JOIN admin_roles r ON r.id = ur.admin_role_id
+LEFT JOIN user_auth_identities i ON i.user_id = ur.user_id AND i.identity_provider = 'GOOGLE'
+ORDER BY 1, 2;
+```
+
+**Remove an admin** (works at once, even if they are signed in):
+
+```sql
+DELETE FROM user_admin_roles WHERE user_id =
+  (SELECT user_id FROM user_auth_identities
+   WHERE identity_provider = 'GOOGLE' AND lower(provider_email) = lower('them@example.com'));
+```
+
+Then take them out of `ZEKEY_ADMIN_CODE_EMAILS` and the Cloudflare policy.
 
 ### If something goes wrong
 
-- **"does not have access":** that Google account has no admin role, or you never signed in with it in the app. Repeat step 2.
-- **"No code address is set up":** add your Google address to `ZEKEY_ADMIN_CODE_EMAILS` and restart the server.
-- **Lost the second mailbox:** change `ZEKEY_ADMIN_CODE_EMAILS` to a new address on the server and restart.
+- **"does not have access":** that Google account has no admin role, or never signed in to the app. Repeat step 4 of the setup.
+- **"No code address is set up":** add the Google address to `ZEKEY_ADMIN_CODE_EMAILS` and deploy the running version again.
+- **The Google button does not appear:** an ad blocker, or the address is missing from **Authorized JavaScript origins**.
+- **Signed in, but every screen says it cannot reach the server:** `ZEKEY_ADMIN_CORS_ALLOWED_ORIGINS` is not exactly `https://admin.zekeysmartkeyboard.com` (no slash at the end), or the server is down.
+- **No code arrives:** look in spam, then in the ZeptoMail dashboard.
+- **Lost the second mailbox:** change `ZEKEY_ADMIN_CODE_EMAILS` to a new address and deploy the running version again.
+- **Lost the Google account:** sign in to the app with another Google account, give that one the role, and remove the old one.
 - **Testing on your computer:** the local server does not send e-mail. Read the code with `curl 'http://localhost:8081/dev/email/last?to=<second address, @ written as %40>'`.
 
-### Optional extra lock: Cloudflare Access
+## Admin guide: every task, step by step
 
-For one more layer, Cloudflare can hide the whole admin site from everyone but you. It is free for up to 50 people.
+This chapter covers everything you can change while Zekey is running. Find the task in the table, then go to its section. **Console** means a screen in the admin console. **SQL** means a command you paste into the database, because the console has no screen for it yet.
 
-1. In Cloudflare, open **Zero Trust** and choose a team name.
-2. **Settings → Authentication:** add **Google** as a login method (Cloudflare shows the steps), or use the built-in **One-time PIN**.
-3. **Access → Applications → Add → Self-hosted:** domain `admin.zekeysmartkeyboard.com`, session 24 hours.
-4. Add a policy: **Allow**, include **Emails** = your Google address.
+| I want to… | Where |
+| --- | --- |
+| See how ads and rewards are doing | Console → Overview |
+| Turn ads on or off, set daily limits, add an ad unit | Console → Advertising |
+| Set how many credits an ad gives, per country | Console → Reward rules |
+| Add, change or hide a theme | Console → Themes |
+| Change a price, a credit pack or the Premium text | Console → Billing catalogue → Products & prices |
+| Stop or start selling in a country | Console → Billing catalogue → Market offerings |
+| Put Chapa before ArifPay, or switch one off | Console → Billing catalogue → Provider routes |
+| Change the free credits of guests | Console → Guest trial |
+| Change how many passwords are free | Console → Password vault |
+| Find a user, see their plan, give or remove free Premium | Console → Users |
+| Publish a language pack | Console → Language packs |
+| See who changed what | Console → Audit log, and SQL |
+| Turn on AI, limit its cost, stop it in an emergency | SQL → "AI: switch on, limit, stop" |
+| Look at reports of bad AI answers | SQL → "Reports of bad AI answers" |
+| Help a user: payment problems, credits, refunds, blocking | SQL → "Helping a user" |
+| Add a site to the password manager's list | SQL → "Password manager: the list of sites" |
+| Add or remove an admin | "Adding and removing admins" above |
 
-Strangers then see a Cloudflare login page instead of the console. Do not put the `api` subdomain behind Access: the app needs it.
+"AI operations" is greyed out in the menu: it is planned, not built. Its work is in the SQL sections here.
+
+### Good to know before you change anything
+
+- **Changes are live at once.** There is no "publish" step for prices, ads or guest limits. Phones pick a change up the next time the app talks to the server.
+- **Most things are switched off, not deleted.** Rules, profiles, products and themes cannot be deleted. Make them inactive, retired or unpublished. That keeps old purchases and rewards correct.
+- **"Changed since you opened it" (conflict):** someone else, or another tab, saved first. Press **Refresh** and make your change again. Nothing was lost.
+- **"Access denied":** your role does not allow it. See the roles table above.
+- **Country codes** are two letters: `ET` is Ethiopia. `ZZ` means "every other country".
+- **Amounts** in prices are in the smallest unit: `29900` is 299.00 ETB.
+
+### Overview
+
+The first screen. It shows completed ads, credits awarded, theme unlocks, verification failures and pending sessions, the state of the ad switches, and the last 8 changes. Nothing can be changed here. Press **Refresh** for new numbers.
+
+Look at the warnings:
+
+| Warning | What to do |
+| --- | --- |
+| `NO_ACTIVE_PRODUCTION_AD_UNIT` | Ads are on but no real ad unit is active. Add a `PRODUCTION` profile in Advertising |
+| `REWARD_AD_UNIT_MISMATCH:…` | A reward rule gives a different number of credits than its ad unit. Make the two numbers the same in Reward rules |
+
+A few verification failures are normal. Many at once mean the AdMob callback address is wrong, or someone is trying to cheat: open Reward rules → Transactions.
+
+### Advertising
+
+**The master switches.** Each saves as soon as you click it.
+
+| Switch | On means |
+| --- | --- |
+| Advertisements | ads are allowed at all. Off stops everything at once |
+| Rewarded advertisements | "watch an ad to get something" is allowed |
+| Credit rewards | an ad can give AI credits |
+| Theme rewards | an ad can unlock a theme |
+| Android advertising | ads run on Android |
+| Premium rewarded-theme access | Premium subscribers get every ad theme **without** watching an ad. Turn it on, so paying users never see theme ads. (The help text on the screen describes it differently; this is what the server does.) |
+
+**The two placements.** `REWARDED_THEME` is the ad for a theme, `REWARDED_CREDITS` the ad for credits. For each, set on/off, the **daily limit** per user and the **cooldown** (seconds to wait between two ads), then save.
+
+At the start, `REWARDED_THEME` allows 3 a day with 300 seconds between them. Every theme change costs one ad, so a user can change theme 3 times a day, 5 minutes apart. If that feels too tight, raise the limit to 10 and set the cooldown to 0. The daily limit inside each theme (3) also counts, per theme.
+
+**Add an ad unit**
+
+1. In AdMob, create the rewarded ad unit and note its id (`ca-app-pub-…/…`), reward item and reward amount.
+2. In **AdMob ad-unit profiles**, press **New profile**.
+3. Fill in a code in capitals (for example `CREDITS_ANDROID`; it can never be changed), the ad unit id, platform `ANDROID`, environment `PRODUCTION`, and the reward item and amount **exactly** as in AdMob. Status `ACTIVE`. Press **Save profile**.
+4. For a credits unit: use the profile in a reward rule (next section).
+5. For the themes unit: tell the theme placement to use it. The console has no field for this yet, so run this SQL once, with your profile code:
+
+```sql
+UPDATE advertising_placements
+SET default_ad_unit_profile_id = (SELECT id FROM admob_ad_unit_profiles WHERE profile_code = 'THEMES_ANDROID'),
+    updated_at = now()
+WHERE placement_code = 'REWARDED_THEME';
+```
+
+Without step 5 the placement shows "not configured" and no theme can be unlocked.
+
+**Stop using an ad unit:** edit the profile and set it to `INACTIVE`. First move the rules and the placement to another profile, or those ads stop.
+
+**Turn ads on for the first time**
+
+1. Add the two production profiles, and run the SQL of step 5.
+2. In Reward rules, edit the Global rule to use the credits profile.
+3. Switch on both placements.
+4. Switch on, in this order: Android advertising, Premium rewarded-theme access, Theme rewards, Credit rewards, Rewarded advertisements, Advertisements.
+5. Check that Overview shows no warning, then watch one ad for a theme and one for credits on your phone.
+
+### Reward rules
+
+**Credits per ad** (tab **Rules**)
+
+1. Press **New rule**, or the pencil on a rule.
+2. Choose the scope: **Global** (everyone), **Country** (type `ET`) or **Region** (a group you made).
+3. Set the credits per ad, the ad-unit profile, the daily limit and the cooldown. Press **Save rule**.
+
+The credits must be the **same number** as the reward amount of the chosen ad unit. The list shows **Match** or **Mismatch**. With a mismatch, credit ads stop for those users. To give 2 credits in one country, make a second AdMob ad unit with amount 2, add its profile, and use it in that country's rule.
+
+If several rules fit, a country rule beats a region rule, and a region rule beats Global. For credits, the limit and cooldown of the rule count, not those of the placement. A rule cannot be deleted: make it inactive and the next wider rule applies.
+
+**Groups of countries** (tab **Regions**)
+
+1. Press **New region**. Give it a code in capitals (`EAST_AFRICA`), a name and the country codes, separated by commas.
+2. Save, then make a rule with the scope **Region**.
+
+A country can be in **one** region only. Adding it to a second region takes it out of the first. (The help text on the screen says otherwise.) Before deleting a region, make its rule inactive.
+
+**Check a reward a user is asking about** (tab **Transactions**)
+
+It shows the latest 100 ad rewards. `VERIFIED` means Google confirmed the ad and the user got the reward. `DUPLICATE` means Google sent the same message twice; nothing is wrong. `REJECTED` means the check failed and nothing was given. You cannot change anything here. To make it up to a user, give credits by hand ("Helping a user").
+
+### Themes
+
+> Your rule: only System, Classic Light and Classic Dark are free; every other theme costs one ad per change. Those three are fixed inside the app. Here, leave every other theme on **Rewarded ad**.
+
+**Change a theme:** pick it in the list, edit, save. A published theme changes for everyone at once, so check the preview first.
+
+**Add a theme**
+
+1. Press **New theme**.
+2. Tab **Details**: a stable id (small letters, digits and `_`; it can never be changed), a name, access type **Rewarded ad**, status **Draft**, and the order in the list. Leave languages and layouts empty for "all".
+3. Tab **Manifest**: press **Reset to template** and change the colours. Colours are 8 characters, `AARRGGBB`; start with `FF` for a solid colour. The preview shows the result. Save.
+4. Tab **Rewarded access**: switch on **Rewarded unlock enabled** and **Configuration active**. Choose an **Ad-unit profile** (saving with none chosen fails). The built-in themes use: not permanent, repeat on, duration `86400` (one day), daily limit `3`, cooldown `0`. Save.
+5. Back in **Details**, press **Publish**.
+
+**Hide a theme:** press **Unpublish**. It leaves the gallery. Themes cannot be deleted; `ARCHIVED` puts one away for good. Unpublishing one of the app's own themes does not remove it from phones, because it is also built into the app.
+
+**If a theme cannot be unlocked**, check in this order: it is published; access is Rewarded ad; its reward configuration is enabled and active; the placement is on and has an ad unit; the master switches are on.
+
+### Billing catalogue
+
+**Prices and products** (tab **Products & prices**)
+
+Zekey sells four things: `PLAN_PREMIUM` and the credit packs `CREDITS_100`, `CREDITS_500` and `CREDITS_1500`. The prices entered at the start:
+
+| Ethiopia (ETB) | Price |
+| --- | --- |
+| Premium, 1 month / 6 months / 1 year | 299 / 1,499 / 2,990 |
+| 100 / 500 / 1,500 credits | 49 / 199 / 499 |
+
+*Change a price in Ethiopia*
+
+1. Filter by `ET`, and press the pencil on the price.
+2. Change the **Amount (minor units)**: 349 ETB is `34900`. Keep the currency, billing period and renewal model as they are.
+3. Press **Save price**. Do it for **both** sales channels, `ANDROID_GOOGLE_PLAY` and `ANDROID_DIRECT`, or Play users and APK users pay different prices.
+
+People who already paid keep what they bought. If a price was already used in an order, the server closes it and makes a new version, so old receipts stay right.
+
+*Change a price outside Ethiopia:* in **Play Console**, not here. The `ZZ` prices in the console show 0 on purpose.
+
+*Change a name, description, or the credits in a pack:* press **Edit** on the product. Credits and validity (365 days) apply to new purchases only.
+
+*Put a product on sale or take it off:* **Edit → Status**. `ACTIVE` sells, `DRAFT` does not yet, `RETIRED` no longer. The three credit packs start as `DRAFT`, so set them to `ACTIVE` before launch. Premium starts `ACTIVE`.
+
+**What is sold in a country** (tab **Market offerings**)
+
+1. Type the country (`ET`, or `ZZ` for everywhere else).
+2. Switch **SUBSCRIPTIONS** and **AI_CREDITS** on or off, add a note, and press **Save offerings**.
+
+A country without its own setting follows `ZZ`. At the start plans are on everywhere, and credit packs are on only in Ethiopia. To sell packs elsewhere, do "Switch selling on" first, then turn on `AI_CREDITS` for `ZZ`. People who already bought something are not affected by switching off.
+
+**Which payment company is used** (tab **Provider routes**)
+
+1. Type the market (`ET`), platform `ANDROID`, and the distribution channel.
+2. Move the providers up or down. The first one that is on is the one users see first. Switch one off if it has a problem.
+3. Press **Save routes**. Do it for both channels, `GOOGLE_PLAY` and `DIRECT_DOWNLOAD`.
+
+If ArifPay is down, put Chapa first and switch ArifPay off. Payments already started still finish. An empty list makes the country follow `ZZ`, which means Google Play. Adding a provider here works only if it is also set up and active ("Switch selling on").
+
+### Guest trial
+
+Four numbers: credits a day for a verified guest, for a basic guest, new basic guests per connection a day, and the daily pool for all guests. The top of the page shows how much of today's pool is used. Change a number, press **Save**; it counts from the next request. What the numbers mean is in "Free AI trial for guests".
+
+- **AI costs too much:** lower the basic credits or the daily pool.
+- **The pool is used up every day before evening:** raise it, if you can pay for it.
+- **Stop free AI for guests completely:** set both credit numbers to `0`. Typing still works.
+
+### Password vault
+
+One number: how many passwords an account **without Premium** can save. It starts at **3**. Premium has no limit. Secure notes count too, because the server cannot see what an entry is.
+
+Change the number and press **Save**. It counts from the next password someone adds, with no new app version. `0` means saving any password needs Premium.
+
+Nobody ever loses a password. If you lower the number, or someone's Premium ends, everything they saved can still be used, edited and deleted. Only adding new ones needs Premium.
+
+### Users
+
+Find an account, see its plan, and give or remove free Premium.
+
+**Find someone.** Type the start of their e-mail address or phone number, at least 3 characters, and press **Search**. `0911…` and `+251911…` both work. Press **Open** on the right account. You see their contact details, whether the account is active, the plan they have now, and every subscription they ever had with where it came from. Nothing they typed or saved is ever shown. Guests have no address, so you can find a guest only by the full account id.
+
+**Give Premium for free,** for example to a tester, a partner or the Google Play reviewer account:
+
+1. They must have signed up in the app. Guests and blocked accounts cannot get it.
+2. Open the account. Under **Give Premium**, choose the last day (or press 1 month, 3 months or 1 year) and a reason.
+3. Press **Give Premium**. It stops by itself at the end of that day.
+
+To move the end, choose another date and press **Change the end date**. To end it now, press **Remove**. A subscription the person paid for is never touched. Only `SUPER_ADMIN` can give or remove Premium; `SUPPORT` can only look.
+
+**Copy id** on the account gives you the `USER_ID` for the commands in "Helping a user".
+
+### Language packs
+
+The keyboard's word lists and layouts are built into the app, so **you can launch without this screen**. It is for sending a better word list or layout without an app update. Building a pack is a developer's job (`language-data/README.md`).
+
+**Once, before the first pack:** tab **Signing keys**. The screen shows the server's own key. If it says the key is not registered yet, press **Register**. Phones accept only packs signed with a registered key.
+
+**Publish a pack**
+
+1. Tab **Datasets**: load the `datasets.manifest.json` that came with the pack and press **Register datasets**. It records where the words come from and under which licence.
+2. Tab **Resources → Upload a pack**: choose the `.pack` file (up to 32 MB), type the dataset codes, press **Upload and verify**. Copy the id it shows; the list on this page is forgotten when you close the tab.
+3. Press **Stage on internal channel**.
+4. Press **Publish…**, choose **Beta** and 100%, and check it on a phone.
+5. For everyone: a **different** admin opens the pack by its id and presses **Approve for STABLE**.
+6. The first admin presses **Publish…**, chooses **Stable**, and starts at **10%**. A day or two later, publish again with 50%, then 100%. Below 100% only signed-in users can get it.
+
+**If a pack is bad:** open it and press **Retire**. Phones stop getting it. A retired pack cannot come back: fix it and publish a higher version.
+
+**Find the id of a pack** (SQL):
+
+```sql
+SELECT r.id, l.language_code, r.resource_type, r.resource_version, r.release_channel,
+       r.publication_status, r.rollout_percentage, r.created_at
+FROM language_resources r JOIN supported_languages l ON l.id = r.language_id
+ORDER BY r.created_at DESC LIMIT 20;
+```
+
+**Retire or revoke a key** (tab Signing keys): retire an old key after a planned change; revoke one only if it was stolen. Phones then refuse packs signed with it, so ask a developer first.
+
+### Audit log
+
+It shows who changed ads, reward rules, regions and themes, and when. Search by text, record type or outcome. `SUCCESS` means it happened, `DENIED` that the person had no right, `FAILURE` that it went wrong. Nobody can change the log; entries are kept for 7 years (2 years for language packs).
+
+The screen does not show old and new values, and it does not show prices, guest limits, the free password limit, Premium given by hand, language packs or sign-ins. Those are recorded too. Read them with SQL:
+
+```sql
+SELECT a.created_at, i.provider_email AS who, a.action_code, a.entity_id, a.outcome, a.metadata
+FROM audit_events a
+LEFT JOIN user_auth_identities i ON i.user_id = a.actor_user_id AND i.identity_provider = 'GOOGLE'
+WHERE a.actor_user_id IN (SELECT user_id FROM user_admin_roles)
+ORDER BY a.created_at DESC LIMIT 50;
+```
+
+For a price, `metadata` shows the old and the new amount. A sign-in shows as `ADMIN_SIGN_IN_START` and `ADMIN_SIGN_IN_VERIFY`. A sign-in you do not recognise: remove that admin at once.
+
+### Working in the database
+
+Some tasks have no screen yet. You do them by pasting SQL into the database on the VPS.
+
+**Open it:** log in to the VPS with `ssh`, then:
+
+```
+sudo -u zekey docker compose -p zekey exec postgres psql -U zekey -d qal
+```
+
+(`zekey` after `-U` is `ZEKEY_DB_USER` in `zekey.env`, if you changed it.) Type `\q` to leave.
+
+**Change things safely.** Every time you change something:
+
+1. Type `BEGIN;` first. Nothing is final until you say so.
+2. Paste the command. It answers with a number, for example `UPDATE 1`. That is how many rows changed.
+3. If the number is what you expected, type `COMMIT;`. If not, or you see `ERROR`, type `ROLLBACK;` and nothing happened.
+
+`UPDATE 0` means nothing matched: usually a typing mistake in an address or id. A command that only starts with `SELECT` just reads, and needs none of this. Changes made with SQL are **not** in the audit log, so keep a short note of what you did and why.
+
+### AI: switch on, limit, stop
+
+**Switch AI on (once, before launch).** The two AI companies start switched off in the database, even when their keys are in `zekey.env`. The full steps are in "AI with OpenAI and Google Translate".
+
+**See what AI costs** (an estimate by the server, per day; it stays 0 until you have entered the prices):
+
+```sql
+SELECT s.spend_date, p.provider_code, round(s.cost_micros / 1000000, 2) AS usd, s.call_count
+FROM ai_provider_daily_spend s JOIN ai_providers p ON p.id = s.provider_id
+WHERE s.spend_date > CURRENT_DATE - 30 ORDER BY 1 DESC, 2;
+```
+
+The real bill is in the OpenAI dashboard and Google Cloud billing.
+
+**Set a daily limit.** This example logs a warning at $5 a day and stops that company at $10 a day, until midnight UTC:
+
+```sql
+INSERT INTO ai_provider_budgets (provider_id, daily_soft_limit_micros, daily_hard_limit_micros)
+SELECT id, 5 * 1000000, 10 * 1000000 FROM ai_providers WHERE provider_code IN ('openai', 'google-translate')
+ON CONFLICT (provider_id) DO UPDATE SET daily_soft_limit_micros = EXCLUDED.daily_soft_limit_micros,
+  daily_hard_limit_micros = EXCLUDED.daily_hard_limit_micros, is_enabled = TRUE, updated_at = now();
+```
+
+It works only when the prices are entered. Also set a monthly limit in the OpenAI dashboard.
+
+**Emergency stop.** It works within seconds, with no restart. Put in the list what you want to stop:
+
+```sql
+INSERT INTO app_configurations (config_key, platform_scope, config_value, is_active)
+VALUES ('ai.kill_switch', 'BACKEND', '{"providers": ["openai", "google-translate"], "features": []}', TRUE)
+ON CONFLICT (config_key, platform_scope) WHERE is_active
+DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = now();
+```
+
+- **All AI off:** as written above.
+- **Only one tool off,** for example chat: `'{"providers": [], "features": ["AI_CHAT"]}'`. The tools are `AI_CHAT`, `DRAFT_DOCUMENT`, `EXPLAIN_TEXT`, `FORMAT_TEXT`, `GRAMMAR_CORRECTION`, `REWRITE`, `SMART_REPLY`, `SUMMARIZE`, `TONE_ADJUST`, `TRANSLATE`.
+- **Everything on again:** run it with `'{"providers": [], "features": []}'`.
+
+Typing, themes and everything else keep working while AI is off.
+
+### Reports of bad AI answers
+
+Every AI answer in the app has a Report button. Google Play expects you to look at these reports, so do it once a week:
+
+```sql
+SELECT created_at::date AS day, feature_code, reason_codes, count(*)
+FROM ai_feedback WHERE rating < 0 AND created_at > now() - INTERVAL '7 days'
+GROUP BY 1, 2, 3 ORDER BY 1 DESC, 4 DESC;
+```
+
+`OFFENSIVE` is the important one. You see which tool it was and when, not the text: the text is locked with the user's own key, and is stored only if the user agreed. A few reports spread over many days are normal. Many `OFFENSIVE` reports for one tool: stop that tool with the emergency stop, and ask a developer to change its instructions.
+
+### Helping a user
+
+Ask the user for the e-mail or phone number of their account. Never ask for a password or a sign-in code.
+
+**1. Find the account** in Console → **Users**. It shows their plan and subscriptions. Press **Copy id**: every command below needs that id.
+
+**2. See their credits and payments.** Replace `USER_ID` everywhere:
+
+```sql
+SELECT balance_units AS credits FROM ai_credit_accounts WHERE user_id = 'USER_ID';
+
+SELECT order_reference, order_status, amount_minor / 100.0 AS amount, currency_code, created_at, paid_at
+FROM payment_orders WHERE user_id = 'USER_ID' ORDER BY created_at DESC LIMIT 10;
+
+SELECT purchase_type, purchase_status, purchased_at, expires_at
+FROM store_purchases WHERE user_id = 'USER_ID' ORDER BY purchased_at DESC LIMIT 10;
+```
+
+The second shows ArifPay and Chapa payments, the third Google Play purchases.
+
+**"I paid but got nothing"**
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| Order `PAID` | the payment arrived, and the plan or credits were given | ask them to close and open the app while online; check they are signed in to **this** account |
+| Order `AWAITING_PAYMENT` | the payment company has not confirmed yet | wait 15 minutes; the server asks again by itself. Then look the payment up in the ArifPay or Chapa dashboard |
+| Order `FAILED`, `CANCELLED` or `EXPIRED` | no payment arrived | if the dashboard says it was paid, refund it there, or give them Premium in Console → Users |
+| No Play purchase listed | they bought with another account, or Play has not reported it | ask them to sign in to the right account and open the plans page again; look them up in RevenueCat by `USER_ID` |
+
+**Give Premium for free:** Console → **Users**, see above.
+
+**Give AI credits.** This gives 50 credits for 90 days. Paste all of it: the credits, the record and the balance must change together.
+
+```sql
+INSERT INTO ai_credit_accounts (user_id) VALUES ('USER_ID') ON CONFLICT DO NOTHING;
+
+WITH account AS (
+  SELECT id, balance_units FROM ai_credit_accounts WHERE user_id = 'USER_ID' FOR UPDATE),
+lot AS (
+  INSERT INTO ai_credit_lots (credit_account_id, lot_source, initial_units, remaining_units, expires_at)
+  SELECT id, 'GRANT', 50, 50, now() + INTERVAL '90 days' FROM account
+  RETURNING id, credit_account_id, initial_units),
+ledger AS (
+  INSERT INTO ai_credit_transactions (credit_account_id, lot_id, transaction_type, delta_units,
+                                      balance_after, idempotency_key, description)
+  SELECT l.credit_account_id, l.id, 'GRANT', l.initial_units, a.balance_units + l.initial_units,
+         'grant:GRANT:support:' || l.id, 'Support grant'
+  FROM lot l JOIN account a ON a.id = l.credit_account_id)
+UPDATE ai_credit_accounts c SET balance_units = c.balance_units + l.initial_units, updated_at = now()
+FROM lot l WHERE c.id = l.credit_account_id RETURNING c.balance_units;
+```
+
+It answers with the new balance.
+
+**Refund a Google Play purchase.** Play Console → **Order management**, find the order, **Refund**. For a subscription also choose to end it. The server hears about it through RevenueCat and takes back the plan or the unused credits by itself.
+
+**Refund an ArifPay or Chapa payment.** The server cannot do this for you yet.
+
+1. Refund the money in the ArifPay or Chapa dashboard. Find the payment with the `order_reference`.
+2. Mark the order, with its reference:
+
+```sql
+UPDATE payment_orders SET order_status = 'REFUNDED', updated_at = now()
+WHERE order_reference = 'ORDER_REFERENCE' AND order_status = 'PAID';
+```
+
+3. If it was **Premium**, end the plan (the **Remove** button in Users is only for Premium you gave by hand). First `SELECT id, source_type, started_at, current_period_end FROM user_subscriptions WHERE user_id = 'USER_ID';` and pick the right row, then:
+
+```sql
+UPDATE user_subscriptions SET subscription_status = 'REVOKED', revoked_at = now(), updated_at = now()
+WHERE id = 'SUBSCRIPTION_ID';
+```
+
+4. If it was **credits**, take back what is left of them:
+
+```sql
+WITH lot AS (
+  SELECT l.id, l.credit_account_id, l.remaining_units
+  FROM ai_credit_lots l JOIN payment_orders o ON o.id = l.payment_order_id
+  WHERE o.order_reference = 'ORDER_REFERENCE' AND l.remaining_units > 0 FOR UPDATE OF l),
+ledger AS (
+  INSERT INTO ai_credit_transactions (credit_account_id, lot_id, transaction_type, delta_units,
+                                      balance_after, idempotency_key, description)
+  SELECT lot.credit_account_id, lot.id, 'REVERSAL', -lot.remaining_units,
+         a.balance_units - lot.remaining_units, 'refund:support:' || lot.id, 'Refunded by support'
+  FROM lot JOIN ai_credit_accounts a ON a.id = lot.credit_account_id),
+emptied AS (
+  UPDATE ai_credit_lots l SET remaining_units = 0, updated_at = now() FROM lot WHERE l.id = lot.id)
+UPDATE ai_credit_accounts a SET balance_units = a.balance_units - lot.remaining_units, updated_at = now()
+FROM lot WHERE a.id = lot.credit_account_id RETURNING a.balance_units;
+```
+
+**Block a user who abuses the service.** Within 15 minutes they are signed out, and can no longer sign in, use AI or buy. Typing on their phone still works.
+
+```sql
+UPDATE users SET account_status = 'SUSPENDED' WHERE id = 'USER_ID' AND account_status = 'ACTIVE';
+UPDATE user_sessions SET session_status = 'REVOKED', revoked_at = now(), revoked_reason = 'ADMIN'
+WHERE user_id = 'USER_ID' AND session_status = 'ACTIVE';
+```
+
+Unblock: `UPDATE users SET account_status = 'ACTIVE' WHERE id = 'USER_ID' AND account_status = 'SUSPENDED';`. A blocked user cannot delete their own account. If they ask for deletion, unblock them first.
+
+**"Please delete my account."** Send them to **Settings → Privacy & data** in the app, or to `https://zekeysmartkeyboard.com/delete-account`. They prove who they are there, and the server deletes everything after 14 days. Never delete rows from the `users` table by hand. To check that deletions are running:
+
+```sql
+SELECT request_status, count(*), min(scheduled_purge_at) AS next_due, max(processing_error) AS last_error
+FROM user_deletion_requests GROUP BY 1;
+```
+
+`last_error` should be empty.
+
+**"Please send me my data."** They can download it themselves in **Settings → Privacy & data**.
+
+**"I do not get a code."** Phone: only Ethio Telecom numbers work. E-mail: look in spam, then find the address in the ZeptoMail dashboard. **"I forgot my vault password":** they can use the recovery key the app gave them when they made the vault. Without the password and that key nobody can open it, not even you.
+
+### Password manager: the list of sites
+
+When people save a password, the app suggests well-known sites from a list on the server. 26 sites are there from the start. To add one:
+
+```sql
+WITH v AS (UPDATE password_website_catalog_state SET version = version + 1, updated_at = now() RETURNING version)
+INSERT INTO password_website_catalog (id, slug, name, canonical_url, domains, category,
+                                      is_verified, is_active, sort_order, catalog_version)
+SELECT gen_random_uuid(), 'my-site', 'My Site', 'https://www.mysite.com', ARRAY['mysite.com', 'www.mysite.com'],
+       'OTHER', FALSE, TRUE, 500, v.version FROM v;
+```
+
+- `slug`: a unique short name in small letters with `-`.
+- The address must start with `https://`, and its domain must be in the `ARRAY` list.
+- Category: `SOCIAL_MEDIA`, `EMAIL_AND_ACCOUNTS`, `SHOPPING`, `ENTERTAINMENT`, `WORK_AND_DEVELOPMENT` or `OTHER`.
+- Lower `sort_order` comes first. Leave `is_verified` at `FALSE`.
+
+To hide one (never delete it, or phones keep the old entry):
+
+```sql
+WITH v AS (UPDATE password_website_catalog_state SET version = version + 1, updated_at = now() RETURNING version)
+UPDATE password_website_catalog w SET is_active = FALSE, catalog_version = v.version, updated_at = now()
+FROM v WHERE w.slug = 'my-site';
+```
+
+### Your routine
+
+| When | What |
+| --- | --- |
+| Every day in the first two weeks, then weekly | Overview warnings; Sentry; `status.sh`; AI cost; today's guest pool |
+| Every week | reports of bad AI answers; the audit log for anything you do not recognise; reviews in Play Console; support mail |
+| Every month | one `restore.sh --test`; compare the ArifPay, Chapa and Play payouts with your orders; who is an admin now |
+| Every 3 months | the key re-wrap after Google rotates the key ("After a key rotation") |
+| When an admin leaves | the same day: remove the role, the code address and the Cloudflare policy entry |
+
+A quick look at the numbers:
+
+```sql
+SELECT account_type, count(*) AS accounts, count(*) FILTER (WHERE created_at > now() - INTERVAL '7 days') AS new_this_week
+FROM users WHERE deleted_at IS NULL GROUP BY 1;
+
+SELECT currency_code, count(*) AS orders, sum(amount_minor) / 100.0 AS total
+FROM payment_orders WHERE paid_at > now() - INTERVAL '7 days' GROUP BY 1;
+```
+
+The second shows ArifPay and Chapa only. Google Play sales are in RevenueCat and Play Console.
+
+### In an emergency
+
+| What happened | First thing to do |
+| --- | --- |
+| AI gives harmful answers, or the cost runs away | the AI emergency stop |
+| Ads show something bad | Advertising → switch **Advertisements** off; block the ad in AdMob |
+| A payment company is down | Provider routes → put the other one first |
+| A price is wrong | correct it in Products & prices; refund who overpaid |
+| Selling must stop now | Market offerings → switch both off for the country; for a full stop, the SQL at the end of "Switch selling on" |
+| An admin account was stolen | remove the admin (SQL), take them out of Cloudflare Access, then read the audit log |
+| A new version misbehaves | "Rolling back" |
+| The server is down | "Day-to-day running": `status.sh`, then the server's log |
 
 ## Google Play Console
 
@@ -565,15 +1134,56 @@ Two limits stop one person from making endless guests:
 - **Per connection.** At most 10 new basic guests a day from one internet connection get free credits. More guests from that connection are still let in, but get 0 credits on their first day, so the app asks them to sign up. The server does not store the IP address, only a scrambled code that changes every day.
 - **Daily pool.** All guests together can use at most 2000 free credits a day. When the pool is used up, guests are asked to sign up until the next day. Registered users are never affected.
 
-Change the four numbers at any time, with no new release, in **admin console → Platform → Guest trial**: verified credits, basic credits, basic guests per connection, and the daily pool. Each change is written to the audit log.
+Change the four numbers at any time, with no new release, in **admin console → Platform → Guest trial**: verified credits, basic credits, basic guests per connection, and the daily pool. Each change is recorded ("Audit log" in the Admin guide shows how to read it).
 
 **Unused guests are deleted.** A guest that never signs in to a real account and is not used for 90 days is deleted, the same way as an account whose owner asks for deletion. Guests that ever paid, or hold bought credits or a subscription, are never deleted. It is on by default; the settings are in the "Guest cleanup" row of "All server settings by area". On the first night after launch, every guest already idle for 90 days is deleted in one go, so the server is busy for a while.
 
 A rough guide: most AI actions (a rewrite, a translation) cost one credit; AI chat costs 2 a turn. If AI costs you too much, lower the basic credits or the daily pool first. If many people in one school or office share a connection and complain, raise the per-connection number.
 
+## AI with OpenAI and Google Translate
+
+The AI tools use OpenAI. Google Translate is the spare for translation, when OpenAI does not answer. Both start **switched off in the database**, so the keys alone are not enough: until step 5, every AI tool says it is unavailable.
+
+1. **OpenAI:** open an account at platform.openai.com and add a payment method. Set a monthly limit under **Limits**. Make an API key for Zekey. Accept OpenAI's Data Processing Addendum and note the date.
+2. **Google Translate:** in your Google Cloud project, enable the **Cloud Translation API** and make an API key limited to that API. Google's data processing terms come with Google Cloud; note the date you accepted them.
+3. Put the keys in `/opt/zekey/zekey.env` and deploy the running version again:
+
+| Setting | Value |
+| --- | --- |
+| `ZEKEY_OPENAI_API_KEY` | the OpenAI key (secret) |
+| `ZEKEY_OPENAI_MODEL` | the name of the model to use. Required: with a key and no model the server does not start |
+| `ZEKEY_OPENAI_REASONING_EFFORT` | `low` for a reasoning model, otherwise empty. An answer has only a few seconds |
+| `ZEKEY_GOOGLE_TRANSLATE_API_KEY` | the Google key (secret) |
+
+4. **Enter what they charge you,** so the server can count the cost. Open the database ("Working in the database" in the Admin guide). The number is the price in US dollars for **1 million** tokens or characters. The numbers here are only examples: take yours from the two price pages.
+
+```sql
+INSERT INTO ai_provider_prices (provider_id, price_unit, unit_price_micros)
+SELECT p.id, v.unit, v.usd_per_million
+FROM (VALUES ('openai', 'INPUT_TOKEN', 1.25),
+             ('openai', 'OUTPUT_TOKEN', 10.00),
+             ('google-translate', 'INPUT_CHARACTER', 20.00)) AS v(provider, unit, usd_per_million)
+JOIN ai_providers p ON p.provider_code = v.provider;
+```
+
+5. **Switch them on,** with the date you accepted the data terms. The server refuses to switch on a company without that date.
+
+```sql
+UPDATE ai_providers SET dpa_signed_at = '2027-01-15' WHERE provider_code IN ('openai', 'google-translate');
+UPDATE ai_providers SET provider_status = 'ACTIVE' WHERE provider_code IN ('openai', 'google-translate');
+UPDATE ai_routing_policies SET is_enabled = TRUE WHERE model_id IN (
+  SELECT m.id FROM ai_models m JOIN ai_providers p ON p.id = m.provider_id
+  WHERE p.provider_code IN ('openai', 'google-translate'));
+```
+
+6. **Set the daily limit:** the command is in "AI: switch on, limit, stop" in the Admin guide.
+7. Try one rewrite, one translation and one chat on your phone.
+
+When you change the model or the price changes, close the old price first (`UPDATE ai_provider_prices SET valid_until = now() WHERE valid_until IS NULL;`), then enter the new prices as in step 4.
+
 ## Payments
 
-Zekey sells one plan (Premium, monthly or yearly) and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Everything is seeded **off**. Nothing is sold until you switch it on, as below.
+Zekey sells one plan, Premium (1 month, 6 months or 1 year), and three AI credit packs. Users in Ethiopia pay through ArifPay, with Chapa as the second choice. Everyone else pays through Google Play billing, which the server checks through RevenueCat. Guests can try AI for free but must sign up to buy. Premium also lifts the limit on saved passwords ("Password vault" in the Admin guide). Everything is seeded **off**. Nothing is sold until you switch it on, as below.
 
 | Market | How users pay | Accounts needed |
 | --- | --- | --- |
@@ -586,7 +1196,7 @@ In Play Console → **Monetize**, create these with exactly these ids:
 
 | Type | Product id | Base plans |
 | --- | --- | --- |
-| Subscription | `qal_premium` | `monthly`, `annual` |
+| Subscription | `qal_premium` | `monthly`, `semiannual` (6 months), `annual` |
 | In-app product (consumable) | `credits_100`, `credits_500`, `credits_1500` | — |
 
 Set the prices per country there. Play shows its own prices to users.
@@ -595,7 +1205,7 @@ Set the prices per country there. Play shows its own prices to users.
 
 1. Create a project at revenuecat.com and add a Google Play app with package `com.zekeysmartkeyboard.app`.
 2. Upload a Google service-account key with Play financial access, as RevenueCat's setup guide shows. Turn on Play real-time developer notifications to RevenueCat.
-3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add the entitlement `premium` and one offering.
+3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add one entitlement, `premium`. Make two offerings: the default (current) one with the three Premium periods, and one named `credits` with three packages named exactly `credits_100`, `credits_500` and `credits_1500`.
 4. Copy two keys: the **public** Android SDK key (starts with `goog_`) for the app, and a **secret** v1 API key (starts with `sk_`) for the server.
 5. Add a webhook to `https://api.zekeysmartkeyboard.com/api/v1/billing/store-notifications/REVENUECAT`. Set its Authorization value to a random string of at least 32 characters. Send a test event.
 
@@ -624,29 +1234,56 @@ Set the prices per country there. Play shows its own prices to users.
 
 ### Switch selling on
 
-Selling needs two people by design: one edits prices, a second approves them. Use two admin accounts, or approve with a reviewer account you keep only for that.
+Do this when the accounts and keys above are ready. Steps 1 and 2 are in the admin console, steps 3 and 4 in the database ("Working in the database" in the Admin guide). You can do all of it alone as `SUPER_ADMIN`.
 
-1. In the admin console → **Billing**, set the final prices and credit amounts per market. Editing needs the `prices:edit` permission.
-2. With an account that has `prices:approve`, set the plans and packs to **ACTIVE**.
-3. Turn on the providers and approve each market's policy (ET for ArifPay and Chapa, ZZ for Google Play). Until the admin console has a policy screen, this is done with the SQL in `docs/adr/0045-payments-country-resolution-arifpay.md` ("Go-live switches") and `docs/adr/0046-revenuecat-store-billing.md` ("Go-live checklist"). Each approval records the reviewer and time.
+1. **Prices.** Admin console → **Billing catalogue → Products & prices**: check the Ethiopian prices, and set the three credit packs to `ACTIVE`.
+2. **What is sold where.** **Market offerings**: Ethiopia already sells plans and credits. To sell credits in the rest of the world, turn on `AI_CREDITS` for `ZZ`.
+3. **Ethiopia: switch on ArifPay and Chapa.** Put your Google address in the last command: the server records who approved it.
 
-When Google opens Play billing in Ethiopia, Ethiopian Play users must move to RevenueCat. That is one data change, also in ADR 0045.
+```sql
+UPDATE payment_providers SET provider_status = 'ACTIVE', is_active = TRUE
+WHERE provider_code IN ('ARIFPAY', 'CHAPA');
+UPDATE payment_provider_accounts SET account_status = 'ACTIVE', is_active = TRUE
+WHERE account_code IN ('arifpay-et-production', 'chapa-et-production');
+UPDATE provider_payment_methods SET availability_status = 'AVAILABLE', is_enabled = TRUE, last_verified_at = now()
+WHERE method_code IN ('ARIFPAY_CHECKOUT', 'CHAPA_CHECKOUT');
+UPDATE payment_provider_account_methods SET availability_status = 'AVAILABLE', is_enabled = TRUE, last_verified_at = now()
+WHERE provider_account_id IN (SELECT id FROM payment_provider_accounts
+                              WHERE account_code IN ('arifpay-et-production', 'chapa-et-production'));
+UPDATE billing_market_channel_policies
+SET approval_status = 'APPROVED', purchase_ui_allowed = TRUE, external_payment_allowed = TRUE, reviewed_at = now(),
+    reviewed_by_user_id = (SELECT user_id FROM user_auth_identities
+                           WHERE identity_provider = 'GOOGLE' AND lower(provider_email) = lower('you@example.com'))
+WHERE country_code = 'ET' AND client_platform = 'ANDROID';
+```
 
-### Free passwords in the vault
+If only one of the two is ready, leave the other one's names out of each list.
 
-The password vault is a Premium feature with a small free allowance: an account without Premium can save **3** passwords, and Premium has no limit. Secure notes count too.
+4. **Everywhere else: switch on Google Play billing.**
 
-Change the number at any time, with no new release, in **admin console → Platform → Password vault**. 0 means saving any password needs Premium. If you lower the number, or someone's Premium ends, nobody loses a password: what is saved can still be used, edited and deleted. Only adding new ones needs Premium.
+```sql
+UPDATE payment_providers SET provider_status = 'ACTIVE', is_active = TRUE WHERE provider_code = 'REVENUECAT';
+UPDATE external_product_mappings SET is_active = TRUE
+WHERE environment = 'PRODUCTION'
+  AND provider_id = (SELECT id FROM payment_providers WHERE provider_code = 'REVENUECAT');
+UPDATE billing_market_channel_policies
+SET approval_status = 'APPROVED', purchase_ui_allowed = TRUE, reviewed_at = now(),
+    reviewed_by_user_id = (SELECT user_id FROM user_auth_identities
+                           WHERE identity_provider = 'GOOGLE' AND lower(provider_email) = lower('you@example.com'))
+WHERE country_code = 'ZZ' AND client_platform = 'ANDROID' AND distribution_channel = 'GOOGLE_PLAY';
+```
 
-### Give someone Premium by hand
+5. Buy each thing once yourself, in both markets, then refund it ("Helping a user").
 
-For app store reviewers, testers, or to make up for a problem:
+**Stop all selling in a market** (Ethiopia here; use `'ZZ'` for the rest). What people already bought keeps working. To start again, run the last command of step 3 or 4.
 
-1. The person signs up in the app first (guests cannot get Premium).
-2. In **admin console → Platform → Users**, type the start of their email address or phone number and open the account.
-3. Under **Give Premium**, choose the last day and a reason, and press **Give Premium**. It stops by itself after that day. **Remove** ends it earlier.
+```sql
+UPDATE billing_market_channel_policies
+SET approval_status = 'BLOCKED', purchase_ui_allowed = FALSE, external_payment_allowed = FALSE, updated_at = now()
+WHERE country_code = 'ET' AND client_platform = 'ANDROID';
+```
 
-You need the SUPER_ADMIN role for this. It never changes a subscription the person paid for.
+When Google opens Play billing in Ethiopia, Ethiopian Play users must move to RevenueCat. That is one data change, described in `docs/adr/0045-payments-country-resolution-arifpay.md` ("Switching providers").
 
 ## Rewarded ads for themes
 
@@ -657,7 +1294,7 @@ Rewarded ads unlock the paid themes (one verified ad per theme change) and can g
 3. Turn on **server-side verification** for every rewarded unit, with callback `https://api.zekeysmartkeyboard.com/api/v1/integrations/admob/ssv`.
 4. Set up the consent message (**Privacy & messaging**) for users in Europe and elsewhere that need it.
 5. Put the AdMob app id (`ca-app-pub-...~...`) in `qal.admobApplicationId`. Without it, debug builds use Google's test id, and release builds refuse to finish.
-6. In the admin console → **Advertising**, create ad-unit profiles for `PRODUCTION` with the unit ids and reward item and amount. Then switch on, in order: ads overall, rewarded ads, theme rewards and credit rewards, the placements, and the reward rules per country (**Rewards**).
+6. In the admin console, follow "Turn ads on for the first time" in the Admin guide (section "Advertising"). It includes one SQL command that connects the themes ad unit; without it no theme can be unlocked.
 
 The seeded Google test profile and both placements start off. Never use test ad units in production.
 
@@ -895,6 +1532,8 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] `ZEKEY_GEO_EDGE_SECRET` and `ZEKEY_PUBLIC_BASE_URL` set
 - [ ] Admin console on its own subdomain, `ZEKEY_ADMIN_ENABLED=true`, CORS limited to it
 - [ ] You are an admin, `ZEKEY_ADMIN_CODE_EMAILS` set, and a Google sign-in plus code works
+- [ ] Cloudflare Access in front of `admin` only: a private window shows the Cloudflare page, and `api` and the public pages open without it
+- [ ] You opened the database once and could leave it again (`\q`)
 
 **Sign-in and codes**
 
@@ -914,7 +1553,7 @@ Tick each item before the first real user. The server refuses to start under `pr
 - [ ] Play subscriptions and credit packs created with the exact ids
 - [ ] RevenueCat project, products, entitlements, offering; webhook test event received
 - [ ] ArifPay and Chapa live keys and webhooks; `ZEKEY_BILLING_ENVIRONMENT=PRODUCTION`
-- [ ] Final prices set, approved by a second account, products ACTIVE
+- [ ] Final prices set; Premium and the three credit packs `ACTIVE`
 - [ ] Free password limit checked in admin console → Platform → Password vault (starts at 3)
 - [ ] ET and ZZ market policies approved; providers switched on
 - [ ] One real purchase in each market, then refunded
@@ -922,8 +1561,10 @@ Tick each item before the first real user. The server refuses to start under `pr
 **Ads, AI and crash reports**
 
 - [ ] AdMob app id in the build; real rewarded units with server-side verification
-- [ ] Production ad profiles, placements and reward rules switched on in the admin console
-- [ ] OpenAI and Google Translate keys set; AI spending limit set in the OpenAI dashboard
+- [ ] Production ad profiles, placements and reward rules switched on in the admin console; the themes ad unit connected (SQL); Overview shows no warning
+- [ ] OpenAI and Google Translate keys set; monthly limit set in the OpenAI dashboard
+- [ ] AI prices entered, both companies switched on, daily limit set (SQL); one rewrite, translation and chat work
+- [ ] You know how to use the AI emergency stop
 - [ ] Sentry DSNs in app and server
 - [ ] Word lists checked by a native speaker of am, ti and om; licences looked at
 - [ ] App wording checked by a native speaker of am, ti, om and ar (see "The app's own wording")

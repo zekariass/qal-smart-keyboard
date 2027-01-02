@@ -9552,7 +9552,7 @@ components:
         displayName: { type: string, maxLength: 120 }
         createdAt: { type: string, format: date-time }
         lastLoginAt: { type: string, format: date-time }
-        planCode: { type: string, description: The plan in force; absent for an account that may not use any (suspended, being deleted). }
+        planCode: { type: string, description: "The plan in force; absent for an account that may not use any (suspended, being deleted)." }
         planSource: { type: string, description: 'Where the plan comes from, e.g. SUBSCRIPTION, STORE_PURCHASE or DEFAULT.' }
         planUntil: { type: string, format: date-time, description: End of the plan in force; absent when it has none. }
     AdminUserDetail:
