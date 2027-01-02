@@ -580,6 +580,6 @@ class VaultPanelControllerTest {
     private companion object {
         const val BANK = "com.example.bank"
         const val BROWSER = "com.android.chrome"
-        const val OWN = "com.qalsmartkeyboard.app"
+        const val OWN = "com.zekeysmartkeyboard.app"
     }
 }

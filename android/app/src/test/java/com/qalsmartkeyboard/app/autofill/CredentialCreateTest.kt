@@ -29,7 +29,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class CredentialCreateTest {
     private val app get() = RuntimeEnvironment.getApplication()
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val bank = RequestOrigin("com.example.bank", "AB".repeat(32), isBrowser = false, verifiedWebHost = null)
     private val page = RequestOrigin("com.android.chrome", null, isBrowser = true, verifiedWebHost = "accounts.example.com")
 

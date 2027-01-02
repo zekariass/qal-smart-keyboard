@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  * certificate, labels only, a value released only while unlocked and never into Zekey, and the unlock grace it owns.
  */
 class KeyboardVaultPortTest : VaultRepositoryTestBase() {
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val bankPkg = "com.example.bank"
     private val cert = "1F".repeat(32)
     private val bank = RequestOrigin(bankPkg, cert, isBrowser = false, verifiedWebHost = null)

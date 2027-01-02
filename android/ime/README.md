@@ -90,7 +90,7 @@ builds one core engine; until it is ready the keyboard types ABC (A1.3/A1.4 beha
   for that run (logged).
 - **Last good model:** the core never drops a language's working lexicon or bigrams because of an
   unparsable payload (core README), and the manager additionally rejects such packs before loading.
-- **Debugging on a device:** with a debug build, `adb shell run-as com.qalsmartkeyboard.app ls no_backup/packs`.
+- **Debugging on a device:** with a debug build, `adb shell run-as com.zekeysmartkeyboard.app ls no_backup/packs`.
 
 ## Pack updates (A2.3, `:packs-sync` + `ime.packs.PackJournal`)
 `:ime` has no network code (`NoNetworkTest`). Updates are downloaded by `android/packs-sync` (used by `:app`'s

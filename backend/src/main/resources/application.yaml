@@ -78,7 +78,7 @@ qal:
         enabled: ${QAL_ATTESTATION_MOCK:false}
       play-integrity:
         enabled: ${QAL_PLAY_INTEGRITY_ENABLED:false}
-        package-name: ${QAL_PLAY_INTEGRITY_PACKAGE_NAME:com.qalsmartkeyboard.app}
+        package-name: ${QAL_PLAY_INTEGRITY_PACKAGE_NAME:com.zekeysmartkeyboard.app}
         credentials-file: ${QAL_PLAY_INTEGRITY_CREDENTIALS_FILE:}
         allowed-certificate-digests: ${QAL_PLAY_INTEGRITY_CERT_DIGESTS:}
         require-licensed: ${QAL_PLAY_INTEGRITY_REQUIRE_LICENSED:true}

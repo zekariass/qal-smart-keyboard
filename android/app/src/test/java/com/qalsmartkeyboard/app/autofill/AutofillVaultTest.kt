@@ -15,7 +15,7 @@ import org.junit.Test
  * Credential Manager unlock-then-select step does not ask twice in "Immediately" mode (R2-05).
  */
 class AutofillVaultTest : VaultRepositoryTestBase() {
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val cert = "1F".repeat(32)
     private val bank = RequestOrigin("com.example.bank", cert, isBrowser = false, verifiedWebHost = null)
 

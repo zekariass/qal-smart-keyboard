@@ -90,7 +90,7 @@ abstract class CheckReleaseConfig : DefaultTask() {
 // Sentry matches a crash to its R8 mapping.txt by this id: fixed per flavour and versionCode, so raise versionCode
 // for every release. It is in the manifest (io.sentry.proguard-uuid); checkReleaseConfig prints the upload command.
 fun sentryProguardUuid(flavor: String, versionCode: Int?): String =
-    UUID.nameUUIDFromBytes("com.qalsmartkeyboard.app:$flavor:$versionCode".toByteArray()).toString()
+    UUID.nameUUIDFromBytes("com.zekeysmartkeyboard.app:$flavor:$versionCode".toByteArray()).toString()
 
 val checkReleaseConfig = tasks.register<CheckReleaseConfig>("checkReleaseConfig") {
     problems.set(releaseProblems)
@@ -117,7 +117,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.qalsmartkeyboard.app"
+        applicationId = "com.zekeysmartkeyboard.app"
         minSdk = providers.gradleProperty("qal.minSdk").get().toInt()
         targetSdk = 36
         versionCode = 1

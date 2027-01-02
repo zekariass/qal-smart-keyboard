@@ -15,7 +15,7 @@ import org.junit.Test
  * generator's login getting its username, a vault that changed under the screen, a read-only vault and a locked one.
  */
 class SaveActionsTest : VaultRepositoryTestBase() {
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val site = RequestOrigin("com.android.chrome", null, isBrowser = true, verifiedWebHost = "accounts.example.com")
     private val cert = "1F".repeat(32)
     private val bank = RequestOrigin("com.example.bank", cert, isBrowser = false, verifiedWebHost = null)

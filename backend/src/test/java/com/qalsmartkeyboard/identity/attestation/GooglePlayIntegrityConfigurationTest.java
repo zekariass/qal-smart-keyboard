@@ -66,7 +66,7 @@ class GooglePlayIntegrityConfigurationTest {
 							PlayIntegrityVerifier verifier = context.getBean(PlayIntegrityVerifier.class);
 							assertThat(verifier).isInstanceOf(GooglePlayIntegrityVerifier.class);
 							GooglePlayIntegrityVerifier.Config config = ((GooglePlayIntegrityVerifier) verifier).config();
-							assertThat(config.packageName()).isEqualTo("com.qalsmartkeyboard.app");
+							assertThat(config.packageName()).isEqualTo("com.zekeysmartkeyboard.app");
 							assertThat(config.apiBaseUrl()).hasToString("https://playintegrity.googleapis.com");
 							assertThat(config.tokenUri()).hasToString("https://oauth2.googleapis.com/token");
 							assertThat(config.requireLicensed()).isTrue();

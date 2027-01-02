@@ -84,7 +84,7 @@ therefore needs a real Android verifier; until now production had none and refus
   configuration; it is never in the repository. Nimbus JOSE+JWT (already on the classpath) signs; no new dependency.
 - **Checks.** A verdict is VALID only when all of these hold. A missing field counts as a failure; unknown fields are
   ignored.
-  - `requestDetails.requestPackageName` is the configured package (`com.qalsmartkeyboard.app`).
+  - `requestDetails.requestPackageName` is the configured package (`com.zekeysmartkeyboard.app`).
   - `requestDetails.nonce` is the nonce the service has just consumed. The comparison is on the decoded bytes in
     constant time, so padding and the standard or url-safe alphabet don't matter.
   - `requestDetails.timestampMillis` is at most the nonce lifetime (5 min) plus a clock skew (30 s) old, and at most

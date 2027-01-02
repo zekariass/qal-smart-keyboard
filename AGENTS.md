@@ -12,7 +12,7 @@
 ## Android device
 
 - Test device connects over adb TLS as `adb-RFCWA13F9BZ-QyTWak._adb-tls-connect._tcp` — arm64-v8a, API 36.
-- Package name: `com.qalsmartkeyboard.app` (no `.debug` suffix), main activity `.MainActivity`.
+- Package name (application id): `com.zekeysmartkeyboard.app` (no `.debug` suffix; was `com.qalsmartkeyboard.app` until 2027-01-02). The Kotlin namespace and code packages stay `com.qalsmartkeyboard.*`, so the main activity is `com.zekeysmartkeyboard.app/com.qalsmartkeyboard.app.MainActivity`.
 - Install: `adb install -r android/app/build/outputs/apk/play/debug/app-play-arm64-v8a-debug.apk`
 - The `Pixel_9` emulator is useful for clean x86_64 fresh-install tests (`app-play-x86_64-debug.apk`); `qal_ux_test` may already contain app state.
 

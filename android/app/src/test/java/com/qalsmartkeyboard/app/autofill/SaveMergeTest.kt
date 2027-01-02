@@ -17,7 +17,7 @@ import java.util.UUID
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
 class SaveMergeTest {
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val cert = "ab".repeat(32)
     private val site = RequestOrigin("com.android.chrome", null, isBrowser = true, verifiedWebHost = "accounts.example.com")
     private val bank = RequestOrigin("com.example.bank", cert.uppercase(), isBrowser = false, verifiedWebHost = null)

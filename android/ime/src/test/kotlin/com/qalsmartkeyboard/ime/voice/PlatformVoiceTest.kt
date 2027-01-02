@@ -112,9 +112,9 @@ class PlatformVoiceTest {
     }
 
     @Test fun thePermissionIntentTargetsOurOwnAppInANewTask() {
-        val i = VoiceIntents.permission("com.qalsmartkeyboard.app")
+        val i = VoiceIntents.permission("com.zekeysmartkeyboard.app")
         assertEquals(VoiceIntents.ACTION_VOICE_PERMISSION, i.action)
-        assertEquals("com.qalsmartkeyboard.app", i.`package`)
+        assertEquals("com.zekeysmartkeyboard.app", i.`package`)
         assertTrue(i.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     }
 }

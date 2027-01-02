@@ -180,7 +180,7 @@ class BillingClientTest {
         server.takeRequest(); server.takeRequest()
         server.enqueue(json(200, """{"storePurchaseId":"$SUB_ID","status":"ACTIVE","environment":"SANDBOX"}"""))
         val key = UUID.randomUUID()
-        val res = billing.reportStorePurchase(key, "premium_monthly", "secret-token", "com.qalsmartkeyboard.app")
+        val res = billing.reportStorePurchase(key, "premium_monthly", "secret-token", "com.zekeysmartkeyboard.app")
         val r = server.takeRequest()
         assertEquals("/api/v1/billing/store-purchases", r.path)
         assertEquals(key.toString(), r.getHeader("Idempotency-Key"))
@@ -207,7 +207,7 @@ class BillingClientTest {
     @Test fun aCreditPackReportCarriesTheTransactionIdAndTheChannelAndParsesTheGrant() = runBlocking {
         server.enqueue(json(200, """{"storePurchaseId":"$SUB_ID","status":"ACTIVE","environment":"SANDBOX","purchaseType":"CONSUMABLE","productCode":"CREDITS_100",
             "transactionId":"GPA.1234-5678","creditUnits":100,"creditsExpireAt":"2027-11-24T09:46:40Z","creditLotId":"$SUB_ID"}"""))
-        val res = billing.reportStorePurchase(UUID.randomUUID(), "credits_100", "tok", "com.qalsmartkeyboard.app", transactionId = "GPA.1234-5678")
+        val res = billing.reportStorePurchase(UUID.randomUUID(), "credits_100", "tok", "com.zekeysmartkeyboard.app", transactionId = "GPA.1234-5678")
         val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()) as JsonObject
         assertEquals(JsonPrimitive("GPA.1234-5678"), body["transactionId"])
         assertEquals(JsonPrimitive("GOOGLE_PLAY"), body["distributionChannel"])

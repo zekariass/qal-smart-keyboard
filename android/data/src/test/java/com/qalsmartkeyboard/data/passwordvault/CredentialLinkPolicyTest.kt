@@ -10,7 +10,7 @@ import org.junit.Test
 /** R2-01 / P1: which apps and sites a login may be linked to, and how a link is removed again. */
 class CredentialLinkPolicyTest {
     private val cert = "ab:".repeat(31) + "ab"
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
 
     @Test fun anOrdinaryAppWithAReadableCertificateMayBeLinked() {
         assertNull(CredentialLinkPolicy.appRefusal("com.example.bank", cert, own))
