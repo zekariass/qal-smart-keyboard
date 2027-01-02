@@ -399,7 +399,7 @@ class OpenAiProviderTest {
 	@Test
 	void configNeedsAKeyAndAModel() {
 		assertThatThrownBy(() -> new OpenAiProvider.Config(null, null, KEY, " ", null, null))
-				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("QAL_OPENAI_MODEL")
+				.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ZEKEY_OPENAI_MODEL")
 				.hasMessageNotContaining(KEY);
 		assertThatThrownBy(() -> new OpenAiProvider.Config(null, null, "", MODEL, null, null))
 				.isInstanceOf(IllegalArgumentException.class);

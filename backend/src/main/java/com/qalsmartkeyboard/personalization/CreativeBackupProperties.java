@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 /**
  * {@code qal.creative-backup.*} (T8.15, ADR 0050): the opt-in encrypted cloud backup of creative assets.
  *
- * @param enabled          product switch (env {@code QAL_CREATIVE_BACKUP_ENABLED}, default {@code true}: free for every
+ * @param enabled          product switch (env {@code ZEKEY_CREATIVE_BACKUP_ENABLED}, default {@code true}: free for every
  *                         signed-in user who grants the {@code CREATIVE_BACKUP} consent). {@code false} answers 404
  *                         {@code NOT_FOUND} on every {@code /me/creative-backup} operation; stored items are kept, and
  *                         withdrawal and account deletion still delete them

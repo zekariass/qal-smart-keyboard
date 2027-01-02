@@ -28,7 +28,7 @@ same change; a module that takes over a table from `UnownedTablesRetention` move
 
 `RetentionPolicy` is built at start from all participants: duplicate codes, an override for an unknown code, and an
 override for a rule the job does not execute (`KEEP`, `DELETE_BY_OWNER`) stop the application. Periods are overridden with
-`qal.retention.periods.<code>` (for example `QAL_RETENTION_PERIODS_OTP_CHALLENGES=48h`); a zero period purges as soon as the
+`qal.retention.periods.<code>` (for example `ZEKEY_RETENTION_PERIODS_OTP_CHALLENGES=48h`); a zero period purges as soon as the
 rule's own condition holds.
 
 ### D2. The job
@@ -172,8 +172,8 @@ merged stayed forever. Rule `inactive-guest-accounts` (`InactiveGuestRetention`,
 - **Batches**: up to `qal.retention.batch-size` guests per transaction, like every rule. Safe to re-run: a scheduled guest
   is `DELETION_PENDING` and no longer matches. Log line per batch: how many were scheduled and how many were skipped.
 - **Configuration**: `qal.retention.periods.inactive-guest-accounts` (default `90d`,
-  `QAL_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS`) and the switch `qal.retention.inactive-guests.enabled` (default
-  `true`, `QAL_RETENTION_INACTIVE_GUESTS_ENABLED`); with `false` the rule stays in the registry and keeps every guest.
+  `ZEKEY_RETENTION_PERIODS_INACTIVE_GUEST_ACCOUNTS`) and the switch `qal.retention.inactive-guests.enabled` (default
+  `true`, `ZEKEY_RETENTION_INACTIVE_GUESTS_ENABLED`); with `false` the rule stays in the registry and keeps every guest.
 - `InactiveGuestRetentionIT` is the done-when: an idle guest goes the whole deletion path (keys shredded, personal rows
   gone, credit ledger kept), active guests and the period boundary stay, guests with an order, a store purchase, a
   subscription, purchased or adjusted credits stay, a locked guest is skipped, re-runs change nothing, the switch works,

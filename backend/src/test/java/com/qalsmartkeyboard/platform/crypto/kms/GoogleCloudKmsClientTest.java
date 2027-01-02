@@ -74,7 +74,7 @@ class GoogleCloudKmsClientTest {
 	static final Map<String, String> CONTEXT = Map.of("purpose", "user-dek", "userId",
 			"5f0c3a52-8d0e-4e55-9b0c-1d2e3f405162", "keyVersion", "1");
 	static final GoogleServiceAccountTokens.KeyFileSetting SETTING = new GoogleServiceAccountTokens.KeyFileSetting(
-			"Cloud KMS", "qal.crypto.cloud-kms.credentials-file", "QAL_CLOUD_KMS_CREDENTIALS_FILE");
+			"Cloud KMS", "qal.crypto.cloud-kms.credentials-file", "ZEKEY_CLOUD_KMS_CREDENTIALS_FILE");
 	static final JsonMapper JSON = JsonMapper.builder().build();
 
 	/** What the fake KMS spoils in its next answers. */

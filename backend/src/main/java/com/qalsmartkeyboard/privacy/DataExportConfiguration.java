@@ -43,8 +43,8 @@ class DataExportConfiguration {
 		if (!storage.configured()) {
 			if (environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES))) {
 				throw new IllegalStateException("qal.privacy.export.storage.endpoint, access-key and secret-key are required "
-						+ "under the prod/production/staging profiles (env QAL_EXPORTS_S3_ENDPOINT, "
-						+ "QAL_EXPORTS_S3_ACCESS_KEY, QAL_EXPORTS_S3_SECRET_KEY)");
+						+ "under the prod/production/staging profiles (env ZEKEY_EXPORTS_S3_ENDPOINT, "
+						+ "ZEKEY_EXPORTS_S3_ACCESS_KEY, ZEKEY_EXPORTS_S3_SECRET_KEY)");
 			}
 			return new UnconfiguredExportObjectStore();
 		}

@@ -15,16 +15,16 @@ plugins {
 //   qal.entitlementJwksFile        JWK Set (the format of /.well-known/jwks.json) of the entitlement-token public keys pinned in this build
 //                                  (ADR 0013). Without it the set is empty: tokens never verify and no offline gate opens (fail closed).
 //   qal.mockAttestation            true/false, debug builds only: use MockAttestationProvider (default true for debug)
-//   qal.sentryDsn                  Sentry DSN for content-free crash reports (ADR 0024); also env QAL_SENTRY_DSN_ANDROID.
+//   qal.sentryDsn                  Sentry DSN for content-free crash reports (ADR 0024); also env ZEKEY_SENTRY_DSN_ANDROID.
 //                                  Blank (the default: local, CI, tests): Sentry is never started and nothing is sent.
 //   qal.revenuecatAndroidKey       RevenueCat **public** Android SDK key (`goog_...`, ADR 0047), play flavour only. Blank (the
 //                                  default): store billing is hidden. A secret key (`sk_...`) fails the build.
 //   qal.admobApplicationId         AdMob application id (default: Google's public test app id, debug builds only)
 // Release signing, each from the property or the environment variable; nothing of it belongs in the repository:
-//   qal.releaseStoreFile / QAL_RELEASE_STORE_FILE            keystore path (resolved against android/)
-//   qal.releaseStorePassword / QAL_RELEASE_STORE_PASSWORD
-//   qal.releaseKeyAlias / QAL_RELEASE_KEY_ALIAS
-//   qal.releaseKeyPassword / QAL_RELEASE_KEY_PASSWORD
+//   qal.releaseStoreFile / ZEKEY_RELEASE_STORE_FILE            keystore path (resolved against android/)
+//   qal.releaseStorePassword / ZEKEY_RELEASE_STORE_PASSWORD
+//   qal.releaseKeyAlias / ZEKEY_RELEASE_KEY_ALIAS
+//   qal.releaseKeyPassword / ZEKEY_RELEASE_KEY_PASSWORD
 //   qal.unsignedRelease            true: the release artifact is deliberately left unsigned (signed by a later step)
 // A release artifact is refused (task checkReleaseConfig) while any deployment value is missing or a placeholder.
 // Release builds are shrunk and renamed by R8 (rules: proguard-rules.pro; mapping and Sentry upload: README.md).
@@ -36,7 +36,7 @@ fun deployProp(name: String): String? = providers.gradleProperty(name).orNull ?:
 // The pinned entitlement keys (ADR 0013 D4.2): compiled in, never fetched. A path is resolved against android/.
 val entitlementJwks: String = deployProp("qal.entitlementJwksFile")?.let { rootProject.file(it).readText() } ?: "{\"keys\":[]}"
 // A DSN is not a secret (it only allows sending events), but it differs per environment and must stay out of git.
-val sentryDsn: String = (deployProp("qal.sentryDsn") ?: providers.environmentVariable("QAL_SENTRY_DSN_ANDROID").orNull).orEmpty().trim()
+val sentryDsn: String = (deployProp("qal.sentryDsn") ?: providers.environmentVariable("ZEKEY_SENTRY_DSN_ANDROID").orNull).orEmpty().trim()
 // ADR 0047: only a public SDK key may ship in the app; a secret API key would let anyone act on the RevenueCat project.
 val testAdmobPublisher = "ca-app-pub-3940256099942544" // Google's public test ids
 val admobApplicationId: String = deployProp("qal.admobApplicationId") ?: "$testAdmobPublisher~3347511713"
@@ -47,10 +47,10 @@ val revenuecatKey: String = deployProp("qal.revenuecatAndroidKey").orEmpty().tri
 }
 // Release signing (see the list above): all four values or none.
 val releaseSigning: List<String> = listOf(
-    "qal.releaseStoreFile" to "QAL_RELEASE_STORE_FILE",
-    "qal.releaseStorePassword" to "QAL_RELEASE_STORE_PASSWORD",
-    "qal.releaseKeyAlias" to "QAL_RELEASE_KEY_ALIAS",
-    "qal.releaseKeyPassword" to "QAL_RELEASE_KEY_PASSWORD",
+    "qal.releaseStoreFile" to "ZEKEY_RELEASE_STORE_FILE",
+    "qal.releaseStorePassword" to "ZEKEY_RELEASE_STORE_PASSWORD",
+    "qal.releaseKeyAlias" to "ZEKEY_RELEASE_KEY_ALIAS",
+    "qal.releaseKeyPassword" to "ZEKEY_RELEASE_KEY_PASSWORD",
 ).map { (property, variable) -> (deployProp(property) ?: providers.environmentVariable(variable).orNull).orEmpty() }
 
 /** Why this configuration must not produce a release artifact; empty when it may. Names settings, never their values. */

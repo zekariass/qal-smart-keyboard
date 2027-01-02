@@ -86,7 +86,7 @@ class OtpConfiguration {
 				Arrays.fill(secret, (byte) 0);
 			}
 		}
-		throw new IllegalStateException("qal.identity.otp.secret-key is not set (env QAL_OTP_SECRET_KEY, base64 of at "
+		throw new IllegalStateException("qal.identity.otp.secret-key is not set (env ZEKEY_OTP_SECRET_KEY, base64 of at "
 				+ "least 32 random bytes); qal.identity.otp.allow-ephemeral-secret-key=true is for development and tests only");
 	}
 }

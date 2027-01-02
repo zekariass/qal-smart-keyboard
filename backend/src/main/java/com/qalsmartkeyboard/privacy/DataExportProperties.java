@@ -49,7 +49,7 @@ record DataExportProperties(@DefaultValue("7d") Duration linkTtl, @DefaultValue(
 
 	/**
 	 * The export bucket and its read-write credential (the backend is the only client; env
-	 * {@code QAL_EXPORTS_S3_*}).
+	 * {@code ZEKEY_EXPORTS_S3_*}).
 	 *
 	 * @param endpoint  object store URL, for example {@code http://localhost:9000} (https outside development)
 	 * @param bucket    the private bucket (infra/compose: {@code qal-exports}, 7-day lifecycle)

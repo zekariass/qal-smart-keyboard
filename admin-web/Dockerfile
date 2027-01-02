@@ -10,17 +10,17 @@ RUN npm ci --no-audit --no-fund
 
 FROM node:24-alpine AS build
 WORKDIR /app
-ARG NEXT_PUBLIC_QAL_API_BASE_URL=""
+ARG NEXT_PUBLIC_ZEKEY_API_BASE_URL=""
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=""
-ENV NEXT_PUBLIC_QAL_API_BASE_URL=$NEXT_PUBLIC_QAL_API_BASE_URL \
+ENV NEXT_PUBLIC_ZEKEY_API_BASE_URL=$NEXT_PUBLIC_ZEKEY_API_BASE_URL \
     NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID \
     ADMIN_WEB_STANDALONE=1 \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Without the API address the console would call http://localhost:8081 (the dev default) from every browser.
-RUN test -n "$NEXT_PUBLIC_QAL_API_BASE_URL" \
-      || { echo "build arg NEXT_PUBLIC_QAL_API_BASE_URL is required, e.g. https://api.example.com" >&2; exit 1; } \
+RUN test -n "$NEXT_PUBLIC_ZEKEY_API_BASE_URL" \
+      || { echo "build arg NEXT_PUBLIC_ZEKEY_API_BASE_URL is required, e.g. https://api.example.com" >&2; exit 1; } \
  && npm run build
 
 FROM node:24-alpine

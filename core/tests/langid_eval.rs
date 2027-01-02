@@ -6,7 +6,7 @@
 //! that needs the native-speaker corpus of human gate G0.
 //!
 //! Regenerate the checked-in results with
-//! `QAL_LANGID_WRITE_RESULTS=1 cargo test --test langid_eval`.
+//! `ZEKEY_LANGID_WRITE_RESULTS=1 cargo test --test langid_eval`.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
@@ -96,7 +96,7 @@ fn pct(a: u32, b: u32) -> f64 {
 fn render(per: &BTreeMap<&'static str, Tally>, all: &Tally) -> String {
     let mut s = String::new();
     s.push_str("# C1.8 language-ID eval results (DRAFT seed model, SYNTHETIC eval set)\n");
-    s.push_str("# Regenerate: QAL_LANGID_WRITE_RESULTS=1 cargo test --test langid_eval\n");
+    s.push_str("# Regenerate: ZEKEY_LANGID_WRITE_RESULTS=1 cargo test --test langid_eval\n");
     s.push_str(
         "# Caveat: tiny, hand-written, not native-speaker reviewed. Regression tripwire only;\n",
     );
@@ -159,14 +159,14 @@ fn accuracy_is_recorded_and_above_floor() {
     let rendered = render(&per, &all);
     println!("{rendered}");
     let path = dir().join("results.tsv");
-    if std::env::var_os("QAL_LANGID_WRITE_RESULTS").is_some() {
+    if std::env::var_os("ZEKEY_LANGID_WRITE_RESULTS").is_some() {
         std::fs::write(&path, &rendered).expect("write results");
     } else {
         let recorded = std::fs::read_to_string(&path).expect("results.tsv (generate it)");
         assert_eq!(
             recorded.replace("\r\n", "\n"),
             rendered,
-            "results.tsv is stale: rerun with QAL_LANGID_WRITE_RESULTS=1 and commit it"
+            "results.tsv is stale: rerun with ZEKEY_LANGID_WRITE_RESULTS=1 and commit it"
         );
     }
     assert!(all.n >= 100, "eval set too small");

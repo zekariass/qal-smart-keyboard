@@ -22,9 +22,9 @@ record SmsProperties(String provider, @DefaultValue Log log, @DefaultValue SmsEt
 	}
 
 	/**
-	 * @param apiKey         campaign API key (env {@code QAL_SMS_ETHIOPIA_API_KEY}); required when selected; redacted in
+	 * @param apiKey         campaign API key (env {@code ZEKEY_SMS_ETHIOPIA_API_KEY}); required when selected; redacted in
 	 *                       toString
-	 * @param baseUrl        vendor origin (env {@code QAL_SMS_ETHIOPIA_BASE_URL}); must be https under production-like
+	 * @param baseUrl        vendor origin (env {@code ZEKEY_SMS_ETHIOPIA_BASE_URL}); must be https under production-like
 	 *                       profiles
 	 * @param connectTimeout connect timeout
 	 * @param readTimeout    response timeout

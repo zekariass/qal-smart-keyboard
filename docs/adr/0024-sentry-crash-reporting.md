@@ -13,7 +13,7 @@ view-hierarchy capture in the IME. No DSN exists yet; local, CI and test runs mu
 
 ### Common
 1. **Off without a DSN.** Android: `BuildConfig.SENTRY_DSN` is blank unless the build gets one, and then Sentry is never
-   started (the settings store is not even read). Backend: `sentry.dsn` defaults to `${QAL_SENTRY_DSN:}`, and a blank DSN
+   started (the settings store is not even read). Backend: `sentry.dsn` defaults to `${ZEKEY_SENTRY_DSN:}`, and a blank DSN
    leaves the SDK disabled (no client, no transport). Tests use obviously fake DSNs only.
 2. **SDK 8.62.0** (Android `io.sentry:sentry-android-core`, backend `sentry-spring-boot-4-starter` + `sentry-logback` through
    `sentry-bom`), released 2026-10-27: the newest release at least two weeks old on 2026-11-18. The Spring Boot 4 starter is
@@ -70,15 +70,15 @@ view-hierarchy capture in the IME. No DSN exists yet; local, CI and test runs mu
     `User-Agent`, `X-Correlation-Id`, `X-Request-Id`, `X-App-Version`, `X-Client-Platform`, `X-Client-Surface`,
     `Content-Type`, `Accept`, `Content-Length`. Contexts: `os`, `runtime`, `app`, `trace`, `spring`, and from the MDC only
     `correlationId` (so an event can be matched to our logs). No user is attached.
-14. **Environment** = `QAL_SENTRY_ENVIRONMENT` when set, else the active Spring profiles (`default` without one). Release:
+14. **Environment** = `ZEKEY_SENTRY_ENVIRONMENT` when set, else the active Spring profiles (`default` without one). Release:
     set `SENTRY_RELEASE` (Spring relaxed binding of `sentry.release`) in the deployment.
 
 ## Configuration (owner)
 | Where | Setting | Default |
 |---|---|---|
-| Android build | Gradle property `-Pqal.sentryDsn=...`, or `qal.sentryDsn` in `android/local.properties`, or env `QAL_SENTRY_DSN_ANDROID` | blank: never started |
-| Backend | env `QAL_SENTRY_DSN` | blank: disabled |
-| Backend | env `QAL_SENTRY_ENVIRONMENT` | active profiles |
+| Android build | Gradle property `-Pqal.sentryDsn=...`, or `qal.sentryDsn` in `android/local.properties`, or env `ZEKEY_SENTRY_DSN_ANDROID` | blank: never started |
+| Backend | env `ZEKEY_SENTRY_DSN` | blank: disabled |
+| Backend | env `ZEKEY_SENTRY_ENVIRONMENT` | active profiles |
 | Backend | env `SENTRY_RELEASE` (optional) | none |
 
 Use separate Sentry projects (and DSNs) for Android and the backend. A DSN only allows sending events, it is not a secret,

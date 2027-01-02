@@ -75,7 +75,7 @@ final class SmsEthiopiaProvider implements SmsProvider {
 			Objects.requireNonNull(baseUrl, "baseUrl");
 			if (apiKey == null || apiKey.isBlank()) {
 				throw new IllegalStateException("qal.notifications.sms.sms-ethiopia.api-key is not set "
-						+ "(env QAL_SMS_ETHIOPIA_API_KEY); it is required when qal.notifications.sms.provider=sms-ethiopia");
+						+ "(env ZEKEY_SMS_ETHIOPIA_API_KEY); it is required when qal.notifications.sms.provider=sms-ethiopia");
 			}
 			apiKey = apiKey.strip();
 			connectTimeout = positiveOr(connectTimeout, Duration.ofSeconds(2));
@@ -271,7 +271,7 @@ final class SmsEthiopiaProvider implements SmsProvider {
 			case PROVIDER_MISCONFIGURED -> log.error("SMS Ethiopia: campaign not usable (vendor error code {}: 10002 = "
 					+ "campaign not active, 10006 = sender ID not approved yet); check the SMS Ethiopia console", code);
 			case AUTHENTICATION_FAILED -> log.error("SMS Ethiopia: API key refused (HTTP {}); check that "
-					+ "QAL_SMS_ETHIOPIA_API_KEY is valid, not expired and not deactivated", status);
+					+ "ZEKEY_SMS_ETHIOPIA_API_KEY is valid, not expired and not deactivated", status);
 			case INTEGRATION_ERROR, INVALID_RESPONSE -> log.error(
 					"SMS Ethiopia: request or response not as documented ({}, code {}, HTTP {}); integration bug or API change",
 					reason.tag(), code, status);

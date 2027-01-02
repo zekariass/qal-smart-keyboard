@@ -75,8 +75,8 @@ may lower it to LOW deliberately. Logged: country, source, confidence, flags —
 no address). **Existing entitlements never depend on the current country**: the resolver is used for options and new
 orders only; a term bought in Ethiopia keeps working abroad.
 
-Deployment: put Cloudflare's published ranges (or the load balancer's private range) in `QAL_GEO_TRUSTED_PROXIES`
-and/or have the edge add `X-Qal-Edge-Secret` (Transform Rule) with `QAL_GEO_EDGE_SECRET` (≥ 24 chars in prod). Do not
+Deployment: put Cloudflare's published ranges (or the load balancer's private range) in `ZEKEY_GEO_TRUSTED_PROXIES`
+and/or have the edge add `X-Qal-Edge-Secret` (Transform Rule) with `ZEKEY_GEO_EDGE_SECRET` (≥ 24 chars in prod). Do not
 enable `server.forward-headers-strategy` without re-checking this: it rewrites `getRemoteAddr()`.
 
 ## Provider resolution (requirement 2)
@@ -143,8 +143,8 @@ UPDATE billing_market_channel_policies
        purchase_ui_allowed = TRUE, external_payment_allowed = TRUE
  WHERE country_code = 'ET' AND client_platform = 'ANDROID' AND distribution_channel IN ('DIRECT_DOWNLOAD', 'GOOGLE_PLAY');
 ```
-Runtime: `QAL_BILLING_ENVIRONMENT=PRODUCTION`, `QAL_ARIFPAY_ENVIRONMENT=PRODUCTION`, `ARIFPAY_SECRET_KEY`,
-`QAL_ARIFPAY_WEBHOOK_SECRET` (≥ 32 chars), `QAL_PUBLIC_BASE_URL` (https), edge trust (above).
+Runtime: `ZEKEY_BILLING_ENVIRONMENT=PRODUCTION`, `ZEKEY_ARIFPAY_ENVIRONMENT=PRODUCTION`, `ARIFPAY_SECRET_KEY`,
+`ZEKEY_ARIFPAY_WEBHOOK_SECRET` (≥ 32 chars), `ZEKEY_PUBLIC_BASE_URL` (https), edge trust (above).
 
 ### Switching providers (config/data only)
 - **Admin API** (FINANCE / SUPER_ADMIN, permission `providers:configure`; read: `billing:read`; audited
@@ -193,7 +193,7 @@ and verified SUCCEEDED.
 - **Auth:** header `x-arifpay-key` (env `ARIFPAY_SECRET_KEY`, never logged/returned). A **sandbox key works only on
   `/api/sandbox/...` routes**: `POST /api/checkout/session` with it answers `400 "Test API Key found"`. Base URLs:
   sandbox `https://gateway.arifpay.org` (verified), production `https://gateway.arifpay.net` (from the production Postman
-  collection; confirm, OI-PAY-1). Routes follow `QAL_ARIFPAY_ENVIRONMENT`; each is overridable.
+  collection; confirm, OI-PAY-1). Routes follow `ZEKEY_ARIFPAY_ENVIRONMENT`; each is overridable.
 - **Create:** `POST /api/sandbox/checkout/session` (prod `/api/checkout/session`) with `nonce` = our attempt id,
   `successUrl`/`cancelUrl`/`errorUrl` = our return URL (`?result=`), `notifyUrl` = our webhook URL + `?t=<token>`,
   `expireDate` (wall clock, Africa/Addis_Ababa: OI-PAY-3), one item `{name, quantity 1, price (major units), description:
@@ -212,7 +212,7 @@ and verified SUCCEEDED.
   on the sandbox too — lost create answers are looked up by nonce in production only (OI-PAY-4).
 - **Notifications:** ArifPay documents **no signature and no retries**. Payload (docs): `{uuid, sessionId, nonce,
   phone, paymentMethod, totalAmount, transactionStatus, transaction{transactionId, transactionStatus}}`. We authenticate
-  with our own per-attempt token in the notify URL: `t = base64url(HMAC-SHA256(QAL_ARIFPAY_WEBHOOK_SECRET, "ARIFPAY|" +
+  with our own per-attempt token in the notify URL: `t = base64url(HMAC-SHA256(ZEKEY_ARIFPAY_WEBHOOK_SECRET, "ARIFPAY|" +
   accountCode + "|" + nonce))`; missing/wrong → 401, stored INVALID. Even a valid one only triggers verification.
   Stored payload drops `phone`. (Confirm the query string survives, OI-PAY-2; if not, every notification is 401 and the
   reconciliation job still settles payments.)
@@ -233,7 +233,7 @@ and verified SUCCEEDED.
   completed at the provider is still honoured).
 - **Return URL (chosen):** `https://<api>/api/v1/billing/return/{attemptId}?result=success|cancel|error` — no bearer,
   never changes payment state, queues one verification (≤ 1 per 30 s per attempt), answers **303** to the
-  allow-listed app URI `qalkeyboard://billing/return?orderId=…&attemptId=…&result=…` (`QAL_BILLING_APP_RETURN_URI`).
+  allow-listed app URI `qalkeyboard://billing/return?orderId=…&attemptId=…&result=…` (`ZEKEY_BILLING_APP_RETURN_URI`).
   The app's WebView intercepts either URL, closes the checkout and polls the order; a Custom Tab follows the 303 into
   the app. Chosen over a bare custom scheme because providers require http(s) URLs and the server sees the return.
 
@@ -259,7 +259,7 @@ outbox (retries when the attempt is not committed yet or the provider is down).
 db-scheduler task `billing-payment-reconciliation` (every 2 min): open attempts older than 10 min (`stuck-after`),
 re-checked at most every 5 min, up to 48 h (`give-up-after`), go through the same verifier; a never-started checkout is
 EXPIRED 10 min after its expiry; unpaid orders past expiry without open attempts become EXPIRED. The provider-vs-ledger
-report is A2. Settings `QAL_BILLING_RECONCILIATION_*`.
+report is A2. Settings `ZEKEY_BILLING_RECONCILIATION_*`.
 
 ## Security and privacy (requirement 8, N2, N7)
 No secrets in the database (only `env:` reference names), logs or responses; adapters' `toString` redact keys. Logs
@@ -288,7 +288,7 @@ participant (ADR 0022: `payment_attempts`/`payment_transactions` are now written
 Docs: https://developer.chapa.co/ (read 2026-11-20; no live key yet, built against WireMock stubs written from the docs,
 `infra/compose/wiremock/mappings/chapa-*.json`). Package `billing.chapa`; the adapter exists only when `CHAPA_SECRET_KEY`
 is set. One host for both modes (`https://api.chapa.co`); the key decides (a `CHASECK_TEST-` key must run with
-`QAL_CHAPA_ENVIRONMENT=SANDBOX`, a live `CHASECK-` key with `PRODUCTION`, else the app refuses to start).
+`ZEKEY_CHAPA_ENVIRONMENT=SANDBOX`, a live `CHASECK-` key with `PRODUCTION`, else the app refuses to start).
 
 - **Initialize** `POST /v1/transaction/initialize`, `Authorization: Bearer <key>`: `amount` ("299.00"), `currency` ETB,
   `tx_ref` = attempt id (Chapa refuses a reused one: "Transaction reference has been used before"), `return_url` = our
@@ -303,7 +303,7 @@ is set. One host for both modes (`https://api.chapa.co`); the key decides (a `CH
   `CHAPA_WEBHOOK_SECRET`): valid when `x-chapa-signature` = hex HMAC-SHA256(secret, payload) (raw body, or its compact
   re-serialisation because Chapa's sample hashes `JSON.stringify(req.body)`), or `chapa-signature` = the payload HMAC or
   hex HMAC-SHA256(secret, secret) as documented (switch the latter off with
-  `QAL_CHAPA_ACCEPT_SECRET_HASH_SIGNATURE=false`). Dedupe key `chapa:<event>:<reference>:<status>` (Chapa sends no id).
+  `ZEKEY_CHAPA_ACCEPT_SECRET_HASH_SIGNATURE=false`). Dedupe key `chapa:<event>:<reference>:<status>` (Chapa sends no id).
   Payout events are dropped. As for ArifPay, a webhook only triggers verification.
 - **Refunds** (`POST /v1/refund/{reference}`, `GET /v1/refund/{ref}/verify`) are implemented in the adapter
   (`supportsRefunds`) but **not used yet**: duplicate-capture refunds and the provider-vs-ledger report are deferred
@@ -319,7 +319,7 @@ UPDATE provider_payment_methods SET availability_status = 'AVAILABLE', is_enable
 UPDATE payment_provider_account_methods SET availability_status = 'AVAILABLE', is_enabled = TRUE, last_verified_at = NOW()
  WHERE provider_account_id = (SELECT id FROM payment_provider_accounts WHERE account_code = 'chapa-et-production');
 ```
-Runtime: `CHAPA_SECRET_KEY` (live), `QAL_CHAPA_ENVIRONMENT=PRODUCTION`, `CHAPA_WEBHOOK_SECRET`, `QAL_PUBLIC_BASE_URL`.
+Runtime: `CHAPA_SECRET_KEY` (live), `ZEKEY_CHAPA_ENVIRONMENT=PRODUCTION`, `CHAPA_WEBHOOK_SECRET`, `ZEKEY_PUBLIC_BASE_URL`.
 Chapa stays the ET alternative at priority 2; making it the default is the admin `PUT` in "Switching providers"
 (proved end to end by `BillingChapaRevenueCatIT`: options and the checkout provider follow, no deploy).
 

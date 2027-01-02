@@ -96,8 +96,8 @@ builds the JWS and JWK structures. Proof of interoperability: the signer reprodu
 for byte (Ed25519 is deterministic). No dependency was added.
 
 ### D7. Keys, fail closed, rotation
-- `qal.entitlements.token.signing-key.key-id|private-key|public-key` (env `QAL_ENTITLEMENT_TOKEN_KEY_ID`,
-  `QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY`, `QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY`): PKCS#8 + SPKI PEM (or bare base64 DER), or the
+- `qal.entitlements.token.signing-key.key-id|private-key|public-key` (env `ZEKEY_ENTITLEMENT_TOKEN_KEY_ID`,
+  `ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY`, `ZEKEY_ENTITLEMENT_TOKEN_PUBLIC_KEY`): PKCS#8 + SPKI PEM (or bare base64 DER), or the
   private key as an OKP JWK (`d` and `x`; the public key is then optional and must match if given). Startup refuses a
   non-Ed25519 key, a pair that does not sign-and-verify a probe, a bad or duplicate `kid`, and a missing key.
   `allow-ephemeral=true` generates a per-JVM key for development and tests and is refused under

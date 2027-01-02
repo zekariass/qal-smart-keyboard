@@ -35,7 +35,7 @@ class SmsConfiguration {
 	SmsProvider smsProvider(SmsProperties properties, Environment environment, ObjectProvider<MeterRegistry> meters) {
 		String provider = properties.provider();
 		if (provider == null || provider.isBlank()) {
-			throw new IllegalStateException("qal.notifications.sms.provider is not set (env QAL_SMS_PROVIDER); "
+			throw new IllegalStateException("qal.notifications.sms.provider is not set (env ZEKEY_SMS_PROVIDER); "
 					+ "use 'sms-ethiopia' in production, 'log' or 'capture' for development");
 		}
 		return switch (provider.trim().toLowerCase(Locale.ROOT)) {
@@ -70,7 +70,7 @@ class SmsConfiguration {
 				: baseUrl.getScheme().toLowerCase(Locale.ROOT);
 		if (baseUrl == null || baseUrl.getHost() == null || !(scheme.equals("https") || scheme.equals("http"))) {
 			throw new IllegalStateException(
-					"qal.notifications.sms.sms-ethiopia.base-url must be an absolute http(s) URL (env QAL_SMS_ETHIOPIA_BASE_URL)");
+					"qal.notifications.sms.sms-ethiopia.base-url must be an absolute http(s) URL (env ZEKEY_SMS_ETHIOPIA_BASE_URL)");
 		}
 		if (!scheme.equals("https") && environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES))) {
 			throw new IllegalStateException("qal.notifications.sms.sms-ethiopia.base-url must use https under the "

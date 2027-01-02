@@ -136,7 +136,7 @@ public final class EntitlementTokenKeys {
 		}
 		else {
 			throw new IllegalStateException("qal.entitlements.token.signing-key is not configured (env "
-					+ "QAL_ENTITLEMENT_TOKEN_PRIVATE_KEY, QAL_ENTITLEMENT_TOKEN_PUBLIC_KEY, QAL_ENTITLEMENT_TOKEN_KEY_ID: "
+					+ "ZEKEY_ENTITLEMENT_TOKEN_PRIVATE_KEY, ZEKEY_ENTITLEMENT_TOKEN_PUBLIC_KEY, ZEKEY_ENTITLEMENT_TOKEN_KEY_ID: "
 					+ "an Ed25519 key pair as PEM, or the private key as an OKP JWK); "
 					+ "qal.entitlements.token.signing-key.allow-ephemeral=true is for development and tests only");
 		}

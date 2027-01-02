@@ -138,20 +138,20 @@ class AiGatewayConfiguration {
 				http.connectTimeout(), http.apiKey(), http.mockScenario()));
 	}
 
-	/** OpenAI (D46): only with {@code QAL_OPENAI_API_KEY}; a key without {@code QAL_OPENAI_MODEL} stops the startup. */
+	/** OpenAI (D46): only with {@code ZEKEY_OPENAI_API_KEY}; a key without {@code ZEKEY_OPENAI_MODEL} stops the startup. */
 	@Bean
 	@Conditional(OpenAiKeyPresent.class)
 	OpenAiProvider openAiProvider(AiGatewayProperties properties) {
 		AiGatewayProperties.OpenAi o = properties.openai();
 		if (o.model() == null || o.model().isBlank()) {
-			throw new IllegalStateException("QAL_OPENAI_API_KEY is set but QAL_OPENAI_MODEL (qal.ai.openai.model) is "
+			throw new IllegalStateException("ZEKEY_OPENAI_API_KEY is set but ZEKEY_OPENAI_MODEL (qal.ai.openai.model) is "
 					+ "blank: set the OpenAI model id to use, or unset the key to run without the OpenAI adapter");
 		}
 		return new OpenAiProvider(new OpenAiProvider.Config(URI.create(o.baseUrl()), o.connectTimeout(), o.apiKey(),
 				o.model(), o.maxOutputTokens(), o.reasoningEffort(), o.featureMaxOutputTokens()));
 	}
 
-	/** Google Cloud Translation - Basic (D46): only with {@code QAL_GOOGLE_TRANSLATE_API_KEY}. */
+	/** Google Cloud Translation - Basic (D46): only with {@code ZEKEY_GOOGLE_TRANSLATE_API_KEY}. */
 	@Bean
 	@Conditional(GoogleTranslateKeyPresent.class)
 	GoogleTranslateProvider googleTranslateProvider(AiGatewayProperties properties) {

@@ -358,7 +358,7 @@ class SmsEthiopiaProviderTest {
 	@Test
 	void blankKeyIsRefused() {
 		assertThatThrownBy(() -> new SmsEthiopiaProvider.Config(URI.create("https://smsethiopia.com/"), " ", null, null))
-				.isInstanceOf(IllegalStateException.class).hasMessageContaining("QAL_SMS_ETHIOPIA_API_KEY");
+				.isInstanceOf(IllegalStateException.class).hasMessageContaining("ZEKEY_SMS_ETHIOPIA_API_KEY");
 	}
 
 	static final class MutableClock extends Clock {

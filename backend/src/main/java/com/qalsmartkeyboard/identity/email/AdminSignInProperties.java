@@ -16,7 +16,7 @@ import com.qalsmartkeyboard.platform.ratelimit.RateLimitPolicy;
  * "Admin console sign-in".
  *
  * @param codeEmails     which address gets each admin's 6-digit code: {@code google-address=code-address} pairs, comma
- *                       separated (env {@code QAL_ADMIN_CODE_EMAILS}), e.g.
+ *                       separated (env {@code ZEKEY_ADMIN_CODE_EMAILS}), e.g.
  *                       {@code owner@example.com=owner.codes@example.com}. The left side is the verified e-mail of the
  *                       admin's Google account (case does not matter). An admin without an entry cannot sign in to the
  *                       console (a clear 503 says so)
@@ -65,7 +65,7 @@ record AdminSignInProperties(String codeEmails, @DefaultValue("10m") Duration co
 			}
 			int equals = entry.indexOf('=');
 			if (equals < 0 || entry.indexOf('=', equals + 1) >= 0) {
-				throw new IllegalArgumentException("qal.identity.admin-sign-in.code-emails (QAL_ADMIN_CODE_EMAILS) entry "
+				throw new IllegalArgumentException("qal.identity.admin-sign-in.code-emails (ZEKEY_ADMIN_CODE_EMAILS) entry "
 						+ (i + 1) + " must look like google-address=code-address");
 			}
 			Address google;
@@ -75,11 +75,11 @@ record AdminSignInProperties(String codeEmails, @DefaultValue("10m") Duration co
 				code = EmailAddresses.parse(entry.substring(equals + 1));
 			}
 			catch (IllegalArgumentException e) {
-				throw new IllegalArgumentException("qal.identity.admin-sign-in.code-emails (QAL_ADMIN_CODE_EMAILS) entry "
+				throw new IllegalArgumentException("qal.identity.admin-sign-in.code-emails (ZEKEY_ADMIN_CODE_EMAILS) entry "
 						+ (i + 1) + " holds an address that is not valid");
 			}
 			if (result.put(google.normalized().toLowerCase(Locale.ROOT), code) != null) {
-				throw new IllegalArgumentException("qal.identity.admin-sign-in.code-emails (QAL_ADMIN_CODE_EMAILS) entry "
+				throw new IllegalArgumentException("qal.identity.admin-sign-in.code-emails (ZEKEY_ADMIN_CODE_EMAILS) entry "
 						+ (i + 1) + " repeats a Google address");
 			}
 		}

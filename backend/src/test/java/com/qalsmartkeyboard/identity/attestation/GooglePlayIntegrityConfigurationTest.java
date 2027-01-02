@@ -134,7 +134,7 @@ class GooglePlayIntegrityConfigurationTest {
 	@Test
 	void aMissingOrUnreadableKeyFileStopsStartup() {
 		runner.withPropertyValues(P + "enabled=true", P + "allowed-certificate-digests=" + digestBase64Url(CERTIFICATE))
-				.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_CREDENTIALS_FILE"));
+				.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE"));
 		runner.withPropertyValues(complete(P + "credentials-file=" + dir.resolve("missing.json")))
 				.run(c -> failsWith(c, "does not exist"));
 		runner.withPropertyValues(complete(P + "credentials-file=" + dir))
@@ -158,7 +158,7 @@ class GooglePlayIntegrityConfigurationTest {
 			runner.withPropertyValues(complete(P + "credentials-file=" + path)).run(c -> {
 				assertThat(c).as(file[0]).hasFailed();
 				assertThat(c.getStartupFailure()).as(file[0]).rootCause().isInstanceOf(IllegalStateException.class)
-						.hasMessageContaining("QAL_PLAY_INTEGRITY_CREDENTIALS_FILE").message().doesNotContain(secretish)
+						.hasMessageContaining("ZEKEY_PLAY_INTEGRITY_CREDENTIALS_FILE").message().doesNotContain(secretish)
 						.doesNotContain(CLIENT_EMAIL);
 			});
 		}
@@ -167,12 +167,12 @@ class GooglePlayIntegrityConfigurationTest {
 	@Test
 	void noOrABadCertificateDigestStopsStartup() {
 		runner.withPropertyValues(P + "enabled=true", P + "credentials-file=" + keyFile)
-				.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_CERT_DIGESTS"));
+				.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS"));
 		runner.withPropertyValues(complete(P + "allowed-certificate-digests= , "))
-				.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_CERT_DIGESTS"));
+				.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS"));
 		for (String bad : new String[] { "AB:CD", "not-a-digest", digestBase64Url("x".getBytes()).substring(4) }) {
 			runner.withPropertyValues(complete(P + "allowed-certificate-digests=" + bad))
-					.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_CERT_DIGESTS"));
+					.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_CERT_DIGESTS"));
 		}
 	}
 
@@ -195,9 +195,9 @@ class GooglePlayIntegrityConfigurationTest {
 		for (String bad : new String[] { "ftp://playintegrity.googleapis.com", "not a url", "https://host/?q=1",
 				"/relative" }) {
 			runner.withPropertyValues(complete(P + "api-base-url=" + bad))
-					.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_API_BASE_URL"));
+					.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_API_BASE_URL"));
 			runner.withPropertyValues(complete(P + "token-uri=" + bad))
-					.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_TOKEN_URI"));
+					.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_TOKEN_URI"));
 		}
 		for (String profile : new String[] { "prod", "production", "staging" }) {
 			runner.withPropertyValues(complete(P + "api-base-url=http://localhost:8089"))
@@ -214,9 +214,9 @@ class GooglePlayIntegrityConfigurationTest {
 	@Test
 	void aBadPackageNameOrClockSkewStopsStartup() {
 		runner.withPropertyValues(complete(P + "package-name=not a package"))
-				.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_PACKAGE_NAME"));
+				.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_PACKAGE_NAME"));
 		runner.withPropertyValues(complete(P + "package-name=com.example/../x"))
-				.run(c -> failsWith(c, "QAL_PLAY_INTEGRITY_PACKAGE_NAME"));
+				.run(c -> failsWith(c, "ZEKEY_PLAY_INTEGRITY_PACKAGE_NAME"));
 		runner.withPropertyValues(complete(P + "clock-skew=10m")).run(c -> failsWith(c, "clock-skew"));
 	}
 
@@ -239,7 +239,7 @@ class GooglePlayIntegrityConfigurationTest {
 				});
 				assertThat(logs.texts().stream()
 						.filter(t -> t.contains("all guests on Android and iOS get the BASIC trial tier")
-								&& t.contains("QAL_PLAY_INTEGRITY_ENABLED")))
+								&& t.contains("ZEKEY_PLAY_INTEGRITY_ENABLED")))
 						.as(profile).hasSize(1);
 				assertThat(logs.texts()).as(profile).noneMatch(t -> t.contains("refused"));
 			}

@@ -63,7 +63,7 @@ final class ZeptoMailEmailSender implements EmailSender {
 		Config {
 			if (token == null || token.isBlank()) {
 				throw new IllegalStateException("qal.notifications.email.zeptomail.token is not set (env "
-						+ "QAL_ZEPTOMAIL_TOKEN); it is required when qal.notifications.email.provider=zeptomail");
+						+ "ZEKEY_ZEPTOMAIL_TOKEN); it is required when qal.notifications.email.provider=zeptomail");
 			}
 			token = token.strip();
 			if (token.regionMatches(true, 0, TOKEN_PREFIX, 0, TOKEN_PREFIX.length())) {
@@ -71,18 +71,18 @@ final class ZeptoMailEmailSender implements EmailSender {
 			}
 			if (token.isEmpty() || token.chars().anyMatch(c -> c <= ' ' || c > '~')) {
 				throw new IllegalStateException("qal.notifications.email.zeptomail.token is not a valid Send Mail "
-						+ "token (env QAL_ZEPTOMAIL_TOKEN)");
+						+ "token (env ZEKEY_ZEPTOMAIL_TOKEN)");
 			}
 			if (fromAddress == null || fromAddress.isBlank()) {
 				throw new IllegalStateException("qal.notifications.email.zeptomail.from-address is not set (env "
-						+ "QAL_EMAIL_FROM_ADDRESS); it is required when qal.notifications.email.provider=zeptomail");
+						+ "ZEKEY_EMAIL_FROM_ADDRESS); it is required when qal.notifications.email.provider=zeptomail");
 			}
 			fromAddress = fromAddress.strip();
 			int at = fromAddress.indexOf('@');
 			if (at < 1 || at != fromAddress.lastIndexOf('@') || at == fromAddress.length() - 1
 					|| fromAddress.chars().anyMatch(Character::isWhitespace)) {
 				throw new IllegalStateException("qal.notifications.email.zeptomail.from-address is not an e-mail "
-						+ "address (env QAL_EMAIL_FROM_ADDRESS)");
+						+ "address (env ZEKEY_EMAIL_FROM_ADDRESS)");
 			}
 			fromName = fromName == null || fromName.isBlank() ? "Zekey" : fromName.strip();
 			Objects.requireNonNull(baseUrl, "baseUrl");
@@ -226,7 +226,7 @@ final class ZeptoMailEmailSender implements EmailSender {
 		String status = httpStatus == 0 ? "none" : Integer.toString(httpStatus);
 		if (alert) {
 			log.error("ZeptoMail did not accept a message ({} failure, code {}, HTTP {}): check "
-					+ "QAL_ZEPTOMAIL_TOKEN, that the token's Mail Agent is in the data center of the base URL, and "
+					+ "ZEKEY_ZEPTOMAIL_TOKEN, that the token's Mail Agent is in the data center of the base URL, and "
 					+ "that the from-address domain is verified in ZeptoMail", transientFailure ? "transient" : "permanent",
 					code, status);
 		}

@@ -47,7 +47,7 @@ class OAuthConfiguration {
 		if (google.clientIds().isEmpty()) {
 			if (environment.acceptsProfiles(Profiles.of(PRODUCTION_LIKE_PROFILES))) {
 				throw new IllegalStateException("qal.identity.oauth.google.client-ids is not set (env "
-						+ "QAL_GOOGLE_CLIENT_IDS, comma separated Android/iOS/web OAuth client ids); set "
+						+ "ZEKEY_GOOGLE_CLIENT_IDS, comma separated Android/iOS/web OAuth client ids); set "
 						+ "qal.identity.oauth.google.enabled=false to run without Google sign-in");
 			}
 			log.warn("Google sign-in is OFF: qal.identity.oauth.google.client-ids is empty");

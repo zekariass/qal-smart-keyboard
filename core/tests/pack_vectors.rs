@@ -6,7 +6,7 @@
 //!
 //! `cargo test --test pack_vectors` checks that every file on disk matches what this generator
 //! produces and that the engine yields the expected outcome from the file contents alone.
-//! Regenerate after an intentional change with `QAL_REGEN_PACK_VECTORS=1 cargo test --test
+//! Regenerate after an intentional change with `ZEKEY_REGEN_PACK_VECTORS=1 cargo test --test
 //! pack_vectors`.
 
 mod common;
@@ -425,7 +425,7 @@ fn vectors_on_disk_match_generator() {
         .iter()
         .map(|g| (format!("{}.json", g.name), to_json(g)))
         .collect();
-    if std::env::var_os("QAL_REGEN_PACK_VECTORS").is_some() {
+    if std::env::var_os("ZEKEY_REGEN_PACK_VECTORS").is_some() {
         std::fs::create_dir_all(dir()).unwrap();
         for (file, v) in &generated {
             let text = serde_json::to_string_pretty(v).unwrap() + "\n";
@@ -443,14 +443,14 @@ fn vectors_on_disk_match_generator() {
     assert_eq!(
         on_disk,
         generated.keys().cloned().collect::<Vec<_>>(),
-        "vector files differ from the generator; rerun with QAL_REGEN_PACK_VECTORS=1"
+        "vector files differ from the generator; rerun with ZEKEY_REGEN_PACK_VECTORS=1"
     );
     for (file, v) in &generated {
         let disk: Value =
             serde_json::from_str(&std::fs::read_to_string(dir().join(file)).unwrap()).unwrap();
         assert_eq!(
             &disk, v,
-            "{file} is stale; rerun with QAL_REGEN_PACK_VECTORS=1"
+            "{file} is stale; rerun with ZEKEY_REGEN_PACK_VECTORS=1"
         );
     }
 }

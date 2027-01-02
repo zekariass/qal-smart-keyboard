@@ -20,8 +20,8 @@ record PackPublishingProperties(@DefaultValue("33685504") long maxContainerBytes
 	/**
 	 * @param provider       {@code local} (a configured 32-byte Ed25519 seed, or an ephemeral one with
 	 *                       {@code allow-ephemeral}) or {@code kms} (needs a {@code KmsSigningClient} bean; none ships yet)
-	 * @param keyId          {@code resource_signing_keys.key_id} of the key (env {@code QAL_PACK_SIGNING_KEY_ID})
-	 * @param privateKey     base64 or hex of the 32-byte seed (env {@code QAL_PACK_SIGNING_PRIVATE_KEY}); never logged
+	 * @param keyId          {@code resource_signing_keys.key_id} of the key (env {@code ZEKEY_PACK_SIGNING_KEY_ID})
+	 * @param privateKey     base64 or hex of the 32-byte seed (env {@code ZEKEY_PACK_SIGNING_PRIVATE_KEY}); never logged
 	 * @param allowEphemeral development and tests only: a random key per JVM; refused under prod/production/staging
 	 * @param kmsKeyName     the KMS key resource name for {@code provider=kms}
 	 */
@@ -36,8 +36,8 @@ record PackPublishingProperties(@DefaultValue("33685504") long maxContainerBytes
 
 	/**
 	 * @param endpoint  server-side object store URL; empty = {@code qal.languages.artifacts.endpoint}
-	 * @param accessKey write credential for the pack bucket (env {@code QAL_PACKS_S3_WRITE_ACCESS_KEY})
-	 * @param secretKey its secret (env {@code QAL_PACKS_S3_WRITE_SECRET_KEY}); never logged
+	 * @param accessKey write credential for the pack bucket (env {@code ZEKEY_PACKS_S3_WRITE_ACCESS_KEY})
+	 * @param secretKey its secret (env {@code ZEKEY_PACKS_S3_WRITE_SECRET_KEY}); never logged
 	 */
 	record Storage(String endpoint, String accessKey, String secretKey) {
 

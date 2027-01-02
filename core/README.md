@@ -184,7 +184,7 @@ See `bindings/README.md`. Generated output is not committed.
   rollback and delta policy.
 - `tests/pack_proptest.rs`: `proptest` on arbitrary and mutated inputs (no panic, never accepted).
 - `tests/vectors/pack-v1/*.json`: cross-language vectors for the backend signer (B3.2); checked by
-  `tests/pack_vectors.rs`, regenerated with `QAL_REGEN_PACK_VECTORS=1 cargo test --test pack_vectors`.
+  `tests/pack_vectors.rs`, regenerated with `ZEKEY_REGEN_PACK_VECTORS=1 cargo test --test pack_vectors`.
 - `tests/fidel_direct.rs`: layout packs signed with the test `builder`, mode switching without a
   layout, `fidel_layout`, malformed-layout rejection matrix, and the golden runner for
   `tests/golden/fidel-direct-0.1.0.json`. Unit tests in `src/composer/` cover table lookup and the

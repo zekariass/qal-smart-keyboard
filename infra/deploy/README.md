@@ -54,10 +54,10 @@ need the file (`up`, `config`): `cd /opt/zekey/app/infra/deploy && ZEKEY_VERSION
 Remotely managed tunnel (token in `CLOUDFLARE_TUNNEL_TOKEN`). Public hostnames: `api.<domain>` → `http://server:8080`,
 `admin.<domain>` → `http://admin:3000`, and the bare `<domain>` → `http://server:8080` for the public pages
 `/privacy`, `/terms` and `/delete-account` (Google Play links to them; their text is in
-`backend/src/main/resources/public-pages/`, the contact address in `QAL_PUBLIC_CONTACT_EMAIL`). Keep **IP Geolocation** on and the Transform Rule that sets
+`backend/src/main/resources/public-pages/`, the contact address in `ZEKEY_PUBLIC_CONTACT_EMAIL`). Keep **IP Geolocation** on and the Transform Rule that sets
 `X-Qal-Edge-Secret` on `api.<domain>`. Requests then arrive from the cloudflared container, so:
 
-- the server trusts `CF-IPCountry` through `QAL_GEO_EDGE_SECRET` only; `QAL_GEO_TRUSTED_PROXIES` is forced empty
+- the server trusts `CF-IPCountry` through `ZEKEY_GEO_EDGE_SECRET` only; `ZEKEY_GEO_TRUSTED_PROXIES` is forced empty
   (a peer-address check cannot work behind the tunnel);
 - Tomcat takes the client address from `CF-Connecting-IP` when the peer is a private (Docker) address
   (`SERVER_FORWARD_HEADERS_STRATEGY=native`, `SERVER_TOMCAT_REMOTEIP_REMOTE_IP_HEADER=CF-Connecting-IP`), so

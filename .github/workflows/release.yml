@@ -88,7 +88,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            NEXT_PUBLIC_QAL_API_BASE_URL=${{ matrix.image == 'admin' && vars.ZEKEY_API_BASE_URL || '' }}
+            NEXT_PUBLIC_ZEKEY_API_BASE_URL=${{ matrix.image == 'admin' && vars.ZEKEY_API_BASE_URL || '' }}
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ matrix.image == 'admin' && vars.ZEKEY_GOOGLE_WEB_CLIENT_ID || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}

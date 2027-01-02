@@ -217,7 +217,7 @@ class CryptoConfigurationTest {
 	@Test
 	void credentialsAreRequiredAndExactlyOneSource() {
 		runner.withPropertyValues("qal.crypto.kms.provider=cloud", C + "key-name=" + CLOUD_KEY)
-				.run(context -> assertStartupFails(context, "QAL_CLOUD_KMS_USE_METADATA_SERVER=true"));
+				.run(context -> assertStartupFails(context, "ZEKEY_CLOUD_KMS_USE_METADATA_SERVER=true"));
 		runner.withPropertyValues(cloud(C + "use-metadata-server=true"))
 				.run(context -> assertStartupFails(context, "choose one credential source"));
 	}
@@ -225,7 +225,7 @@ class CryptoConfigurationTest {
 	@Test
 	void aMissingOrMalformedKeyFileStopsStartupWithoutQuotingIt() {
 		runner.withPropertyValues(cloud(C + "credentials-file=" + dir.resolve("missing.json")))
-				.run(context -> assertStartupFails(context, "QAL_CLOUD_KMS_CREDENTIALS_FILE"));
+				.run(context -> assertStartupFails(context, "ZEKEY_CLOUD_KMS_CREDENTIALS_FILE"));
 		String secretish = "PRIVATE-MATERIAL-DO-NOT-ECHO";
 		Path garbage = dir.resolve("garbage.json");
 		try {

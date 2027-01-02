@@ -63,7 +63,7 @@ callers must generate row UUIDs in the application, before the insert.
 The context is a string map so it maps 1:1 to an AWS KMS `EncryptionContext`. For byte-AAD KMSs it is
 encoded canonically (`KmsContext.canonicalBytes`: sorted, length-prefixed).
 - **Local dev KMS** (`provider=local`): AES-256-GCM under a KEK from `qal.crypto.local-kms.kek` (env
-  `QAL_LOCAL_KMS_KEK`, base64 of 32 bytes). No key exists in source. Its wrapped format is
+  `ZEKEY_LOCAL_KMS_KEK`, base64 of 32 bytes). No key exists in source. Its wrapped format is
   `0x01 || nonce || ct || tag`, and its AAD includes the key id. It is **refused at startup** under the
   `prod`, `production` and `staging` profiles. Without a KEK, startup fails unless the dev/test-only
   `qal.crypto.local-kms.allow-ephemeral-kek=true` is set. That switch generates a random KEK per JVM
@@ -152,18 +152,18 @@ The owner chose **Google Cloud KMS**. This closes OI-04 **for the KMS**; the hos
     its type. There is no other retry. Logged: the operation, the HTTP status, Google's error status code (for example
     `PERMISSION_DENIED`) and the reason; never plaintext, ciphertext, AAD, a token or a response body.
 - **Credentials.** OAuth scope `https://www.googleapis.com/auth/cloudkms`, from exactly one of:
-  - a service-account JSON key file (`qal.crypto.cloud-kms.credentials-file`, env `QAL_CLOUD_KMS_CREDENTIALS_FILE`): the
+  - a service-account JSON key file (`qal.crypto.cloud-kms.credentials-file`, env `ZEKEY_CLOUD_KMS_CREDENTIALS_FILE`): the
     JWT-bearer grant that Play Integrity already uses (ADR 0008 amendment 2026-12-24). That code moved from `identity`
     to the platform's `google` named interface (`GoogleServiceAccountTokens`), with the scope and setting names as
     parameters; Play Integrity behaves as before;
   - the Cloud Run / Compute Engine metadata server (`qal.crypto.cloud-kms.use-metadata-server=true`, env
-    `QAL_CLOUD_KMS_USE_METADATA_SERVER`): `GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token`
+    `ZEKEY_CLOUD_KMS_USE_METADATA_SERVER`): `GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token`
     with `Metadata-Flavor: Google`; an answer without that response header is refused. This is an explicit opt-in,
     never a silent fallback.
   Both cache the token until 5 minutes before it expires, with one refresh at a time.
 - **Startup checks** (fail closed, under `provider=cloud` only): the key name is set and has the CryptoKey shape;
   exactly one credential source; the key file is readable and valid (messages name the setting, never the content);
-  the API URL (`QAL_CLOUD_KMS_API_BASE_URL`, default `https://cloudkms.googleapis.com`) and the key file's `token_uri`
+  the API URL (`ZEKEY_CLOUD_KMS_API_BASE_URL`, default `https://cloudkms.googleapis.com`) and the key file's `token_uri`
   use https, with plain http allowed only to a loopback host outside `prod`/`production`/`staging`; the metadata server
   URL is `metadata.google.internal` or `169.254.169.254`; timeouts are above 0 and at most 30 s. A `CloudKmsClient`
   bean registered before `CryptoConfiguration` (tests) takes the place of the Google one.
@@ -209,8 +209,8 @@ when no data key is left on an old one.
   second run anywhere finds it held and does nothing. The per-row optimistic check keeps rows correct even without it.
   A run executes on the job's own thread, never on the shared single db-scheduler thread, so the outbox is not held
   up.
-- **How it runs.** `qal.crypto.rewrap.enabled` (env `QAL_KMS_REWRAP_ENABLED`, **on** in `application.yaml`) adds a db-scheduler
-  recurring task (`crypto-kek-rewrap`, cron `QAL_KMS_REWRAP_CRON`, default 03:30 UTC) that starts a run. Admins with
+- **How it runs.** `qal.crypto.rewrap.enabled` (env `ZEKEY_KMS_REWRAP_ENABLED`, **on** in `application.yaml`) adds a db-scheduler
+  recurring task (`crypto-kek-rewrap`, cron `ZEKEY_KMS_REWRAP_CRON`, default 03:30 UTC) that starts a run. Admins with
   `data_keys:manage` (SUPER_ADMIN) can start one at any time with `POST /admin/v1/data-keys/rewrap` (202, or 409
   `REQUEST_IN_PROGRESS`; audited `DATA_KEY_REWRAP_START`) and read `GET /admin/v1/data-keys/wrapping`: rows per key
   version, the primary version, `rowsOnOtherVersions` and `running`.

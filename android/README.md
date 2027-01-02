@@ -40,7 +40,7 @@ is on (`KeyboardSettings.crashReports`, default on). Without a DSN (the default:
 
 ```sh
 ./gradlew :app:assemblePlayRelease -Pqal.sentryDsn=https://<key>@<org>.ingest.sentry.io/<project>
-# or qal.sentryDsn=... in android/local.properties, or env QAL_SENTRY_DSN_ANDROID
+# or qal.sentryDsn=... in android/local.properties, or env ZEKEY_SENTRY_DSN_ANDROID
 ```
 
 One init in `QalApplication` covers the companion app and the keyboard (same process); `:ime` stays network-free. No

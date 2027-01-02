@@ -26,13 +26,13 @@ class ZeptoMailConfigurationTest {
 	void startupFailsClearlyWithoutTokenOrFromAddress() {
 		runner.withPropertyValues("qal.notifications.email.zeptomail.from-address=noreply@mail.example.org")
 				.run(c -> assertThat(c.getStartupFailure()).rootCause().isInstanceOf(IllegalStateException.class)
-						.hasMessageContaining("QAL_ZEPTOMAIL_TOKEN"));
+						.hasMessageContaining("ZEKEY_ZEPTOMAIL_TOKEN"));
 		runner.withPropertyValues("qal.notifications.email.zeptomail.token=   ",
 				"qal.notifications.email.zeptomail.from-address=noreply@mail.example.org")
-				.run(c -> assertThat(c.getStartupFailure()).rootCause().hasMessageContaining("QAL_ZEPTOMAIL_TOKEN"));
+				.run(c -> assertThat(c.getStartupFailure()).rootCause().hasMessageContaining("ZEKEY_ZEPTOMAIL_TOKEN"));
 		runner.withPropertyValues("qal.notifications.email.zeptomail.token=" + TOKEN)
 				.run(c -> assertThat(c.getStartupFailure()).rootCause().isInstanceOf(IllegalStateException.class)
-						.hasMessageContaining("QAL_EMAIL_FROM_ADDRESS").message().doesNotContain(TOKEN));
+						.hasMessageContaining("ZEKEY_EMAIL_FROM_ADDRESS").message().doesNotContain(TOKEN));
 		runner.run(c -> assertThat(c).hasFailed());
 	}
 
@@ -40,11 +40,11 @@ class ZeptoMailConfigurationTest {
 	void aMalformedFromAddressOrBaseUrlStopsStartup() {
 		runner.withPropertyValues("qal.notifications.email.zeptomail.token=" + TOKEN,
 				"qal.notifications.email.zeptomail.from-address=not-an-address")
-				.run(c -> assertThat(c.getStartupFailure()).rootCause().hasMessageContaining("QAL_EMAIL_FROM_ADDRESS"));
+				.run(c -> assertThat(c.getStartupFailure()).rootCause().hasMessageContaining("ZEKEY_EMAIL_FROM_ADDRESS"));
 		runner.withPropertyValues("qal.notifications.email.zeptomail.token=" + TOKEN,
 				"qal.notifications.email.zeptomail.from-address=noreply@mail.example.org",
 				"qal.notifications.email.zeptomail.base-url=ftp://api.zeptomail.com")
-				.run(c -> assertThat(c.getStartupFailure()).rootCause().hasMessageContaining("QAL_ZEPTOMAIL_BASE_URL"));
+				.run(c -> assertThat(c.getStartupFailure()).rootCause().hasMessageContaining("ZEKEY_ZEPTOMAIL_BASE_URL"));
 	}
 
 	@Test

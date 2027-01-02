@@ -86,7 +86,7 @@ no route in production. No real vendor row is seeded: each is added with its ada
   failing-call count (`failingFirst(n)`) switchable at runtime, call counter, configurable `code` so B5.2 tests can run a
   primary and a fallback mock. A latency at or above the timeout waits only the timeout and throws `Timeout`.
 - **`HttpJsonAiProvider`** (dev/test, skeleton): Spring `RestClient` on a shared JDK `HttpClient` (HTTP/1.1, no
-  redirects, connect timeout from config, read timeout = call timeout), bearer key from `QAL_AI_HTTP_API_KEY`, optional
+  redirects, connect timeout from config, read timeout = call timeout), bearer key from `ZEKEY_AI_HTTP_API_KEY`, optional
   `X-Mock-Scenario`. Speaks the **placeholder** JSON dialect of the compose stubs (`/ai/v1/translate`,
   `/ai/v1/llm/chat`, `/ai/v1/detect-language`; OI-P5). Status mapping: 401/403 AuthenticationFailed, 402/429
   QuotaExhaustedAtProvider (numeric `Retry-After`), 408/504 Timeout, 422/451 ContentRejected, other 4xx/5xx Unavailable;

@@ -13,7 +13,7 @@ import com.qalsmartkeyboard.platform.geo.CountryResolution.Confidence;
  * {@code qal.billing.*} (ADR 0045).
  *
  * @param environment          which merchant accounts checkout uses ({@code payment_provider_accounts.environment})
- * @param publicBaseUrl        the API's public origin (env {@code QAL_PUBLIC_BASE_URL}); notify and return URLs handed
+ * @param publicBaseUrl        the API's public origin (env {@code ZEKEY_PUBLIC_BASE_URL}); notify and return URLs handed
  *                             to providers are built from it. Required for hosted checkout (a checkout cannot start
  *                             without it: {@code PAYMENT_METHOD_UNAVAILABLE})
  * @param appReturnUri         where {@code /billing/return/{attemptId}} redirects (the app intercepts it); also the

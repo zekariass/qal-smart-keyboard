@@ -16,9 +16,9 @@ e-mail delivery vendor exists yet. The contract already declared `/auth/email/re
 ### Switches (`qal.identity.email.*`, `qal.notifications.email.*`)
 | Key | Base default | `dev` profile | |
 |---|---|---|---|
-| `qal.identity.email.enabled` (`QAL_EMAIL_ENABLED`) | `true` | `true` | off: every e-mail endpoint answers 503 `EMAIL_NOT_CONFIGURED` |
-| `qal.identity.email.verification-required` (`QAL_EMAIL_VERIFICATION_REQUIRED`) | `true` | `false` | see below |
-| `qal.notifications.email.provider` (`QAL_EMAIL_PROVIDER`) | `none` | `capture` | `log`/`capture` refused under prod/production/staging |
+| `qal.identity.email.enabled` (`ZEKEY_EMAIL_ENABLED`) | `true` | `true` | off: every e-mail endpoint answers 503 `EMAIL_NOT_CONFIGURED` |
+| `qal.identity.email.verification-required` (`ZEKEY_EMAIL_VERIFICATION_REQUIRED`) | `true` | `false` | see below |
+| `qal.notifications.email.provider` (`ZEKEY_EMAIL_PROVIDER`) | `none` | `capture` | `log`/`capture` refused under prod/production/staging |
 | `qal.identity.email.code-ttl` / `resend-cooldown` / `max-attempts` / `max-sends` / `challenge-max-age` | 15m / 60s / 5 / 5 / 24h | | |
 | `qal.identity.email.lockout.max-failures` / `duration` | 10 / 15m | | |
 | `qal.identity.email.argon2.*` | m=19456 KiB, t=2, p=1, max-concurrent 2×CPUs, max-wait 5s | | |
@@ -27,7 +27,7 @@ e-mail delivery vendor exists yet. The contract already declared `/auth/email/re
 **Startup:** enabled + verification required + provider `none` **fails** (nobody could finish a sign-up). Verification off
 under a production-like profile is **allowed** (the owner asked for the switch) but logs a loud WARN. Provider `none` logs a
 WARN: password reset, code resend and (if it were on) verification answer 503 `EMAIL_NOT_CONFIGURED`. So production today
-runs with `QAL_EMAIL_VERIFICATION_REQUIRED=false` (unverified sign-up, no reset) or `QAL_EMAIL_ENABLED=false`.
+runs with `ZEKEY_EMAIL_VERIFICATION_REQUIRED=false` (unverified sign-up, no reset) or `ZEKEY_EMAIL_ENABLED=false`.
 
 ### Flows
 - **Register** `{email, password, displayName?, ageConfirmed: true, device?}`.
@@ -128,9 +128,9 @@ hashes and challenges are listed as excluded. Retention (ADR 0020): new rule `em
 - ~~E-mail vendor~~ **Decided 2026-12-24: ZeptoMail** (Zoho's transactional e-mail API; the owner's choice). The earlier
   criteria stay the checklist for the Mail Agent setup: deliverability to Ethiopian and Gmail inboxes, DKIM/SPF/DMARC on
   our domain, a data-processing agreement, bounce/complaint handling (webhooks are not wired yet). The adapter is
-  `ZeptoMailEmailSender`, selected by `QAL_EMAIL_PROVIDER=zeptomail` in `EmailConfiguration` (`QAL_ZEPTOMAIL_TOKEN`,
-  `QAL_EMAIL_FROM_ADDRESS`, optional `QAL_EMAIL_FROM_NAME`, `QAL_ZEPTOMAIL_BASE_URL`); then set
-  `QAL_EMAIL_VERIFICATION_REQUIRED=true`. Plain text only, no tracking; 429/5xx/timeouts are transient failures
+  `ZeptoMailEmailSender`, selected by `ZEKEY_EMAIL_PROVIDER=zeptomail` in `EmailConfiguration` (`ZEKEY_ZEPTOMAIL_TOKEN`,
+  `ZEKEY_EMAIL_FROM_ADDRESS`, optional `ZEKEY_EMAIL_FROM_NAME`, `ZEKEY_ZEPTOMAIL_BASE_URL`); then set
+  `ZEKEY_EMAIL_VERIFICATION_REQUIRED=true`. Plain text only, no tracking; 429/5xx/timeouts are transient failures
   (`EmailDeliveryException.transientFailure()`), other statuses permanent; no retry (the user asks for a new code).
 - Localised e-mail templates (am/ti/om), with the SMS templates.
 - Distributed rate limits (as for OTP) before more than one instance.

@@ -76,7 +76,7 @@ contract; this ADR fixes the server rules.
    value reaches a framework error or a log.
 
 9. **Not metered, no entitlement.** The backup is free for every signed-in user (feature `DRAW_SKETCH`, ungated, R-8).
-   The product decision is one switch, `qal.creative-backup.enabled` (default `true`, env `QAL_CREATIVE_BACKUP_ENABLED`):
+   The product decision is one switch, `qal.creative-backup.enabled` (default `true`, env `ZEKEY_CREATIVE_BACKUP_ENABLED`):
    `false` answers 404 `NOT_FOUND` on every operation (the admin surface's convention; the app hides the feature on a 404 of
    the summary). Stored items stay while the switch is off, and withdrawal and account deletion still delete them.
    One per-user rate limit covers all operations (`creative-backup.user`, 600 per hour by default, 429 `RATE_LIMITED`).

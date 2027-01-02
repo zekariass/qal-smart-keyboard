@@ -22,7 +22,7 @@ record OAuthProperties(@DefaultValue Google google, @DefaultValue Limits limits)
 	/**
 	 * @param enabled             {@code false} switches Google sign-in off. Default {@code true}
 	 * @param clientIds           the OAuth client ids whose ID tokens are accepted ({@code aud}): the Android, iOS and web
-	 *                            client ids (env {@code QAL_GOOGLE_CLIENT_IDS}, comma separated). With none, Google
+	 *                            client ids (env {@code ZEKEY_GOOGLE_CLIENT_IDS}, comma separated). With none, Google
 	 *                            sign-in stays <b>off</b> (nothing is ever accepted), and startup fails under the
 	 *                            prod/production/staging profiles unless {@code enabled=false}
 	 * @param jwksUri             where Google publishes its signing keys (https; http only to loopback for tests)
