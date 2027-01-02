@@ -33,7 +33,7 @@ class VaultSearchScreenTest {
     private fun str(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun exists(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val cert = "AB12CD34" + "0".repeat(56)
 
     private fun entry(name: String, user: String, pw: String = "pw", packages: List<String> = emptyList(), url: String = "", domains: List<String> = emptyList()) =

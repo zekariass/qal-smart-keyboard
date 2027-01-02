@@ -127,7 +127,7 @@ class AutofillFormTest {
 
     // ------------------------------------------------------------------ planning: datasets and "Search Zekey"
 
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val cert = "AB".repeat(32)
     private val bankApp = RequestOrigin("com.example.bank", cert, isBrowser = false, verifiedWebHost = null)
 

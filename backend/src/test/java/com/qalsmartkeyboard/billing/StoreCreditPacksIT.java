@@ -365,7 +365,7 @@ class StoreCreditPacksIT {
 		mvc.perform(MockMvcRequestBuilders.post("/api/v1/billing/store-purchases").header("Authorization", u.bearer())
 				.header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
-						{"provider":"GOOGLE_PLAY","productId":"credits_500","purchaseToken":"play-token-it","packageName":"com.qalsmartkeyboard.app","transactionId":"%s"}"""
+						{"provider":"GOOGLE_PLAY","productId":"credits_500","purchaseToken":"play-token-it","packageName":"com.zekeysmartkeyboard.app","transactionId":"%s"}"""
 						.formatted(gpa)))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.creditLotId").value(lotId));
 		assertThat(lots(u.id())).isEqualTo(1);

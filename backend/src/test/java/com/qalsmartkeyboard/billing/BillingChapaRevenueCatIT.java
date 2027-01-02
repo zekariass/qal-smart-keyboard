@@ -465,7 +465,7 @@ class BillingChapaRevenueCatIT {
 				.header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"provider":"GOOGLE_PLAY","productId":"qal_premium","purchaseToken":"play-token-it-123",
-						"packageName":"com.qalsmartkeyboard.app"}"""))
+						"packageName":"com.zekeysmartkeyboard.app"}"""))
 				.andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACTIVE"))
 				.andExpect(jsonPath("$.subscription.billingMode").value("STORE_MANAGED"));
 		WM.verify(getRequestedFor(urlPathEqualTo("/rc/v1/subscribers/" + play.id())));

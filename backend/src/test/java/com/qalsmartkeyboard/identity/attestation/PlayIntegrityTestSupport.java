@@ -29,7 +29,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class PlayIntegrityTestSupport {
 
-	public static final String PACKAGE = "com.qalsmartkeyboard.app";
+	public static final String PACKAGE = "com.zekeysmartkeyboard.app";
 	public static final String CLIENT_EMAIL = "integrity-test@test-project.iam.example.invalid";
 	public static final String KEY_ID = "test-key-id-0001";
 	/** A made-up app-signing certificate; its SHA-256 is the allowed digest. */

@@ -55,7 +55,7 @@ public record AttestationProperties(@DefaultValue("5m") Duration nonceTtl, @Defa
 	 * @param clockSkew                 tolerance on {@code requestDetails.timestampMillis}, both ways (at most 5m)
 	 */
 	public record PlayIntegrity(@DefaultValue("false") boolean enabled,
-			@DefaultValue("com.qalsmartkeyboard.app") String packageName, String credentialsFile,
+			@DefaultValue("com.zekeysmartkeyboard.app") String packageName, String credentialsFile,
 			List<String> allowedCertificateDigests, @DefaultValue("true") boolean requireLicensed,
 			@DefaultValue("https://playintegrity.googleapis.com") String apiBaseUrl, String tokenUri,
 			@DefaultValue("2s") Duration connectTimeout, @DefaultValue("5s") Duration readTimeout,

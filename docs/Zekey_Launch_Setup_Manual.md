@@ -440,7 +440,7 @@ Google sign-in needs OAuth client ids from Google Cloud. The app shows the butto
 1. In [Google Cloud console](https://console.cloud.google.com/), create a project for Zekey, or reuse the one you make for Play Integrity in the next section.
 2. In **APIs & Services → OAuth consent screen**, set the app name Zekey, your support email, and the privacy policy link. Publish it.
 3. In **Credentials**, create an OAuth client of type **Web application**. Copy its client id.
-4. Create an OAuth client of type **Android** with package `com.qalsmartkeyboard.app` and the SHA-1 of the Play app-signing certificate (Play Console → App integrity). Add a second Android client with your debug keystore's SHA-1 for testing.
+4. Create an OAuth client of type **Android** with package `com.zekeysmartkeyboard.app` and the SHA-1 of the Play app-signing certificate (Play Console → App integrity). Add a second Android client with your debug keystore's SHA-1 for testing.
 
 | Where | Setting | Value |
 | --- | --- | --- |
@@ -518,7 +518,7 @@ The Play Console is where the app is published. It also lets the server check th
 ### Create the app
 
 1. Open a developer account at play.google.com/console ($25 once). Identity checks can take a few days.
-2. Create the app Zekey with package `com.qalsmartkeyboard.app`.
+2. Create the app Zekey with package `com.zekeysmartkeyboard.app`.
 3. Fill in **App content**: privacy policy, data safety form, content rating, target audience and ads (yes: rewarded ads for themes).
 4. Set up a payments profile (**Settings → Payments profile**). Play billing needs it, and it must be in a country Google supports for merchants.
 
@@ -594,7 +594,7 @@ Set the prices per country there. Play shows its own prices to users.
 
 ### RevenueCat
 
-1. Create a project at revenuecat.com and add a Google Play app with package `com.qalsmartkeyboard.app`.
+1. Create a project at revenuecat.com and add a Google Play app with package `com.zekeysmartkeyboard.app`.
 2. Upload a Google service-account key with Play financial access, as RevenueCat's setup guide shows. Turn on Play real-time developer notifications to RevenueCat.
 3. Import the products above. RevenueCat names a subscription `qal_premium:monthly`. Add entitlements `premium` and `premium_plus` and one offering.
 4. Copy two keys: the **public** Android SDK key (starts with `goog_`) for the app, and a **secret** v1 API key (starts with `sk_`) for the server.

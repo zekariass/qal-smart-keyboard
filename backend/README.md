@@ -681,7 +681,7 @@ Module `devices` owns `user_devices`: `GET /api/v1/devices` (`listDevices`), `PO
   | `QAL_PLAY_INTEGRITY_ENABLED` | `enabled` | `false` | on: startup fails on incomplete settings; refused together with `QAL_ATTESTATION_MOCK=true` |
   | `QAL_PLAY_INTEGRITY_CREDENTIALS_FILE` | `credentials-file` | unset | path of the service-account JSON key (`client_email`, `private_key`, `private_key_id`, `token_uri`); required; never in the repository, never logged |
   | `QAL_PLAY_INTEGRITY_CERT_DIGESTS` | `allowed-certificate-digests` | unset | SHA-256 of the Play app-signing certificate (Play Console, App integrity), hex with or without colons, or base64url; comma separated; at least one |
-  | `QAL_PLAY_INTEGRITY_PACKAGE_NAME` | `package-name` | `com.qalsmartkeyboard.app` | |
+  | `QAL_PLAY_INTEGRITY_PACKAGE_NAME` | `package-name` | `com.zekeysmartkeyboard.app` | |
   | `QAL_PLAY_INTEGRITY_REQUIRE_LICENSED` | `require-licensed` | `true` | |
   | `QAL_PLAY_INTEGRITY_API_BASE_URL` | `api-base-url` | `https://playintegrity.googleapis.com` | https required under prod/production/staging |
   | `QAL_PLAY_INTEGRITY_TOKEN_URI` | `token-uri` | blank (the key file's `token_uri`, else `https://oauth2.googleapis.com/token`) | https required under prod/production/staging |

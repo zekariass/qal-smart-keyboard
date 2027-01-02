@@ -95,24 +95,24 @@ class HomeModelTest {
     // --- the Fix actions --------------------------------------------------------------------------------------------
 
     @Test fun fixForNotEnabledOpensAndroidsKeyboardSettings() {
-        val action = HomeFixes.of(HomeIssue.NOT_ENABLED, "com.qalsmartkeyboard.app") as HomeFixAction.StartActivity
+        val action = HomeFixes.of(HomeIssue.NOT_ENABLED, "com.zekeysmartkeyboard.app") as HomeFixAction.StartActivity
         assertEquals(Settings.ACTION_INPUT_METHOD_SETTINGS, action.intent.action)
         assertEquals(Settings.ACTION_SETTINGS, action.fallback?.action)
     }
 
     @Test fun fixForNotSelectedShowsTheKeyboardPicker() {
-        assertEquals(HomeFixAction.ShowKeyboardPicker, HomeFixes.of(HomeIssue.NOT_SELECTED, "com.qalsmartkeyboard.app"))
+        assertEquals(HomeFixAction.ShowKeyboardPicker, HomeFixes.of(HomeIssue.NOT_SELECTED, "com.zekeysmartkeyboard.app"))
     }
 
     @Test fun fixForAMissingPackOpensTheLanguagesPage() {
-        val action = HomeFixes.of(HomeIssue.LANGUAGE_PACK_MISSING, "com.qalsmartkeyboard.app") as HomeFixAction.Open
+        val action = HomeFixes.of(HomeIssue.LANGUAGE_PACK_MISSING, "com.zekeysmartkeyboard.app") as HomeFixAction.Open
         assertEquals(AppDestination.SettingsPageRoute(SettingsPage.LANGUAGES), action.destination)
     }
 
     @Test fun fixForTheMicrophoneOpensTheAppsPermissionScreenInOurPackageOnly() {
-        val action = HomeFixes.of(HomeIssue.MIC_PERMISSION, "com.qalsmartkeyboard.app") as HomeFixAction.StartActivity
+        val action = HomeFixes.of(HomeIssue.MIC_PERMISSION, "com.zekeysmartkeyboard.app") as HomeFixAction.StartActivity
         assertEquals(VoiceIntents.ACTION_VOICE_PERMISSION, action.intent.action)
-        assertEquals("com.qalsmartkeyboard.app", action.intent.`package`)
+        assertEquals("com.zekeysmartkeyboard.app", action.intent.`package`)
     }
 
     // --- tiles ------------------------------------------------------------------------------------------------------

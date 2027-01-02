@@ -82,7 +82,7 @@ class PlansModelTest {
             refresher = PlanRefresher { refreshes++; plan = if (orderStatus == "PAID") "PREMIUM" else plan },
             store = store,
             locale = { "am" },
-            packageName = "com.qalsmartkeyboard.app",
+            packageName = "com.zekeysmartkeyboard.app",
             outbox = outbox,
             pause = { pauses += it; onPause(pauses.size) },
             now = { NOW },
@@ -535,7 +535,7 @@ class PlansModelTest {
 
     @Test fun buyingAStorePackReportsTheTransactionIdAndShowsTheCreditReceipt() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_500, STORE_PACK_100)
-        val fake = FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "secret-tok", "com.qalsmartkeyboard.app", "GPA.3333-4444"))
+        val fake = FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "secret-tok", "com.zekeysmartkeyboard.app", "GPA.3333-4444"))
         fake.onPurchase = { creditsBody = CREDITS_AFTER }
         storeReport = { json(200, STORE_GRANTED) }
         val m = storeModel(fake)
@@ -566,7 +566,7 @@ class PlansModelTest {
     @Test fun aPendingReportIsBeingConfirmedAndPollsAtMostTheWindowThenKeepsTheOutbox() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_100)
         storeReport = { json(200, STORE_PENDING) }
-        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1")))
+        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1")))
         m.load()
         m.buyPackFromStore(host, "CREDITS_100")
         val s = m.state.value
@@ -583,7 +583,7 @@ class PlansModelTest {
         optionsBody = storeOptions(STORE_PACK_100)
         storeReport = { json(200, STORE_PENDING) }
         onPause = { n -> if (n == 2) creditsBody = CREDITS_AFTER } // the webhook lands during the second wait
-        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1")))
+        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1")))
         m.load()
         m.buyPackFromStore(host, "CREDITS_100")
         val s = m.state.value
@@ -599,7 +599,7 @@ class PlansModelTest {
         optionsBody = storeOptions(STORE_PACK_100)
         for ((status, code) in listOf(403 to "BILLING_POLICY_DENIED", 422 to "PRODUCT_NOT_AVAILABLE", 422 to "STORE_PURCHASE_INVALID")) {
             storeReport = { json(status, """{"type":"about:blank","title":"t","status":$status,"code":"$code","correlationId":"c"}""") }
-            val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1")), StoreCreditOutbox())
+            val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1")), StoreCreditOutbox())
             m.load()
             m.buyPackFromStore(host, "CREDITS_100")
             assertEquals(code, CheckoutStep.STILL_CONFIRMING, m.state.value.checkout.step)
@@ -610,7 +610,7 @@ class PlansModelTest {
     @Test fun aReportThatFailsOfflineIsRetriedWhenPlansOpensAgain() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_100)
         storeReport = { MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.DISCONNECT_AFTER_REQUEST) }
-        val fake = FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.9"))
+        val fake = FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.9"))
         val first = storeModel(fake)
         first.load()
         first.buyPackFromStore(host, "CREDITS_100")
@@ -635,7 +635,7 @@ class PlansModelTest {
     @Test fun refreshOfAStillConfirmingPurchaseReportsOnceMore() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_100)
         storeReport = { json(200, STORE_PENDING) }
-        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1")))
+        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1")))
         m.load()
         m.buyPackFromStore(host, "CREDITS_100")
         assertEquals(CheckoutStep.STILL_CONFIRMING, m.state.value.checkout.step)
@@ -678,7 +678,7 @@ class PlansModelTest {
     @Test fun guestNotAllowedAndARefundedPurchaseEndTheWait() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_100)
         storeReport = { json(403, """{"type":"about:blank","title":"t","status":403,"code":"GUEST_NOT_ALLOWED","correlationId":"c"}""") }
-        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1")), StoreCreditOutbox())
+        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1")), StoreCreditOutbox())
         m.load()
         m.buyPackFromStore(host, "CREDITS_100")
         assertEquals(PlansMessage.NEEDS_ACCOUNT, m.state.value.message)
@@ -686,7 +686,7 @@ class PlansModelTest {
 
         storeReport = { json(200, STORE_PENDING.replace("PENDING", "REFUNDED")) }
         val o = StoreCreditOutbox()
-        val refunded = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.2")), o)
+        val refunded = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.2")), o)
         refunded.load()
         refunded.buyPackFromStore(host, "CREDITS_100")
         assertEquals(PlansMessage.STORE_FAILED, refunded.state.value.message)
@@ -717,7 +717,7 @@ class PlansModelTest {
     @Test fun signingOutForgetsTheUnreportedCreditPurchases() = runBlocking {
         optionsBody = storeOptions(STORE_PACK_100)
         storeReport = { json(200, STORE_PENDING) }
-        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1")))
+        val m = storeModel(FakeStore.withPacks(outcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1")))
         m.load()
         m.buyPackFromStore(host, "CREDITS_100")
         assertEquals(1, outbox.all().size)
@@ -726,7 +726,7 @@ class PlansModelTest {
     }
 
     private class FakeStore(
-        val outcome: StorePurchaseOutcome = StorePurchaseOutcome.Purchased("premium_monthly", "tok", "com.qalsmartkeyboard.app"),
+        val outcome: StorePurchaseOutcome = StorePurchaseOutcome.Purchased("premium_monthly", "tok", "com.zekeysmartkeyboard.app"),
         val plans: List<StoreOffer> = listOf(StoreOffer("monthly", "premium_monthly", "MONTHLY", "Premium", "\$4.99")),
         val credits: List<StoreOffer> = emptyList(),
         val restoreResult: StoreRestore = StoreRestore.Restored(listOf("premium_monthly")),
@@ -749,7 +749,7 @@ class PlansModelTest {
 
         companion object {
             fun withPacks(
-                outcome: StorePurchaseOutcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.qalsmartkeyboard.app", "GPA.1"),
+                outcome: StorePurchaseOutcome = StorePurchaseOutcome.Purchased("credits_100", "tok", "com.zekeysmartkeyboard.app", "GPA.1"),
                 plans: List<StoreOffer> = listOf(StoreOffer("monthly", "premium_monthly", "MONTHLY", "Premium", "\$4.99")),
                 credits: List<StoreOffer> = listOf(CREDIT_500_OFFER, CREDIT_100_OFFER),
             ) = FakeStore(outcome, plans, credits)

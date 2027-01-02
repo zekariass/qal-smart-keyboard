@@ -122,7 +122,7 @@ class OnboardingModelTest {
     }
 
     @Test fun imeStatusParsing() {
-        val pkg = "com.qalsmartkeyboard.app"
+        val pkg = "com.zekeysmartkeyboard.app"
         assertTrue(ImeStatus.isSelected("$pkg/com.qalsmartkeyboard.ime.KeyboardImeService", pkg))
         assertFalse(ImeStatus.isSelected("com.google.android.inputmethod.latin/.LatinIME", pkg))
         assertFalse(ImeStatus.isSelected("${pkg}x/.Ime", pkg))

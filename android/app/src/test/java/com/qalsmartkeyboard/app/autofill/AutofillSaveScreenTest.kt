@@ -33,7 +33,7 @@ class AutofillSaveScreenTest {
     private fun str(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun exists(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
-    private val own = "com.qalsmartkeyboard.app"
+    private val own = "com.zekeysmartkeyboard.app"
     private val cert = "AB12CD34" + "0".repeat(56)
     private val site = SearchRequester.of(RequestOrigin("com.android.chrome", null, true, "accounts.example.com"), "accounts.example.com",
         fromPlayStore = false, readOnly = false, ownPackage = own)
